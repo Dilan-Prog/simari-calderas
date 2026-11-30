@@ -67,7 +67,7 @@ class IntegrationsHubReturnTest extends TestCase
         $this->actingAs($this->admin())
             ->put(route('admin.integrations.update'), [
                 'mail_host' => 'smtp.example.com',
-                '_panel'    => 'whatsapp-web',      // vía QR desactivada: no es un panel válido
+                '_panel'    => 'no-existe',         // no es un panel del hub
                 '_tab'      => '"><script>',
             ])
             ->assertRedirect($this->hub(['panel' => 'smtp', 'tab' => 'credenciales']));

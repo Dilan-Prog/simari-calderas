@@ -10,7 +10,7 @@
                 <span class="wf-chat-avatar" id="wfChatModalAvatar">?</span>
                 <div>
                     <h2 class="wf-chat-modal-title" id="wfChatModalName">—</h2>
-                    <p class="wf-chat-modal-phone" id="wfChatModalPhone"></p>
+                    <p class="wf-chat-modal-phone"><span id="wfChatModalPhone"></span> <span class="wf-chat-channel" id="wfChatModalChannel" hidden></span></p>
                 </div>
             </div>
             <button type="button" class="table-users-manager-action-btn cancel" id="wfCloseChatModal">✕</button>
@@ -27,6 +27,8 @@
                     <div class="wf-chat-window-notice" id="wfChatWindowNotice" style="display:none;">
                         Ventana de 24h cerrada — solo puedes enviar una plantilla aprobada.
                     </div>
+                    {{-- WhatsApp QR desvinculado: el motivo lo manda el servidor (send_blocked_reason). --}}
+                    <div class="wf-chat-window-notice" id="wfChatBlockedNotice" style="display:none;"></div>
 
                     <div class="wf-chat-composer-row" id="wfChatTextRow">
                         <textarea id="wfChatTextInput" class="wf-chat-textarea" rows="2" placeholder="Escribe un mensaje..."></textarea>

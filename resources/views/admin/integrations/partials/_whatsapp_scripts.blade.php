@@ -1,6 +1,6 @@
 @push('scripts')
     <script>
-        // JS de los paneles "WhatsApp API" y "WhatsApp Web" -- fusión de la
+        // JS de los paneles "WhatsApp API" y "WhatsApp QR" -- fusión de la
         // antigua pantalla standalone admin.whatsapp-accounts.index dentro
         // de Integraciones. Mismo backend de siempre (WhatsappAccountController):
         // store()=POST base, update()=PUT base/{id} (via _method en FormData),
@@ -217,6 +217,8 @@
 
                 if (response.ok) {
                     deleteWaAccountModal.classList.remove('active');
+                    // Cuenta QR borrada sin poder cerrar la sesión en el teléfono.
+                    if (data.warning) alert(data.warning);
                     setTimeout(() => window.location.reload(), 200);
                 } else {
                     alert(data.message ?? 'No se pudo eliminar la cuenta.');
@@ -227,207 +229,264 @@
             }
         });
 
-        // QR-AISLADO · OBLIGATORIO NO TOCAR · INICIO
-        // Vía QR/Baileys DESACTIVADA (se usa SOLO la API oficial de Meta). Código comentado para no
-        // interferir con el original (si no, getElementById(...) nulo rompería el panel de la API).
-        // No borrar ni reactivar sin consultar.
         // ============================================================
-        // Panel "WhatsApp Web" -- crear (Part D) -- paso 1: modal "Nueva
-        // Cuenta de WhatsApp Web" (solo Nombre), postea al mismo store() de
-        // siempre con connection_type=baileys_qr (input oculto ya en el
-        // formulario). Al crearse con éxito, abre directo el paso 2
-        // (escaneo) para la cuenta recién creada. Ya no pasa por el picker
-        // de Part D -- estar en este panel YA significa "quiero conectar
-        // por QR".
+        // Panel "WhatsApp QR" -- crear / editar. Modal "Nueva Cuenta de
+        // WhatsApp QR" (solo Nombre; al editar también Estado). Postea al
+        // mismo store()/update() con connection_type=baileys_qr (input
+        // oculto). Al crear, abre directo el modal de escaneo.
         // ============================================================
-        // const waQrFormModal = document.getElementById('whatsappQrFormModal');
-        // const waQrForm = document.getElementById('whatsappQrForm');
-        // const waQrFormErrors = document.getElementById('whatsapp-qr-form-modal-errors');
+        const csrfToken = () => document.querySelector('meta[name="csrf-token"]').content;
+        const waQrFormModal = document.getElementById('whatsappQrFormModal');
+        const waQrForm = document.getElementById('whatsappQrForm');
+        const waQrFormErrors = document.getElementById('whatsapp-qr-form-modal-errors');
+        let waQrEditId = null;
 
-        // const resetWaQrForm = () => {
-        // waQrForm.reset();
-        // waQrFormErrors.style.display = 'none';
-        // waQrFormErrors.innerHTML = '';
-        // document.querySelectorAll('#whatsappQrForm .field-error-msg').forEach(el => el.remove());
-        // document.querySelectorAll('#whatsappQrForm .is-invalid').forEach(el => el.classList.remove(
-        // 'is-invalid'));
-        // };
+        const resetWaQrForm = () => {
+            waQrForm.reset();
+            waQrEditId = null;
+            waQrFormErrors.style.display = 'none';
+            waQrFormErrors.innerHTML = '';
+            document.getElementById('waQrActiveGroup').style.display = 'none';
+            document.getElementById('waQrIsActive').checked = true;
+            document.getElementById('whatsappQrFormModalTitle').textContent = 'Nueva Cuenta de WhatsApp QR';
+            document.getElementById('waQrSubmitBtn').textContent = 'Crear y generar QR';
+            document.querySelectorAll('#whatsappQrForm .field-error-msg').forEach(el => el.remove());
+            document.querySelectorAll('#whatsappQrForm .is-invalid').forEach(el => el.classList.remove('is-invalid'));
+        };
 
-        // const closeWaQrFormModal = () => waQrFormModal.classList.remove('active');
+        const closeWaQrFormModal = () => waQrFormModal.classList.remove('active');
 
-        // document.getElementById('btnNewWhatsappQrAccount')?.addEventListener('click', () => {
-        // resetWaQrForm();
-        // waQrFormModal.classList.add('active');
-        // });
+        document.getElementById('btnNewWhatsappQrAccount')?.addEventListener('click', () => {
+            resetWaQrForm();
+            waQrFormModal.classList.add('active');
+        });
 
-        // document.getElementById('closeWhatsappQrFormModal').addEventListener('click', closeWaQrFormModal);
-        // document.getElementById('cancelWhatsappQrForm').addEventListener('click', closeWaQrFormModal);
-        // waQrFormModal.addEventListener('click', (e) => {
-        // if (e.target === waQrFormModal) closeWaQrFormModal();
-        // });
+        document.querySelectorAll('.btn-edit-whatsapp-qr-account').forEach(btn => {
+            btn.addEventListener('click', () => {
+                resetWaQrForm();
+                waQrEditId = btn.dataset.id;
+                document.getElementById('waQrName').value = btn.dataset.name ?? '';
+                document.getElementById('waQrIsActive').checked = btn.dataset.active === '1';
+                document.getElementById('waQrActiveGroup').style.display = '';
+                document.getElementById('whatsappQrFormModalTitle').textContent = 'Editar Cuenta de WhatsApp QR';
+                document.getElementById('waQrSubmitBtn').textContent = 'Guardar Cambios';
+                waQrFormModal.classList.add('active');
+            });
+        });
 
-        // waQrForm.addEventListener('submit', async (e) => {
-        // e.preventDefault();
+        document.getElementById('closeWhatsappQrFormModal').addEventListener('click', closeWaQrFormModal);
+        document.getElementById('cancelWhatsappQrForm').addEventListener('click', closeWaQrFormModal);
+        waQrFormModal.addEventListener('click', (e) => {
+            if (e.target === waQrFormModal) closeWaQrFormModal();
+        });
 
-        // waQrFormErrors.style.display = 'none';
-        // waQrFormErrors.innerHTML = '';
-        // document.querySelectorAll('#whatsappQrForm .field-error-msg').forEach(el => el.remove());
-        // document.querySelectorAll('#whatsappQrForm .is-invalid').forEach(el => el.classList.remove(
-        // 'is-invalid'));
+        waQrForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
 
-        // const formData = new FormData(waQrForm);
+            waQrFormErrors.style.display = 'none';
+            waQrFormErrors.innerHTML = '';
+            document.querySelectorAll('#whatsappQrForm .field-error-msg').forEach(el => el.remove());
+            document.querySelectorAll('#whatsappQrForm .is-invalid').forEach(el => el.classList.remove('is-invalid'));
 
-        // try {
-        // const response = await fetch(waAccountUrl, {
-        // method: 'POST',
-        // headers: {
-        // 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
-        // 'Accept': 'application/json',
-        // },
-        // body: formData,
-        // });
+            const formData = new FormData(waQrForm);
+            formData.set('is_active', document.getElementById('waQrIsActive').checked ? '1' : '0');
+            const editing = !!waQrEditId;
+            if (editing) formData.append('_method', 'PUT');
 
-        // if (response.status === 419) {
-        // waQrFormErrors.innerHTML =
-        // '<p>Tu sesión expiró. Por favor recarga la página e intenta de nuevo.</p>';
-        // waQrFormErrors.style.display = 'block';
-        // return;
-        // }
+            try {
+                const response = await fetch(editing ? `${waAccountUrl}/${waQrEditId}` : waAccountUrl, {
+                    method: 'POST',
+                    headers: { 'X-CSRF-TOKEN': csrfToken(), 'Accept': 'application/json' },
+                    body: formData,
+                });
 
-        // const data = await response.json();
+                if (response.status === 419) {
+                    waQrFormErrors.innerHTML = '<p>Tu sesión expiró. Por favor recarga la página e intenta de nuevo.</p>';
+                    waQrFormErrors.style.display = 'block';
+                    return;
+                }
 
-        // if (response.ok) {
-        // const created = data.whatsappAccount;
-        // closeWaQrFormModal();
-        // openWaQrScanModal(created.id, created.name);
-        // } else if (response.status === 422) {
-        // const errorList = Object.values(data.errors ?? {}).flat();
-        // waQrFormErrors.innerHTML = errorList.map(m => `<p>${m}</p>`).join('');
-        // waQrFormErrors.style.display = 'block';
+                const data = await response.json();
 
-        // if (data.errors?.name) {
-        // const el = document.getElementById('waQrName');
-        // el.classList.add('is-invalid');
-        // const errorSpan = document.createElement('span');
-        // errorSpan.className = 'field-error-msg';
-        // errorSpan.innerText = data.errors.name[0];
-        // (el.closest('.ap-field-group') || el.parentElement)?.appendChild(errorSpan);
-        // }
-        // }
-        // } catch (err) {
-        // console.error('Error:', err);
-        // }
-        // });
+                if (response.ok) {
+                    closeWaQrFormModal();
+                    if (editing) {
+                        setTimeout(() => window.location.reload(), 200);
+                    } else {
+                        openWaQrScanModal(String(data.whatsappAccount.id), data.whatsappAccount.name);
+                    }
+                } else if (response.status === 422) {
+                    const errorList = Object.values(data.errors ?? {}).flat();
+                    waQrFormErrors.innerHTML = errorList.map(m => `<p>${m}</p>`).join('');
+                    waQrFormErrors.style.display = 'block';
+
+                    if (data.errors?.name) {
+                        const el = document.getElementById('waQrName');
+                        el.classList.add('is-invalid');
+                        const errorSpan = document.createElement('span');
+                        errorSpan.className = 'field-error-msg';
+                        errorSpan.innerText = data.errors.name[0];
+                        (el.closest('.ap-field-group') || el.parentElement)?.appendChild(errorSpan);
+                    }
+                }
+            } catch (err) {
+                console.error('Error:', err);
+            }
+        });
 
         // ============================================================
-        // Panel "WhatsApp Web" -- paso 2: modal "Escanea el código QR". Hace
-        // polling cada 3s a admin.whatsapp-accounts.qr-status. La primera
-        // llamada dispara startSession() en el backend (porque la cuenta
-        // recién creada, o una que se reconecta, no tiene sesión activa);
-        // las siguientes solo consultan el estado. El QR puede renovarse
-        // mientras siga 'qr_pending' (los códigos de Baileys expiran), así
-        // que cada respuesta reemplaza la imagen mostrada.
+        // Panel "WhatsApp QR" -- modal "Escanea el código QR". Sondea cada
+        // 2.5 s admin.whatsapp-accounts.qr-status (el primer sondeo inicia la
+        // sesión). El QR puede renovarse mientras siga 'qr_pending'; al pasar a
+        // 'connected' muestra el aviso y se cierra solo.
         // ============================================================
-        // const waQrScanModal = document.getElementById('whatsappQrScanModal');
-        // const waQrScanLoading = document.getElementById('waQrScanLoading');
-        // const waQrScanImage = document.getElementById('waQrScanImage');
-        // const waQrScanSuccess = document.getElementById('waQrScanSuccess');
-        // const waQrScanError = document.getElementById('waQrScanError');
+        const waQrScanModal = document.getElementById('whatsappQrScanModal');
+        const waQrScanLoading = document.getElementById('waQrScanLoading');
+        const waQrScanImage = document.getElementById('waQrScanImage');
+        const waQrScanSuccess = document.getElementById('waQrScanSuccess');
+        const waQrScanError = document.getElementById('waQrScanError');
 
-        // let waQrPollTimer = null;
-        // let waQrPollAccountId = null;
+        let waQrPollTimer = null;
+        let waQrPollAccountId = null;
+        let waQrDidConnect = false;
 
-        // const stopWaQrPolling = () => {
-        // if (waQrPollTimer) {
-        // clearInterval(waQrPollTimer);
-        // waQrPollTimer = null;
-        // }
-        // waQrPollAccountId = null;
-        // };
+        const stopWaQrPolling = () => {
+            if (waQrPollTimer) {
+                clearInterval(waQrPollTimer);
+                waQrPollTimer = null;
+            }
+            waQrPollAccountId = null;
+        };
 
-        // const showWaQrState = (state) => {
-        // waQrScanLoading.style.display = state === 'loading' ? 'block' : 'none';
-        // waQrScanImage.style.display = state === 'qr' ? 'block' : 'none';
-        // waQrScanSuccess.style.display = state === 'success' ? 'block' : 'none';
-        // waQrScanError.style.display = state === 'error' ? 'block' : 'none';
-        // };
+        const showWaQrState = (state, message) => {
+            waQrScanLoading.style.display = state === 'loading' ? 'block' : 'none';
+            waQrScanImage.style.display = state === 'qr' ? 'block' : 'none';
+            waQrScanSuccess.style.display = state === 'success' ? 'block' : 'none';
+            waQrScanError.style.display = state === 'error' ? 'block' : 'none';
+            if (state === 'error') waQrScanError.textContent = message || 'No se pudo obtener el estado de la conexión. Reintentando…';
+        };
 
-        // const pollWaQrStatus = async (accountId) => {
-        // try {
-        // const response = await fetch(`${waAccountUrl}/${accountId}/qr`, {
-        // headers: {
-        // 'Accept': 'application/json',
-        // 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
-        // },
-        // });
+        const pollWaQrStatus = async (accountId) => {
+            try {
+                const response = await fetch(`${waAccountUrl}/${accountId}/qr`, {
+                    headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken() },
+                });
 
-        // if (!response.ok) throw new Error('qr-status request failed');
+                if (!response.ok) throw new Error('qr-status request failed');
 
-        // const data = await response.json();
+                const data = await response.json();
 
-        // El modal pudo haberse cerrado mientras la petición estaba
-        // en vuelo (o se lanzó otro polling encima) — no pisar nada.
-        // if (waQrPollAccountId !== accountId) return;
+                // El modal pudo cerrarse mientras la petición estaba en vuelo.
+                if (waQrPollAccountId !== accountId) return;
 
-        // if (data.status === 'connected') {
-        // stopWaQrPolling();
-        // showWaQrState('success');
-        // setTimeout(() => {
-        // waQrScanModal.classList.remove('active');
-        // window.location.reload();
-        // }, 1500);
-        // return;
-        // }
+                if (data.reachable === false) {
+                    showWaQrState('error', (data.message || 'El servicio de WhatsApp QR no está corriendo.') + ' Reintentando…');
+                    return;
+                }
 
-        // if (data.status === 'qr_pending' && data.qr) {
-        // waQrScanImage.src = `data:image/png;base64,${data.qr}`;
-        // showWaQrState('qr');
-        // return;
-        // }
+                if (data.status === 'connected') {
+                    stopWaQrPolling();
+                    waQrDidConnect = true;
+                    showWaQrState('success');
+                    setTimeout(() => {
+                        waQrScanModal.classList.remove('active');
+                        window.location.reload();
+                    }, 1500);
+                    return;
+                }
 
-        // 'disconnected' sin QR todavía (p.ej. el microservicio no
-        // respondió a tiempo) — se mantiene el loading y se sigue
-        // reintentando en el próximo poll.
-        // showWaQrState('loading');
-        // } catch (err) {
-        // console.error('Error:', err);
-        // if (waQrPollAccountId !== accountId) return;
-        // showWaQrState('error');
-        // waQrScanError.textContent =
-        // 'No se pudo obtener el estado de la conexión. Reintentando…';
-        // }
-        // };
+                if (data.status === 'qr_pending' && data.qr) {
+                    waQrScanImage.src = data.qr;
+                    showWaQrState('qr');
+                    return;
+                }
 
-        // const openWaQrScanModal = (accountId, accountName) => {
-        // stopWaQrPolling();
-        // showWaQrState('loading');
-        // document.getElementById('waQrScanTitle').textContent =
-        // accountName ? `Escanea el código QR — ${accountName}` : 'Escanea el código QR';
-        // waQrScanModal.classList.add('active');
+                // Sin QR todavía: se sigue reintentando en el próximo sondeo.
+                showWaQrState('loading');
+            } catch (err) {
+                console.error('Error:', err);
+                if (waQrPollAccountId !== accountId) return;
+                showWaQrState('error');
+            }
+        };
 
-        // waQrPollAccountId = accountId;
-        // pollWaQrStatus(accountId);
-        // waQrPollTimer = setInterval(() => pollWaQrStatus(accountId), 3000);
-        // };
+        const openWaQrScanModal = (accountId, accountName) => {
+            stopWaQrPolling();
+            waQrDidConnect = false;
+            showWaQrState('loading');
+            document.getElementById('waQrScanTitle').textContent =
+                accountName ? `Escanea el código QR — ${accountName}` : 'Escanea el código QR';
+            waQrScanModal.classList.add('active');
 
-        // const closeWaQrScanModal = () => {
-        // stopWaQrPolling();
-        // waQrScanModal.classList.remove('active');
-        // };
+            waQrPollAccountId = accountId;
+            pollWaQrStatus(accountId);
+            waQrPollTimer = setInterval(() => pollWaQrStatus(accountId), 2500);
+        };
 
-        // document.getElementById('closeWhatsappQrScanModal').addEventListener('click', closeWaQrScanModal);
-        // document.getElementById('closeWhatsappQrScanModalBtn').addEventListener('click', closeWaQrScanModal);
-        // waQrScanModal.addEventListener('click', (e) => {
-        // if (e.target === waQrScanModal) closeWaQrScanModal();
-        // });
+        const closeWaQrScanModal = () => {
+            stopWaQrPolling();
+            waQrScanModal.classList.remove('active');
+            // Refresca la tabla (estado de sesión) aunque no se haya terminado de vincular.
+            if (!waQrDidConnect) setTimeout(() => window.location.reload(), 150);
+        };
 
-        // "Reconectar" en una fila existente (connection_type=baileys_qr,
-        // session_status disconnected) reabre el mismo modal de escaneo.
-        // document.querySelectorAll('.btn-reconnect-whatsapp-account').forEach(btn => {
-        // btn.addEventListener('click', () => {
-        // openWaQrScanModal(btn.dataset.id, btn.dataset.name);
-        // });
-        // });
-        // QR-AISLADO · OBLIGATORIO NO TOCAR · FIN
+        document.getElementById('closeWhatsappQrScanModal').addEventListener('click', closeWaQrScanModal);
+        document.getElementById('closeWhatsappQrScanModalBtn').addEventListener('click', closeWaQrScanModal);
+        waQrScanModal.addEventListener('click', (e) => {
+            if (e.target === waQrScanModal) closeWaQrScanModal();
+        });
+
+        // "Reconectar": reinicia la sesión en el servicio y abre el modal de escaneo.
+        document.querySelectorAll('.btn-reconnect-whatsapp-account').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                try {
+                    await fetch(`${waAccountUrl}/${btn.dataset.id}/qr/reconectar`, {
+                        method: 'POST',
+                        headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken() },
+                    });
+                } catch (err) {
+                    console.error('Error:', err);
+                }
+                openWaQrScanModal(btn.dataset.id, btn.dataset.name);
+            });
+        });
+
+        // "Desvincular": cierra la sesión de WhatsApp Web en el teléfono.
+        document.querySelectorAll('.btn-logout-whatsapp-account').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                if (!window.confirm(`¿Desvincular "${btn.dataset.name}"? Se cerrará la sesión de WhatsApp en el teléfono y habrá que escanear un QR nuevo para volver a usarla.`)) return;
+                try {
+                    const response = await fetch(`${waAccountUrl}/${btn.dataset.id}/qr/desvincular`, {
+                        method: 'POST',
+                        headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken() },
+                    });
+                    const data = await response.json().catch(() => ({}));
+                    if (data.message && data.message !== 'Sesión cerrada.') alert(data.message);
+                } catch (err) {
+                    console.error('Error:', err);
+                }
+                window.location.reload();
+            });
+        });
+
+        // Aviso "El servicio de WhatsApp QR no está corriendo" en el panel.
+        (async () => {
+            const alertBox = document.getElementById('waQrServiceAlert');
+            if (!alertBox) return;
+            try {
+                const response = await fetch(`${waAccountUrl}/servicio-qr`, {
+                    headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken() },
+                });
+                if (!response.ok) return; // sin permiso de edición: no se muestra nada
+                const data = await response.json();
+                if (!data.ok) {
+                    document.getElementById('waQrServiceAlertText').textContent =
+                        data.message || 'El servicio de WhatsApp QR no está corriendo.';
+                    alertBox.style.display = '';
+                }
+            } catch (err) {
+                console.error('Error:', err);
+            }
+        })();
     </script>
 @endpush

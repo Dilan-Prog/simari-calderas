@@ -392,8 +392,16 @@ class WorkflowActionExecutor
         }
 
         $config = $step->action_config ?? [];
-        $whatsapp = app(WhatsappService::class);
         $resolvedText = app(WorkflowTokenResolver::class)->resolveTokens($config['text'] ?? null, $enrollment);
+
+        // WhatsApp Web (QR): las automatizaciones quedan fuera para el QR. Solo se evita que la acción
+        // truene o mande una "plantilla" como texto: se envía el texto si lo hay y se omite la plantilla.
+        if ($conversation->account?->isQr()) {
+            $this->sendWhatsappMessageByQr($enrollment, $step, $conversation, $resolvedText, $config);
+            return;
+        }
+
+        $whatsapp = app(WhatsappService::class);
 
         try {
             if (filled($resolvedText) && $whatsapp->isWithin24hWindow($conversation)) {
@@ -412,6 +420,39 @@ class WorkflowActionExecutor
             $whatsapp->sendTemplateMessage($conversation, $templateName, $config['params'] ?? []);
 
             $this->logResult($enrollment, $step, 'send_whatsapp_message', 'success', "Plantilla \"{$templateName}\" enviada.");
+        } catch (Throwable $e) {
+            $this->logResult($enrollment, $step, 'send_whatsapp_message', 'failed', $e->getMessage());
+        }
+    }
+
+    /** Rama QR de sendWhatsappMessage(): texto libre si se configuró; las plantillas no existen en WhatsApp Web. */
+    private function sendWhatsappMessageByQr(WorkflowEnrollment $enrollment, WorkflowStep $step, WhatsappConversation $conversation, $resolvedText, array $config): void
+    {
+        $templateName = $config['template_name'] ?? null;
+
+        if (!filled($resolvedText)) {
+            $this->logResult($enrollment, $step, 'send_whatsapp_message', 'skipped', 'La conversación es de WhatsApp QR: las plantillas no aplican' . ($templateName ? " (se omitió \"{$templateName}\")" : '') . ' y la acción no tiene texto configurado.');
+            return;
+        }
+
+        if (!$conversation->account->isQrConnected()) {
+            $this->logResult($enrollment, $step, 'send_whatsapp_message', 'failed', 'La sesión de WhatsApp QR está desconectada. Vincula el número en Integraciones > WhatsApp QR.');
+            return;
+        }
+
+        try {
+            $service = app(WhatsappGateway::class)->for($conversation->account);
+            $message = $service->sendTextMessage($conversation, (string) $resolvedText);
+
+            if (!$message->external_message_id) {
+                // El microservicio no aceptó el mensaje: no se deja en el historial como enviado.
+                $message->delete();
+                $detail = $service->lastError['message'] ?? null;
+                $this->logResult($enrollment, $step, 'send_whatsapp_message', 'failed', 'WhatsApp QR no aceptó el mensaje' . ($detail ? ': ' . $detail : '.'));
+                return;
+            }
+
+            $this->logResult($enrollment, $step, 'send_whatsapp_message', 'success', 'Mensaje de texto libre enviado por WhatsApp QR' . ($templateName ? " (plantilla \"{$templateName}\" omitida: no aplica en QR)." : '.'));
         } catch (Throwable $e) {
             $this->logResult($enrollment, $step, 'send_whatsapp_message', 'failed', $e->getMessage());
         }

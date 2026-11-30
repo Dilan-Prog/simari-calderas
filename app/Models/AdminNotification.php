@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * Notificación persistente del panel (campana). Una fila por destinatario.
- * type: lead_incoming | lead_reply | task. Ver App\Services\NotificationService.
+ * type: lead_incoming | lead_reply | task | whatsapp_session. Ver App\Services\NotificationService.
  */
 class AdminNotification extends Model
 {

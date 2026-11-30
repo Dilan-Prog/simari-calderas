@@ -21,7 +21,7 @@ trait ReturnsToIntegrationsHub
     /** Paneles válidos del hub (data-panel de la vista). */
     protected function integrationsHubPanels(): array
     {
-        return ['smtp', 'whatsapp-api', 'webhooks', 'mercadopago', 'api-clients'];
+        return ['smtp', 'whatsapp-api', 'whatsapp-web', 'webhooks', 'mercadopago', 'api-clients'];
     }
 
     protected function backToIntegrations(Request $request, string $defaultPanel, ?string $defaultTab = null): RedirectResponse

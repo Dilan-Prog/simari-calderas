@@ -19,7 +19,7 @@
         // estado "conectada"/"sin configurar" en el sidebar, en vez del
         // resumen combinado que había antes.
         $metaWhatsappConfigured = $metaWhatsappActiveCount > 0;
-        // QR-AISLADO · OBLIGATORIO NO TOCAR: // $qrWhatsappConfigured = $qrWhatsappConnectedCount > 0;
+        $qrWhatsappConfigured = $qrWhatsappConnectedCount > 0;
         $webhooksConfigured = $webhooks->count() > 0;
         // $mercadoPagoConfigured ya llega calculado desde IntegrationController::index()
         // (un sub-array por rol/aplicación de Mercado Pago -- ver $mercadoPago).
@@ -94,20 +94,17 @@
                             </span>
                         </span>
                     </button>
-                    {{-- QR-AISLADO · OBLIGATORIO NO TOCAR · INICIO — vía WhatsApp Web/Baileys (QR, NO oficial) DESACTIVADA: se usa SOLO la API oficial de Meta. Bloque envuelto en @if (false) para no interferir con el código original. No borrar ni reactivar sin consultar. --}}
-                    @if (false)
+                    {{-- WhatsApp QR: WhatsApp Web vinculado escaneando un código QR (microservicio whatsapp-qr-service, vía no oficial). --}}
                     <button type="button" class="integr-sidebar-item" data-panel="whatsapp-web">
-                        <span class="integr-avatar">WW</span>
+                        <span class="integr-avatar">QR</span>
                         <span class="integr-sidebar-item-text">
-                            <span class="integr-sidebar-item-title">WhatsApp Web</span>
+                            <span class="integr-sidebar-item-title">WhatsApp QR</span>
                             <span class="integr-sidebar-item-status">
                                 <i class="integr-dot {{ $qrWhatsappConfigured ? 'is-on' : '' }}"></i>
                                 {{ $qrWhatsappConfigured ? $qrWhatsappConnectedCount . ' conectada' . ($qrWhatsappConnectedCount === 1 ? '' : 's') : 'Sin conectar' }}
                             </span>
                         </span>
                     </button>
-                    @endif
-                    {{-- QR-AISLADO · OBLIGATORIO NO TOCAR · FIN --}}
                     <button type="button" class="integr-sidebar-item" data-panel="webhooks">
                         <span class="integr-avatar">WH</span>
                         <span class="integr-sidebar-item-text">
@@ -531,29 +528,37 @@
                         </div>
                     </div>
 
-                    {{-- QR-AISLADO · OBLIGATORIO NO TOCAR · INICIO — vía WhatsApp Web/Baileys (QR, NO oficial) DESACTIVADA: se usa SOLO la API oficial de Meta. Bloque envuelto en @if (false) para no interferir con el código original. No borrar ni reactivar sin consultar. --}}
-                    @if (false)
-                    {{-- ============ Panel 2b: WhatsApp Web (conexión por QR / Baileys) ============
-                         Segunda mitad de la fusión de la antigua pantalla
-                         standalone -- tabla+CRUD reales filtrados a
-                         connection_type=baileys_qr, más el flujo de
-                         escaneo/reconexión de QR. --}}
+                    {{-- ============ Panel 2b: WhatsApp QR (WhatsApp Web vinculado por código QR / Baileys) ============
+                         Mismo diseño que el panel WhatsApp API: tabla + CRUD filtrados a
+                         connection_type=baileys_qr, más el flujo de escaneo, reconexión y
+                         desvinculación. Las acciones viven en WhatsappAccountController
+                         (qrStatus / qrReconnect / qrLogout / qrHealth). --}}
                     <div class="integr-panel" id="integrPanel-whatsapp-web">
                         <div class="integr-panel-card">
                             <div class="integr-panel-header">
-                                <div class="integr-panel-avatar">WW</div>
+                                <div class="integr-panel-avatar">QR</div>
                                 <div class="integr-panel-header-text">
                                     <div class="integr-panel-title-row">
-                                        <h2>WhatsApp Web</h2>
+                                        <h2>WhatsApp QR</h2>
                                         <span class="integr-badge {{ $qrWhatsappConfigured ? 'is-on' : '' }}">
-                                            {{ $qrWhatsappConfigured ? 'Conectada' : 'Sin configurar' }}
+                                            {{ $qrWhatsappConfigured ? 'Conectada' : 'Sin conectar' }}
                                         </span>
                                     </div>
                                     <p class="integr-panel-desc">
-                                        Números conectados escaneando un código QR desde WhatsApp en el teléfono —
-                                        sin necesidad de configurar nada en Meta for Developers.
+                                        Números conectados escaneando un código QR desde WhatsApp en el teléfono
+                                        (como WhatsApp Web) — sin configurar nada en Meta for Developers. Es una vía
+                                        no oficial: los mensajes entran a la Bandeja de leads y al Embudo de Venta igual
+                                        que los de la API.
                                     </p>
                                 </div>
+                            </div>
+
+                            {{-- Aviso si el microservicio whatsapp-qr-service no responde (lo llena el JS). --}}
+                            <div class="pform-panel" id="waQrServiceAlert"
+                                style="display:none; border-left:4px solid #ef4444; margin:0 0 12px;">
+                                <p style="margin:0; color:#b91c1c; font-weight:600;" id="waQrServiceAlertText">
+                                    El servicio de WhatsApp QR no está corriendo.
+                                </p>
                             </div>
 
                             <div class="integr-tabs">
@@ -564,7 +569,7 @@
                             <div class="integr-tab-content active" data-tab-content="credenciales">
                                 <header class="clients-manager-main" style="margin-bottom:4px;">
                                     <div>
-                                        <h2 class="pform-panel-title" style="margin:0;">Cuentas WhatsApp Web</h2>
+                                        <h2 class="pform-panel-title" style="margin:0;">Cuentas WhatsApp QR</h2>
                                         <p class="pform-hint">Conectadas escaneando un código QR</p>
                                     </div>
                                     <div style="display:flex; align-items:center; gap:10px;">
@@ -596,7 +601,7 @@
                                                             <p class="pm-name">{{ $account->name }}</p>
                                                         </td>
                                                         <td class="pm-type">
-                                                            {{ $account->phone_number ?? '—' }}
+                                                            {{ $account->phone_number ?: '—' }}
                                                         </td>
                                                         <td>
                                                             @php
@@ -604,8 +609,10 @@
                                                                     'connected' => ['Conectado', '#f0fff3', '#3cbe40', '#8bff8f'],
                                                                     'qr_pending' => ['Esperando QR', '#fffbeb', '#b45309', '#fde68a'],
                                                                     'disconnected' => ['Desconectado', '#f3f4f6', '#4b5563', '#acb5c1'],
+                                                                    'logged_out' => ['Desvinculado', '#fef2f2', '#b91c1c', '#fecaca'],
                                                                 ];
                                                                 $sLabel = $sessionLabels[$account->session_status] ?? $sessionLabels['disconnected'];
+                                                                $qrConnected = $account->session_status === 'connected';
                                                             @endphp
                                                             <span class="status-badge"
                                                                 style="background:{{ $sLabel[1] }}; color:{{ $sLabel[2] }}; border:1px solid {{ $sLabel[3] }};">{{ $sLabel[0] }}</span>
@@ -619,11 +626,11 @@
                                                         </td>
                                                         <td>
                                                             <div class="actions-container">
-                                                                @if (empty($account->session_status) || $account->session_status === 'disconnected')
-                                                                    @permiso('whatsapp', 'edit')
+                                                                @permiso('whatsapp', 'edit')
+                                                                @unless ($qrConnected)
                                                                     <button type="button" class="action-btn btn-reconnect-whatsapp-account"
                                                                         data-id="{{ $account->id }}" data-name="{{ $account->name }}"
-                                                                        title="Reconectar">
+                                                                        title="Reconectar (escanear QR)">
                                                                         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"
                                                                             viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                                                             stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -633,11 +640,23 @@
                                                                             <path d="M3 21v-5h5" />
                                                                         </svg>
                                                                     </button>
-                                                                    @endpermiso
+                                                                @endunless
+                                                                @if ($account->session_status && $account->session_status !== 'logged_out')
+                                                                    <button type="button" class="action-btn btn-logout-whatsapp-account"
+                                                                        data-id="{{ $account->id }}" data-name="{{ $account->name }}"
+                                                                        title="Desvincular (cerrar sesión)">
+                                                                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"
+                                                                            viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                                                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                                                                            <polyline points="16 17 21 12 16 7" />
+                                                                            <line x1="21" x2="9" y1="12" y2="12" />
+                                                                        </svg>
+                                                                    </button>
                                                                 @endif
-                                                                @permiso('whatsapp', 'edit')
-                                                                <button type="button" class="action-btn btn-edit-whatsapp-account"
-                                                                    data-id="{{ $account->id }}" title="Editar">
+                                                                <button type="button" class="action-btn btn-edit-whatsapp-qr-account"
+                                                                    data-id="{{ $account->id }}" data-name="{{ $account->name }}"
+                                                                    data-active="{{ $account->is_active ? '1' : '0' }}" title="Editar">
                                                                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"
                                                                         viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                                                         stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -667,7 +686,7 @@
                                                 @empty
                                                     <tr>
                                                         <td colspan="5" style="text-align:center; padding:40px; color:#6b7280;">
-                                                            No hay cuentas de WhatsApp Web registradas.
+                                                            No hay cuentas de WhatsApp QR registradas.
                                                         </td>
                                                     </tr>
                                                 @endforelse
@@ -681,19 +700,25 @@
                                 <div class="pform-panel-wrap">
                                     <div class="pform-panel">
                                         <h2 class="pform-panel-title">Sobre esta conexión</h2>
-                                        <p class="pform-hint">
-                                            No requiere configurar nada en Meta for Developers — la sesión se
-                                            establece escaneando el código QR desde WhatsApp en el teléfono
-                                            (Ajustes → Dispositivos vinculados → Vincular un dispositivo). No hay
-                                            webhook que registrar manualmente.
+                                        <p class="pform-hint" style="margin-bottom:16px;">
+                                            La sesión se establece escaneando el código QR desde WhatsApp en el teléfono
+                                            (Ajustes → Dispositivos vinculados → Vincular un dispositivo). El servicio
+                                            de WhatsApp QR (whatsapp-qr-service) avisa a esta URL de los mensajes y del
+                                            estado de la sesión; se configura en su variable LARAVEL_WEBHOOK_URL.
                                         </p>
+                                        <div class="pform-field">
+                                            <label class="pform-label">URL del webhook</label>
+                                            <div class="integr-copy-row">
+                                                <input type="text" class="pform-input" value="{{ route('whatsapp.qr.webhook') }}" readonly>
+                                                <button type="button" class="pform-btn outline integr-copy-btn"
+                                                    data-value="{{ route('whatsapp.qr.webhook') }}">Copiar</button>
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
                         </div>
                     </div>
-                    @endif
-                    {{-- QR-AISLADO · OBLIGATORIO NO TOCAR · FIN --}}
 
                     {{-- ============ Panel 3: Webhooks (CRUD modal, patrón Credenciales) ============ --}}
                     <div class="integr-panel" id="integrPanel-webhooks">
@@ -1528,9 +1553,7 @@
 @include('admin.integrations.partials._webhook_modal_delete')
 @include('admin.integrations.partials._webhook_scripts')
 @include('admin.integrations.partials._whatsapp_api_modal_form')
-{{-- QR-AISLADO · OBLIGATORIO NO TOCAR · INICIO — vía WhatsApp Web/Baileys (QR, NO oficial) DESACTIVADA: se usa SOLO la API oficial de Meta. Bloque envuelto en @if (false) para no interferir con el código original. No borrar ni reactivar sin consultar. --}}
-{{-- @include('admin.integrations.partials._whatsapp_qr_modal_form') --}}
-{{-- @include('admin.integrations.partials._whatsapp_qr_modal_scan') --}}
-{{-- QR-AISLADO · OBLIGATORIO NO TOCAR · FIN --}}
+@include('admin.integrations.partials._whatsapp_qr_modal_form')
+@include('admin.integrations.partials._whatsapp_qr_modal_scan')
 @include('admin.integrations.partials._whatsapp_modal_delete')
 @include('admin.integrations.partials._whatsapp_scripts')

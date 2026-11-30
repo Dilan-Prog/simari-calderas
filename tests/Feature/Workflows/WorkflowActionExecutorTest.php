@@ -981,4 +981,56 @@ class WorkflowActionExecutorTest extends TestCase
     // test_call_webhook_success_resolves_tokens_in_body() y
     // test_call_webhook_applies_header_from_webhook_credential() arriba, sin
     // ningún cambio de comportamiento -- no se duplica aquí.
+
+    // --- send_whatsapp_message sobre una conversación de WhatsApp QR ------
+    // Las automatizaciones no se extienden al QR: solo se manda el texto (sin ventana) y la plantilla se omite.
+
+    private function makeQrConversation(array $accountOverrides = []): WhatsappConversation
+    {
+        $account = WhatsappAccount::create(array_merge([
+            'name'            => 'Cuenta QR',
+            'phone_number'    => '+52 55 9876 5432',
+            'connection_type' => WhatsappAccount::CONNECTION_QR,
+            'session_id'      => 'sess-wf',
+            'session_status'  => 'connected',
+            'is_active'       => true,
+        ], $accountOverrides));
+
+        return $this->makeWhatsappConversation($account);
+    }
+
+    public function test_send_whatsapp_message_on_qr_conversation_sends_text_and_skips_the_template(): void
+    {
+        config(['services.whatsapp_qr.url' => 'http://qr.test', 'services.whatsapp_qr.secret' => 's']);
+        Http::fake(['qr.test/*' => Http::response(['success' => true, 'id' => 'BAE5WF1'])]);
+
+        $workflow = $this->makeWorkflow(['type' => 'whatsapp_conversation']);
+        $conversation = $this->makeQrConversation();
+        $step = $this->makeStep($workflow, 'send_whatsapp_message', ['text' => 'Hola desde QR', 'template_name' => 'bienvenida']);
+        $enrollment = $this->makeEnrollment($workflow, $conversation->fresh(), $step);
+
+        app(WorkflowActionExecutor::class)->execute($enrollment, $step);
+
+        Http::assertSentCount(1);
+        Http::assertSent(fn ($r) => $r->url() === 'http://qr.test/sessions/sess-wf/send' && $r['text'] === 'Hola desde QR');
+        $log = $this->logFor($enrollment, $step);
+        $this->assertEquals('success', $log->result);
+        $this->assertSame(0, WhatsappMessage::where('is_template', true)->count());
+    }
+
+    public function test_send_whatsapp_message_on_qr_conversation_with_only_a_template_is_skipped(): void
+    {
+        Http::fake();
+
+        $workflow = $this->makeWorkflow(['type' => 'whatsapp_conversation']);
+        $conversation = $this->makeQrConversation();
+        $step = $this->makeStep($workflow, 'send_whatsapp_message', ['template_name' => 'bienvenida']);
+        $enrollment = $this->makeEnrollment($workflow, $conversation->fresh(), $step);
+
+        app(WorkflowActionExecutor::class)->execute($enrollment, $step);
+
+        Http::assertNothingSent();
+        $this->assertEquals('skipped', $this->logFor($enrollment, $step)->result);
+        $this->assertSame(0, WhatsappMessage::count());
+    }
 }

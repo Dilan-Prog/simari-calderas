@@ -286,6 +286,21 @@
 .lw-bubble-t { align-self: flex-end; display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; color: #9ca3af; }
 .lw-msg.is-out .lw-bubble-t { color: #78716c; }
 .lw-tick { color: #2b9bd8; flex-shrink: 0; }
+/* Palomitas: enviado y entregado en gris, leído en azul (API y QR guardan delivered_at/read_at igual). */
+.lw-tick--sent, .lw-tick--delivered { color: #9ca3af; }
+.lw-tick--read { color: #2b9bd8; }
+/* Insignia del canal de la conversación: WhatsApp API (Meta) o WhatsApp QR. */
+.lw-wa-channel { display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 800; letter-spacing: .04em; line-height: 1.5; vertical-align: middle; }
+.lw-wa-channel--api { background: #e0f2fe; color: #0369a1; }
+.lw-wa-channel--qr { background: #dcfce7; color: #15803d; }
+.lw-tabs .lw-wa-channel { margin-left: 4px; font-size: 9.5px; }
+/* Medios de WhatsApp en la burbuja. */
+.lw-wa-media { margin-bottom: 4px; max-width: 280px; }
+.lw-wa-media img { display: block; max-width: 100%; max-height: 220px; border-radius: 8px; object-fit: cover; }
+.lw-wa-media audio { width: 260px; max-width: 100%; }
+.lw-wa-media video { display: block; max-width: 100%; max-height: 240px; border-radius: 8px; margin-bottom: 2px; }
+.lw-wa-doc { display: inline-block; padding: 6px 10px; border-radius: 8px; background: rgba(0, 0, 0, .05); color: inherit; font-weight: 600; word-break: break-all; }
+.lw-bubble-b a { color: #2563eb; text-decoration: underline; word-break: break-all; }
 .lw-msg--nota .lw-bubble-t { color: var(--erp-warn); opacity: .85; }
 .lw-event { display: flex; justify-content: center; margin: 6px 0; }
 .lw-event span { background: var(--lw-sys-bg, rgba(255, 255, 255, .7)); color: var(--erp-muted); font-size: 11.5px; padding: 3px 10px; border-radius: 8px; max-width: 90%; }

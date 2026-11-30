@@ -101,6 +101,57 @@ class WhatsappAccount extends Model
         return $query->where('is_active', true);
     }
 
+    // ── Tipo de conexión: API oficial de Meta o WhatsApp Web por QR (Baileys) ──
+
+    public const CONNECTION_META = 'meta_cloud_api';
+    public const CONNECTION_QR = 'baileys_qr';
+
+    /** Cuenta conectada escaneando un QR (microservicio whatsapp-qr-service). */
+    public function isQr(): bool
+    {
+        return $this->connection_type === self::CONNECTION_QR;
+    }
+
+    /** Cuenta de la API oficial de Meta (las cuentas viejas tienen connection_type null). */
+    public function isMeta(): bool
+    {
+        return ! $this->isQr();
+    }
+
+    /** La sesión de WhatsApp Web está vinculada y lista (solo aplica a cuentas QR). */
+    public function isQrConnected(): bool
+    {
+        return $this->isQr() && $this->session_status === 'connected';
+    }
+
+    /** Puede enviar ahora: QR conectado, o Meta con número y token. */
+    public function canSend(): bool
+    {
+        if (! $this->is_active) {
+            return false;
+        }
+
+        return $this->isQr()
+            ? $this->isQrConnected()
+            : (bool) ($this->phone_number_id && $this->access_token);
+    }
+
+    public function scopeMeta($query)
+    {
+        return $query->where(fn ($q) => $q->whereNull('connection_type')->orWhere('connection_type', self::CONNECTION_META));
+    }
+
+    public function scopeQr($query)
+    {
+        return $query->where('connection_type', self::CONNECTION_QR);
+    }
+
+    /** Etiqueta corta para la interfaz. */
+    public function connectionLabel(): string
+    {
+        return $this->isQr() ? 'WhatsApp QR' : 'WhatsApp API';
+    }
+
     /** Cuenta preferida para atender (Embudo de Venta > Configuración), o null si no hay una activa elegida. */
     public static function funnelDefault(): ?self
     {

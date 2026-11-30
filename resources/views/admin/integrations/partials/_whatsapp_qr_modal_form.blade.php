@@ -1,11 +1,8 @@
-{{-- QR-AISLADO · OBLIGATORIO NO TOCAR · INICIO Vía WhatsApp Web/Baileys (QR, NO oficial). DESACTIVADA a propósito: este proyecto usa SOLO la API oficial de Meta (Cloud API). Se deja COMENTADA para no interferir con el código original. Parcial YA NO incluido desde integrations/index.blade.php. --}}
-{{-- Crear cuenta "WhatsApp Web" (conexión por QR, Baileys) -- un solo campo
-     (Nombre), a diferencia del modal de API que captura phone_number_id/
-     tokens/etc. Movido desde
-     resources/views/admin/whatsapp-accounts/partials/_modal_qr_form.blade.php.
-     Postea al mismo endpoint store() de siempre con connection_type=baileys_qr
-     oculto; al terminar, se abre el modal de escaneo para la cuenta recién
-     creada. --}}
+{{-- Crear / editar una cuenta "WhatsApp QR" (WhatsApp Web vinculado por código QR, Baileys).
+     A diferencia del modal de la API (phone_number_id, tokens...), solo pide Nombre (y Estado
+     al editar): el número lo reporta el servicio de WhatsApp QR al escanear. Postea al mismo
+     store()/update() de WhatsappAccountController con connection_type=baileys_qr; al crear,
+     se abre el modal de escaneo para la cuenta nueva. --}}
 <div id="whatsappQrFormModal" class="del-confirm-overlay">
     <div class="del-confirm-box ap-modal-box">
         <div class="ap-modal-header">
@@ -27,9 +24,9 @@
                 </svg>
             </div>
             <div class="ap-modal-header-text">
-                <h2 class="del-confirm-title">Nueva Cuenta de WhatsApp Web</h2>
+                <h2 class="del-confirm-title" id="whatsappQrFormModalTitle">Nueva Cuenta de WhatsApp QR</h2>
                 <p class="del-confirm-desc">
-                    Solo necesitas un nombre para identificarla -- el número se detecta al escanear el QR desde
+                    Solo necesitas un nombre para identificarla — el número se detecta al escanear el QR desde
                     WhatsApp.
                 </p>
             </div>
@@ -49,6 +46,14 @@
                 </label>
                 <input type="text" class="users-manager-input" name="name" id="waQrName" maxlength="100"
                     placeholder="Ej: Ventas MX">
+            </div>
+
+            <div class="ap-field-group" id="waQrActiveGroup" style="display:none; margin-top:12px;">
+                <label class="supliers-manager-slider-label">Estado</label>
+                <label class="switch-label" style="display:flex; align-items:center; gap:8px;">
+                    <input type="checkbox" name="is_active" id="waQrIsActive" checked>
+                    <span>Activa</span>
+                </label>
             </div>
 
             <div class="ap-modal-footer">

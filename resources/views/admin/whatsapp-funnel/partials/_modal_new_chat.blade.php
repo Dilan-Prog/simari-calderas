@@ -6,7 +6,7 @@
         <div class="ap-modal-header">
             <div class="ap-modal-header-text">
                 <h2 class="del-confirm-title">Nuevo chat</h2>
-                <p class="del-confirm-desc">Inicia una conversación saliente enviando una plantilla aprobada.</p>
+                <p class="del-confirm-desc">Inicia una conversación saliente: con la API oficial se envía una plantilla aprobada; con WhatsApp QR, un mensaje de texto.</p>
             </div>
             <button type="button" class="table-users-manager-action-btn cancel" id="wfCloseNewChatModal">✕</button>
         </div>
@@ -42,9 +42,14 @@
                         <option value="">Sin asignar</option>
                     </select>
                 </div>
-                <div class="ap-field-group">
+                <div class="ap-field-group" id="wfNewChatTemplateGroup">
                     <label class="supliers-manager-slider-label">Plantilla <span style="color:red">*</span></label>
                     <select class="wf-filter-select" name="template_name" id="wfNewChatTemplate"></select>
+                </div>
+                {{-- WhatsApp QR: no hay plantillas, se abre el chat con texto libre. --}}
+                <div class="ap-field-group" id="wfNewChatTextGroup" style="display:none;">
+                    <label class="supliers-manager-slider-label">Mensaje <span style="color:red">*</span></label>
+                    <textarea class="users-manager-input" name="text" id="wfNewChatText" rows="3" maxlength="4000" placeholder="Escribe el primer mensaje…"></textarea>
                 </div>
             </div>
 

@@ -1,13 +1,9 @@
-{{-- QR-AISLADO · OBLIGATORIO NO TOCAR · INICIO Vía WhatsApp Web/Baileys (QR, NO oficial). DESACTIVADA a propósito: este proyecto usa SOLO la API oficial de Meta (Cloud API). Se deja COMENTADA para no interferir con el código original. Parcial YA NO incluido desde integrations/index.blade.php. --}}
-{{-- Escanear el QR. Se abre justo después de crear una cuenta "WhatsApp Web",
-     o desde el botón "Reconectar" de una fila existente con session_status
-     'disconnected'. Movido desde
-     resources/views/admin/whatsapp-accounts/partials/_modal_qr_scan.blade.php.
-     El JS (partials/_whatsapp_scripts.blade.php) hace polling a
-     admin.whatsapp-accounts.qr-status cada ~3s: primera llamada dispara
-     startSession() en el backend, las siguientes solo consultan sessionStatus()
-     -- ambas devuelven {status, qr}, y el QR puede rotar mientras siga
-     'qr_pending' porque los códigos de Baileys expiran. --}}
+{{-- Escanear el QR. Se abre justo después de crear una cuenta "WhatsApp QR", o desde
+     "Reconectar" en una fila que no está conectada. El JS (partials/_whatsapp_scripts) sondea
+     admin.whatsapp-accounts.qr-status cada ~2.5 s: el primer sondeo inicia la sesión
+     (startSession), los siguientes solo consultan el estado. Todos devuelven
+     {status, qr, reachable, message}; qr ya viene como data:image/png;base64,... y puede
+     rotar mientras siga 'qr_pending' (los códigos de Baileys expiran). Al conectar se cierra solo. --}}
 <div id="whatsappQrScanModal" class="del-confirm-overlay">
     <div class="del-confirm-box ap-modal-box">
         <div class="ap-modal-header">

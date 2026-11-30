@@ -44,6 +44,8 @@ class WhatsappConversation extends Model
         'deal_id',
         'assigned_user_id',
         'contact_phone',
+        // JID "@lid" del contacto (solo cuentas QR): a donde hay que contestar cuando WhatsApp no da el número.
+        'contact_jid',
         'status',
         'started_at',
         'last_message_at',

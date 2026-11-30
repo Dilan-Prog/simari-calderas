@@ -83,7 +83,9 @@
         // El chat solo muestra mensajes (WhatsApp, correo), notas y el renglon de "Lead creado"; el resto vive en la Bitacora.
         $bubbleTypes = ['whatsapp', 'correo', 'nota'];
         $chLabel = ['whatsapp' => 'WhatsApp', 'correo' => 'Correo', 'nota' => 'Nota interna'];
-        $phoneDigits = $selected ? preg_replace('/\D+/', '', (string) $selected->whatsapp_target) : '';
+        // WhatsApp QR puede entregar solo un identificador privado (@lid) en vez del teléfono: se muestra "sin número".
+        $lidPhone = fn (?string $n) => $selected && \App\Http\Controllers\Backend\Crm\LeadInboxController::isLidNumber($selected, $n);
+        $phoneDigits = $selected && ! $lidPhone($selected->whatsapp_target) ? preg_replace('/\D+/', '', (string) $selected->whatsapp_target) : '';
         $firstName = $selected ? trim(explode(' ', trim((string) $selected->contact_name))[0] ?? '') : '';
         // Respuestas rapidas (texto estatico): {nombre} se reemplaza por el primer nombre del lead.
         $quickReplies = [
@@ -258,7 +260,14 @@
                                 <p>{{ $subtitle($selected) }}</p>
                                 <div class="lw-conv-ch">@include('admin.leads-inbox._channels', ['lead' => $selected, 'icon' => $icon])</div>
                             </div>
-                            @if ($wa['ready'] ?? false)
+                            @if (! empty($wa['channel']))
+                                <span class="lw-wa-channel lw-wa-channel--{{ $wa['channel'] }}" title="Canal de WhatsApp de esta conversación: {{ $wa['channel_label'] }}">{{ $wa['channel'] === 'qr' ? 'QR' : 'API' }}</span>
+                            @endif
+                            @if (($wa['ready'] ?? false) && ! ($wa['window_required'] ?? true))
+                                <div class="lw-wa-state is-open">
+                                    <span class="lw-wa-state-t">{{ $wa['channel_label'] ?? 'WhatsApp QR' }} · texto libre, sin ventana de 24 h</span>
+                                </div>
+                            @elseif ($wa['ready'] ?? false)
                                 @php
                                     $winMin = $wa['window_open'] && $wa['window_until'] ? max(0, (int) now()->diffInMinutes($wa['window_until'], false)) : 0;
                                     $winPct = max(0, min(100, round($winMin / 1440 * 100)));
@@ -278,7 +287,7 @@
                             @endif
                         </div>
                         <div class="lw-actions">
-                            @if ($selected->contact_phone)
+                            @if ($selected->contact_phone && ! $lidPhone($selected->contact_phone))
                                 <a class="erp-btn erp-btn--sm" href="tel:{{ $selected->contact_phone }}" title="Llamar"><svg class="lw-ic lw-ic--call" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg><span>Llamar</span></a>
                             @endif
                             @if ($phoneDigits)
@@ -357,11 +366,17 @@
                                             @if ($mail['hidden'] !== '')
                                                 <details class="lw-more" data-lw-more="{{ ($ev['dir'] ?? 'x') . '-' . ($ev['email_id'] ?? $loop->index) }}"><summary>Ver historial y texto completo del correo</summary><div class="lw-bubble-b lw-more-b">{!! \App\Support\EmailBodyFormatter::html($mail['hidden']) !!}</div></details>
                                             @endif
+                                        @elseif ($t === 'whatsapp')
+                                            @include('admin.leads-inbox.partials._wa_media', ['media' => $ev['media'] ?? null])
+                                            @if (! empty($ev['body']))
+                                                {{-- Texto escapado; solo después se vuelven enlace las URL http(s) (p. ej. la ubicación). --}}
+                                                <div class="lw-bubble-b">{!! preg_replace('~(https?://[^\s<>"\']+)~i', '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>', e($ev['body'])) !!}</div>
+                                            @endif
                                         @elseif (! empty($ev['body']))<div class="lw-bubble-b">{{ $ev['body'] }}</div>@endif
                                         @if ($t === 'correo')
                                             @include('admin.leads-inbox.partials._email_actions', ['ev' => $ev, 'lead' => $selected])
                                         @endif
-                                        <div class="lw-bubble-t"><span>{{ $at ? $at->format('H:i') : '' }}</span>@if ($isOut && $t === 'whatsapp')<svg class="lw-tick" viewBox="0 0 16 11" width="16" height="11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 5.8l2.6 2.6L9.5 2.5M6.5 8.4L12.4 2.5"/></svg>@endif</div>
+                                        <div class="lw-bubble-t"><span>{{ $at ? $at->format('H:i') : '' }}</span>@if ($isOut && $t === 'whatsapp')<svg class="lw-tick lw-tick--{{ $ev['ack'] ?? 'sent' }}" data-wa-ack="{{ $ev['ack'] ?? 'sent' }}" viewBox="0 0 16 11" width="16" height="11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 5.8l2.6 2.6L9.5 2.5M6.5 8.4L12.4 2.5"/></svg>@endif</div>
                                     </div>
                                 </div>
                             @elseif ($t === 'lead')
@@ -374,7 +389,7 @@
 
                     <div class="lw-composer" data-lw-composer>
                         <div class="lw-tabs" role="tablist">
-                            <button type="button" class="is-on" data-tab="whatsapp" role="tab">WhatsApp</button>
+                            <button type="button" class="is-on" data-tab="whatsapp" role="tab">WhatsApp @if (! empty($wa['channel'])) <span class="lw-wa-channel lw-wa-channel--{{ $wa['channel'] }}">{{ $wa['channel'] === 'qr' ? 'QR' : 'API' }}</span>@endif</button>
                             <button type="button" data-tab="correo" role="tab">Correo</button>
                             <button type="button" data-tab="nota" role="tab">Nota interna</button>
                             <span class="lw-tabs-hint">Escribe <b>/</b> para respuestas rápidas</span>
@@ -393,6 +408,10 @@
                             @else
                                 <form method="POST" action="{{ route('admin.leads-inbox.whatsapp.send', $selected) }}" data-wa-form data-wa-window="{{ $wa['window_open'] ? 'open' : 'closed' }}">
                                     @csrf
+                                    @if (! ($wa['templates'] ?? true))
+                                        {{-- WhatsApp QR: sin plantillas ni ventana de 24 h, siempre texto libre. --}}
+                                        <input type="hidden" name="type" value="text">
+                                    @else
                                     @unless ($wa['window_open'])
                                         <div class="lw-wa-closed">
                                             <b>Ventana de 24 h cerrada</b>
@@ -403,6 +422,7 @@
                                         <label><input type="radio" name="type" value="text" data-wa-mode @checked(old('type', $wa['window_open'] ? 'text' : 'template') === 'text') @disabled(! $wa['window_open'])> Mensaje</label>
                                         <label><input type="radio" name="type" value="template" data-wa-mode @checked(old('type', $wa['window_open'] ? 'text' : 'template') === 'template')> Plantilla</label>
                                     </div>
+                                    @endif
                                     <div data-wa-part="text" class="lw-input-row">
                                         <div class="lw-box">
                                             <button type="button" class="lw-emoji-btn" data-lw-emoji-toggle title="Emoji" aria-label="Insertar emoji" @disabled(! $wa['window_open'])><svg class="lw-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9.5h.01M15 9.5h.01" stroke-width="2.6"/></svg></button>
@@ -413,6 +433,7 @@
                                             @foreach (['😀','😊','👍','🙏','👋','✅','🙌','😉','🤝','📞','📄','🔧','🔥','💧','⏰','🙂'] as $emo)<button type="button" data-lw-emoji-pick="{{ $emo }}">{{ $emo }}</button>@endforeach
                                         </div>
                                     </div>
+                                    @if ($wa['templates'] ?? true)
                                     <div data-wa-part="template" hidden>
                                         <select class="erp-select" name="template_name" data-wa-template data-old="{{ old('template_name') }}">
                                             <option value="">Cargando plantillas…</option>
@@ -422,6 +443,7 @@
                                         <p class="lw-wa-hint" data-wa-hint hidden></p>
                                     </div>
                                     <div class="lw-pane-foot" data-wa-part="template" hidden><button class="lw-send lw-send--wa" type="submit" title="Enviar por WhatsApp" aria-label="Enviar por WhatsApp"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg><span class="sr-only">Enviar por WhatsApp</span></button></div>
+                                    @endif
                                 </form>
                             @endif
                         </div>
@@ -461,9 +483,9 @@
                             <dt>Empresa</dt>
                             <dd>{{ $selected->contact_company ?: optional($selected->customer)->company ?: '—' }}</dd>
                             <dt>Teléfono</dt>
-                            <dd>{{ $selected->contact_phone ? \App\Support\PhoneFormat::pretty($selected->contact_phone) : '—' }} @if ($selected->contact_phone)<a class="lw-mini" href="tel:{{ $selected->contact_phone }}">Llamar</a>@endif</dd>
+                            <dd>@if ($lidPhone($selected->contact_phone))<span title="WhatsApp solo compartió un identificador privado del contacto">sin número</span>@else{{ $selected->contact_phone ? \App\Support\PhoneFormat::pretty($selected->contact_phone) : '—' }} @if ($selected->contact_phone)<a class="lw-mini" href="tel:{{ $selected->contact_phone }}">Llamar</a>@endif @endif</dd>
                             <dt>WhatsApp</dt>
-                            <dd>{{ $selected->whatsapp_display ? \App\Support\PhoneFormat::pretty($selected->whatsapp_display) : '—' }} @if ($phoneDigits)<a class="lw-mini" href="#" data-wa-open>Escribir</a>@endif</dd>
+                            <dd>{{ ($wa['lid'] ?? false) && (! $selected->whatsapp_display || $lidPhone($selected->whatsapp_display)) ? 'sin número' : ($selected->whatsapp_display ? \App\Support\PhoneFormat::pretty($selected->whatsapp_display) : '—') }} @if ($wa['lid'] ?? false)<a class="lw-mini" href="#" data-wa-open>Escribir</a>@elseif ($phoneDigits)<a class="lw-mini" href="#" data-wa-open>Escribir</a>@endif</dd>
                             <dt>Correo</dt>
                             <dd>{{ $selected->contact_email ?: '—' }} @if ($selected->contact_email)<a class="lw-mini" href="mailto:{{ $selected->contact_email }}" data-lw-mail-open>Escribir</a>@endif</dd>
                             <dt>Sitio web</dt>
@@ -643,7 +665,8 @@
                 function syncMode() {
                     if (!pane) return;
                     var checked = pane.querySelector('[data-wa-mode]:checked');
-                    var mode = checked ? checked.value : 'template';
+                    // Sin selector (WhatsApp QR) el modo siempre es texto.
+                    var mode = checked ? checked.value : (pane.querySelector('[data-wa-mode]') ? 'template' : 'text');
                     pane.querySelectorAll('[data-wa-part]').forEach(function (p) { p.hidden = p.dataset.waPart !== mode; });
                     var tpl = pane.querySelector('[data-wa-template]');
                     if (tpl) tpl.disabled = mode !== 'template';

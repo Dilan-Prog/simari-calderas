@@ -2,192 +2,501 @@
 
 namespace Tests\Feature\Whatsapp;
 
+use App\Http\Controllers\Public\WhatsappQrWebhookController;
+use App\Models\AdminNotification;
+use App\Models\Lead;
+use App\Models\Role;
+use App\Models\SystemLog;
+use App\Models\User;
 use App\Models\WhatsappAccount;
 use App\Models\WhatsappConversation;
 use App\Models\WhatsappMessage;
+use App\Support\LeadLog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /**
- * Verifica el webhook público del microservicio de Baileys/QR
- * (WhatsappQrWebhookController::receive(), POST /whatsapp-qr/webhook). Mismo
- * patrón que WebhookSignatureTest (Meta): un Authorization: Bearer contra
- * services.whatsapp_qr.secret, con el mismo criterio de "no romper por
- * falta de configuración" que WhatsappWebhookController/
- * EmailBounceWebhookController -- si no hay secreto configurado, se omite
- * la verificación.
+ * Webhook público del microservicio de WhatsApp QR (WhatsappQrWebhookController::receive(),
+ * POST /whatsapp-qr/webhook) con el contrato de eventos status / message / ack.
  */
 class WhatsappQrWebhookTest extends TestCase
 {
     use RefreshDatabase;
 
-    // QR-AISLADO · OBLIGATORIO NO TOCAR: la vía QR/Baileys está DESACTIVADA (se usa SOLO la API oficial de Meta). Quitar este skip únicamente si se reactiva el bloque comentado.
+    private const SECRET = 'qr-shared-secret';
+
     protected function setUp(): void
     {
         parent::setUp();
-        $this->markTestSkipped('QR-AISLADO · OBLIGATORIO NO TOCAR: la vía QR/Baileys está DESACTIVADA (se usa SOLO la API oficial de Meta). Quitar este skip únicamente si se reactiva el bloque comentado.');
+        Config::set('services.whatsapp_qr.secret', self::SECRET);
     }
 
     private function makeAccount(array $overrides = []): WhatsappAccount
     {
         return WhatsappAccount::create(array_merge([
             'name'            => 'Cuenta QR de prueba',
-            'phone_number'    => '+52 55 9876 5432',
+            'phone_number'    => '',
             'connection_type' => 'baileys_qr',
             'session_id'      => 'session-webhook-test',
+            'session_status'  => 'connected',
             'is_active'       => true,
         ], $overrides));
     }
 
-    public function test_receive_with_valid_secret_and_message_event_creates_conversation_and_message(): void
+    private function hook(array $payload, ?string $secret = self::SECRET)
     {
-        Config::set('services.whatsapp_qr.secret', 'qr-shared-secret');
+        $headers = $secret === null ? [] : ['Authorization' => 'Bearer ' . $secret];
 
-        $account = $this->makeAccount();
+        return $this->withHeaders($headers)->postJson('/whatsapp-qr/webhook', array_merge(['session_id' => 'session-webhook-test'], $payload));
+    }
 
-        $response = $this->withHeaders([
-            'Authorization' => 'Bearer qr-shared-secret',
-        ])->postJson('/whatsapp-qr/webhook', [
-            'session_id'           => 'session-webhook-test',
-            'event'                => 'message',
-            'from'                 => '5219991234567',
-            'body'                 => 'Hola',
-            'external_message_id'  => 'abc123',
-            'timestamp'            => 1737400000,
-        ]);
+    private function inbound(array $overrides = []): array
+    {
+        return array_merge([
+            'event'               => 'message',
+            'external_message_id' => 'abc123',
+            'timestamp'           => 1737400000,
+            'from'                => '5219991234567',
+            'from_jid'            => '5219991234567@s.whatsapp.net',
+            'from_me'             => false,
+            'message_type'        => 'text',
+            'body'                => 'Hola',
+        ], $overrides);
+    }
 
-        $response->assertOk();
+    private function admin(): User
+    {
+        $role = Role::firstOrCreate(['name_role' => 'Administrador'], ['name_role_es' => 'Administrador']);
 
-        $this->assertDatabaseHas('whatsapp_conversations', [
-            'account_id'    => $account->id,
-            'contact_phone' => '5219991234567',
-        ]);
-
-        $conversation = WhatsappConversation::where('account_id', $account->id)
-            ->where('contact_phone', '5219991234567')
-            ->firstOrFail();
-
-        $this->assertDatabaseHas('whatsapp_messages', [
-            'conversation_id'      => $conversation->id,
-            'sender_type'          => WhatsappMessage::SENDER_CONTACT,
-            'content'              => 'Hola',
-            'external_message_id'  => 'abc123',
+        return User::create([
+            'first_name' => 'Admin', 'last_name' => 'Test', 'position' => 'A', 'phone' => '5555555555',
+            'email' => 'a-' . uniqid() . '@example.com', 'password' => bcrypt('password'), 'status' => 'active',
+            'rfc' => 'XAXX010101000', 'role_id' => $role->id,
         ]);
     }
 
-    public function test_receive_message_event_reuses_existing_conversation_for_same_account_and_phone(): void
+    // ── Autenticación ───────────────────────────────────────────────────
+
+    public function test_rechaza_secreto_invalido_o_ausente(): void
     {
-        Config::set('services.whatsapp_qr.secret', 'qr-shared-secret');
-
-        $account = $this->makeAccount();
-        $conversation = WhatsappConversation::create([
-            'account_id'    => $account->id,
-            'contact_phone' => '5219991234567',
-            'status'        => 'open',
-            'started_at'    => now(),
-            'unread_count'  => 0,
-        ]);
-
-        $this->withHeaders([
-            'Authorization' => 'Bearer qr-shared-secret',
-        ])->postJson('/whatsapp-qr/webhook', [
-            'session_id' => 'session-webhook-test',
-            'event'      => 'message',
-            'from'       => '5219991234567',
-            'body'       => 'Segundo mensaje',
-        ])->assertOk();
-
-        $this->assertSame(1, WhatsappConversation::where('account_id', $account->id)->count());
-        $this->assertDatabaseHas('whatsapp_messages', [
-            'conversation_id' => $conversation->id,
-            'content'         => 'Segundo mensaje',
-        ]);
-    }
-
-    public function test_receive_with_valid_secret_and_status_event_updates_session_status(): void
-    {
-        Config::set('services.whatsapp_qr.secret', 'qr-shared-secret');
-
-        $account = $this->makeAccount(['session_status' => 'qr_pending']);
-
-        $response = $this->withHeaders([
-            'Authorization' => 'Bearer qr-shared-secret',
-        ])->postJson('/whatsapp-qr/webhook', [
-            'session_id' => 'session-webhook-test',
-            'event'      => 'status',
-            'status'     => 'connected',
-        ]);
-
-        $response->assertOk();
-
-        $this->assertSame('connected', $account->fresh()->session_status);
-    }
-
-    public function test_receive_rejects_invalid_secret_when_one_is_configured(): void
-    {
-        Config::set('services.whatsapp_qr.secret', 'qr-shared-secret');
-
         $this->makeAccount();
 
-        $response = $this->withHeaders([
-            'Authorization' => 'Bearer wrong-secret',
-        ])->postJson('/whatsapp-qr/webhook', [
-            'session_id' => 'session-webhook-test',
-            'event'      => 'status',
-            'status'     => 'connected',
-        ]);
-
-        $response->assertStatus(401);
+        $this->hook(['event' => 'status', 'status' => 'connected'], 'wrong-secret')->assertStatus(401);
+        $this->hook(['event' => 'status', 'status' => 'connected'], null)->assertStatus(401);
     }
 
-    public function test_receive_rejects_missing_secret_when_one_is_configured(): void
-    {
-        Config::set('services.whatsapp_qr.secret', 'qr-shared-secret');
-
-        $this->makeAccount();
-
-        $response = $this->postJson('/whatsapp-qr/webhook', [
-            'session_id' => 'session-webhook-test',
-            'event'      => 'status',
-            'status'     => 'connected',
-        ]);
-
-        $response->assertStatus(401);
-    }
-
-    public function test_receive_accepts_missing_secret_when_none_is_configured_anywhere(): void
+    public function test_sin_secreto_fuera_de_local_y_testing_responde_503(): void
     {
         Config::set('services.whatsapp_qr.secret', null);
+        $account = $this->makeAccount(['session_status' => 'qr_pending']);
 
-        $account = $this->makeAccount();
+        foreach (['production', 'staging', 'demo'] as $env) {
+            $this->app['env'] = $env;
+            $this->hook(['event' => 'status', 'status' => 'connected'], null)->assertStatus(503);
+        }
 
-        $response = $this->postJson('/whatsapp-qr/webhook', [
-            'session_id' => 'session-webhook-test',
-            'event'      => 'status',
-            'status'     => 'connected',
-        ]);
-
-        $response->assertOk();
-        $this->assertSame('connected', $account->fresh()->session_status);
+        $this->assertSame('qr_pending', $account->fresh()->session_status);
     }
 
-    public function test_receive_with_unknown_session_id_is_a_no_op_without_error(): void
+    public function test_sin_secreto_en_local_o_testing_se_acepta(): void
     {
-        Config::set('services.whatsapp_qr.secret', 'qr-shared-secret');
+        Config::set('services.whatsapp_qr.secret', null);
+        $account = $this->makeAccount(['session_status' => 'qr_pending']);
 
-        $response = $this->withHeaders([
-            'Authorization' => 'Bearer qr-shared-secret',
-        ])->postJson('/whatsapp-qr/webhook', [
-            'session_id' => 'no-such-session',
-            'event'      => 'message',
-            'from'       => '5219991234567',
-            'body'       => 'Hola',
-        ]);
+        $this->app['env'] = 'testing';
+        $this->hook(['event' => 'status', 'status' => 'connected'], null)->assertOk();
+        $this->assertSame('connected', $account->fresh()->session_status);
 
-        $response->assertOk();
+        $this->app['env'] = 'local';
+        $this->hook(['event' => 'status', 'status' => 'disconnected'], null)->assertOk();
+        $this->assertSame('disconnected', $account->fresh()->session_status);
+    }
+
+    public function test_session_id_desconocido_responde_200_sin_hacer_nada(): void
+    {
+        $this->hook($this->inbound(['session_id' => 'no-such-session']))
+            ->assertOk()->assertJson(['received' => true]);
 
         $this->assertDatabaseCount('whatsapp_conversations', 0);
         $this->assertDatabaseCount('whatsapp_messages', 0);
+    }
+
+    // ── status ──────────────────────────────────────────────────────────
+
+    public function test_status_actualiza_estado_y_telefono(): void
+    {
+        $account = $this->makeAccount(['session_status' => 'qr_pending']);
+
+        $this->hook(['event' => 'status', 'status' => 'connected', 'phone' => '+52 1 444 123 4567', 'name' => 'Equiterm'])->assertOk();
+
+        $account->refresh();
+        $this->assertSame('connected', $account->session_status);
+        $this->assertSame('5214441234567', $account->phone_number);
+    }
+
+    public function test_desconexion_avisa_al_personal_una_sola_vez(): void
+    {
+        $admin = $this->admin();
+        $account = $this->makeAccount();
+
+        $this->hook(['event' => 'status', 'status' => 'disconnected'])->assertOk();
+        $this->hook(['event' => 'status', 'status' => 'disconnected'])->assertOk();
+
+        $notes = AdminNotification::where('user_id', $admin->id)->where('type', 'whatsapp_session')->get();
+        $this->assertCount(1, $notes);
+        $this->assertSame('whatsapp_account', $notes[0]->subject_type);
+        $this->assertSame($account->id, (int) $notes[0]->subject_id);
+        $this->assertStringContainsString('desconectado', $notes[0]->title);
+
+        $this->hook(['event' => 'status', 'status' => 'logged_out'])->assertOk();
+        $this->assertSame(2, AdminNotification::where('user_id', $admin->id)->where('type', 'whatsapp_session')->count());
+        $this->assertSame('logged_out', $account->fresh()->session_status);
+    }
+
+    public function test_qr_que_caduca_sin_escanear_no_avisa(): void
+    {
+        $admin = $this->admin();
+        $account = $this->makeAccount(['session_status' => 'qr_pending']);
+
+        $this->hook(['event' => 'status', 'status' => 'disconnected'])->assertOk();
+
+        $this->assertSame('disconnected', $account->fresh()->session_status);
+        $this->assertSame(0, AdminNotification::where('user_id', $admin->id)->where('type', 'whatsapp_session')->count());
+    }
+
+    public function test_conectada_desconectada_y_desvinculada_avisa_en_las_dos_transiciones(): void
+    {
+        $admin = $this->admin();
+        $account = $this->makeAccount(['session_status' => 'connected']);
+
+        $this->hook(['event' => 'status', 'status' => 'disconnected'])->assertOk();
+        $this->hook(['event' => 'status', 'status' => 'logged_out'])->assertOk();
+
+        $titles = AdminNotification::where('user_id', $admin->id)->where('type', 'whatsapp_session')
+            ->orderBy('id')->pluck('title')->all();
+        $this->assertCount(2, $titles);
+        $this->assertStringContainsString('desconectado', $titles[0]);
+        $this->assertStringContainsString('desvinculado', $titles[1]);
+        $this->assertSame('logged_out', $account->fresh()->session_status);
+    }
+
+    // ── message entrante ────────────────────────────────────────────────
+
+    public function test_el_candado_del_mensaje_se_libera_al_terminar(): void
+    {
+        $account = $this->makeAccount();
+
+        $this->hook($this->inbound())->assertOk();
+
+        $lock = Cache::lock("wa-qr-msg:{$account->id}:abc123", 30);
+        $this->assertTrue($lock->get(), 'El candado del mensaje quedó tomado después de la petición.');
+        $lock->release();
+        $this->assertSame(1, WhatsappMessage::count());
+    }
+
+    public function test_numero_real_tras_lid_actualiza_el_lead_ligado(): void
+    {
+        $account = $this->makeAccount();
+
+        $this->hook($this->inbound([
+            'from' => '123456789012345', 'from_jid' => '123456789012345@lid', 'phone_resolved' => false,
+        ]))->assertOk();
+
+        $lead = Lead::firstOrFail();
+        $this->assertSame('+123456789012345', $lead->phone_normalized);
+
+        $this->hook($this->inbound([
+            'external_message_id' => 'abc999', 'from' => '5219991234567',
+            'from_jid' => '5219991234567@s.whatsapp.net', 'from_lid' => '123456789012345@lid', 'phone_resolved' => true,
+        ]))->assertOk();
+
+        $lead->refresh();
+        $this->assertSame(1, Lead::count());
+        $this->assertSame('+529991234567', $lead->phone_normalized);
+        $this->assertSame('5219991234567', $lead->contact_phone);
+        $this->assertSame(0, SystemLog::where('entity_type', 'lead')->where('action', 'whatsapp_lid_duplicate')->count());
+    }
+
+    public function test_numero_real_tras_lid_con_otro_lead_abierto_no_fusiona_y_lo_registra(): void
+    {
+        $account = $this->makeAccount();
+
+        $this->hook($this->inbound([
+            'from' => '123456789012345', 'from_jid' => '123456789012345@lid', 'phone_resolved' => false,
+        ]))->assertOk();
+        $lidLead = Lead::firstOrFail();
+
+        $other = Lead::create([
+            'source' => 'formulario', 'status' => 'nuevo', 'contact_name' => 'Juan del formulario',
+            'contact_phone' => '999 123 4567', 'phone_normalized' => '+529991234567',
+        ]);
+
+        $this->hook($this->inbound([
+            'external_message_id' => 'abc999', 'from' => '5219991234567',
+            'from_jid' => '5219991234567@s.whatsapp.net', 'from_lid' => '123456789012345@lid', 'phone_resolved' => true,
+        ]))->assertOk();
+
+        $this->assertSame(2, Lead::count());
+        $this->assertSame('nuevo', $other->fresh()->status);
+        $this->assertNull($other->fresh()->whatsapp_conversation_id);
+        $this->assertSame('+529991234567', $lidLead->fresh()->phone_normalized);
+
+        $log = SystemLog::where('entity_type', 'lead')->where('entity_id', $lidLead->id)
+            ->where('action', 'whatsapp_lid_duplicate')->firstOrFail();
+        $this->assertStringContainsString('#' . $other->id, $log->description);
+
+        $entry = collect(LeadLog::for($lidLead->fresh()))->firstWhere('title', 'Posible lead duplicado');
+        $this->assertNotNull($entry);
+        $this->assertStringContainsString('#' . $other->id, $entry['detail']);
+    }
+
+    public function test_archivo_marcado_too_large_guarda_el_mensaje_sin_archivo(): void
+    {
+        Storage::fake('public');
+        $this->makeAccount();
+
+        $this->hook($this->inbound([
+            'message_type' => 'video', 'body' => 'Video de la caldera',
+            'media'        => ['mimetype' => 'video/mp4', 'size' => 50 * 1024 * 1024, 'too_large' => true],
+        ]))->assertOk();
+
+        $message = WhatsappMessage::firstOrFail();
+        $this->assertSame('video', $message->message_type);
+        $this->assertNull($message->media_url);
+        $this->assertStringContainsString('Video de la caldera', $message->content);
+        $this->assertStringContainsString(WhatsappQrWebhookController::TOO_LARGE_NOTE, $message->content);
+        $this->assertSame([], Storage::disk('public')->allFiles());
+        $this->assertSame(1, Lead::count());
+    }
+
+    public function test_archivo_sin_caption_demasiado_grande_deja_solo_la_marca(): void
+    {
+        Storage::fake('public');
+        $this->makeAccount();
+
+        $this->hook($this->inbound([
+            'message_type' => 'document', 'body' => null,
+            'media'        => ['mimetype' => 'application/pdf', 'too_large' => true],
+        ]))->assertOk();
+
+        $message = WhatsappMessage::firstOrFail();
+        $this->assertSame(WhatsappQrWebhookController::TOO_LARGE_NOTE, $message->content);
+        $this->assertNull($message->media_url);
+    }
+
+    public function test_mensaje_entrante_crea_conversacion_mensaje_y_lead_con_push_name(): void
+    {
+        $account = $this->makeAccount();
+
+        $this->hook($this->inbound(['push_name' => 'Juan Pérez']))->assertOk();
+
+        $conversation = WhatsappConversation::where('account_id', $account->id)->firstOrFail();
+        $this->assertSame('5219991234567', $conversation->contact_phone);
+        $this->assertSame(1, $conversation->unread_count);
+
+        $this->assertDatabaseHas('whatsapp_messages', [
+            'conversation_id'     => $conversation->id,
+            'sender_type'         => WhatsappMessage::SENDER_CONTACT,
+            'content'             => 'Hola',
+            'external_message_id' => 'abc123',
+        ]);
+
+        $lead = Lead::where('whatsapp_conversation_id', $conversation->id)->firstOrFail();
+        $this->assertSame('Juan Pérez', $lead->contact_name);
+        $this->assertNotNull($lead->reply_pending_at);
+    }
+
+    public function test_mensaje_repetido_no_se_inserta_dos_veces(): void
+    {
+        $this->makeAccount();
+
+        $this->hook($this->inbound())->assertOk();
+        $this->hook($this->inbound())->assertOk();
+
+        $this->assertSame(1, WhatsappMessage::where('external_message_id', 'abc123')->count());
+        $this->assertSame(1, WhatsappConversation::first()->unread_count);
+    }
+
+    public function test_reutiliza_la_conversacion_existente(): void
+    {
+        $account = $this->makeAccount();
+        $conversation = WhatsappConversation::create([
+            'account_id' => $account->id, 'contact_phone' => '5219991234567',
+            'status' => 'open', 'started_at' => now(), 'unread_count' => 0,
+        ]);
+
+        $this->hook($this->inbound(['body' => 'Segundo mensaje']))->assertOk();
+
+        $this->assertSame(1, WhatsappConversation::where('account_id', $account->id)->count());
+        $this->assertDatabaseHas('whatsapp_messages', ['conversation_id' => $conversation->id, 'content' => 'Segundo mensaje']);
+    }
+
+    public function test_guarda_el_jid_lid_para_poder_contestar(): void
+    {
+        $account = $this->makeAccount();
+
+        $this->hook($this->inbound([
+            'from' => '123456789012345', 'from_jid' => '123456789012345@lid', 'phone_resolved' => false,
+        ]))->assertOk();
+
+        $conversation = WhatsappConversation::where('account_id', $account->id)->firstOrFail();
+        $this->assertSame('123456789012345@lid', $conversation->contact_jid);
+
+        // Después llega el número real del mismo contacto: misma conversación, ya con teléfono.
+        $this->hook($this->inbound([
+            'external_message_id' => 'abc999', 'from' => '5219991234567',
+            'from_jid' => '5219991234567@s.whatsapp.net', 'from_lid' => '123456789012345@lid', 'phone_resolved' => true,
+        ]))->assertOk();
+
+        $this->assertSame(1, WhatsappConversation::count());
+        $this->assertSame('5219991234567', $conversation->fresh()->contact_phone);
+    }
+
+    public function test_imagen_se_guarda_en_disco_public(): void
+    {
+        Storage::fake('public');
+        $account = $this->makeAccount();
+
+        $this->hook($this->inbound([
+            'message_type' => 'image',
+            'body'         => 'Mira la caldera',
+            'media'        => ['mimetype' => 'image/jpeg', 'base64' => base64_encode('fake-jpeg-bytes')],
+        ]))->assertOk();
+
+        $message = WhatsappMessage::firstOrFail();
+        $this->assertSame('image', $message->message_type);
+        $this->assertSame('Mira la caldera', $message->content);
+        $this->assertNotNull($message->media_url);
+        $this->assertStringContainsString('/storage/whatsapp-media/' . $account->id . '/' . now()->format('Y/m') . '/', $message->media_url);
+        $this->assertStringEndsWith('.jpg', $message->media_url);
+
+        $files = Storage::disk('public')->allFiles('whatsapp-media');
+        $this->assertCount(1, $files);
+        $this->assertSame('fake-jpeg-bytes', Storage::disk('public')->get($files[0]));
+    }
+
+    public function test_archivo_de_tipo_no_permitido_no_se_guarda(): void
+    {
+        Storage::fake('public');
+        $this->makeAccount();
+
+        $this->hook($this->inbound([
+            'message_type' => 'document', 'body' => null,
+            'media'        => ['mimetype' => 'application/x-msdownload', 'filename' => 'virus.exe', 'base64' => base64_encode('MZ')],
+        ]))->assertOk();
+
+        $this->assertNull(WhatsappMessage::firstOrFail()->media_url);
+        $this->assertSame([], Storage::disk('public')->allFiles());
+    }
+
+    public function test_ubicacion_se_guarda_como_texto_con_enlace(): void
+    {
+        $this->makeAccount();
+
+        $this->hook($this->inbound([
+            'message_type' => 'location', 'body' => null,
+            'location'     => ['lat' => 21.88, 'lng' => -102.29, 'name' => 'Planta'],
+        ]))->assertOk();
+
+        $message = WhatsappMessage::firstOrFail();
+        $this->assertSame('location', $message->message_type);
+        $this->assertStringContainsString('📍 21.88,-102.29 (Planta)', $message->content);
+        $this->assertStringContainsString('https://www.google.com/maps?q=21.88,-102.29', $message->content);
+    }
+
+    // ── message propio (contestado desde el teléfono) ───────────────────
+
+    public function test_mensaje_propio_se_guarda_como_del_agente_y_limpia_pendiente(): void
+    {
+        $account = $this->makeAccount();
+        $this->hook($this->inbound())->assertOk();
+
+        $conversation = WhatsappConversation::firstOrFail();
+        $lead = Lead::where('whatsapp_conversation_id', $conversation->id)->firstOrFail();
+        $this->assertNotNull($lead->reply_pending_at);
+        $leads = Lead::count();
+
+        $this->hook($this->inbound(['external_message_id' => 'own-1', 'from_me' => true, 'body' => 'Claro, te llamo']))->assertOk();
+
+        $this->assertDatabaseHas('whatsapp_messages', [
+            'conversation_id'     => $conversation->id,
+            'sender_type'         => WhatsappMessage::SENDER_AGENT,
+            'content'             => 'Claro, te llamo',
+            'external_message_id' => 'own-1',
+        ]);
+        $this->assertNull($lead->fresh()->reply_pending_at);
+        $this->assertSame($leads, Lead::count());
+        $this->assertSame(1, $conversation->fresh()->unread_count);
+    }
+
+    public function test_eco_de_lo_que_envio_laravel_no_se_duplica(): void
+    {
+        $account = $this->makeAccount();
+        $conversation = WhatsappConversation::create([
+            'account_id' => $account->id, 'contact_phone' => '5219991234567',
+            'status' => 'open', 'started_at' => now(), 'unread_count' => 0,
+        ]);
+        $conversation->messages()->create([
+            'sender_type' => WhatsappMessage::SENDER_AGENT, 'message_type' => 'text',
+            'content' => 'Enviado desde el CRM', 'external_message_id' => 'sent-1', 'sent_at' => now(),
+        ]);
+
+        $this->hook($this->inbound(['external_message_id' => 'sent-1', 'from_me' => true, 'body' => 'Enviado desde el CRM']))->assertOk();
+
+        $this->assertSame(1, WhatsappMessage::count());
+    }
+
+    public function test_mensaje_propio_sin_conversacion_la_crea_sin_lead(): void
+    {
+        $this->makeAccount();
+
+        $this->hook($this->inbound(['external_message_id' => 'own-2', 'from_me' => true, 'body' => 'Hola, te escribo de Equiterm']))->assertOk();
+
+        $this->assertSame(1, WhatsappConversation::count());
+        $this->assertSame(WhatsappMessage::SENDER_AGENT, WhatsappMessage::firstOrFail()->sender_type);
+        $this->assertSame(0, Lead::count());
+    }
+
+    // ── ack ─────────────────────────────────────────────────────────────
+
+    public function test_ack_marca_entregado_y_leido(): void
+    {
+        $account = $this->makeAccount();
+        $conversation = WhatsappConversation::create([
+            'account_id' => $account->id, 'contact_phone' => '5219991234567',
+            'status' => 'open', 'started_at' => now(), 'unread_count' => 0,
+        ]);
+        $message = $conversation->messages()->create([
+            'sender_type' => WhatsappMessage::SENDER_AGENT, 'message_type' => 'text',
+            'content' => 'Hola', 'external_message_id' => 'sent-2', 'sent_at' => now(),
+        ]);
+
+        $this->hook(['event' => 'ack', 'external_message_id' => 'sent-2', 'status' => 'delivered'])->assertOk();
+        $this->assertNotNull($message->fresh()->delivered_at);
+        $this->assertNull($message->fresh()->read_at);
+
+        $this->hook(['event' => 'ack', 'external_message_id' => 'sent-2', 'status' => 'read'])->assertOk();
+        $this->assertNotNull($message->fresh()->read_at);
+    }
+
+    public function test_ack_de_otra_cuenta_no_toca_el_mensaje(): void
+    {
+        $this->makeAccount();
+        $other = $this->makeAccount(['session_id' => 'otra-sesion']);
+        $conversation = WhatsappConversation::create([
+            'account_id' => $other->id, 'contact_phone' => '5219991234567',
+            'status' => 'open', 'started_at' => now(), 'unread_count' => 0,
+        ]);
+        $message = $conversation->messages()->create([
+            'sender_type' => WhatsappMessage::SENDER_AGENT, 'message_type' => 'text',
+            'content' => 'Hola', 'external_message_id' => 'sent-3', 'sent_at' => now(),
+        ]);
+
+        $this->hook(['event' => 'ack', 'external_message_id' => 'sent-3', 'status' => 'read'])->assertOk();
+
+        $this->assertNull($message->fresh()->read_at);
     }
 }

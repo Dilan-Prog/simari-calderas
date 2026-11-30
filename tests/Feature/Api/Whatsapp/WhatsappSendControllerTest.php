@@ -139,4 +139,56 @@ class WhatsappSendControllerTest extends TestCase
 
         $response->assertStatus(422);
     }
+
+    // ── Cuentas de WhatsApp QR (Baileys) ────────────────────────────────
+
+    private function makeQrAccount(array $overrides = []): WhatsappAccount
+    {
+        return WhatsappAccount::create(array_merge([
+            'name'            => 'Cuenta QR',
+            'phone_number'    => '+52 55 9876 5432',
+            'connection_type' => WhatsappAccount::CONNECTION_QR,
+            'session_id'      => 'sess-api',
+            'session_status'  => 'connected',
+            'is_active'       => true,
+        ], $overrides));
+    }
+
+    public function test_qr_account_sends_free_text_without_24h_window_and_rejects_templates(): void
+    {
+        config(['services.whatsapp_qr.url' => 'http://qr.test', 'services.whatsapp_qr.secret' => 's']);
+        Http::fake(['qr.test/*' => Http::response(['success' => true, 'id' => 'BAE5API1'])]);
+        $account = $this->makeQrAccount();
+        $token = $this->tokenWithAbilities(['whatsapp:send']);
+
+        $this->withToken($token)->postJson("/api/v1/whatsapp/accounts/{$account->id}/send", [
+            'to' => '5215512345678', 'type' => 'template', 'template_name' => 'bienvenida',
+        ])->assertStatus(422)->assertJsonValidationErrors('type');
+
+        $this->withToken($token)->postJson("/api/v1/whatsapp/accounts/{$account->id}/send", [
+            'to' => '5215512345678', 'type' => 'text', 'text' => 'Hola sin ventana',
+        ])->assertStatus(201)->assertJsonPath('data.external_message_id', 'BAE5API1');
+
+        Http::assertSentCount(1);
+        Http::assertSent(fn ($r) => $r->url() === 'http://qr.test/sessions/sess-api/send');
+    }
+
+    public function test_qr_account_disconnected_or_rejected_send_returns_an_error(): void
+    {
+        config(['services.whatsapp_qr.url' => 'http://qr.test', 'services.whatsapp_qr.secret' => 's']);
+        Http::fake(['qr.test/*' => Http::response(['success' => false, 'error' => 'not connected'])]);
+        $token = $this->tokenWithAbilities(['whatsapp:send']);
+
+        $off = $this->makeQrAccount(['session_status' => 'disconnected', 'session_id' => 'sess-off']);
+        $this->withToken($token)->postJson("/api/v1/whatsapp/accounts/{$off->id}/send", [
+            'to' => '5215512345678', 'type' => 'text', 'text' => 'Hola',
+        ])->assertStatus(422)->assertJsonValidationErrors('account');
+
+        $on = $this->makeQrAccount();
+        $this->withToken($token)->postJson("/api/v1/whatsapp/accounts/{$on->id}/send", [
+            'to' => '5215512345678', 'type' => 'text', 'text' => 'Hola',
+        ])->assertStatus(502);
+
+        $this->assertSame(0, WhatsappMessage::count());
+    }
 }

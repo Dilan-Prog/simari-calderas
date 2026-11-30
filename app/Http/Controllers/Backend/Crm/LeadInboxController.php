@@ -18,10 +18,12 @@ use App\Models\WhatsappConversation;
 use App\Services\EmailTemplateService;
 use App\Services\LeadMailService;
 use App\Services\LeadService;
+use App\Services\WhatsappGateway;
 use App\Services\WhatsappService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use RuntimeException;
 
@@ -262,7 +264,7 @@ class LeadInboxController extends Controller
         foreach ($leads as $lead) {
             $cands = [];
             if ($m = $wa[$lead->whatsapp_conversation_id] ?? null) {
-                $cands[] = [$m->sent_at ?? $m->created_at, $m->content ?: '(' . $m->message_type . ')'];
+                $cands[] = [$m->sent_at ?? $m->created_at, $m->content ?: self::whatsappTypeLabel($m->message_type)];
             }
             if ($e = $mail[$lead->id] ?? null) {
                 $cands[] = [$e->received_at ?? $e->created_at, trim(\App\Support\EmailBodyFormatter::preview($e->excerpt) ?: (string) $e->subject)];
@@ -313,14 +315,19 @@ class LeadInboxController extends Controller
 
         if ($lead->whatsapp_conversation_id) {
             foreach ($lead->whatsappConversation?->messages()->latest('sent_at')->limit(50)->get() ?? [] as $m) {
+                $media = self::whatsappMedia($m->message_type, $m->media_url);
+                $out = $m->sender_type !== 'contact';
                 $items[] = [
                     'at'    => $m->sent_at ?? $m->created_at,
                     'type'  => 'whatsapp',
-                    'out'   => $m->sender_type !== 'contact',
+                    'out'   => $out,
                     'title' => $m->sender_type === 'contact'
                         ? 'Mensaje de WhatsApp recibido'
                         : ($m->is_template ? 'Plantilla de WhatsApp enviada' : 'Mensaje de WhatsApp enviado'),
-                    'body'  => $m->content ?: '(' . $m->message_type . ')',
+                    'body'  => $m->content ?: ($media ? null : self::whatsappTypeLabel($m->message_type)),
+                    'media' => $media,
+                    // Palomitas: enviado / entregado / leído (Meta y QR guardan delivered_at y read_at igual).
+                    'ack'   => $out ? ($m->read_at ? 'read' : ($m->delivered_at ? 'delivered' : 'sent')) : null,
                 ];
             }
         }
@@ -414,6 +421,53 @@ class LeadInboxController extends Controller
         usort($items, fn ($a, $b) => ($b['at']?->timestamp ?? 0) <=> ($a['at']?->timestamp ?? 0));
 
         return $items;
+    }
+
+    /**
+     * Medio de un mensaje de WhatsApp listo para la vista: ['kind' => image|audio|video|document, 'url' => ...].
+     * Solo si media_url es una URL http(s) o una ruta de storage (WhatsApp QR guarda el archivo); el media id
+     * numérico de Meta no se puede mostrar directo y se ignora. Nunca se acepta otro esquema (javascript:, data:).
+     */
+    public static function whatsappMedia(?string $type, ?string $mediaUrl): ?array
+    {
+        $raw = trim((string) $mediaUrl);
+        if ($raw === '') {
+            return null;
+        }
+
+        if (preg_match('#^https?://#i', $raw)) {
+            $url = $raw;
+        } elseif (! str_contains($raw, ':') && str_contains($raw, '/') && ! str_contains($raw, '..')) {
+            $path = ltrim($raw, '/');
+            $url = str_starts_with($path, 'storage/') ? asset($path) : Storage::disk('public')->url($path);
+        } else {
+            return null;
+        }
+
+        $type = strtolower((string) $type);
+        $ext = strtolower(pathinfo((string) parse_url($url, PHP_URL_PATH), PATHINFO_EXTENSION));
+        $kind = match (true) {
+            in_array($type, ['image', 'sticker'], true) || in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp'], true) => 'image',
+            in_array($type, ['audio', 'voice', 'ptt'], true) || in_array($ext, ['ogg', 'oga', 'mp3', 'm4a', 'opus', 'wav'], true) => 'audio',
+            $type === 'video' || in_array($ext, ['mp4', 'webm', '3gp', 'mov'], true) => 'video',
+            default => 'document',
+        };
+
+        return ['kind' => $kind, 'url' => $url, 'name' => basename((string) parse_url($url, PHP_URL_PATH)) ?: 'archivo'];
+    }
+
+    /** Texto de respaldo para un mensaje sin texto ni medio que se pueda mostrar. */
+    private static function whatsappTypeLabel(?string $type): string
+    {
+        return match (strtolower((string) $type)) {
+            'image', 'sticker' => '(Imagen)',
+            'audio', 'voice', 'ptt' => '(Audio)',
+            'video' => '(Video)',
+            'document' => '(Documento)',
+            'location' => '(Ubicación)',
+            'contacts', 'contact' => '(Contacto)',
+            default => '(' . ($type ?: 'mensaje') . ')',
+        };
     }
 
     public function store(Request $request)
@@ -524,24 +578,66 @@ class LeadInboxController extends Controller
 
     // ── WhatsApp desde la bandeja ───────────────────────────────────────
 
-    /** Cuenta de la API oficial con la que se escribe a este lead (la de su conversación o la primera activa). */
+    /**
+     * Cuenta con la que se escribe a este lead: API oficial de Meta o WhatsApp QR.
+     * Orden: la preferida del Embudo (si puede enviar), la de su conversación, cualquier activa que pueda
+     * enviar. Si ninguna puede enviar se devuelve la mejor candidata para explicar el motivo (p. ej. QR desvinculado).
+     */
     private function whatsappAccountFor(Lead $lead): ?WhatsappAccount
     {
-        $conversation = $lead->whatsappConversation;
-        if ($conversation?->account?->is_active) {
-            return $conversation->account;
+        // Contacto con identificador privado (@lid): solo se le puede contestar por la sesión QR que lo recibió.
+        if (self::whatsappLidDigits($lead) !== null) {
+            $own = $lead->whatsappConversation?->account;
+
+            return $own?->is_active ? $own : null;
         }
 
-        // La cuenta elegida en Embudo de Venta > Configuración (si es de la API oficial) va primero.
+        // Primero la cuenta de la conversación que ya tiene el lead (así no se parte el hilo en dos números);
+        // si no tiene o no puede enviar, la preferida del Embudo; luego cualquier activa que pueda enviar.
+        $linked = $lead->whatsappConversation?->account;
+        $linked = $linked?->is_active ? $linked : null;
+        if ($linked?->canSend()) {
+            return $linked;
+        }
+
         $preferred = WhatsappAccount::funnelDefault();
-        if ($preferred && ($preferred->connection_type === null || $preferred->connection_type === 'meta_cloud_api')) {
+        if ($preferred?->canSend()) {
             return $preferred;
         }
 
-        return WhatsappAccount::active()
-            ->where(fn ($q) => $q->whereNull('connection_type')->orWhere('connection_type', 'meta_cloud_api'))
-            ->orderBy('id')
-            ->first();
+        $active = WhatsappAccount::active()->orderBy('id')->get();
+
+        return $active->first(fn (WhatsappAccount $a) => $a->canSend())
+            ?? $preferred
+            ?? $linked
+            ?? $active->first();
+    }
+
+    /**
+     * Dígitos del identificador privado (@lid) de WhatsApp QR cuando la conversación del lead no trae un
+     * teléfono real (contact_phone = los mismos dígitos del JID); null si hay número de verdad.
+     * La bandeja muestra entonces "sin número" y contesta por esa misma conversación.
+     */
+    public static function whatsappLidDigits(Lead $lead): ?string
+    {
+        $conversation = $lead->whatsappConversation;
+        $jid = (string) ($conversation?->getAttribute('contact_jid') ?? '');
+        if ($jid === '' || ! str_ends_with($jid, '@lid')) {
+            return null;
+        }
+
+        $lid = preg_replace('/\D+/', '', Str::before($jid, '@'));
+        $phone = preg_replace('/\D+/', '', (string) $conversation->contact_phone);
+
+        return ($phone === '' || $phone === $lid) ? $lid : null;
+    }
+
+    /** El número guardado en el lead es en realidad el @lid (no un teléfono): no se debe mostrar ni marcar. */
+    public static function isLidNumber(Lead $lead, ?string $number): bool
+    {
+        $lid = self::whatsappLidDigits($lead);
+
+        return $lid !== null && preg_replace('/\D+/', '', (string) $number) === $lid;
     }
 
     private function whatsappConversationFor(Lead $lead, WhatsappAccount $account): ?WhatsappConversation
@@ -556,24 +652,67 @@ class LeadInboxController extends Controller
         return $target ? app(WhatsappService::class)->findConversationByPhone($account, $target) : null;
     }
 
-    /** @return array{ready:bool,reason:?string,number:?string,window_open:bool,window_until:?\Illuminate\Support\Carbon} */
+    /**
+     * Estado del compositor de WhatsApp. `is_qr`: la cuenta de envío es WhatsApp QR (sin ventana de 24 h ni
+     * plantillas: window_required=false y window_open=true siempre). `channel`/`channel_label` son de la
+     * conversación del lead (o, si aún no tiene, de la cuenta con la que se le escribiría) para la insignia QR/API.
+     *
+     * @return array{ready:bool,reason:?string,number:?string,window_open:bool,window_until:?\Illuminate\Support\Carbon,window_required:bool,templates:bool,is_qr:bool,channel:?string,channel_label:?string}
+     */
     private function whatsappState(Lead $lead): array
     {
-        $state = ['ready' => false, 'reason' => null, 'number' => $lead->whatsapp_display, 'window_open' => false, 'window_until' => null];
+        $state = [
+            'ready' => false, 'reason' => null, 'number' => $lead->whatsapp_display, 'window_open' => false, 'window_until' => null,
+            'window_required' => true, 'templates' => true, 'is_qr' => false, 'channel' => null, 'channel_label' => null,
+        ];
 
-        if (! $lead->whatsapp_target) {
+        $linkedAccount = $lead->whatsappConversation?->account;
+        if ($linkedAccount) {
+            $state['channel'] = $linkedAccount->isQr() ? 'qr' : 'api';
+            $state['channel_label'] = $linkedAccount->connectionLabel();
+        }
+
+        $state['lid'] = self::whatsappLidDigits($lead) !== null;
+        if ($state['lid']) {
+            $state['number'] = null; // "sin número": WhatsApp solo dio el identificador privado
+        }
+
+        if (! $lead->whatsapp_target && ! $state['lid']) {
             $state['reason'] = 'Este lead no tiene número de WhatsApp ni teléfono. Captúralo en "Editar contacto".';
 
             return $state;
         }
         $account = $this->whatsappAccountFor($lead);
-        if (! $account || ! $account->phone_number_id || ! $account->access_token) {
-            $state['reason'] = 'No hay una cuenta de WhatsApp API activa con credenciales. Configúrala en Integraciones.';
+        if ($account && ! $state['channel']) {
+            $state['channel'] = $account->isQr() ? 'qr' : 'api';
+            $state['channel_label'] = $account->connectionLabel();
+        }
+        if (! $account) {
+            $state['reason'] = 'No hay una cuenta de WhatsApp activa. Conecta la API oficial o vincula un número por QR en Integraciones.';
+
+            return $state;
+        }
+        if (! $account->canSend()) {
+            $state['reason'] = $account->isQr()
+                ? 'La sesión de WhatsApp QR (' . $account->name . ') está desconectada. Vincula el número en Integraciones > WhatsApp QR.'
+                : 'No hay una cuenta de WhatsApp API activa con credenciales. Configúrala en Integraciones.';
 
             return $state;
         }
 
+        $gateway = app(WhatsappGateway::class);
         $state['ready'] = true;
+        $state['is_qr'] = $account->isQr();
+        $state['templates'] = $gateway->supportsTemplates($account);
+        $state['window_required'] = $gateway->requires24hWindow($account);
+
+        if (! $state['window_required']) {
+            // WhatsApp QR: texto libre en cualquier momento.
+            $state['window_open'] = true;
+
+            return $state;
+        }
+
         $conversation = $this->whatsappConversationFor($lead, $account);
         $inbound = $conversation?->lastInboundMessage;
         if ($inbound?->sent_at && $inbound->sent_at->copy()->addHours(24)->isFuture()) {
@@ -584,18 +723,18 @@ class LeadInboxController extends Controller
         return $state;
     }
 
-    /** Plantillas aprobadas (Meta) para el selector; se piden al abrir la pestaña. */
-    public function whatsappTemplates(Lead $lead, WhatsappService $service)
+    /** Plantillas aprobadas (Meta) para el selector; se piden al abrir la pestaña. WhatsApp QR no tiene plantillas. */
+    public function whatsappTemplates(Lead $lead, WhatsappGateway $gateway)
     {
         $account = $this->whatsappAccountFor($lead);
-        if (! $account) {
-            return response()->json(['templates' => []]);
+        if (! $account || ! $gateway->supportsTemplates($account)) {
+            return response()->json(['templates' => [], 'supports_templates' => false]);
         }
 
-        return response()->json(['templates' => array_values($service->approvedTemplates($account))]);
+        return response()->json(['templates' => array_values($gateway->for($account)->approvedTemplates($account)), 'supports_templates' => true]);
     }
 
-    public function sendWhatsapp(Request $request, Lead $lead, WhatsappService $service)
+    public function sendWhatsapp(Request $request, Lead $lead, WhatsappGateway $gateway)
     {
         $data = $request->validate([
             'type'          => 'required|in:text,template',
@@ -610,13 +749,17 @@ class LeadInboxController extends Controller
 
         $state = $this->whatsappState($lead);
         if (! $state['ready']) {
-            return $back->with('error', $state['reason']);
+            return $back->withInput()->with('error', $state['reason']);
+        }
+        if ($data['type'] === 'template' && ! $state['templates']) {
+            return $back->withInput()->with('error', 'Las plantillas solo existen en la API oficial de Meta. Por WhatsApp QR envía un mensaje de texto.');
         }
         if ($data['type'] === 'text' && ! $state['window_open']) {
             return $back->withInput()->with('error', 'La ventana de 24 h está cerrada: solo puedes enviar una plantilla aprobada para reabrir la conversación.');
         }
 
         $account = $this->whatsappAccountFor($lead);
+        $service = $gateway->for($account);
         $conversation = $this->whatsappConversationFor($lead, $account) ?? WhatsappConversation::create([
             'account_id'    => $account->id,
             'customer_id'   => $lead->customer_id,
@@ -637,10 +780,14 @@ class LeadInboxController extends Controller
         }
 
         if (! $message->external_message_id) {
-            // Meta no aceptó el mensaje: no se deja en el historial como si se hubiera enviado.
+            // El proveedor no aceptó el mensaje: no se deja en el historial como si se hubiera enviado.
             $message->delete();
             $detail = $service->lastError['message'] ?? null;
             $code = (int) ($service->lastError['code'] ?? 0);
+
+            if ($account->isQr()) {
+                return $back->withInput()->with('error', 'WhatsApp QR no aceptó el mensaje' . ($detail ? ': ' . $detail : '.') . ' Revisa que el número siga vinculado en Integraciones > WhatsApp QR.');
+            }
 
             if ($code === 190) {
                 return $back->withInput()->with('error', 'WhatsApp rechazó el token de acceso (expirado o inválido). Recibir mensajes sigue funcionando, pero para enviar hay que poner un Access Token vigente en Integraciones > WhatsApp API > Credenciales > Editar (usa un token permanente de usuario del sistema).');

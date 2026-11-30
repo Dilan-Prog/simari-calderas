@@ -321,6 +321,11 @@ class LeadLog
                 }
                 continue;
             }
+            if ($l->action === 'whatsapp_lid_duplicate') {
+                // WhatsappService::replaceLidOnLinkedLeads: el número real ya lo tiene otro lead abierto.
+                $e->push($this->entry($l->performed_at, 'sistema', 'Posible lead duplicado', $l->description, 'Sistema'));
+                continue;
+            }
             if ($l->action !== 'updated') {
                 continue;
             }

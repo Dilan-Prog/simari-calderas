@@ -226,6 +226,8 @@ import Sortable from 'sortablejs';
     var chatModalPhone = document.getElementById('wfChatModalPhone');
     var chatModalAvatar = document.getElementById('wfChatModalAvatar');
     var chatWindowNotice = document.getElementById('wfChatWindowNotice');
+    var chatBlockedNotice = document.getElementById('wfChatBlockedNotice');
+    var chatModalChannel = document.getElementById('wfChatModalChannel');
     var chatTextRow = document.getElementById('wfChatTextRow');
     var chatTemplateRow = document.getElementById('wfChatTemplateRow');
     var chatTextInput = document.getElementById('wfChatTextInput');
@@ -260,6 +262,45 @@ import Sortable from 'sortablejs';
         });
     }
 
+    // Medios de WhatsApp (p. ej. los que guarda WhatsApp QR): solo URL http(s) o rutas de storage.
+    // El media id numérico de Meta no se puede mostrar directo y se ignora.
+    function safeMediaUrl(raw) {
+        raw = (raw || '').trim();
+        if (/^https?:\/\//i.test(raw)) return raw;
+        if (raw && raw.indexOf(':') === -1 && raw.indexOf('/') !== -1 && raw.indexOf('..') === -1) {
+            raw = raw.replace(/^\/+/, '');
+            return '/' + (raw.indexOf('storage/') === 0 ? raw : 'storage/' + raw);
+        }
+        return null;
+    }
+
+    function renderMedia(type, url) {
+        var wrap = document.createElement('div');
+        wrap.className = 'wf-bubble-media';
+        type = (type || '').toLowerCase();
+        var el;
+        if (type === 'image' || type === 'sticker') {
+            el = document.createElement('a');
+            el.href = url; el.target = '_blank'; el.rel = 'noopener noreferrer';
+            var img = document.createElement('img');
+            img.src = url; img.alt = 'Imagen'; img.loading = 'lazy';
+            img.style.maxWidth = '220px'; img.style.maxHeight = '220px'; img.style.borderRadius = '8px'; img.style.display = 'block';
+            el.appendChild(img);
+        } else if (type === 'audio' || type === 'voice' || type === 'ptt') {
+            el = document.createElement('audio');
+            el.controls = true; el.preload = 'none'; el.src = url;
+        } else if (type === 'video') {
+            el = document.createElement('video');
+            el.controls = true; el.preload = 'metadata'; el.src = url; el.style.maxWidth = '240px';
+        } else {
+            el = document.createElement('a');
+            el.href = url; el.target = '_blank'; el.rel = 'noopener noreferrer';
+            el.textContent = 'Abrir archivo';
+        }
+        wrap.appendChild(el);
+        return wrap;
+    }
+
     function renderThread(messages) {
         chatThread.innerHTML = '';
         if (!messages || messages.length === 0) {
@@ -270,8 +311,10 @@ import Sortable from 'sortablejs';
             var bubble = document.createElement('div');
             var isOut = msg.sender_type !== 'contact';
             bubble.className = 'wf-bubble ' + (isOut ? 'wf-bubble-out' : 'wf-bubble-in') + (msg.is_template ? ' wf-bubble-template' : '');
+            var mediaUrl = safeMediaUrl(msg.media_url);
+            if (mediaUrl) bubble.appendChild(renderMedia(msg.message_type, mediaUrl));
             var text = document.createElement('span');
-            text.textContent = msg.content || (msg.is_template ? ('Plantilla: ' + msg.template_name) : '(sin texto)');
+            text.textContent = msg.content || (mediaUrl ? '' : (msg.is_template ? ('Plantilla: ' + msg.template_name) : '(sin texto)'));
             bubble.appendChild(text);
             var meta = document.createElement('span');
             meta.className = 'wf-bubble-meta';
@@ -351,7 +394,24 @@ import Sortable from 'sortablejs';
                 return { id: t.name, name: t.label };
             }), null);
 
-            if (payload.within_window) {
+            // Canal de la conversación (insignia QR / API).
+            if (chatModalChannel) {
+                chatModalChannel.hidden = !payload.channel_label;
+                chatModalChannel.textContent = payload.is_qr ? 'QR' : 'API';
+                chatModalChannel.title = payload.channel_label || '';
+                chatModalChannel.className = 'wf-chat-channel ' + (payload.is_qr ? 'is-qr' : 'is-api');
+            }
+            if (chatBlockedNotice) {
+                chatBlockedNotice.style.display = payload.send_blocked_reason ? 'block' : 'none';
+                chatBlockedNotice.textContent = payload.send_blocked_reason || '';
+            }
+
+            if (payload.is_qr || payload.supports_templates === false) {
+                // WhatsApp QR: sin plantillas ni ventana de 24 h, siempre texto libre.
+                chatWindowNotice.style.display = 'none';
+                chatTextRow.style.display = 'flex';
+                chatTemplateRow.style.display = 'none';
+            } else if (payload.within_window) {
                 chatWindowNotice.style.display = 'none';
                 chatTextRow.style.display = 'flex';
                 chatTemplateRow.style.display = 'none';
@@ -572,6 +632,22 @@ import Sortable from 'sortablejs';
     var newChatAgent = document.getElementById('wfNewChatAgent');
     var newChatTemplate = document.getElementById('wfNewChatTemplate');
     var newChatTemplateParams = document.getElementById('wfNewChatTemplateParams');
+    var newChatTemplateGroup = document.getElementById('wfNewChatTemplateGroup');
+    var newChatTextGroup = document.getElementById('wfNewChatTextGroup');
+    var newChatText = document.getElementById('wfNewChatText');
+
+    function selectedAccountIsQr() {
+        var acc = (data.accounts || []).find(function (a) { return String(a.id) === String(newChatAccount.value); });
+        return !!(acc && acc.is_qr);
+    }
+
+    // Cuenta QR: se pide texto libre; cuenta de la API oficial: plantilla aprobada.
+    function syncNewChatAccount() {
+        var qr = selectedAccountIsQr();
+        if (newChatTemplateGroup) newChatTemplateGroup.style.display = qr ? 'none' : '';
+        if (newChatTextGroup) newChatTextGroup.style.display = qr ? '' : 'none';
+        newChatTemplateParams.style.display = qr ? 'none' : '';
+    }
     var closeNewChatBtn = document.getElementById('wfCloseNewChatModal');
     var cancelNewChatBtn = document.getElementById('wfCancelNewChatModal');
 
@@ -605,6 +681,7 @@ import Sortable from 'sortablejs';
             return { id: t.name, name: t.label };
         }), null);
         renderTemplateParams();
+        syncNewChatAccount();
         newChatModal.classList.add('active');
         newChatModal.style.display = 'flex';
     }
@@ -618,6 +695,7 @@ import Sortable from 'sortablejs';
     if (closeNewChatBtn) closeNewChatBtn.addEventListener('click', closeNewChat);
     if (cancelNewChatBtn) cancelNewChatBtn.addEventListener('click', closeNewChat);
     if (newChatTemplate) newChatTemplate.addEventListener('change', renderTemplateParams);
+    if (newChatAccount) newChatAccount.addEventListener('change', syncNewChatAccount);
     if (newChatModal) {
         newChatModal.addEventListener('click', function (evt) {
             if (evt.target === newChatModal) closeNewChat();
@@ -643,8 +721,9 @@ import Sortable from 'sortablejs';
                     account_id: formData.get('account_id'),
                     pipeline_stage_id: formData.get('pipeline_stage_id'),
                     assigned_user_id: formData.get('assigned_user_id') || null,
-                    template_name: formData.get('template_name'),
-                    params: params,
+                    template_name: selectedAccountIsQr() ? null : formData.get('template_name'),
+                    text: selectedAccountIsQr() ? (newChatText ? newChatText.value : '') : null,
+                    params: selectedAccountIsQr() ? [] : params,
                 }),
             })
             .then(function (r) { return r.json().then(function (body) { return { ok: r.ok, body: body }; }); })

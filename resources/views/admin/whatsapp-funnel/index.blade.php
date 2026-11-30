@@ -168,7 +168,8 @@
                     @endforelse
                 </select>
             </form>
-            <span class="wf2-conn"><i class="{{ $accounts->isNotEmpty() ? 'on' : '' }}"></i>{{ $accounts->isNotEmpty() ? 'WhatsApp conectado' : 'WhatsApp sin configurar' }}</span>
+            @php $wfCanSend = $accounts->contains(fn ($a) => $a->canSend()); @endphp
+            <span class="wf2-conn" title="{{ $accounts->map(fn ($a) => $a->name . ' · ' . $a->connectionLabel() . ($a->canSend() ? '' : ' (no puede enviar)'))->implode(', ') }}"><i class="{{ $wfCanSend ? 'on' : '' }}"></i>{{ $wfCanSend ? 'WhatsApp conectado' : ($accounts->isNotEmpty() ? 'WhatsApp sin conexión' : 'WhatsApp sin configurar') }}</span>
             <a class="wf2-btn" href="{{ route('admin.leads-inbox.index') }}">Abrir bandeja</a>
             <button type="button" class="wf2-btn wf2-btn--primary" id="wfNewChatBtn" @disabled(! $pipeline)>+ Nuevo chat</button>
         </div>
@@ -348,7 +349,8 @@
     // (corta la expresión en el primer ']' interno). Ver también el mismo
     // patrón ya usado en workflows/index.blade.php.
     $wfStagesJs = $stages->map(fn ($s) => ['id' => $s->id, 'name' => $s->name])->values()->all();
-    $wfAccountsJs = $accounts->map(fn ($a) => ['id' => $a->id, 'name' => $a->name])->values()->all();
+    // is_qr: el "Nuevo chat" pide texto libre en vez de plantilla; can_send: QR vinculado o Meta con credenciales.
+    $wfAccountsJs = $accounts->map(fn ($a) => ['id' => $a->id, 'name' => $a->name . ' · ' . $a->connectionLabel() . ($a->isQr() && ! $a->isQrConnected() ? ' (desconectado)' : ''), 'is_qr' => $a->isQr(), 'can_send' => $a->canSend()])->values()->all();
     $wfAgentsJs = $agents->map(fn ($u) => ['id' => $u->id, 'name' => $u->full_name])->values()->all();
     $wfDealPipelinesJs = $dealPipelines->map(function ($p) {
         return [

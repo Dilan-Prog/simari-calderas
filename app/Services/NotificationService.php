@@ -6,6 +6,7 @@ use App\Models\AdminNotification;
 use App\Models\Lead;
 use App\Models\Task;
 use App\Models\User;
+use App\Models\WhatsappAccount;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -113,6 +114,31 @@ class NotificationService
             $recipients = $this->withCopies($recipients, $actor);
 
             return $this->store($recipients, 'task', $title, $body, route('admin.tasks.show', $task->id), 'task', $task->id, $dedupeKey);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return 0;
+        }
+    }
+
+    /**
+     * Avisa que una cuenta de WhatsApp por QR perdió la sesión (type: whatsapp_session).
+     * Lo reciben quienes pueden reconectarla (permiso whatsapp/edit) y sus copias; no
+     * depende de los permisos notif-* (la campana aparece al tener avisos).
+     *
+     * @return int notificaciones creadas
+     */
+    public function notifyWhatsappSession(WhatsappAccount $account, string $title, ?string $body, ?string $dedupeKey = null): int
+    {
+        try {
+            if ($this->alreadyNotified('whatsapp_session', 'whatsapp_account', $account->id, $dedupeKey)) {
+                return 0;
+            }
+
+            $recipients = $this->activeUsers()->filter(fn (User $u) => $u->hasPermission('whatsapp', 'edit'));
+            $recipients = $this->withCopies($recipients, null);
+
+            return $this->store($recipients, 'whatsapp_session', $title, $body, route('admin.integrations.index', ['panel' => 'whatsapp-web']), 'whatsapp_account', $account->id, $dedupeKey);
         } catch (\Throwable $e) {
             report($e);
 

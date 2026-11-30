@@ -41,11 +41,15 @@
                                 <option value="">Automático (la primera cuenta activa)</option>
                                 @foreach ($accounts as $a)
                                     <option value="{{ $a->id }}" @selected((int) old('whatsapp_account_id', $selectedAccount) === $a->id)>
-                                        {{ $a->name }} · {{ $a->phone_number }} · {{ ($a->connection_type ?? 'meta_cloud_api') === 'meta_cloud_api' ? 'API oficial' : 'WhatsApp Web (QR)' }}
+                                        {{ $a->name }} · {{ $a->phone_number ?: 'sin número' }} · {{ $a->connectionLabel() }}{{ $a->isQr() ? ($a->isQrConnected() ? ' (conectado)' : ' (desconectado)') : ($a->canSend() ? '' : ' (sin credenciales)') }}
                                     </option>
                                 @endforeach
                             </select>
-                            <small>Si el lead ya tiene una conversación, se sigue contestando por la cuenta de esa conversación. La bandeja de leads solo usa cuentas de la API oficial.</small>
+                            <small>La bandeja de leads y el embudo escriben por esta cuenta mientras pueda enviar; si no, por la de la conversación del lead. Puede ser de la API oficial (con plantillas y ventana de 24 h) o de WhatsApp QR (texto libre, sin plantillas; la sesión debe estar vinculada en Integraciones &gt; WhatsApp QR).</small>
+                            @php $fsSel = $accounts->firstWhere('id', (int) old('whatsapp_account_id', $selectedAccount)); @endphp
+                            @if ($fsSel && $fsSel->isQr() && ! $fsSel->isQrConnected())
+                                <div class="fs-warn">La cuenta QR elegida está desconectada: no se podrá enviar hasta que vincules el número en Integraciones &gt; WhatsApp QR.</div>
+                            @endif
                         </label>
                     @endif
                 </x-erp.card>

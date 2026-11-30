@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Models\Customer;
+use App\Models\Lead;
+use App\Models\SystemLog;
 use App\Models\WhatsappAccount;
 use App\Models\WhatsappConversation;
 use App\Models\WhatsappMessage;
@@ -340,24 +342,14 @@ class WhatsappService
      * conversación/asignación de pipeline en dos lugares.
      *
      * $data acepta: message_type (default 'text'), content, media_url,
-     * external_message_id, sent_at (default now()).
+     * external_message_id, sent_at (default now()). Opcionales (los usa la
+     * vía QR; Meta no los manda): contact_jid (JID "@lid" a donde contestar)
+     * y contact_name (nombre de perfil de WhatsApp: se pone al lead solo si
+     * todavía no tiene nombre).
      */
     public function ingestInboundMessage(WhatsappAccount $account, string $phone, array $data = []): WhatsappMessage
     {
-        $conversation = $this->findConversationByPhone($account, $phone);
-
-        if (!$conversation) {
-            $customer = Customer::where('phone', $phone)->first();
-
-            $conversation = WhatsappConversation::create([
-                'account_id'    => $account->id,
-                'customer_id'   => $customer?->id,
-                'contact_phone' => $phone,
-                'status'        => 'open',
-                'started_at'    => now(),
-                'unread_count'  => 0,
-            ]);
-        }
+        $conversation = $this->findConversationOrCreate($account, $phone, $data['contact_jid'] ?? null);
 
         $sentAt = $data['sent_at'] ?? now();
 
@@ -379,7 +371,123 @@ class WhatsappService
         // Fase 7: todo mensaje entrante alimenta la bandeja de leads (dedupe por teléfono).
         rescue(fn () => app(\App\Services\LeadService::class)->captureFromWhatsapp($conversation, $message), null, true);
 
+        // Nombre de perfil de WhatsApp (QR): solo completa leads que aún no tienen nombre.
+        $contactName = trim((string) ($data['contact_name'] ?? ''));
+        if ($contactName !== '') {
+            rescue(fn () => \App\Models\Lead::where('whatsapp_conversation_id', $conversation->id)
+                ->where(fn ($q) => $q->whereNull('contact_name')->orWhere('contact_name', ''))
+                ->update(['contact_name' => mb_substr($contactName, 0, 150)]), null, true);
+        }
+
         return $message;
+    }
+
+    /**
+     * Conversación de la cuenta con ese contacto; la crea si no existe. Si llega un JID
+     * "@lid" (cuentas QR) también se busca por él y se guarda para poder contestar.
+     */
+    public function findConversationOrCreate(WhatsappAccount $account, string $phone, ?string $contactJid = null): WhatsappConversation
+    {
+        $contactJid = $contactJid && str_ends_with($contactJid, '@lid') ? $contactJid : null;
+
+        $conversation = $contactJid
+            ? WhatsappConversation::where('account_id', $account->id)->where('contact_jid', $contactJid)->first()
+            : null;
+        $conversation ??= $this->findConversationByPhone($account, $phone);
+
+        if ($conversation) {
+            $updates = [];
+            if ($contactJid && $conversation->contact_jid !== $contactJid) {
+                $updates['contact_jid'] = $contactJid;
+            }
+            // Antes solo se conocía el LID (contact_phone = sus dígitos) y ahora llegó el número real.
+            $lidDigits = $contactJid ? preg_replace('/\D+/', '', strstr($contactJid, '@', true)) : '';
+            $phoneDigits = preg_replace('/\D+/', '', $phone);
+            if ($lidDigits !== '' && $phoneDigits !== '' && $phoneDigits !== $lidDigits
+                && preg_replace('/\D+/', '', (string) $conversation->contact_phone) === $lidDigits) {
+                $updates['contact_phone'] = mb_substr($phone, 0, 30);
+            }
+            if ($updates) {
+                $conversation->update($updates);
+            }
+            if (isset($updates['contact_phone'])) {
+                rescue(fn () => $this->replaceLidOnLinkedLeads($conversation, $lidDigits, $phone), null, true);
+            }
+
+            return $conversation;
+        }
+
+        $customer = Customer::where('phone', $phone)->first();
+
+        // contact_jid solo se escribe si viene (vía QR): así Meta sigue funcionando aunque el
+        // código se despliegue antes de correr la migración que crea esa columna.
+        return WhatsappConversation::create(array_filter([
+            'account_id'    => $account->id,
+            'customer_id'   => $customer?->id,
+            'contact_phone' => $phone,
+            'contact_jid'   => $contactJid,
+            'status'        => 'open',
+            'started_at'    => now(),
+            'unread_count'  => 0,
+        ], fn ($v) => $v !== null));
+    }
+
+    /**
+     * La conversación pasó de los dígitos del LID al teléfono real: los leads ligados a ella
+     * que guardaron el LID como teléfono o WhatsApp (contact_phone/phone_normalized o
+     * contact_whatsapp/whatsapp_normalized, normalizados con LeadService::normalizePhone)
+     * toman el número real. Si otro lead abierto ya tiene ese número NO se fusionan: solo
+     * queda constancia en la bitácora del lead (system_logs, entity_type "lead").
+     */
+    private function replaceLidOnLinkedLeads(WhatsappConversation $conversation, string $lidDigits, string $phone): void
+    {
+        $realE164 = LeadService::normalizePhone($phone);
+        if (! $realE164) {
+            return;
+        }
+        $lidE164 = LeadService::normalizePhone($lidDigits);
+        $isLid = fn ($raw, $normalized) => ($normalized !== null && $normalized === $lidE164)
+            || ($raw !== null && $raw !== '' && preg_replace('/\D+/', '', (string) $raw) === $lidDigits);
+
+        $leads = Lead::where('whatsapp_conversation_id', $conversation->id)->get();
+
+        foreach ($leads as $lead) {
+            $changed = false;
+            if ($isLid($lead->contact_phone, $lead->phone_normalized)) {
+                $lead->contact_phone = mb_substr($phone, 0, 30);
+                $lead->phone_normalized = $realE164;
+                $changed = true;
+            }
+            if ($isLid($lead->contact_whatsapp, $lead->whatsapp_normalized)) {
+                $lead->contact_whatsapp = mb_substr($phone, 0, 30);
+                $lead->whatsapp_normalized = $realE164;
+                $changed = true;
+            }
+            if (! $changed) {
+                continue;
+            }
+
+            $lead->save(); // LogsActivity deja el cambio de número en la bitácora.
+
+            $duplicate = Lead::open()
+                ->whereKeyNot($lead->id)
+                ->where(fn ($q) => $q->where('phone_normalized', $realE164)->orWhere('whatsapp_normalized', $realE164))
+                ->orderByDesc('id')
+                ->first();
+
+            if ($duplicate) {
+                SystemLog::create([
+                    'entity_type'  => 'lead',
+                    'entity_id'    => $lead->id,
+                    'action'       => 'whatsapp_lid_duplicate',
+                    'description'  => 'WhatsApp reveló el número real (' . $realE164 . ') de este contacto, que ya tiene otro lead abierto: #'
+                        . $duplicate->id . '. No se fusionaron automáticamente; revísalos.',
+                    'old_value'    => ['lid' => $lidDigits],
+                    'new_value'    => ['phone' => $realE164, 'duplicate_lead_id' => $duplicate->id],
+                    'performed_at' => now(),
+                ]);
+            }
+        }
     }
 
     private function applyStatusUpdate(array $status): void

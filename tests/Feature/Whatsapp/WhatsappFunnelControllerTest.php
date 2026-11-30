@@ -299,13 +299,13 @@ class WhatsappFunnelControllerTest extends TestCase
             'phone_number' => '+52 55 9876 5432',
             'connection_type' => 'baileys_qr',
             'session_id' => 'session-funnel-test',
+            'session_status' => 'connected',
             'is_active' => true,
         ], $overrides));
     }
 
     public function test_send_message_for_baileys_qr_account_uses_the_qr_service_not_meta(): void
     {
-        $this->markTestSkipped('QR-AISLADO · OBLIGATORIO NO TOCAR: la vía QR/Baileys está DESACTIVADA (se usa SOLO la API oficial de Meta). Quitar este skip únicamente si se reactiva el bloque comentado.');
         Config::set('services.whatsapp_qr.url', 'https://qr.example.test');
         Config::set('services.whatsapp_qr.secret', 'qr-shared-secret');
 
@@ -347,7 +347,6 @@ class WhatsappFunnelControllerTest extends TestCase
 
     public function test_send_message_for_baileys_qr_account_allows_free_text_outside_any_window(): void
     {
-        $this->markTestSkipped('QR-AISLADO · OBLIGATORIO NO TOCAR: la vía QR/Baileys está DESACTIVADA (se usa SOLO la API oficial de Meta). Quitar este skip únicamente si se reactiva el bloque comentado.');
         // A diferencia de Meta, Baileys/QR no tiene ventana de 24h -- el
         // envío de texto libre nunca debe ser rechazado con 422 por esta
         // regla, aunque no exista ningún mensaje entrante previo.
@@ -429,7 +428,6 @@ class WhatsappFunnelControllerTest extends TestCase
 
     public function test_new_chat_for_baileys_qr_account_sends_plain_text_not_a_forced_template(): void
     {
-        $this->markTestSkipped('QR-AISLADO · OBLIGATORIO NO TOCAR: la vía QR/Baileys está DESACTIVADA (se usa SOLO la API oficial de Meta). Quitar este skip únicamente si se reactiva el bloque comentado.');
         Config::set('services.whatsapp_qr.url', 'https://qr.example.test');
         Config::set('services.whatsapp_qr.secret', 'qr-shared-secret');
 
@@ -503,5 +501,128 @@ class WhatsappFunnelControllerTest extends TestCase
             'is_template' => true,
             'template_name' => 'bienvenida',
         ]);
+    }
+
+    public function test_send_message_for_qr_account_rejects_templates_and_disconnected_sessions(): void
+    {
+        Config::set('services.whatsapp_qr.url', 'https://qr.example.test');
+        Config::set('services.whatsapp_qr.secret', 'qr-shared-secret');
+        Http::fake();
+
+        $admin = $this->adminUser();
+        $account = $this->makeQrAccount();
+        $conversation = WhatsappConversation::create([
+            'account_id' => $account->id,
+            'contact_phone' => '5215512345678',
+            'status' => 'open',
+            'started_at' => now(),
+            'unread_count' => 0,
+        ]);
+
+        $this->actingAs($admin)->postJson("/admin/embudo-de-venta/{$conversation->id}/mensajes", [
+            'type' => 'template', 'template_name' => 'bienvenida',
+        ])->assertStatus(422)->assertJsonPath('message', fn ($m) => str_contains($m, 'plantillas'));
+
+        $account->update(['session_status' => 'disconnected']);
+
+        $this->actingAs($admin)->postJson("/admin/embudo-de-venta/{$conversation->id}/mensajes", [
+            'type' => 'text', 'text' => 'Hola',
+        ])->assertStatus(422)->assertJsonPath('message', fn ($m) => str_contains($m, 'Integraciones > WhatsApp QR'));
+
+        Http::assertNothingSent();
+        $this->assertSame(0, $conversation->messages()->count());
+    }
+
+    public function test_send_message_for_qr_account_rejected_by_the_service_is_not_kept(): void
+    {
+        Config::set('services.whatsapp_qr.url', 'https://qr.example.test');
+        Config::set('services.whatsapp_qr.secret', 'qr-shared-secret');
+        Http::fake(['qr.example.test/*' => Http::response(['success' => false, 'error' => 'not connected'], 200)]);
+
+        $admin = $this->adminUser();
+        $account = $this->makeQrAccount();
+        $conversation = WhatsappConversation::create([
+            'account_id' => $account->id,
+            'contact_phone' => '5215512345678',
+            'status' => 'open',
+            'started_at' => now(),
+            'unread_count' => 0,
+        ]);
+
+        $this->actingAs($admin)->postJson("/admin/embudo-de-venta/{$conversation->id}/mensajes", [
+            'type' => 'text', 'text' => 'Hola',
+        ])->assertStatus(422);
+
+        $this->assertSame(0, $conversation->messages()->count());
+    }
+
+    public function test_messages_endpoint_flags_qr_conversations_without_window_or_templates(): void
+    {
+        $admin = $this->adminUser();
+        $account = $this->makeQrAccount();
+        $conversation = WhatsappConversation::create([
+            'account_id' => $account->id,
+            'contact_phone' => '5215512345678',
+            'status' => 'open',
+            'started_at' => now(),
+            'unread_count' => 3,
+        ]);
+
+        $this->actingAs($admin)->getJson("/admin/embudo-de-venta/{$conversation->id}/mensajes")
+            ->assertOk()
+            ->assertJsonPath('is_qr', true)
+            ->assertJsonPath('supports_templates', false)
+            ->assertJsonPath('within_window', true)
+            ->assertJsonPath('templates', [])
+            ->assertJsonPath('channel_label', 'WhatsApp QR');
+
+        $this->assertSame(0, $conversation->fresh()->unread_count);
+    }
+
+    public function test_from_deal_opens_the_existing_qr_conversation_of_that_phone(): void
+    {
+        $admin = $this->adminUser();
+        [$waPipeline] = $this->whatsappPipelineWithStages();
+        [$dealPipeline, $dealStage] = $this->dealsPipelineWithStage();
+        $account = $this->makeQrAccount();
+
+        // El contacto escribió por QR antes de existir como cliente: la conversación no tiene customer_id.
+        $conversation = WhatsappConversation::create([
+            'account_id' => $account->id,
+            'contact_phone' => '5215512345678',
+            'status' => 'open',
+            'started_at' => now(),
+            'unread_count' => 0,
+        ]);
+
+        $deal = Deal::create([
+            'pipeline_id' => $dealPipeline->id,
+            'pipeline_stage_id' => $dealStage->id,
+            'name' => 'Negocio QR',
+            'status' => 'open',
+            'contact_snapshot_phone' => '5215512345678',
+        ]);
+
+        $this->actingAs($admin)->postJson(route('admin.whatsapp-funnel.from-deal', $deal))
+            ->assertOk()
+            ->assertJsonPath('conversation_id', $conversation->id);
+
+        $conversation->refresh();
+        $this->assertSame($deal->id, $conversation->deal_id);
+        $this->assertSame($waPipeline->id, $conversation->pipeline_id);
+        $this->assertSame(1, WhatsappConversation::count());
+    }
+
+    public function test_index_renders_with_a_qr_account_and_marks_it_for_the_new_chat_modal(): void
+    {
+        $admin = $this->adminUser();
+        $this->whatsappPipelineWithStages();
+        $this->makeQrAccount();
+
+        $this->actingAs($admin)->get('/admin/embudo-de-venta')
+            ->assertOk()
+            ->assertSee('WhatsApp conectado')
+            ->assertSee('"is_qr":true', false)
+            ->assertSee('wfNewChatTextGroup', false);
     }
 }

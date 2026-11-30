@@ -7,7 +7,8 @@ use App\Http\Resources\WhatsappMessageResource;
 use App\Models\Customer;
 use App\Models\WhatsappAccount;
 use App\Models\WhatsappConversation;
-// QR-AISLADO (OBLIGATORIO NO TOCAR): use App\Services\WhatsappBaileysService;
+use App\Services\WhatsappBaileysService;
+use App\Services\WhatsappGateway;
 use App\Services\WhatsappService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -20,33 +21,18 @@ use Illuminate\Validation\ValidationException;
  * contrato público (sendTextMessage/sendTemplateMessage/isWithin24hWindow)
  * que ya usa el panel (Embudo de Venta, WhatsappFunnelController).
  *
- * resolveService() está duplicado a propósito desde
- * WhatsappFunnelController::resolveService() (privado ahí, sin punto de
- * extensión compartido) — mismo criterio de selección por
- * `connection_type`, ver comentario en el original.
+ * El servicio se elige con WhatsappGateway según el tipo de cuenta: API oficial
+ * de Meta (ventana de 24 h y plantillas) o WhatsApp Web por QR (texto libre
+ * siempre; las plantillas se rechazan con 422).
  */
 class WhatsappSendController extends Controller
 {
-    public function __construct(private WhatsappService $whatsappService) {}
+    public function __construct(private WhatsappGateway $gateway) {}
 
-    // Servicio de envío: SOLO la API oficial de Meta (WhatsappService).
-    private function resolveService(WhatsappAccount $account): WhatsappService
+    private function resolveService(WhatsappAccount $account): WhatsappService|WhatsappBaileysService
     {
-        return $this->whatsappService;
+        return $this->gateway->for($account);
     }
-
-    // QR-AISLADO · OBLIGATORIO NO TOCAR · INICIO
-    // Vía WhatsApp Web/Baileys (QR, NO oficial). DESACTIVADA a propósito: este proyecto usa SOLO la API
-    // oficial de Meta (Cloud API). Se deja COMENTADA para no interferir con el código original.
-    // No la borres ni la reactives sin consultar. Para volver a usarla: descomentar todos los bloques
-    // marcados con "QR-AISLADO" (buscar con grep -rn "QR-AISLADO" app routes resources config tests).
-    // private function resolveService(WhatsappAccount $account): WhatsappService|WhatsappBaileysService
-    // {
-    //     return $account->connection_type === 'baileys_qr'
-    //         ? app(WhatsappBaileysService::class)
-    //         : $this->whatsappService;
-    // }
-    // QR-AISLADO · OBLIGATORIO NO TOCAR · FIN
 
     public function send(WhatsappAccount $account, Request $request): JsonResponse
     {
@@ -62,6 +48,19 @@ class WhatsappSendController extends Controller
             throw ValidationException::withMessages([
                 'account' => ['Esta cuenta de WhatsApp está desactivada.'],
             ]);
+        }
+
+        if ($account->isQr()) {
+            if ($data['type'] === 'template') {
+                throw ValidationException::withMessages([
+                    'type' => ['Las plantillas solo existen en la API oficial de Meta. Para una cuenta de WhatsApp QR envía type=text.'],
+                ]);
+            }
+            if (!$account->isQrConnected()) {
+                throw ValidationException::withMessages([
+                    'account' => ['La sesión de WhatsApp QR está desconectada. Vincula el número en Integraciones > WhatsApp QR.'],
+                ]);
+            }
         }
 
         $conversation = WhatsappConversation::firstOrCreate(
@@ -80,7 +79,7 @@ class WhatsappSendController extends Controller
         $service = $this->resolveService($account);
 
         if ($data['type'] === 'text') {
-            if (!$service->isWithin24hWindow($conversation)) {
+            if ($this->gateway->requires24hWindow($account) && !$service->isWithin24hWindow($conversation)) {
                 throw ValidationException::withMessages([
                     'type' => ['La ventana de 24h para texto libre está cerrada. Usa type=template con una plantilla aprobada para reabrir la conversación.'],
                 ]);
@@ -93,6 +92,16 @@ class WhatsappSendController extends Controller
                 $data['template_name'],
                 $data['params'] ?? []
             );
+        }
+
+        if ($account->isQr() && !$message->external_message_id) {
+            // El microservicio QR no aceptó el mensaje: no se deja en el historial como enviado.
+            $message->delete();
+            $detail = $service->lastError['message'] ?? null;
+
+            return response()->json([
+                'message' => 'WhatsApp QR no aceptó el mensaje' . ($detail ? ': ' . $detail : '.'),
+            ], 502);
         }
 
         return response()->json(['data' => new WhatsappMessageResource($message)], 201);
