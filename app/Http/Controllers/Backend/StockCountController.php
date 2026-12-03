@@ -58,7 +58,7 @@ class StockCountController extends Controller
         $data = $request->validate([
             'warehouse_id' => 'required|integer|exists:warehouses,id',
             'mode' => 'required|in:all,category,products',
-            'category_id' => 'required_if:mode,category|nullable|integer|exists:categories,id',
+            'category_id' => 'required_if:mode,category|nullable|integer|exists:product_categories,id',
             'product_ids' => 'required_if:mode,products|nullable|array',
             'product_ids.*' => 'integer|exists:products,id',
             'notes' => 'nullable|string|max:1000',

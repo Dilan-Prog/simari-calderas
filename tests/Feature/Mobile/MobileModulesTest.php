@@ -172,4 +172,27 @@ class MobileModulesTest extends TestCase
 
         $this->getJson(self::BASE . '/modulos/suppliers/999999', $this->headersFor($user))->assertNotFound();
     }
+
+    public function test_summary_labels_the_main_amount_with_its_field(): void
+    {
+        $catalog = app(\App\Services\Mobile\ModuleCatalog::class);
+        $defs = $catalog->definitions();
+
+        // Cuentas por cobrar: el monto de la lista es el saldo (balance → «Saldo», money).
+        $receivable = (new \App\Models\Receivable())->forceFill(['id' => 1, 'number' => 'CXC-1', 'balance' => 0, 'total' => 5508]);
+        $row = $catalog->summary($defs['receivables'], $receivable);
+        $this->assertSame(0.0, $row['amount']);
+        $this->assertSame('Saldo', $row['amount_label']);
+        $this->assertSame('money', $row['amount_type']);
+
+        // Inventario: el monto es una cantidad (number), no dinero.
+        $row = $catalog->summary($defs['inventory'], new \App\Models\WarehouseProductStock(['quantity' => 12]));
+        $this->assertSame('Existencia', $row['amount_label']);
+        $this->assertSame('number', $row['amount_type']);
+
+        // Sin monto en la lista: sin etiqueta.
+        $row = $catalog->summary($defs['suppliers'], $this->supplier());
+        $this->assertNull($row['amount']);
+        $this->assertNull($row['amount_label']);
+    }
 }

@@ -35,6 +35,8 @@ use UnitEnum;
  *       'list'   => ['title' => 'folio', 'subtitle' => 'customer.company',
  *                    'status' => 'status', 'amount' => 'total', 'date' => 'created_at'],
  *       'status_labels' => ['draft' => 'Borrador'],
+ *       'amount_label' => 'Saldo', 'amount_type' => 'money', // opcionales: por defecto
+ *                                  // etiqueta y tipo del campo de `fields` con la clave de list.amount
  *       'fields' => [['key' => 'total', 'label' => 'Total', 'type' => 'money'], ...],
  *       'children' => [['relation' => 'items', 'label' => 'Partidas',
  *                       'title' => 'description', 'subtitle' => 'quantity', 'amount' => 'total',
@@ -189,7 +191,37 @@ class ModuleCatalog
             'status'       => $status,
             'status_label' => $this->statusLabel($def, $this->get($record, $list['status'] ?? null)),
             'amount'       => $this->number($this->get($record, $list['amount'] ?? null)),
+            'amount_label' => $this->amountMeta($def)['label'],
+            'amount_type'  => $this->amountMeta($def)['type'],
             'date'         => $this->date($this->get($record, $list['date'] ?? null)),
+        ];
+    }
+
+    /**
+     * Etiqueta y tipo del monto principal (`list.amount`): `amount_label` /
+     * `amount_type` del módulo si se declaran; si no, los del campo de `fields`
+     * con la misma clave (p. ej. balance → «Saldo», money). Sin campo: money.
+     *
+     * @return array{label: ?string, type: string}
+     */
+    private function amountMeta(array $def): array
+    {
+        $path = $def['list']['amount'] ?? null;
+        if ($path === null) {
+            return ['label' => null, 'type' => 'money'];
+        }
+        $field = null;
+        foreach ($def['fields'] ?? [] as $f) {
+            if (in_array($f['key'] ?? null, (array) $path, true)) {
+                $field = $f;
+                break;
+            }
+        }
+        $type = $def['amount_type'] ?? ($field['type'] ?? 'money');
+
+        return [
+            'label' => $def['amount_label'] ?? ($field['label'] ?? null),
+            'type'  => in_array($type, ['money', 'number'], true) ? $type : 'money',
         ];
     }
 
