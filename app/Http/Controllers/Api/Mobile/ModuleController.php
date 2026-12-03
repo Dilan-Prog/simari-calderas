@@ -3,9 +3,13 @@
 namespace App\Http\Controllers\Api\Mobile;
 
 use App\Http\Controllers\Controller;
+use App\Services\Mobile\Forms\FormRegistry;
+use App\Services\Mobile\Forms\ModuleWriter;
 use App\Services\Mobile\ModuleCatalog;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 
 /**
  * «Más módulos» de la app móvil: consulta de solo lectura de los módulos del
@@ -65,11 +69,79 @@ class ModuleController extends Controller
         ]);
     }
 
+    /**
+     * GET /api/mobile/v1/modulos/{module}/sync?desde=ISO&page=&ids=1
+     * Cambios para la base local de la app (docs/api-movil-escrituras.md § 3):
+     * registros con updated_at > desde (o todos), 200 por página, en orden de
+     * updated_at. Con ids=1 devuelve todos los ids visibles.
+     */
+    public function sync(Request $request, string $module, FormRegistry $forms, ModuleWriter $writer): JsonResponse
+    {
+        $serverTime = now();
+        $user = $request->user();
+
+        // Vista de lectura (mobile_modules) o, si no hay, el módulo escribible.
+        $def = $this->catalog->find($module);
+        $formDef = $forms->find($module);
+        if ($def) {
+            abort_if(! $this->catalog->canView($user, $module, $def), 403, 'No tienes permiso para acceder a este módulo.');
+            if ($formDef && ! empty($formDef['admin_only'])) {
+                abort_if(! $user->isAdmin(), 403, 'Solo un administrador puede consultar este módulo.');
+            }
+            $query = $this->catalog->query($def);
+        } else {
+            $formDef = $forms->authorize($user, $module);
+            $query = (new $formDef['model']())->newQuery();
+        }
+
+        $data = $request->validate([
+            'desde' => ['nullable', 'date'],
+            'page'  => ['nullable', 'integer', 'min:1'],
+            'ids'   => ['nullable', 'boolean'],
+        ]);
+
+        $model = $query->getModel();
+        if ($request->boolean('ids')) {
+            return response()->json(['ids' => $query->orderBy($model->getQualifiedKeyName())->pluck($model->getQualifiedKeyName())->all()]);
+        }
+
+        $updatedAt = $model->usesTimestamps() ? $model->getUpdatedAtColumn() : null;
+        if ($updatedAt) {
+            if (! empty($data['desde'])) {
+                $query->where($model->qualifyColumn($updatedAt), '>=', Carbon::parse($data['desde'])->setTimezone(config('app.timezone')));
+            }
+            $query->orderBy($model->qualifyColumn($updatedAt));
+        }
+        $paginator = $query->orderBy($model->getQualifiedKeyName())->paginate(200, ['*'], 'page', (int) ($data['page'] ?? 1));
+
+        $rows = $paginator->getCollection()->map(function (Model $record) use ($def, $formDef, $forms, $writer) {
+            if ($def) {
+                $row = $this->catalog->summary($def, $record);
+                $detail = $this->catalog->detail($def, $record);
+            } else {
+                $row = $writer->minimalRow($formDef, $record);
+                $detail = $row + ['fields' => [], 'children' => []];
+            }
+
+            return ['id' => $record->getKey(), 'version' => $forms->version($record), 'row' => $row, 'detail' => $detail];
+        })->values();
+
+        return response()->json([
+            'data' => $rows,
+            'meta' => [
+                'server_time'  => $serverTime->toIso8601String(),
+                'current_page' => $paginator->currentPage(),
+                'last_page'    => $paginator->lastPage(),
+                'total'        => $paginator->total(),
+            ],
+        ]);
+    }
+
     private function authorizeModule(Request $request, string $module): array
     {
         $def = $this->catalog->find($module);
         abort_if(! $def, 404, 'Módulo no disponible en la app.');
-        abort_if(! $request->user()->hasPermission($module, 'view'), 403, 'No tienes permiso para acceder a este módulo.');
+        abort_if(! $this->catalog->canView($request->user(), $module, $def), 403, 'No tienes permiso para acceder a este módulo.');
 
         return $def;
     }

@@ -190,6 +190,10 @@ class RoleController extends Controller
     {
         $role = Role::findOrFail($id);
 
+        // R-01: el rol administrador (acceso total) solo lo edita un administrador;
+        // si no, quien tenga roles,edit podría renombrarlo y dejar sin acceso a los admins.
+        abort_if($role->isAdmin() && ! $request->user()?->isAdmin(), 403, 'Solo un administrador puede modificar el rol administrador.');
+
         $validated = $request->validate([
             'name_role'        => ['required', 'string', 'max:100', 'unique:roles,name_role,' . $id, $this->reservedRoleNameRule()],
             'name_role_es'     => 'nullable|string|max:100',
@@ -230,7 +234,10 @@ class RoleController extends Controller
         }
 
         if ($role->users_count > 0) {
-            User::where('role_id', $id)->update(['role_id' => null]);
+            // Uno por uno (no update() masivo) para que corran los eventos de
+            // User: limpia la caché de permisos (R-08) y revoca los tokens de
+            // la app de quienes se quedan sin rol (W-01).
+            User::where('role_id', $id)->get()->each(fn (User $u) => $u->update(['role_id' => null]));
         }
 
         $role->permissions()->detach();

@@ -135,6 +135,18 @@ class Kernel extends ConsoleKernel
         $schedule->command('production:alert-delays')
             ->dailyAt('07:00')
             ->withoutOverlapping();
+
+        // App móvil: borra las claves de idempotencia de más de 30 días
+        // (docs/api-movil-escrituras.md § 4).
+        $schedule->command('mobile:idempotency-prune')
+            ->dailyAt('03:30')
+            ->withoutOverlapping();
+
+        // App móvil: borra los tokens de Sanctum vencidos hace más de 24 h
+        // (expires_at de POST /api/mobile/v1/login, docs/api-movil.md).
+        $schedule->command('sanctum:prune-expired --hours=24')
+            ->dailyAt('03:45')
+            ->withoutOverlapping();
     }
 
     /**

@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\Mobile\AuthController;
 use App\Http\Controllers\Api\Mobile\CustomerController;
 use App\Http\Controllers\Api\Mobile\ModuleController;
+use App\Http\Controllers\Api\Mobile\ModuleFormController;
 use App\Http\Controllers\Api\Mobile\RoleController;
 use App\Http\Controllers\Api\Mobile\ServiceReportController;
 use App\Http\Controllers\Api\Mobile\TechnicalServiceController;
@@ -50,9 +51,9 @@ Route::middleware('throttle:mobile')->name('mobile.v1.')->group(function () {
         });
 
         // Alta de reporte desde la app (asistente de 5 pasos, ya firmado).
-        // Idempotente por el header Idempotency-Key.
+        // Idempotente por el header Idempotency-Key. W-13: crear exige también ver.
         Route::post('/reportes', [ServiceReportController::class, 'store'])
-            ->middleware('mobile.permission:service-reports,create')
+            ->middleware(['mobile.permission:service-reports,view', 'mobile.permission:service-reports,create'])
             ->name('reportes.store');
 
         // Buscador de clientes (paso «Cliente» del asistente y «Programar
@@ -63,8 +64,9 @@ Route::middleware('throttle:mobile')->name('mobile.v1.')->group(function () {
         Route::get('/servicios', [TechnicalServiceController::class, 'index'])
             ->middleware('mobile.permission:technical-services,view')
             ->name('servicios.index');
+        // W-13: crear exige también ver (como las escrituras de /modulos).
         Route::post('/servicios', [TechnicalServiceController::class, 'store'])
-            ->middleware('mobile.permission:technical-services,create')
+            ->middleware(['mobile.permission:technical-services,view', 'mobile.permission:technical-services,create'])
             ->name('servicios.store');
 
         // Usuarios y roles: solo lectura, mismo permiso que el panel.
@@ -85,5 +87,44 @@ Route::middleware('throttle:mobile')->name('mobile.v1.')->group(function () {
             ->where('module', '[a-z0-9-]+')
             ->whereNumber('id')
             ->name('modulos.show');
+
+        // Escrituras genéricas de módulos (config/mobile_forms/). Contrato:
+        // docs/api-movil-escrituras.md. Permisos (<modulo>,view + el de la
+        // operación, admin_only) en el controlador.
+        Route::get('/formularios', [ModuleFormController::class, 'index'])->name('formularios.index');
+        Route::get('/modulos/{module}/sync', [ModuleController::class, 'sync'])
+            ->where('module', '[a-z0-9-]+')
+            ->name('modulos.sync');
+        Route::get('/modulos/{module}/esquema', [ModuleFormController::class, 'schema'])
+            ->where('module', '[a-z0-9-]+')
+            ->name('modulos.esquema');
+        Route::get('/modulos/{module}/catalogo/{field}', [ModuleFormController::class, 'catalog'])
+            ->where('module', '[a-z0-9-]+')
+            ->where('field', '[A-Za-z0-9_.\-]+')
+            ->name('modulos.catalogo');
+        Route::get('/modulos/{module}/{id}/valores', [ModuleFormController::class, 'values'])
+            ->where('module', '[a-z0-9-]+')
+            ->whereNumber('id')
+            ->name('modulos.valores');
+
+        // Idempotency-Key obligatoria (middleware mobile.idempotent, § 4).
+        Route::middleware('mobile.idempotent')->group(function () {
+            Route::post('/modulos/{module}', [ModuleFormController::class, 'store'])
+                ->where('module', '[a-z0-9-]+')
+                ->name('modulos.store');
+            Route::put('/modulos/{module}/{id}', [ModuleFormController::class, 'update'])
+                ->where('module', '[a-z0-9-]+')
+                ->whereNumber('id')
+                ->name('modulos.update');
+            Route::delete('/modulos/{module}/{id}', [ModuleFormController::class, 'destroy'])
+                ->where('module', '[a-z0-9-]+')
+                ->whereNumber('id')
+                ->name('modulos.destroy');
+            Route::post('/modulos/{module}/{id}/acciones/{action}', [ModuleFormController::class, 'action'])
+                ->where('module', '[a-z0-9-]+')
+                ->whereNumber('id')
+                ->where('action', '[A-Za-z0-9_\-]+')
+                ->name('modulos.action');
+        });
     });
 });

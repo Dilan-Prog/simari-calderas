@@ -66,6 +66,7 @@ class Kernel extends HttpKernel
         'log.api' => \App\Http\Middleware\LogApiRequest::class,
         'mobile.user' => \App\Http\Middleware\EnsureMobileUser::class,
         'mobile.permission' => \App\Http\Middleware\MobilePermission::class,
+        'mobile.idempotent' => \App\Http\Middleware\MobileIdempotency::class,
         'auth.basic' => \Illuminate\Auth\Middleware\AuthenticateWithBasicAuth::class,
         'auth.session' => \Illuminate\Session\Middleware\AuthenticateSession::class,
         'cache.headers' => \Illuminate\Http\Middleware\SetCacheHeaders::class,

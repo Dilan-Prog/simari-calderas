@@ -43,11 +43,16 @@ class AuthController extends Controller
             ], 403);
         }
 
-        $token = $user->createToken($data['device_name'], ['mobile']);
+        // W-01/MOV-01: el token caduca (expires_at de Sanctum, revisado en cada
+        // petición por el guard). Al vencer, la app recibe 401 y vuelve al login.
+        // Además se revocan al cambiar contraseña, rol o suspender (User::booted()).
+        $expiresAt = now()->addDays(max(1, (int) config('sanctum.mobile_token_days', 90)));
+        $token = $user->createToken($data['device_name'], ['mobile'], $expiresAt);
 
         return response()->json([
-            'token' => $token->plainTextToken,
-            'user'  => (new UserResource($user))->resolve($request),
+            'token'      => $token->plainTextToken,
+            'expires_at' => $expiresAt->toIso8601String(),
+            'user'       => (new UserResource($user))->resolve($request),
         ]);
     }
 

@@ -74,6 +74,8 @@ class UserManageController extends Controller
             'notification_copies' => 'nullable|array',
             'notification_copies.*' => 'integer|exists:users,id',
         ]);
+        // R-01: quien no es administrador no puede dar de alta a un administrador.
+        User::ensureCanManage($request->user(), null, $request->role_id);
         $user = new User;
         $user->first_name = $request->first_name;
         $user->last_name = $request->last_name;
@@ -146,6 +148,12 @@ class UserManageController extends Controller
             'notification_copies' => 'nullable|array',
             'notification_copies.*' => 'integer|exists:users,id',
         ]);
+        // R-01: quien no es administrador no puede editar (ni cambiarle la
+        // contraseña) a un administrador, ni subir a nadie a administrador.
+        User::ensureCanManage($request->user(), $user, $request->role_id);
+        // R-08 / W-01: el cambio de rol limpia la caché de permisos y el cambio
+        // de rol, contraseña o la suspensión revocan los tokens de la app
+        // (eventos de App\Models\User::booted()).
         $user->first_name = $request->first_name;
         $user->last_name = $request->last_name;
         $user->email = $request->email;
@@ -194,6 +202,8 @@ class UserManageController extends Controller
     {
         $user = User::findOrFail($id);
         abort_if($user->id === auth()->id(), 403, 'No puedes eliminarte a ti mismo.');
+        // R-01: solo un administrador puede borrar a otro administrador.
+        abort_if($user->isAdmin() && ! auth()->user()?->isAdmin(), 403, 'Solo un administrador puede eliminar a otro administrador.');
         $user->contactEmergency()->delete();
         $user->delete();
 

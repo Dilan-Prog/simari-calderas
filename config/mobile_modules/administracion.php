@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Goal;
 use App\Models\Payable;
 use App\Models\Payment;
 use App\Models\Receivable;
@@ -14,8 +15,8 @@ use App\Models\Workflow;
 | Verificar con: php artisan mobile:modules-check
 |
 | Omitidos a propósito: dashboard y statistics (páginas de indicadores sin un
-| modelo propio que listar). Nunca agregar credentials, settings,
-| erp-settings, seo ni devops.
+| modelo propio que listar). La configuración sensible (credentials, settings,
+| erp-settings, devops) vive en sistema.php y solo la ve un administrador; seo nunca.
 |
 | Nota: status_labels es un solo mapa por módulo; lo usan list.status y los
 | campos de tipo 'status', así que aquí se mezclan claves de varias columnas
@@ -268,6 +269,70 @@ return [
         ],
         'children' => [
             ['relation' => 'assignedTechnicians', 'label' => 'Técnicos asignados', 'title' => 'name'],
+        ],
+    ],
+
+    // Servicios técnicos (órdenes de trabajo de campo). La agenda de la app sigue
+    // usando /servicios; esta vista sirve para «Más módulos», /sync y las escrituras.
+    'technical-services' => [
+        'model'  => TechnicalService::class,
+        'group'  => 'Administración',
+        'icon'   => 'build',
+        'with'   => ['customer', 'serviceType', 'project'],
+        'order'  => ['created_at', 'desc'],
+        'search' => ['service_number', 'service_code', 'address', 'customer.company', 'customer.first_name', 'customer.last_name'],
+        'list'   => ['title' => 'service_number', 'subtitle' => 'customer_name', 'status' => 'status', 'date' => 'service_date'],
+        'status_labels' => [
+            'draft'       => 'Borrador',
+            'scheduled'   => 'Programado',
+            'in_progress' => 'En proceso',
+            'completed'   => 'Completado',
+            'cancelled'   => 'Cancelado',
+            'normal'      => 'Normal',
+            'high'        => 'Alta',
+            'urgent'      => 'Urgente',
+        ],
+        'fields' => [
+            ['key' => 'customer_name', 'label' => 'Cliente'],
+            ['key' => 'service_date', 'label' => 'Fecha', 'type' => 'date'],
+            ['key' => 'service_time', 'label' => 'Hora'],
+            ['key' => 'estimated_duration_label', 'label' => 'Duración estimada'],
+            ['key' => 'priority', 'label' => 'Prioridad', 'type' => 'status'],
+            ['key' => 'serviceType.name', 'label' => 'Tipo de servicio'],
+            ['key' => 'project.project_number', 'label' => 'Proyecto'],
+            ['key' => 'address', 'label' => 'Dirección', 'type' => 'longtext'],
+            ['key' => 'reference', 'label' => 'Referencia'],
+            ['key' => 'location', 'label' => 'Ubicación'],
+            ['key' => 'description', 'label' => 'Descripción', 'type' => 'longtext'],
+        ],
+        'children' => [
+            ['relation' => 'assignedTechnicians', 'label' => 'Técnicos asignados', 'title' => 'name'],
+            ['relation' => 'plannedMaterials', 'label' => 'Materiales planeados', 'title' => 'product_name', 'subtitle' => 'quantity'],
+        ],
+    ],
+
+    // Metas del CRM: permiso `crm-reports` (como GoalController del panel).
+    'goals' => [
+        'model'      => Goal::class,
+        'permission' => 'crm-reports',
+        'label'      => 'Metas',
+        'group'      => 'Administración',
+        'icon'       => 'flag',
+        'with'       => ['owner'],
+        'order'      => ['period_start', 'desc'],
+        'search'     => ['name', 'metric_type'],
+        'list'       => ['title' => 'name', 'subtitle' => 'owner.name', 'status' => 'metric_type', 'amount' => 'target_value', 'date' => 'period_start'],
+        'status_labels' => [
+            'deals_won_amount' => 'Monto de negocios ganados',
+            'deals_won_count'  => 'Negocios ganados',
+            'emails_sent'      => 'Correos enviados',
+        ],
+        'fields' => [
+            ['key' => 'metric_type', 'label' => 'Métrica', 'type' => 'status'],
+            ['key' => 'target_value', 'label' => 'Objetivo', 'type' => 'number'],
+            ['key' => 'period_start', 'label' => 'Inicio', 'type' => 'date'],
+            ['key' => 'period_end', 'label' => 'Fin', 'type' => 'date'],
+            ['key' => 'owner.name', 'label' => 'Responsable'],
         ],
     ],
 

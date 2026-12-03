@@ -256,8 +256,9 @@ class MobileApiTest extends TestCase
         $user = $this->admin();
         $headers = $this->headersFor($user);
         $user->update(['status' => 'suspended']);
+        // Suspender revoca los tokens de la app (W-01): el token ya no existe → 401.
 
-        $this->getJson(self::BASE . '/me', $headers)->assertStatus(403);
+        $this->getJson(self::BASE . '/me', $headers)->assertStatus(401);
     }
 
     // ── Reportes ─────────────────────────────────────────────────────────────

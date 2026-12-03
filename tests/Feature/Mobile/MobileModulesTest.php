@@ -65,7 +65,29 @@ class MobileModulesTest extends TestCase
             $keys = array_merge($keys, array_keys((array) $group));
         }
 
-        $this->assertSame([], array_values(array_intersect($keys, ModuleCatalogValidator::FORBIDDEN)));
+        // Los sensibles solo se permiten si mobile_forms los declara admin_only (seo nunca).
+        $sensitive = array_values(array_intersect($keys, ModuleCatalogValidator::FORBIDDEN));
+        foreach ($sensitive as $key) {
+            $this->assertTrue(ModuleCatalogValidator::declaredAdminOnly($key), "$key es sensible y no está declarado admin_only");
+        }
+        $this->assertNotContains('seo', $keys);
+
+        // Y un rol no administrador nunca los ve, aunque tenga el permiso de ver.
+        $perms = array_map(fn ($k) => [$k, 'view'], $sensitive ?: ['credentials']);
+        $user = $this->staff('Soporte', $perms);
+        $res = $this->getJson(self::BASE . '/modulos', $this->headersFor($user))->assertOk();
+        $this->assertSame([], array_values(array_intersect(array_column($res->json('data'), 'key'), ModuleCatalogValidator::FORBIDDEN)));
+        foreach ($sensitive as $key) {
+            $this->getJson(self::BASE . "/modulos/$key", $this->headersFor($user))->assertForbidden();
+        }
+
+        // El administrador sí.
+        $adminHeaders = $this->headersFor($this->staff('Administrador'));
+        $this->app['auth']->forgetGuards();
+        $res = $this->getJson(self::BASE . '/modulos', $adminHeaders)->assertOk();
+        foreach ($sensitive as $key) {
+            $this->assertContains($key, array_column($res->json('data'), 'key'));
+        }
     }
 
     public function test_requires_authentication(): void
@@ -106,8 +128,10 @@ class MobileModulesTest extends TestCase
         $headers = $this->headersFor($this->staff('Administrador'));
 
         $this->getJson(self::BASE . '/modulos/no-existe', $headers)->assertNotFound();
-        $this->getJson(self::BASE . '/modulos/credentials', $headers)->assertNotFound();
-        $this->getJson(self::BASE . '/modulos/settings', $headers)->assertNotFound();
+        $this->getJson(self::BASE . '/modulos/seo', $headers)->assertNotFound();
+        // Configuración sensible declarada admin_only: el administrador sí la consulta.
+        $this->getJson(self::BASE . '/modulos/credentials', $headers)->assertOk();
+        $this->getJson(self::BASE . '/modulos/settings', $headers)->assertOk();
     }
 
     public function test_records_are_paginated_and_searchable(): void

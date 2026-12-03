@@ -21,11 +21,16 @@ Authorization: Bearer <token>
 Accept: application/json
 ```
 
-- Los tokens son tokens personales de Sanctum emitidos a `User` con la ability `mobile`. No expiran
-  solos; se revocan con `POST /logout` (o desde la tabla `personal_access_tokens`).
+- Los tokens son tokens personales de Sanctum emitidos a `User` con la ability `mobile`. **Caducan**:
+  el login los graba con `expires_at` = ahora + `MOBILE_TOKEN_DAYS` días (config
+  `sanctum.mobile_token_days`, 90 por defecto) y lo devuelve en la respuesta. Un token vencido recibe
+  `401` (la app vuelve al login). También se revocan con `POST /logout`, y **todos** los de un usuario
+  se revocan al cambiarle la contraseña, el rol o pasarlo a `suspended` (siguiente petición → `401`).
+- Limpieza: `sanctum:prune-expired --hours=24` corre diario (03:45) y borra los tokens vencidos hace
+  más de 24 h.
 - **Separación de tokens**: un token de cliente de integraciones (`ApiClient`, N8N) recibe `401` en la API
   móvil, y un token de usuario móvil recibe `401` en las rutas `/api/v1/*` de integraciones.
-- Si el usuario deja de estar activo (`users.status` ≠ `active`) sus tokens dejan de funcionar (`403`).
+- Si el usuario queda `suspended` sus tokens se revocan (`401`); si aún tuviera uno válido, el middleware responde `403`. Los usuarios `inactive` sí entran (mismo criterio que el panel).
 - Los permisos son los mismos del panel (`User::hasPermission`, el rol Administrador tiene todo).
 
 ## Errores
@@ -118,6 +123,7 @@ Público. Body JSON:
 ```json
 {
   "token": "12|kq8x0b...",
+  "expires_at": "2027-03-03T10:15:00-06:00",
   "user": {
     "id": 7,
     "name": "Juan Pérez",
@@ -134,9 +140,11 @@ Público. Body JSON:
 
 - `422` `{"message": "Credenciales incorrectas"}` si el email no existe o la contraseña no coincide.
 - `422` con `errors` si falta `email`, `password` o `device_name`.
-- `403` `{"message": "Tu cuenta está desactivada. Contacta al administrador."}` si `status` es `inactive` o `suspended`
+- `403` `{"message": "Tu cuenta está desactivada. Contacta al administrador."}` si `status` es `suspended`
   (solo se informa con la contraseña correcta).
 - El token se guarda con nombre = `device_name` y abilities `["mobile"]`.
+- `expires_at` (ISO 8601): cuándo caduca el token. La app puede guardarlo para pedir de nuevo la
+  contraseña antes de que venza; después de esa fecha cualquier petición responde `401`.
 
 ### POST `/logout`
 
@@ -156,6 +164,7 @@ Revoca solo el token usado en la petición. `204 No Content` (sin cuerpo).
 Requiere permiso `service-reports` · `view` (si no, `403`).
 
 Query: `search` (opcional, busca en folio, nombre del cliente y empresa, igual que el panel),
+`status` (opcional: `draft`, `in_progress`, `completed` o `signed`; otro valor → `422`),
 `page` (≥1), `per_page` (1–50, por defecto 20). Orden: fecha de servicio descendente.
 
 Visibilidad: igual que el panel web, que hoy **no** acota por técnico (quien tiene `service-reports,view` ve todos).
@@ -179,10 +188,15 @@ Visibilidad: igual que el panel web, que hoy **no** acota por técnico (quien ti
       "updated_at": "2026-11-20T17:45:10-06:00"
     }
   ],
-  "meta": { "current_page": 1, "last_page": 3, "per_page": 20, "total": 47 }
+  "meta": {
+    "current_page": 1, "last_page": 3, "per_page": 20, "total": 47,
+    "counts": { "all": 47, "draft": 5, "in_progress": 2, "completed": 9, "signed": 31 }
+  }
 }
 ```
 
+- `meta.counts`: total de reportes por estatus de **todas** las páginas, respetando `search` pero no `status`
+  (para los chips de filtro de la app). `all` es el total sin filtro de estatus.
 - `status`: `draft` (Borrador), `in_progress` (En Proceso), `completed` (Completado), `signed` (Firmado).
 - `customer`: datos capturados en el reporte (`name`/`company`), `id` del cliente vinculado o `null`; `customer` es `null` si el reporte no tiene cliente.
 - `technician`: usuario asignado o `null`. `service_date`: `Y-m-d` o `null`.
@@ -587,6 +601,19 @@ Errores: 403 sin permiso; 404 si el módulo no está disponible en la app o el r
 
 Para revisar la configuración contra la base actual (también en producción):
 `php artisan mobile:modules-check [clave] [--show]`.
+
+### Escrituras de módulos (alta, edición, borrado, acciones y sync)
+
+Contrato completo en **[`docs/api-movil-escrituras.md`](api-movil-escrituras.md)**.
+Los módulos escribibles se declaran en `config/mobile_forms/<grupo>.php` con un
+adaptador por módulo (`app/Services/Mobile/Forms/Adapters/`). Endpoints:
+`GET /formularios`, `GET /modulos/{m}/esquema`, `GET /modulos/{m}/catalogo/{campo}`,
+`GET /modulos/{m}/{id}/valores`, `POST /modulos/{m}`, `PUT|DELETE /modulos/{m}/{id}`,
+`POST /modulos/{m}/{id}/acciones/{accion}` y `GET /modulos/{m}/sync`. Las escrituras
+exigen la cabecera `Idempotency-Key` (middleware `mobile.idempotent`, tabla
+`mobile_idempotency_keys`); `POST /reportes` y `POST /servicios` conservan su
+idempotencia propia descrita arriba. Revisión de la configuración:
+`php artisan mobile:forms-check [modulo]`.
 
 ## Cambios de base de datos (migraciones `2026_11_22_*`)
 
