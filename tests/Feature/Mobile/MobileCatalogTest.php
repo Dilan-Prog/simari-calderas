@@ -165,6 +165,13 @@ class MobileCatalogTest extends TestCase
             'customer_id' => $customer->id, 'service_type' => 'Preventivo', 'scheduled_at' => now()->addDay()->format('Y-m-d') . ' 09:00:00',
         ], $this->headersFor($viewer))->assertForbidden();
 
+        // W-13: crear sin poder ver también es 403.
+        $creator = $this->staff('Solo crear', [['technical-services', 'create']]);
+        $this->app['auth']->forgetGuards();
+        $this->postJson(self::BASE . '/servicios', [
+            'customer_id' => $customer->id, 'service_type' => 'Preventivo', 'scheduled_at' => now()->addDay()->format('Y-m-d') . ' 09:00:00',
+        ], $this->headersFor($creator))->assertForbidden();
+
         $this->assertSame(0, TechnicalService::count());
     }
 

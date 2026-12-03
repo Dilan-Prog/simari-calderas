@@ -58,7 +58,7 @@ class MobileReportStoreTest extends TestCase
 
     // ── Fixtures (mismo estilo que MobileApiTest) ─────────────────────────────
 
-    private function staff(string $roleName = 'Tecnico', array $permissions = [['service-reports', 'create']]): User
+    private function staff(string $roleName = 'Tecnico', array $permissions = [['service-reports', 'view'], ['service-reports', 'create']]): User
     {
         $role = Role::firstOrCreate(['name_role' => $roleName], ['name_role_es' => $roleName]);
         foreach ($permissions as [$module, $action]) {
@@ -420,6 +420,10 @@ class MobileReportStoreTest extends TestCase
     {
         $viewer = $this->staff('Solo lectura', [['service-reports', 'view']]);
         $this->send($viewer, $this->body())->assertStatus(403);
+
+        // W-13: crear sin poder ver también es 403.
+        $this->app['auth']->forgetGuards();
+        $this->send($this->staff('Solo crear', [['service-reports', 'create']]), $this->body())->assertStatus(403);
 
         $this->app['auth']->forgetGuards();
         $this->call('POST', self::BASE . '/reportes', $this->body(), [], [], ['HTTP_ACCEPT' => 'application/json'])

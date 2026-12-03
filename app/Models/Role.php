@@ -53,6 +53,16 @@ class Role extends Model
             || strtolower($this->name_role) === 'admin';
     }
 
+    /** R-01: si el id corresponde a un rol administrador (ver isAdmin()). */
+    public static function isAdminRoleId(mixed $id): bool
+    {
+        if (! is_numeric($id)) {
+            return false;
+        }
+
+        return (bool) static::query()->whereKey((int) $id)->first()?->isAdmin();
+    }
+
     // Accessor para obtener el nombre limpio
     public function getNameAttribute(): string
     {

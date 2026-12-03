@@ -4,11 +4,13 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Traits\LogsActivity;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use App\Models\Role;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
@@ -18,6 +20,67 @@ class User extends Authenticatable
     protected static function logEntityType(): string
     {
         return 'user';
+    }
+
+    /**
+     * Seguridad de sesiones (R-08, W-01/MOV-01). Se hace en el modelo para que
+     * aplique igual desde el panel, la app móvil o cualquier otro camino:
+     *  - Cambio de rol → se limpia la caché de permisos (60 min) en ese momento.
+     *  - Cambio de contraseña, de rol o suspensión → se revocan los tokens de la
+     *    app móvil del usuario (la app recibe 401 y vuelve al login).
+     * Solo `suspended` corta el acceso: `inactive` sí entra a la app y al panel
+     * (ver Api\Mobile\AuthController::login), así que no revoca.
+     */
+    protected static function booted(): void
+    {
+        static::updated(function (User $user) {
+            if ($user->wasChanged('role_id')) {
+                $user->clearPermissionsCache();
+            }
+
+            if ($user->wasChanged('password') || $user->wasChanged('role_id')
+                || ($user->wasChanged('status') && $user->status === 'suspended')) {
+                $user->revokeMobileTokens();
+            }
+        });
+    }
+
+    /**
+     * Borra todos los tokens de la app móvil del usuario (los `User` solo
+     * reciben tokens con ability `mobile`, emitidos por POST /api/mobile/v1/login).
+     */
+    public function revokeMobileTokens(): int
+    {
+        return $this->tokens()->delete();
+    }
+
+    /**
+     * R-01: solo un administrador puede crear, editar, cambiar la contraseña o
+     * borrar a un administrador, y solo él puede asignar un rol administrador.
+     * Lo usan UserManageController (panel) y el adaptador móvil de usuarios.
+     *
+     * @param  self|null  $actor      quien hace el cambio
+     * @param  self|null  $target     usuario que se edita (null en altas)
+     * @param  mixed      $newRoleId  rol que se quiere asignar (null = no cambia)
+     *
+     * @throws AuthorizationException si el destino es administrador
+     * @throws ValidationException    si el rol pedido es administrador
+     */
+    public static function ensureCanManage(?self $actor, ?self $target, mixed $newRoleId = null): void
+    {
+        if ($actor?->isAdmin()) {
+            return;
+        }
+
+        if ($target?->isAdmin()) {
+            throw new AuthorizationException('Solo un administrador puede modificar a otro administrador.');
+        }
+
+        if (filled($newRoleId) && Role::isAdminRoleId($newRoleId)) {
+            throw ValidationException::withMessages([
+                'role_id' => 'Solo un administrador puede asignar el rol Administrador.',
+            ]);
+        }
     }
 
     /**

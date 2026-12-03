@@ -15,11 +15,56 @@ use Throwable;
  */
 class ModuleCatalogValidator
 {
-    /** Módulos que nunca deben exponerse a la app (secretos o configuración). */
+    /**
+     * Módulos de secretos o configuración sensible. No se exponen a la app salvo
+     * que config/mobile_forms los declare con `admin_only => true` (decisión del
+     * dueño, contrato docs/api-movil-escrituras.md § 3); entonces solo los ve y
+     * usa un administrador, aunque otro rol tenga el permiso `<modulo>,view`.
+     * `seo` no tiene formulario en la app, así que sigue prohibido.
+     */
     public const FORBIDDEN = ['credentials', 'settings', 'erp-settings', 'seo', 'devops'];
 
     public function __construct(private readonly ModuleCatalog $catalog)
     {
+    }
+
+    /** El módulo es de configuración sensible (lista FORBIDDEN). */
+    public static function isSensitive(string $key): bool
+    {
+        return in_array($key, self::FORBIDDEN, true);
+    }
+
+    /** Declarado en config/mobile_forms con `admin_only => true`. */
+    public static function declaredAdminOnly(string $key): bool
+    {
+        foreach ((array) config('mobile_forms', []) as $group) {
+            $def = ((array) $group)[$key] ?? null;
+            if (is_array($def) && ! empty($def['admin_only'])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** El módulo puede existir en la app (lectura o escritura). */
+    public static function isAllowed(string $key): bool
+    {
+        return ! self::isSensitive($key) || self::declaredAdminOnly($key);
+    }
+
+    /**
+     * El usuario puede ver el módulo en la app: si es sensible, además de estar
+     * permitido, exige administrador. Úsese en ModuleCatalog/ModuleController
+     * (lectura) y en el motor de formularios (escritura) antes de `<modulo>,view`.
+     */
+    public static function allowedFor(string $key, ?\App\Models\User $user): bool
+    {
+        if (! self::isSensitive($key)) {
+            return true;
+        }
+
+        return self::declaredAdminOnly($key) && (bool) $user?->isAdmin();
     }
 
     /** @return array<string, string[]> errores por módulo (vacío = todo bien) */
@@ -35,10 +80,13 @@ class ModuleCatalogValidator
                     $e[] = "clave repetida (también en {$seen[$key]})";
                 }
                 $seen[$key] = $groupFile;
-                if (in_array($key, self::FORBIDDEN, true)) {
-                    $e[] = 'módulo prohibido en la app';
+                if (! self::isAllowed((string) $key)) {
+                    $e[] = 'módulo prohibido en la app (solo se permite si config/mobile_forms lo declara admin_only)';
                 }
-                if (! config("modules.$key")) {
+                // devops se omite a propósito de config/modules.php (nunca asignable a
+                // un rol): solo administradores, así que no necesita fila de permiso.
+                $permKey = ModuleCatalog::permissionKeyFor((string) $key, is_array($def) ? $def : null);
+                if (! config("modules.$permKey") && ! (self::isSensitive((string) $key) && self::isAllowed((string) $key))) {
                     $e[] = 'no existe en config/modules.php (el permiso no se podría asignar)';
                 }
                 if (empty($def['model']) || ! class_exists($def['model'])) {

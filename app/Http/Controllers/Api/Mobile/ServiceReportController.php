@@ -22,28 +22,55 @@ use Illuminate\Http\Request;
  */
 class ServiceReportController extends Controller
 {
-    /** GET /api/mobile/v1/reportes?search=&page=&per_page= */
+    /** Estatus de ServiceReport que la app cuenta y filtra (chips de la lista). */
+    private const LIST_STATUSES = ['draft', 'in_progress', 'completed', 'signed'];
+
+    /**
+     * GET /api/mobile/v1/reportes?search=&status=&page=&per_page=
+     *
+     * `status` (opcional) filtra por estatus. `meta.counts` trae el total por
+     * estatus respetando la búsqueda pero no el filtro de estatus, para que los
+     * chips de la app muestren totales reales y no sólo los de la página cargada:
+     * { all, draft, in_progress, completed, signed }.
+     */
     public function index(Request $request): JsonResponse
     {
         $data = $request->validate([
             'search'   => ['nullable', 'string', 'max:100'],
+            'status'   => ['nullable', 'string', 'in:' . implode(',', self::LIST_STATUSES)],
             'page'     => ['nullable', 'integer', 'min:1'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:50'],
         ]);
 
-        $query = $this->visibleQuery($request)
-            ->with(['assignedUser', 'customer'])
-            ->latest('service_date')
-            ->orderByDesc('id');
+        $base = $this->visibleQuery($request);
 
         // Misma búsqueda que el panel: folio, nombre o empresa del cliente.
         if (! empty($data['search'])) {
             $search = $data['search'];
-            $query->where(function (Builder $q) use ($search) {
+            $base->where(function (Builder $q) use ($search) {
                 $q->where('report_number', 'like', "%{$search}%")
                   ->orWhere('customer_name', 'like', "%{$search}%")
                   ->orWhere('customer_company', 'like', "%{$search}%");
             });
+        }
+
+        $byStatus = (clone $base)
+            ->reorder()
+            ->select('status')
+            ->selectRaw('COUNT(*) as aggregate')
+            ->groupBy('status')
+            ->pluck('aggregate', 'status');
+        $counts = ['all' => (int) $byStatus->sum()];
+        foreach (self::LIST_STATUSES as $status) {
+            $counts[$status] = (int) ($byStatus[$status] ?? 0);
+        }
+
+        $query = (clone $base)
+            ->with(['assignedUser', 'customer'])
+            ->latest('service_date')
+            ->orderByDesc('id');
+        if (! empty($data['status'])) {
+            $query->where('status', $data['status']);
         }
 
         $paginator = $query->paginate((int) ($data['per_page'] ?? 20));
@@ -55,6 +82,7 @@ class ServiceReportController extends Controller
                 'last_page'    => $paginator->lastPage(),
                 'per_page'     => $paginator->perPage(),
                 'total'        => $paginator->total(),
+                'counts'       => $counts,
             ],
         ]);
     }

@@ -49,6 +49,14 @@ return [
     'expiration' => null,
 
     /*
+    | Días de vigencia de los tokens de la app móvil del personal (W-01/MOV-01).
+    | Se graba en `expires_at` al emitirlos en POST /api/mobile/v1/login; no
+    | afecta a los tokens de ApiClient (integraciones), que siguen sin caducar.
+    | Los vencidos se pueden limpiar con `php artisan sanctum:prune-expired`.
+    */
+    'mobile_token_days' => (int) env('MOBILE_TOKEN_DAYS', 90),
+
+    /*
     |--------------------------------------------------------------------------
     | Token Prefix
     |--------------------------------------------------------------------------

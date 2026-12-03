@@ -57,7 +57,7 @@ class ModuleCatalog
         $out = [];
         foreach ((array) config('mobile_modules', []) as $group) {
             foreach ((array) $group as $key => $def) {
-                if (is_array($def) && isset($def['model']) && class_exists($def['model'])) {
+                if (is_array($def) && isset($def['model']) && class_exists($def['model']) && ModuleCatalogValidator::isAllowed((string) $key)) {
                     $out[$key] = $def;
                 }
             }
@@ -71,12 +71,33 @@ class ModuleCatalog
         return $this->definitions()[$key] ?? null;
     }
 
+    /**
+     * Clave de permiso (fila de config/modules.php) de un módulo: su clave, salvo
+     * que la definición declare `'permission' => 'otra-clave'` (p. ej. `goals`
+     * usa el permiso `crm-reports`, como el panel).
+     */
+    public static function permissionKeyFor(string $key, ?array $def): string
+    {
+        return is_string($def['permission'] ?? null) && $def['permission'] !== '' ? $def['permission'] : $key;
+    }
+
+    /**
+     * El usuario puede consultar el módulo: `<permiso>,view` y, si es de
+     * configuración sensible (ModuleCatalogValidator::FORBIDDEN), además debe
+     * estar declarado `admin_only` en mobile_forms y el usuario ser administrador.
+     */
+    public function canView(User $user, string $key, array $def): bool
+    {
+        return ModuleCatalogValidator::allowedFor($key, $user)
+            && $user->hasPermission(self::permissionKeyFor($key, $def), 'view');
+    }
+
     /** Módulos que el usuario puede consultar, ordenados por grupo y nombre. */
     public function available(User $user): array
     {
         $rows = [];
         foreach ($this->definitions() as $key => $def) {
-            if (! $user->hasPermission($key, 'view')) {
+            if (! $this->canView($user, $key, $def)) {
                 continue;
             }
             $rows[] = [
@@ -94,7 +115,7 @@ class ModuleCatalog
 
     public function label(string $key, array $def): string
     {
-        return $def['label'] ?? config("modules.$key.name") ?? Str::headline($key);
+        return $def['label'] ?? config("modules.$key.name") ?? config('modules.' . self::permissionKeyFor($key, $def) . '.name') ?? Str::headline($key);
     }
 
     public function query(array $def): Builder

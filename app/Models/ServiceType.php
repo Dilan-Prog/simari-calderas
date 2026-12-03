@@ -9,6 +9,9 @@ class ServiceType extends Model
 {
     protected $table = 'service_types';
 
+    // La tabla no tiene created_at/updated_at (sin esto el panel daba 500 al guardar).
+    public $timestamps = false;
+
     protected $fillable = ['name', 'is_active'];
 
     protected $casts = ['is_active' => 'boolean'];
