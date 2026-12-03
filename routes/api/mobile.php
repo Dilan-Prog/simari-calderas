@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\Mobile\AuthController;
 use App\Http\Controllers\Api\Mobile\CustomerController;
+use App\Http\Controllers\Api\Mobile\ModuleController;
 use App\Http\Controllers\Api\Mobile\RoleController;
 use App\Http\Controllers\Api\Mobile\ServiceReportController;
 use App\Http\Controllers\Api\Mobile\TechnicalServiceController;
@@ -73,5 +74,16 @@ Route::middleware('throttle:mobile')->name('mobile.v1.')->group(function () {
         Route::get('/roles', [RoleController::class, 'index'])
             ->middleware('mobile.permission:roles,view')
             ->name('roles.index');
+
+        // «Más módulos»: consulta de solo lectura de los demás módulos del
+        // panel (config/mobile_modules/). Permiso `<modulo>,view` en el controlador.
+        Route::get('/modulos', [ModuleController::class, 'index'])->name('modulos.index');
+        Route::get('/modulos/{module}', [ModuleController::class, 'records'])
+            ->where('module', '[a-z0-9-]+')
+            ->name('modulos.records');
+        Route::get('/modulos/{module}/{id}', [ModuleController::class, 'show'])
+            ->where('module', '[a-z0-9-]+')
+            ->whereNumber('id')
+            ->name('modulos.show');
     });
 });

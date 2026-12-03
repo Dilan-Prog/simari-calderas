@@ -1,0 +1,192 @@
+<?php
+
+namespace App\Services\Mobile;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
+use Throwable;
+
+/**
+ * Revisa config/mobile_modules/: clases, tablas, columnas, relaciones y tipos.
+ * Lo usan la prueba MobileModuleCatalogConfigTest y el comando
+ * `php artisan mobile:modules-check` (este además consulta registros reales).
+ */
+class ModuleCatalogValidator
+{
+    /** Módulos que nunca deben exponerse a la app (secretos o configuración). */
+    public const FORBIDDEN = ['credentials', 'settings', 'erp-settings', 'seo', 'devops'];
+
+    public function __construct(private readonly ModuleCatalog $catalog)
+    {
+    }
+
+    /** @return array<string, string[]> errores por módulo (vacío = todo bien) */
+    public function validate(): array
+    {
+        $errors = [];
+        $seen = [];
+
+        foreach ((array) config('mobile_modules', []) as $groupFile => $group) {
+            foreach ((array) $group as $key => $def) {
+                $e = [];
+                if (isset($seen[$key])) {
+                    $e[] = "clave repetida (también en {$seen[$key]})";
+                }
+                $seen[$key] = $groupFile;
+                if (in_array($key, self::FORBIDDEN, true)) {
+                    $e[] = 'módulo prohibido en la app';
+                }
+                if (! config("modules.$key")) {
+                    $e[] = 'no existe en config/modules.php (el permiso no se podría asignar)';
+                }
+                if (empty($def['model']) || ! class_exists($def['model'])) {
+                    $errors[$key] = array_merge($e, ['modelo inexistente: ' . ($def['model'] ?? '—')]);
+                    continue;
+                }
+                $e = array_merge($e, $this->validateDefinition($def));
+                if ($e) {
+                    $errors[$key] = $e;
+                }
+            }
+        }
+
+        return $errors;
+    }
+
+    private function validateDefinition(array $def): array
+    {
+        $e = [];
+        /** @var Model $model */
+        $model = new $def['model']();
+        if (! Schema::hasTable($model->getTable())) {
+            return ["tabla inexistente: {$model->getTable()}"];
+        }
+
+        foreach ($def['with'] ?? [] as $rel) {
+            $e = array_merge($e, $this->checkRelationPath($model, $rel));
+        }
+        foreach ($def['where'] ?? [] as $w) {
+            if (! Schema::hasColumn($model->getTable(), $w[0])) {
+                $e[] = "where: columna inexistente {$w[0]}";
+            }
+        }
+        foreach (array_merge($def['where_null'] ?? [], $def['where_not_null'] ?? []) as $column) {
+            if (! Schema::hasColumn($model->getTable(), $column)) {
+                $e[] = "where_null: columna inexistente $column";
+            }
+        }
+        foreach ($def['has'] ?? [] as $rel) {
+            if (! $this->relation($model, $rel)) {
+                $e[] = "has: relación inexistente $rel";
+            }
+        }
+        if (isset($def['order']) && ! Schema::hasColumn($model->getTable(), $def['order'][0])) {
+            $e[] = "order: columna inexistente {$def['order'][0]}";
+        }
+        foreach ($def['search'] ?? [] as $path) {
+            $e = array_merge($e, $this->checkPath($model, $path, true));
+        }
+        if (empty($def['list']['title'])) {
+            $e[] = 'list.title es obligatorio';
+        }
+        foreach ($def['list'] ?? [] as $slot => $paths) {
+            foreach ((array) $paths as $path) {
+                $e = array_merge($e, array_map(fn ($m) => "list.$slot: $m", $this->checkPath($model, $path)));
+            }
+        }
+        foreach ($def['fields'] ?? [] as $i => $f) {
+            if (empty($f['key']) || empty($f['label'])) {
+                $e[] = "fields[$i]: falta key o label";
+                continue;
+            }
+            if (! in_array($f['type'] ?? 'text', ModuleCatalog::TYPES, true)) {
+                $e[] = "fields[$i]: tipo inválido {$f['type']}";
+            }
+            if (preg_match('/(password|secret|token|api_key|apikey|private_key)/i', $f['key'])) {
+                $e[] = "fields[$i]: campo sensible {$f['key']}";
+            }
+            $e = array_merge($e, array_map(fn ($m) => "fields.{$f['key']}: $m", $this->checkPath($model, $f['key'])));
+        }
+        foreach ($def['children'] ?? [] as $c) {
+            $rel = $this->relation($model, $c['relation'] ?? '');
+            if (! $rel) {
+                $e[] = "children: relación inexistente {$c['relation']}";
+                continue;
+            }
+            $child = $rel->getRelated();
+            foreach ($c['with'] ?? [] as $w) {
+                $e = array_merge($e, $this->checkRelationPath($child, $w));
+            }
+            if (isset($c['order']) && ! Schema::hasColumn($child->getTable(), $c['order'][0])) {
+                $e[] = "children.{$c['relation']}.order: columna inexistente {$c['order'][0]}";
+            }
+            foreach (['title', 'subtitle', 'amount'] as $slot) {
+                foreach ((array) ($c[$slot] ?? []) as $path) {
+                    $e = array_merge($e, array_map(fn ($m) => "children.{$c['relation']}.$slot: $m", $this->checkPath($child, $path)));
+                }
+            }
+        }
+
+        return $e;
+    }
+
+    /** Ruta `col` o `rel.rel.col`: relaciones válidas y columna/atributo existente. */
+    private function checkPath(Model $model, string $path, bool $columnOnly = false): array
+    {
+        $parts = explode('.', $path);
+        $attr = array_pop($parts);
+        $current = $model;
+        foreach ($parts as $relName) {
+            $rel = $this->relation($current, $relName);
+            if (! $rel) {
+                return ["relación inexistente $relName en " . class_basename($current)];
+            }
+            $current = $rel->getRelated();
+        }
+
+        if (Schema::hasColumn($current->getTable(), $attr)) {
+            return [];
+        }
+        if (! $columnOnly && $this->hasAccessor($current, $attr)) {
+            return [];
+        }
+
+        return ["columna inexistente $attr en {$current->getTable()}"];
+    }
+
+    private function checkRelationPath(Model $model, string $path): array
+    {
+        $current = $model;
+        foreach (explode('.', $path) as $relName) {
+            $rel = $this->relation($current, $relName);
+            if (! $rel) {
+                return ["with: relación inexistente $relName en " . class_basename($current)];
+            }
+            $current = $rel->getRelated();
+        }
+
+        return [];
+    }
+
+    private function relation(Model $model, string $name): ?Relation
+    {
+        if ($name === '' || ! method_exists($model, $name)) {
+            return null;
+        }
+        try {
+            $rel = $model->{$name}();
+        } catch (Throwable) {
+            return null;
+        }
+
+        return $rel instanceof Relation ? $rel : null;
+    }
+
+    private function hasAccessor(Model $model, string $attr): bool
+    {
+        return $model->hasGetMutator($attr) || $model->hasAttributeMutator($attr)
+            || method_exists($model, 'get' . Str::studly($attr) . 'Attribute');
+    }
+}

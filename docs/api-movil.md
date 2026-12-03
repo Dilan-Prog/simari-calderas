@@ -567,6 +567,27 @@ Sin paginación ni filtros (son pocos). Orden: `id`.
 
 ---
 
+### «Más módulos»: consulta de solo lectura
+
+Los demás módulos del panel se consultan desde la app con tres endpoints genéricos.
+Cada módulo se declara en `config/mobile_modules/*.php` (formato en
+`AppServicesMobileModuleCatalog`); su clave es la de `config/modules.php` y el
+permiso es `<clave>,view` del rol (admin ve todo). Solo se exponen los campos
+declarados. `credentials`, `settings`, `erp-settings`, `seo` y `devops` están
+prohibidos (lo verifica la prueba `MobileModulesTest`).
+
+- `GET /modulos` → `{ data: [{ key, label, group, icon }] }`: módulos que el rol puede ver.
+- `GET /modulos/{key}?search=&page=&per_page=` (máx. 100) →
+  `{ data: [{ id, title, subtitle, status, status_label, amount, date }], meta: { module, label, current_page, last_page, per_page, total } }`.
+- `GET /modulos/{key}/{id}` → lo mismo que la fila más `fields: [{ label, type, value }]`
+  y `children: [{ label, items: [{ title, subtitle, amount }] }]`. `type`: text, longtext,
+  money, number, date, datetime, bool, status, email, phone, url, image.
+
+Errores: 403 sin permiso; 404 si el módulo no está disponible en la app o el registro no existe.
+
+Para revisar la configuración contra la base actual (también en producción):
+`php artisan mobile:modules-check [clave] [--show]`.
+
 ## Cambios de base de datos (migraciones `2026_11_22_*`)
 
 - `2026_11_22_200000_add_mobile_capture_fields_to_service_reports_table`: columnas nuevas en `service_reports`:
