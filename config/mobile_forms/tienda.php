@@ -409,7 +409,7 @@ return [
 
             ['key' => 'bank_name', 'label' => 'Banco', 'type' => 'text', 'max' => 100, 'section' => 'Datos bancarios',
              'visible_when' => ['type' => ['transferencia']]],
-            ['key' => 'clabe', 'label' => 'CLABE', 'type' => 'text', 'max' => 18, 'pattern' => '/^\d{0,18}$/', 'section' => 'Datos bancarios',
+            ['key' => 'clabe', 'label' => 'CLABE', 'type' => 'text', 'max' => 18, 'section' => 'Datos bancarios',
              'visible_when' => ['type' => ['transferencia']], 'help' => 'Banco + CLABE o al menos el número de cuenta.'],
             ['key' => 'account_number', 'label' => 'Número de cuenta', 'type' => 'text', 'max' => 30, 'section' => 'Datos bancarios',
              'visible_when' => ['type' => ['transferencia']]],

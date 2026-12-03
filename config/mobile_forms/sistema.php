@@ -315,7 +315,7 @@ return [
             'report_type_create' => [
                 'label' => 'Agregar tipo de reporte', 'icon' => 'add', 'permission' => 'create', 'offline' => 'online',
                 'fields' => [
-                    ['key' => 'key', 'label' => 'Clave', 'type' => 'text', 'required' => true, 'max' => 60, 'pattern' => '/^[A-Za-z0-9_-]+$/',
+                    ['key' => 'key', 'label' => 'Clave', 'type' => 'text', 'required' => true, 'max' => 60, 'pattern' => '/^[\p{L}\p{M}\p{N}_-]+$/u', // = alpha_dash del panel
                         'help' => 'Letras, números, guion o guion bajo. No se puede cambiar después.'],
                     ['key' => 'label', 'label' => 'Nombre', 'type' => 'text', 'required' => true, 'max' => 100],
                     ['key' => 'form_behavior', 'label' => 'Formulario', 'type' => 'select', 'required' => true, 'options' => [
