@@ -40,7 +40,7 @@ class RoleController extends Controller
         $groups = [
             'Ecommerce' => [
                 'dashboard', 'products', 'categories', 'brands', 'collections',
-                'service-pages', 'gallery', 'home-sections', 'orders', 'abandoned-carts', 'inventory',
+                'service-pages', 'gallery', 'home-sections', 'orders', 'abandoned-carts',
                 'shipments', 'carriers', 'payment-methods', 'shipping-rules', 'menu', 'settings',
             ],
             'ERP y Servicios' => [
@@ -51,8 +51,10 @@ class RoleController extends Controller
             'Planeación y Producción' => [
                 'projects', 'boms', 'mrp', 'production-orders', 'service-calendar',
             ],
+            // Inventario vive en el grupo Almacén del menú (y su permiso también cubre ubicaciones
+            // y reservas de routes/erp/warehouse.php), así que va aquí y no en Ecommerce.
             'Logística y Almacén' => [
-                'pickups', 'warehouse-transfers', 'stock-counts',
+                'inventory', 'warehouse-transfers', 'stock-counts', 'pickups',
             ],
             'Finanzas' => [
                 'receivables', 'payables', 'payments',

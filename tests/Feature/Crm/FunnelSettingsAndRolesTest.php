@@ -72,6 +72,21 @@ class FunnelSettingsAndRolesTest extends TestCase
         $this->assertStringNotContainsString('Otros módulos', $html);
     }
 
+    public function test_inventario_aparece_en_logistica_y_almacen_como_en_el_menu(): void
+    {
+        $html = $this->actingAs($this->admin)->get(route('admin.roles.index'))->assertOk()->getContent();
+
+        $start = strpos($html, 'Logística y Almacén');
+        $end = strpos($html, 'Finanzas', $start);
+        $this->assertNotFalse($start);
+        $section = substr($html, $start, $end - $start);
+
+        foreach (['inventory', 'warehouse-transfers', 'stock-counts', 'pickups'] as $key) {
+            $this->assertStringContainsString('data-module="' . $key . '"', $section, "{$key} debe estar en Logística y Almacén");
+        }
+        $this->assertTrue(Permission::where('module', 'inventory')->where('action', 'view')->exists());
+    }
+
     public function test_un_modulo_nuevo_sin_grupo_aparece_en_otros_modulos(): void
     {
         config(['modules.zz-nuevo' => ['name' => 'Panel Nuevo ZZ', 'icon' => 'x', 'route' => 'admin.roles.index', 'order' => 99]]);
