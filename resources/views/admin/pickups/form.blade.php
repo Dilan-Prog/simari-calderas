@@ -34,10 +34,10 @@
                     </select>
                 </label>
                 <label class="erp-field">Cliente
-                    <select name="customer_id" class="erp-select">
+                    <select name="customer_id" id="lg-customer" class="erp-select">
                         <option value="">—</option>
                         @foreach ($customers as $c)
-                            <option value="{{ $c->id }}" @selected((string) $v('customer_id') === (string) $c->id)>{{ trim($c->first_name . ' ' . $c->last_name) }}{{ $c->company ? ' · ' . $c->company : '' }}</option>
+                            <option value="{{ $c->id }}" data-address="{{ $c->pickup_address }}" data-contact="{{ trim($c->first_name . ' ' . $c->last_name) }}" data-phone="{{ $c->phone }}" @selected((string) $v('customer_id') === (string) $c->id)>{{ trim($c->first_name . ' ' . $c->last_name) }}{{ $c->company ? ' · ' . $c->company : '' }}</option>
                         @endforeach
                     </select>
                 </label>
@@ -50,13 +50,13 @@
                     </select>
                 </label>
                 <label class="erp-field">Contacto
-                    <input type="text" name="contact_name" class="erp-input" value="{{ $v('contact_name') }}" maxlength="160">
+                    <input type="text" name="contact_name" id="lg-contact-name" class="erp-input" value="{{ $v('contact_name') }}" maxlength="160">
                 </label>
                 <label class="erp-field">Teléfono
-                    <input type="text" name="contact_phone" class="erp-input" value="{{ $v('contact_phone') }}" maxlength="40">
+                    <input type="text" name="contact_phone" id="lg-contact-phone" class="erp-input" value="{{ $v('contact_phone') }}" maxlength="40">
                 </label>
                 <label class="erp-field lg-span-2">Dirección de recolección *
-                    <textarea name="address" rows="2" class="erp-input" required>{{ $v('address') }}</textarea>
+                    <textarea name="address" id="lg-address" rows="2" class="erp-input" required>{{ $v('address') }}</textarea>
                     @error('address') <span class="lg-err">{{ $message }}</span> @enderror
                 </label>
             </div>
@@ -94,6 +94,20 @@
         </x-erp.card>
 
         <x-erp.card title="Partidas por recolectar">
+            <div class="erp-form-grid" style="margin-bottom:8px;">
+                <label class="erp-field lg-span-2">Pedido de venta
+                    <select id="lg-order" class="erp-select" data-url="{{ route('admin.pickups.order-items', ['salesOrder' => '__ID__']) }}">
+                        <option value="">— Elige un pedido —</option>
+                        @foreach ($salesOrders as $so)
+                            <option value="{{ $so->id }}">{{ $so->order_number }}{{ $so->customer ? ' · ' . trim($so->customer->first_name . ' ' . $so->customer->last_name) : '' }}{{ $so->customer?->company ? ' (' . $so->customer->company . ')' : '' }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <div class="erp-field" style="justify-content:flex-end;">
+                    <button type="button" id="lg-load-order" class="erp-btn erp-btn--sm">Cargar partidas del pedido</button>
+                    <span id="lg-load-order-msg" class="lg-muted" role="status" aria-live="polite"></span>
+                </div>
+            </div>
             <div class="erp-table-wrap">
                 <table class="lg-items">
                     <thead><tr><th>Descripción</th><th style="width:110px;">Cantidad</th><th style="width:120px;">Unidad</th><th style="width:44px;"></th></tr></thead>

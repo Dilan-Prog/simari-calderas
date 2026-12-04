@@ -29,7 +29,8 @@ Route::controller(PickupController::class)
         Route::get('/ruta', 'dayRoute')->name('route');
         Route::get('/crear', 'create')->name('create')->middleware('permission:pickups,create');
         Route::post('/', 'store')->name('store')->middleware('permission:pickups,create');
-        Route::get('/{pickup}', 'show')->name('show')->whereNumber('pickup');
+        Route::get('/pedido/{salesOrder}/partidas', 'orderItems')->name('order-items')->whereNumber('salesOrder');
+        Route::get('/{pickup}','show')->name('show')->whereNumber('pickup');
         Route::get('/{pickup}/movil', 'mobile')->name('mobile')->whereNumber('pickup')->middleware('permission:pickups,edit');
         Route::get('/{pickup}/editar', 'edit')->name('edit')->whereNumber('pickup')->middleware('permission:pickups,edit');
         Route::put('/{pickup}', 'update')->name('update')->whereNumber('pickup')->middleware('permission:pickups,edit');

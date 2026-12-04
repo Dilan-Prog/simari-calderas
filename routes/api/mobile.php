@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\Mobile\AuthController;
 use App\Http\Controllers\Api\Mobile\CustomerController;
 use App\Http\Controllers\Api\Mobile\ModuleController;
 use App\Http\Controllers\Api\Mobile\ModuleFormController;
+use App\Http\Controllers\Api\Mobile\ModoGalloController;
 use App\Http\Controllers\Api\Mobile\RoleController;
 use App\Http\Controllers\Api\Mobile\ServiceReportController;
 use App\Http\Controllers\Api\Mobile\TechnicalServiceController;
@@ -42,6 +43,11 @@ Route::middleware('throttle:mobile')->name('mobile.v1.')->group(function () {
     Route::middleware(['auth:sanctum', 'mobile.user'])->group(function () {
         Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
         Route::get('/me', [AuthController::class, 'me'])->name('me');
+
+        // «Modo gallo» (repartidores): recolecciones asignadas al usuario y pendientes
+        // de entregar. Permiso pickups,view en el controlador (FormRegistry::authorize).
+        // Las escrituras son acciones del motor: pickups.start_route y pickups.deliver.
+        Route::get('/modo-gallo/entregas', [ModoGalloController::class, 'entregas'])->name('modo-gallo.entregas');
 
         Route::middleware('mobile.permission:service-reports,view')->group(function () {
             Route::get('/reportes', [ServiceReportController::class, 'index'])->name('reportes.index');
