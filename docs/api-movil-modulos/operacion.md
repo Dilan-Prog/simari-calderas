@@ -41,7 +41,7 @@ el folio oficial en `data.title`.
 | `boms` | validate | validate | online | `activate` (online) | sí |
 | `mrp` | online | — | — | `recalculate` (online) · `online_only` | no |
 | `production-orders` | validate | validate | online | `release`, `consume`, `finish`, `cancel` (online) | no |
-| `pickups` | full | full (*) | online | `evidence`, `sign`, `status` (validate) | no (*) |
+| `pickups` | full | full (*) | online | `evidence`, `sign`, `status`, `start_route`, `deliver` (validate) | no (*) |
 | `shipments` | validate | validate (solo B2B) | online | `status` (validate) | no |
 | `carriers` | full | full | online | — | no (sin `updated_at`) |
 | `orders` | — | — | — | `status` (validate) | no |
@@ -184,6 +184,71 @@ estatus actual ya es el pedido, se toma como reintento y no se repite.
   - `status`: `status`, `note` (obligatoria en `incidencia`), `from_status`.
     Transiciones de `PickupStatus::TRANSITIONS`.
 - Borrar (online): solo `programada`/`cancelada`.
+
+### «Modo gallo» (repartidores)
+
+Lista: `GET /api/mobile/v1/modo-gallo/entregas` (ruta `mobile.v1.modo-gallo.entregas`,
+permiso `pickups,view` con el mismo criterio del motor). Devuelve las recolecciones
+donde `driver_user_id` = usuario del token y `status` ∈ `programada|en_ruta|recolectada`,
+en orden `scheduled_date`, `time_window`, `id`. Sin paginar.
+
+```json
+{
+  "data": [{
+    "id": 12, "number": "REC-2026-0012", "type": "pedidos", "type_label": "Pedidos",
+    "status": "en_ruta", "status_label": "En ruta",
+    "scheduled_date": "2026-12-05", "time_window": "09:00-11:00",
+    "counterpart": "Ana López · ACME", "contact_name": "Juan", "contact_phone": "5512345678",
+    "address": "Av. …", "notes": null,
+    "updated_at": "2026-12-04T10:15:00-06:00",
+    "items": [{
+      "id": 31, "description": "Inhibidor 20 L", "quantity": 2.5, "unit": "L",
+      "product_id": 7, "product_name": "Inhibidor", "sales_order_id": 4, "sales_order_number": "PED-2026-0004"
+    }]
+  }]
+}
+```
+
+`updated_at` sirve como `base_version`, aunque estas dos acciones no la comparan.
+No trae firma, fotos ni datos del chofer.
+
+Acciones (motor genérico, `POST /modulos/pickups/{id}/acciones/{accion}`, con
+`Idempotency-Key`; permiso `pickups,edit`). Las dos exigen que el usuario sea **el chofer
+asignado o un administrador** (si no → 422 «Solo el chofer asignado o un administrador
+puede registrar esta entrega.»). `check_version: false`.
+
+- `start_route` («Iniciar ruta», `local_shipping`), sin campos, visible en
+  `programada|recolectada`: pasa a `en_ruta` con bitácora. Si ya está `en_ruta` responde
+  200 sin cambios (reintento). Desde otro estatus → 422. `recolectada → en_ruta` se
+  agregó a `PickupStatus::TRANSITIONS` (también vale en el panel).
+- `deliver` («Entregar», `task_alt`), visible en `programada|en_ruta|recolectada`.
+  Multipart: `payload` = `{"data":{"signature_data":"data:image/png;base64,…","signed_by_name":"Pedro"},"occurred_at":"…"}`
+  y `files[photos][]` (1–10 imágenes de ≤ 10 MB). Firma solo PNG en data URI (≤ 1,5 M).
+  Errores de campo (422): `photos`, `photos.N`, `signature_data`, `signed_by_name`.
+  Ya `entregada` → 422 «Esta entrega ya se registró.» (el reenvío con la misma
+  Idempotency-Key devuelve la respuesta guardada).
+  En la transacción: cada foto → `PickupEvidence` (caption «Entrega», carpeta
+  `pickups/{id}`, igual que el panel), firma, `signed_by_name`, `signed_at = occurred_at`,
+  estatus `entregada` con bitácora. Después, por cada pedido (`sales_order_id`) de las
+  partidas:
+  1. Renglones: cada partida con `product_id` se liga a las partidas del pedido con el
+     mismo producto y entrega `min(floor(cantidad), pendiente)` (pendiente =
+     `SalesOrderItem::pending`). Sin producto, sin coincidencia o sin pendiente se omite.
+     Si no queda ningún renglón → aviso y nada más para ese pedido.
+  2. Entrega de Material con `MaterialDeliveryReportAdapter::create` (mismas reglas que
+     `material-delivery-reports`): fecha = día de `occurred_at`, lugar = `address`
+     (200 car.), mismas fotos (solo JPG/PNG/WEBP ≤ 5 MB), misma firma,
+     `received_by_name` = `signed_by_name` → queda `signed`.
+  3. Entrega en el pedido con la acción `sales-orders.register_delivery` (misma lógica
+     que «Registrar entrega»: suma `quantity_delivered`, salida de inventario del almacén
+     predeterminado con `StockGuard`, recalcula el estatus del pedido). Así una
+     recolección posterior no vuelve a cargar lo ya entregado.
+  Los pasos 2 y 3 van en savepoints propios: si fallan (pedido no elegible o cancelado,
+  sin existencia…) se deshacen solos y quedan en `warnings`; la entrega de la
+  recolección se guarda igual. No se exige el permiso de `material-delivery-reports`
+  ni de `sales-orders` (es consecuencia de la entrega del chofer).
+  Respuesta: la normal de escritura + `result`:
+  `{"material_delivery_reports":[{"id","report_number","sales_order_id"}],"sales_order_deliveries":[{"sales_order_id","sales_order_item_id","quantity"}]}`.
 
 ## Envíos (`shipments`)
 

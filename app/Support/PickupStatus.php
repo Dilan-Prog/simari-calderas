@@ -23,7 +23,7 @@ class PickupStatus
     private const TRANSITIONS = [
         'programada' => ['en_ruta', 'recolectada', 'entregada', 'cancelada', 'incidencia'],
         'en_ruta' => ['recolectada', 'entregada', 'cancelada', 'incidencia'],
-        'recolectada' => ['entregada', 'incidencia', 'cancelada'],
+        'recolectada' => ['en_ruta', 'entregada', 'incidencia', 'cancelada'], // en_ruta: Modo gallo (sale a entregar lo recolectado)
         'incidencia' => ['programada', 'en_ruta', 'recolectada', 'entregada', 'cancelada'],
         'entregada' => [],
         'cancelada' => [],

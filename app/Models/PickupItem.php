@@ -16,6 +16,11 @@ class PickupItem extends Model
         return $this->belongsTo(Pickup::class);
     }
 
+    public function product(): BelongsTo
+    {
+        return $this->belongsTo(Products::class, 'product_id');
+    }
+
     public function salesOrder(): BelongsTo
     {
         return $this->belongsTo(SalesOrder::class);

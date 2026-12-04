@@ -441,6 +441,24 @@ return [
                         'help' => 'Lo llena la app con el estatus actual.'],
                 ],
             ],
+            // «Modo gallo» (repartidores): solo el chofer asignado o un administrador.
+            'start_route' => [
+                'label' => 'Iniciar ruta', 'icon' => 'local_shipping', 'permission' => 'edit', 'offline' => 'validate',
+                'check_version' => false,
+                'visible_when' => ['status' => ['programada', 'recolectada']],
+                'fields' => [],
+            ],
+            'deliver' => [
+                'label' => 'Entregar', 'icon' => 'task_alt', 'permission' => 'edit', 'offline' => 'validate',
+                'check_version' => false,
+                'visible_when' => ['status' => ['programada', 'en_ruta', 'recolectada']],
+                'help' => 'Marca la entrega como Entregada y genera la Entrega de Material de cada pedido ligado.',
+                'fields' => [
+                    ['key' => 'photos', 'label' => 'Foto de lo entregado', 'type' => 'photos', 'required' => true, 'min' => 1, 'max' => 10],
+                    ['key' => 'signature_data', 'label' => 'Firma de quien recibe', 'type' => 'signature', 'required' => true],
+                    ['key' => 'signed_by_name', 'label' => 'Nombre de quien recibe', 'type' => 'text', 'required' => true, 'max' => 160],
+                ],
+            ],
         ],
     ],
 

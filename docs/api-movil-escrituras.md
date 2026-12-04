@@ -10,6 +10,22 @@ Prefijo: `/api/mobile/v1`. Todas las rutas requieren `auth:sanctum` + `mobile.us
 
 Índice de módulos (grupo, operaciones y modo sin internet): `docs/api-movil-modulos/README.md`.
 
+### Cambios del 4 dic 2026 — «Modo gallo» (repartidores)
+
+1. Nuevo `GET /modo-gallo/entregas` (permiso `pickups,view`): recolecciones del chofer
+   autenticado en `programada|en_ruta|recolectada`, ordenadas por fecha, horario e id.
+   `{data:[{id, number, type, type_label, status, status_label, scheduled_date,
+   time_window, counterpart, contact_name, contact_phone, address, notes, updated_at,
+   items:[{id, description, quantity, unit, product_id, product_name, sales_order_id,
+   sales_order_number}]}]}`.
+2. Nuevas acciones de `pickups` (validate, `check_version: false`, permiso `edit`,
+   solo el chofer asignado o un administrador): `start_route` (sin campos → `en_ruta`) y
+   `deliver` (`files[photos][]` 1–10, `signature_data` PNG data URI, `signed_by_name`;
+   → `entregada` + Entrega de Material y entrega en el pedido por cada pedido ligado;
+   `result.material_delivery_reports` y `result.sales_order_deliveries`; lo que no se
+   pudo generar va en `warnings`). Detalle en `docs/api-movil-modulos/operacion.md`.
+3. `PickupStatus`: se permite `recolectada → en_ruta`.
+
 ### Cambios de la integración (3 dic 2026) que la app debe aplicar
 
 1. **Catálogos dependientes** (§ 1.1): el esquema de cada `relation` trae `depends_on`
@@ -314,12 +330,13 @@ interface ModuleFormAdapter {
 | PUT | `/modulos/{m}/{id}` | `m,edit` (+view) | Edición. `{data, base_version, occurred_at?}`. Multipart: `POST` con `_method=PUT` |
 | DELETE | `/modulos/{m}/{id}?base_version=` | `m,delete` (+view) | Borrado |
 | POST | `/modulos/{m}/{id}/acciones/{accion}` | el de la acción (+view) | `{data, base_version, occurred_at?}` |
+| GET | `/modo-gallo/entregas` | `pickups,view` | Entregas pendientes del chofer autenticado (formato en `docs/api-movil-modulos/operacion.md`, «Modo gallo») |
 | GET | `/modulos/{m}/sync?desde=ISO&page=` | `m,view` | Cambios para la base local: `{data:[{id, version, row, detail}], meta:{server_time, current_page, last_page}}` con registros `updated_at > desde` (o todos si no hay `desde`), 200 por página. `row` = formato de la lista de `ModuleCatalog`, `detail` = formato del detalle. Con `?ids=1` responde `{ids:[...]}` (todos los ids visibles) para que la app borre los que ya no existen |
 
 Respuesta de escritura correcta (201 alta, 200 resto):
 `{data: {id, title, version, row, detail}, warnings: [], result?: {...}}` (en DELETE
 `{data:{id, deleted:true}, warnings}`). `result` solo aparece si el adaptador lo
-devuelve (hoy: `devops.execute_sql`, formato en `docs/api-movil-modulos/sistema.md`).
+devuelve (hoy: `devops.execute_sql` y `pickups.deliver`, formato en `docs/api-movil-modulos/sistema.md`).
 
 Errores de validación (422): `{message, errors: {<ruta>: [mensajes]}}` donde `<ruta>`
 es la del campo **sin prefijo `data.`**: `customer_id`, `items.0.product_id`,

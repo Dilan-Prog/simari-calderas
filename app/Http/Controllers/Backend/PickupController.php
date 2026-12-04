@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Backend;
 
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
+use App\Models\CustomerAddress;
 use App\Models\Delivery;
 use App\Models\Pickup;
 use App\Models\PickupEvidence;
@@ -16,6 +17,7 @@ use App\Services\PickupService;
 use App\Support\PickupStatus;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -60,12 +62,13 @@ class PickupController extends Controller
         $items = [];
 
         if ($request->filled('sales_order') && ($order = SalesOrder::with('customer.defaultAddress', 'items')->find($request->sales_order))) {
-            $pickup->customer_id = $order->customer_id;
-            $pickup->contact_name = $order->customer ? trim($order->customer->first_name . ' ' . $order->customer->last_name) : null;
-            $pickup->contact_phone = $order->customer?->phone;
-            $a = $order->customer?->defaultAddress;
-            $pickup->address = $a ? implode(', ', array_filter([$a->address_line1, $a->address_line2, $a->city, $a->state, $a->postal_code])) : null;
-            $items[] = ['description' => 'Pedido ' . $order->order_number, 'quantity' => 1, 'unit' => 'pedido', 'sales_order_id' => $order->id];
+            $payload = $this->orderPayload($order);
+            $pickup->customer_id = $payload['customer_id'];
+            $pickup->contact_name = $payload['contact_name'];
+            $pickup->contact_phone = $payload['contact_phone'];
+            $pickup->address = $payload['address'];
+            // Partidas pendientes de entregar; si ya no queda nada pendiente, la línea genérica de antes.
+            $items = $payload['items'] ?: [['description' => 'Pedido ' . $order->order_number, 'quantity' => 1, 'unit' => 'pedido', 'sales_order_id' => $order->id]];
         }
 
         return $this->form($pickup, $items, 'create');
@@ -224,13 +227,66 @@ class PickupController extends Controller
         ]);
     }
 
+    /**
+     * «Cargar partidas del pedido» (JSON para el formulario): productos del pedido con su cantidad
+     * PENDIENTE de entregar (SalesOrderItem::pending = pedida − quantity_delivered, el mismo acumulado
+     * que usa Pedidos), ligados a sales_order_id / product_id, más contacto y dirección del cliente.
+     */
+    public function orderItems(SalesOrder $salesOrder): JsonResponse
+    {
+        $salesOrder->load('customer.defaultAddress', 'items');
+
+        return response()->json(['data' => $this->orderPayload($salesOrder)]);
+    }
+
+    private function orderPayload(SalesOrder $order): array
+    {
+        $customer = $order->customer;
+
+        $items = $order->items
+            ->filter(fn ($i) => $i->pending > 0)
+            ->map(fn ($i) => [
+                'description' => $i->product_name ?: ('Partida del pedido ' . $order->order_number),
+                'product_id' => $i->product_id,
+                'quantity' => $i->pending,
+                'unit' => $i->unit,
+                'sales_order_id' => $order->id,
+            ])->values()->all();
+
+        return [
+            'sales_order_id' => $order->id,
+            'order_number' => $order->order_number,
+            'customer_id' => $order->customer_id,
+            'contact_name' => $customer ? (trim($customer->first_name . ' ' . $customer->last_name) ?: null) : null,
+            'contact_phone' => $customer?->phone,
+            'address' => self::formatAddress($customer?->defaultAddress),
+            'items' => $items,
+        ];
+    }
+
+    private static function formatAddress(?CustomerAddress $a): ?string
+    {
+        if (! $a) {
+            return null;
+        }
+
+        return implode(', ', array_filter([$a->address_line1, $a->address_line2, $a->city, $a->state, $a->postal_code])) ?: null;
+    }
+
     private function form(Pickup $pickup, array $items, string $mode): View
     {
         return view('admin.pickups.form', [
             'pickup' => $pickup,
             'items' => $items ?: [['description' => '', 'quantity' => 1, 'unit' => '', 'sales_order_id' => null]],
             'mode' => $mode,
-            'customers' => Customer::orderBy('first_name')->limit(500)->get(['id', 'first_name', 'last_name', 'company']),
+            // pickup_address: dirección predeterminada, para precargar la de la recolección si está vacía.
+            'customers' => Customer::with('defaultAddress')->orderBy('first_name')->limit(500)->get(['id', 'first_name', 'last_name', 'company', 'phone'])
+                ->each(fn ($c) => $c->setAttribute('pickup_address', self::formatAddress($c->defaultAddress))),
+            // Pedidos con algo por entregar (más los ya ligados a esta recolección) para «Cargar partidas del pedido».
+            'salesOrders' => SalesOrder::with('customer:id,first_name,last_name,company')
+                ->where(fn ($q) => $q->whereNotIn('status', ['entregado', 'cancelado'])
+                    ->orWhereIn('id', collect($items)->pluck('sales_order_id')->filter()->all()))
+                ->orderByDesc('id')->limit(300)->get(['id', 'order_number', 'customer_id', 'status']),
             'suppliers' => Supplier::orderBy('company_name')->limit(500)->get(['id', 'company_name', 'contact_name']),
             'drivers' => User::orderBy('first_name')->get(['id', 'first_name', 'last_name']),
             'carriers' => Delivery::where('is_active', true)->orderBy('name')->get(['id', 'name']),
