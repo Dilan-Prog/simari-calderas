@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simari · Quién hace qué</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* VOICE: work document, calm and exact — every role reads its own duties at a glance.
+   IDEA: an engineering datasheet / plant procedures binder for the boiler shop.
+   PICTURE: the master swimlane — one service travelling across every role, lead to payment.
+   COLOUR and TYPE: cobalt title strip, white, black, pale cobalt zones; Space Grotesk + Inter.
+   LAYOUT: strip, swimlane, role sheets (flow left, duties right), state machines, RACI. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0b0f,#e8ecff);--zone:light-dark(#eef2ff,#121833);
+--co:light-dark(#1240e0,#6d8bff);--line:light-dark(#c3cdf3,#2b3668);--mut:light-dark(#4a5170,#a3add6);
+--card:light-dark(#ffffff,#0f1428);--red:light-dark(#d81f14,#ff6a5c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;line-height:1.1;text-wrap:balance;margin:0}
+h1{font-size:clamp(30px,4.6vw,48px)}h2{font-size:clamp(24px,3vw,32px);margin-bottom:8px}h3{font-size:20px}
+p{margin:0 0 10px}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+.strip{background:#1240e0;color:#fff;padding:14px max(5vw,16px);font:600 15px "Space Grotesk",sans-serif;display:flex;flex-wrap:wrap;gap:6px 24px;justify-content:space-between}
+.strip span{opacity:.85;font-weight:500}
+.lede{max-width:760px;color:var(--mut);font-size:17px;margin-top:12px}
+.scroll{overflow-x:auto}
+nav.scroll{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:6px;padding:8px max(5vw,16px);white-space:nowrap}
+nav a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;font-weight:500;padding:10px 14px;border-radius:8px;min-height:44px;display:inline-flex;align-items:center}
+nav a:hover,nav a:focus-visible{background:var(--zone);outline:2px solid var(--co);outline-offset:-2px}
+html{scroll-padding-top:72px}
+.lane-wrap{margin-top:24px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.lane-wrap svg{display:block;width:max(100%,1500px);height:auto}
+figcaption{font-size:14px;color:var(--mut);margin-top:10px;max-width:820px}
+/* swimlane classes */
+.ln{fill:var(--zone)}.ln2{fill:var(--card)}.lt{fill:var(--ink);font:600 16px "Space Grotesk",sans-serif}
+.bx{fill:var(--card);stroke:var(--co);stroke-width:1.6}.bt{fill:var(--ink);font:500 16px Inter,sans-serif}
+.ar{fill:none;stroke:var(--co);stroke-width:1.6}.al{fill:var(--co);font:600 13.5px Inter,sans-serif;paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.dv{fill:none;stroke:var(--co);stroke-width:1.6;stroke-dasharray:6 5}.ah{fill:var(--co)}
+.num{fill:#fff;font:600 12px Inter,sans-serif}.nc{fill:var(--co)}
+/* role sheets */
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.chips a{border:1px solid var(--line);border-radius:999px;padding:10px 16px;color:var(--ink);text-decoration:none;font-weight:500;font-size:15px;min-height:44px;display:inline-flex;align-items:center;background:var(--card)}
+.chips a:hover,.chips a:focus-visible{border-color:var(--co);color:var(--co);outline:none}
+.role{border-top:4px solid var(--co);background:var(--zone);border-radius:0 0 12px 12px;margin-top:28px;padding:clamp(18px,3vw,32px)}
+.rhead{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;margin-bottom:6px}
+.rhead .tag{font-size:14px;color:var(--mut)}
+.mission{font-size:17px;max-width:800px}
+.rgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;margin-top:18px}
+@media(max-width:860px){.rgrid{grid-template-columns:minmax(0,1fr)}}
+.lbl{font:600 14px "Space Grotesk",sans-serif;color:var(--co);margin:0 0 10px}
+ol.flow{list-style:none;margin:0;padding:0;counter-reset:s}
+ol.flow li{position:relative;padding:0 0 18px 44px;counter-increment:s}
+ol.flow li::before{content:counter(s);position:absolute;left:0;top:2px;width:28px;height:28px;border-radius:50%;background:var(--co);color:#fff;font:600 13px Inter,sans-serif;display:grid;place-items:center}
+ol.flow li::after{content:"";position:absolute;left:13px;top:32px;bottom:2px;width:2px;background:var(--line)}
+ol.flow li:last-child::after{display:none}
+.st{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.dec .st{border:1.5px solid var(--co)}
+.dec .st b{color:var(--co)}
+.no{margin-top:6px;border:1.5px dashed var(--red);border-radius:8px;padding:6px 12px;font-size:14px;background:var(--card)}
+.no b{color:var(--red)}
+.end .st{background:var(--co);color:#fff;border-color:var(--co);font-weight:500}
+.freq{display:grid;gap:12px}
+.freq div{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 14px}
+.freq h4{margin:0 0 4px;font:600 15px "Space Grotesk",sans-serif}
+.freq ul,.side ul{margin:0;padding-left:18px}.freq li,.side li{margin:2px 0}
+.side{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:12px}
+@media(max-width:520px){.side{grid-template-columns:minmax(0,1fr)}}
+.side>div{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 14px}
+.side .wide{grid-column:1/-1}
+.kpi li::marker{color:var(--co)}
+/* state machines */
+.sm{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0 22px}
+.sm .s{border:1.5px solid var(--co);border-radius:999px;padding:6px 14px;font-weight:600;background:var(--card);white-space:nowrap}
+.sm .s.x{border-color:var(--red);color:var(--red)}
+.sm .t{font-size:13px;color:var(--mut);display:flex;flex-direction:column;align-items:center;line-height:1.2;white-space:nowrap}
+.sm .t::after{content:"⟶";color:var(--co);font-size:20px}
+/* RACI */
+table{border-collapse:collapse;width:100%;min-width:860px;background:var(--card)}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:center;font-size:14px}
+th{font:600 14px "Space Grotesk",sans-serif;background:var(--zone)}
+td:first-child,th:first-child{text-align:start;min-width:220px}
+td.A{background:#1240e0;color:#fff;font-weight:600}td.R{color:var(--co);font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:14px;color:var(--mut);margin:10px 0 14px}
+.note{font-size:14px;color:var(--mut)}
+footer{border-top:1px solid var(--line)}
+</style>
+</head>
+<body>
+<div class="strip">Simari Calderas · Manual de procesos por rol <span>Versión 1 · diciembre 2026</span></div>
+<header class="band" style="padding-bottom:8px"><div class="wrap">
+<h1>Un servicio pasa por seis manos: esto le toca a cada una</h1>
+<p class="lede">Del primer contacto al cobro, cada paso tiene un dueño. El flujo maestro muestra el recorrido completo; abajo cada rol tiene su propio diagrama, sus pendientes diarios, semanales y mensuales, y lo que recibe y entrega.</p>
+</div></header>
+<nav class="scroll" aria-label="Secciones">
+<a href="#flujo">Flujo maestro</a><a href="#roles">Roles</a><a href="#estados">Estados en el sistema</a><a href="#raci">Matriz RACI</a><a href="#reglas">Reglas de traspaso</a>
+</nav>
+
+<section class="band" id="flujo"><div class="wrap">
+<h2>Flujo maestro: del prospecto al cobro</h2>
+<p class="note">Cada carril es un rol. Las flechas muestran qué se entrega a quién. Desplaza a los lados en pantallas angostas.</p>
+<figure style="margin:0">
+<div class="lane-wrap scroll"><svg id="lane" role="img" aria-label="Diagrama de carriles: Mercadotecnia atrae el prospecto, Ventas cotiza, el Líder técnico crea y programa el servicio, Almacén surte, el Técnico ejecuta y reporta, Finanzas factura y cobra, y Mercadotecnia pide reseña. Dev da soporte a todo el sistema."></svg></div>
+<figcaption>El servicio no se factura hasta que el Líder técnico cierra el reporte firmado, y el material no se da por usado hasta que Almacén concilia lo planeado contra lo devuelto. Dev mantiene el sistema operando durante todo el recorrido.</figcaption>
+</figure>
+</div></section>
+
+<section class="band" id="roles" style="padding-top:0"><div class="wrap">
+<h2>Diagrama de proceso por rol</h2>
+<p class="note">Comparte con cada persona el enlace de su sección. Los rombos son decisiones; lo marcado en rojo punteado es el camino cuando la respuesta es “no”.</p>
+<div class="chips" id="chips"></div>
+<div id="sheets"></div>
+</div></section>
+
+<section class="band" id="estados" style="background:var(--zone)"><div class="wrap">
+<h2>Quién mueve cada estado en el sistema</h2>
+<p class="note">Los estados son los que ya existen en los módulos de Cotizaciones, Servicios técnicos y Reportes de servicio. Debajo de cada flecha está el rol que hace el cambio.</p>
+<div id="sms"></div>
+</div></section>
+
+<section class="band" id="raci"><div class="wrap">
+<h2>Matriz RACI</h2>
+<div class="legend"><span><b style="color:var(--co)">A</b> Aprueba y rinde cuentas (uno por proceso)</span><span><b style="color:var(--co)">R</b> Realiza</span><span><b>C</b> Se le consulta</span><span><b>I</b> Se le informa</span></div>
+<div class="scroll"><table id="rt"></table></div>
+</div></section>
+
+<section class="band" id="reglas" style="background:var(--zone)"><div class="wrap">
+<h2>Reglas de traspaso entre áreas</h2>
+<div class="freq" id="rules" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))"></div>
+</div></section>
+
+<footer class="band"><div class="wrap note">Tiempos e indicadores son una propuesta inicial: ajústenlos en la primera junta de revisión y actualicen esta guía cuando cambie un proceso o se agregue un módulo al sistema.</div></footer>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- Swimlane ---------- */
+const lanes=['Mercadotecnia','Ventas','Almacén','Líder técnico','Técnico','Finanzas','Dev'];
+const nodes=[
+ {id:'a',c:0,l:0,t:['Atrae','prospecto']},
+ {id:'b',c:1,l:1,t:['Registra','cliente']},
+ {id:'c',c:2,l:1,t:['Cotiza y','envía PDF']},
+ {id:'d',c:3,l:3,t:['Crea servicio y','planea material']},
+ {id:'e',c:4,l:2,t:['Surte kit de','materiales']},
+ {id:'f',c:5,l:3,t:['Programa y','asigna técnico']},
+ {id:'g',c:6,l:4,t:['Ejecuta el','servicio']},
+ {id:'h',c:7,l:4,t:['Reporte y firma','del cliente']},
+ {id:'i',c:8,l:2,t:['Recibe sobrante','y concilia']},
+ {id:'j',c:8,l:3,t:['Revisa reporte','y cierra']},
+ {id:'k',c:9,l:5,t:['Factura','CFDI']},
+ {id:'m',c:10,l:5,t:['Cobra y','concilia banco']},
+ {id:'n',c:11,l:0,t:['Pide reseña y','recompra']}];
+const edges=[['a','b','lead'],['b','c',''],['c','d','aceptada'],['d','e','requisición'],['e','f','kit listo'],['f','g','asignación'],['g','h',''],['h','i','sobrantes'],['h','j','reporte'],['j','k','facturar'],['k','m',''],['m','n','pagado']];
+const X0=140,P=146,BW=132,LH=90,BH=60,W=X0+12*P,H=lanes.length*LH;
+const by=Object.fromEntries(nodes.map(n=>[n.id,n]));
+const cx=n=>X0+n.c*P+P/2, cy=n=>n.l*LH+LH/2;
+let s=`<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="ah" d="M0 0L10 5L0 10z"/></marker></defs>`;
+lanes.forEach((l,i)=>{s+=`<rect class="${i%2?'ln2':'ln'}" x="0" y="${i*LH}" width="${W}" height="${LH}"/><text class="lt" x="16" y="${i*LH+LH/2+5}">${esc(l)}</text>`});
+s+=`<line x1="${X0-8}" y1="0" x2="${X0-8}" y2="${H}" stroke="currentColor" stroke-opacity=".2"/>`;
+edges.forEach(([f,t,lab])=>{const A=by[f],B=by[t];const bx=cx(B)-BW/2;let d,lx,ly;
+ if(A.l===B.l){d=`M${cx(A)+BW/2} ${cy(A)}H${bx}`;}
+ else{const down=B.l>A.l;const y0=cy(A)+(down?BH/2:-BH/2);d=`M${cx(A)} ${y0}V${cy(B)}H${bx}`;lx=(cx(A)+bx)/2+4;ly=cy(B)-8;}
+ s+=`<path class="ar" d="${d}" marker-end="url(#ah)"/>`;
+ if(lab&&lx)s+=`<text class="al" x="${lx}" y="${ly}" text-anchor="middle">${esc(lab)}</text>`;});
+nodes.forEach((n,i)=>{const x=cx(n)-BW/2,y=cy(n)-BH/2;
+ s+=`<rect class="bx" x="${x}" y="${y}" width="${BW}" height="${BH}" rx="8"/>`;
+ s+=`<circle class="nc" cx="${x+2}" cy="${y+2}" r="11"/><text class="num" x="${x+2}" y="${y+6}" text-anchor="middle">${i+1}</text>`;
+ n.t.forEach((t,k)=>s+=`<text class="bt" x="${cx(n)}" y="${cy(n)-4+k*19}" text-anchor="middle">${esc(t)}</text>`);});
+const dy=6*LH;
+s+=`<rect class="dv" x="${X0+12}" y="${dy+16}" width="${12*P-24}" height="${LH-32}" rx="8"/><text class="bt" x="${X0+12*P/2}" y="${dy+LH/2+5}" text-anchor="middle">Mantiene el sistema al 100 %: disponibilidad, respaldos, usuarios y permisos, correcciones y mejoras</text>`;
+const sv=document.getElementById('lane');sv.setAttribute('viewBox',`0 0 ${W} ${H}`);sv.innerHTML=s;
+
+/* ---------- Roles ---------- */
+// flow item: "texto" | {q:"¿pregunta?",no:"qué pasa si no"} | {end:"texto"}
+const roles=[
+{id:'direccion',n:'Dirección general',tag:'Rinde cuentas del resultado de toda la empresa',
+ m:'Fija metas por área, aprueba lo que compromete dinero o margen y resuelve los choques entre áreas.',
+ flow:['Define metas trimestrales por área con cada responsable','Revisa el tablero semanal: servicios, cotizaciones, cobranza, inventario',{q:'¿Algún indicador fuera de meta?',no:'Sin acción: se informa en la junta semanal'},'Pide plan de corrección al responsable del área con fecha',{q:'¿Requiere descuento, compra mayor o contratación?',no:'El área ejecuta su plan sola'},'Aprueba o rechaza y deja registro',{end:'Seguimiento en la siguiente junta'}],
+ d:['Aprobar descuentos y compras fuera de límite','Atender escalaciones de clientes'],
+ w:['Junta de 30 min con todas las áreas (lunes)','Revisar tablero de indicadores'],
+ mo:['Cierre de resultados con Finanzas','Altas, bajas y cambios de rol (Dev los aplica en el sistema)','Evaluación por área contra metas'],
+ rin:['Indicadores de cada área','Solicitudes de aprobación'],rout:['Metas, presupuesto y aprobaciones','Prioridades de desarrollo para Dev'],
+ mod:['Tablero / Analítica','Roles y usuarios (aprobación)','Todos los módulos en lectura'],
+ kpi:['Crecimiento de ventas mes contra mes','Margen por servicio','Clientes recurrentes']},
+{id:'ventas',n:'Ventas y atención a clientes',tag:'Dueño de la cotización y de la relación con el cliente',
+ m:'Responde rápido a cada prospecto, da de alta al cliente con datos fiscales correctos y convierte solicitudes en cotizaciones aceptadas.',
+ flow:['Recibe solicitud (WhatsApp, teléfono, web o lead de Mercadotecnia)','Registra o actualiza al cliente; carga su constancia CFDI para datos fiscales',{q:'¿Se puede cotizar sin visita?',no:'Pide al Líder técnico una visita de diagnóstico y espera su alcance'},'Arma la cotización (productos, mano de obra, materiales) y la envía en PDF',{q:'¿El cliente la aceptó?',no:'Marca rechazada o vencida y registra el motivo; programa seguimiento'},'Marca la cotización como aceptada',{end:'Entrega al Líder técnico (servicio) o a Almacén (venta de producto)'}],
+ d:['Contestar mensajes y llamadas del día','Dar seguimiento a cotizaciones enviadas'],w:['Revisar cotizaciones por vencer','Pasar a Mercadotecnia los motivos de rechazo'],mo:['Reporte de tasa de cierre','Depurar clientes duplicados'],
+ rin:['Leads calificados de Mercadotecnia','Alcance técnico del Líder técnico'],rout:['Cotización aceptada al Líder técnico','Datos fiscales a Finanzas'],
+ mod:['Clientes','Cotizaciones','WhatsApp'],kpi:['Primera respuesta en menos de 2 h hábiles','Cotización enviada en 48 h o menos','Tasa de cierre de cotizaciones']},
+{id:'lider-tecnico',n:'Líder técnico',tag:'Dueño del calendario de servicios y de la calidad de cada reporte',
+ m:'Convierte cada cotización aceptada en un servicio bien planeado, con técnico, fecha y material listos, y no lo cierra hasta que el reporte esté completo y firmado.',
+ flow:['Recibe la cotización aceptada o la solicitud de servicio','Crea el servicio en Servicios técnicos: cliente, tipo, prioridad (normal, alta, urgente)','Planea los materiales y envía la requisición a Almacén',{q:'¿Almacén confirma material completo?',no:'Almacén pide compra a Finanzas; se ajusta la fecha y se avisa al cliente'},'Programa la fecha en el calendario y asigna técnico(s): estado Programado','Da seguimiento en campo mientras el servicio está En proceso','Revisa el reporte: mediciones, actividades, fotos y firma',{q:'¿Reporte completo y correcto?',no:'Lo regresa al técnico con lo que falta (máximo 24 h para corregir)'},'Cierra el servicio como Completado y envía el PDF al cliente',{end:'Avisa a Finanzas para facturar'}],
+ d:['Revisar el calendario del día y confirmar técnicos a primera hora','Atender servicios urgentes y reprogramar si hace falta','Revisar reportes entregados ese día'],
+ w:['Planear la semana siguiente con Almacén (material) y técnicos','Junta técnica: incidencias, seguridad, retrabajos','Depurar servicios en borrador o sin cerrar'],
+ mo:['Calendario de mantenimientos preventivos de clientes recurrentes','Indicadores de servicio para Dirección','Plan de capacitación y certificaciones de técnicos'],
+ rin:['Cotización aceptada de Ventas','Material listo de Almacén','Reporte firmado del Técnico'],rout:['Requisición a Almacén','Asignación al Técnico','Aviso de facturar a Finanzas'],
+ mod:['Servicios técnicos y calendario','Reportes de servicio','Clientes (lectura)'],
+ kpi:['Servicios realizados en la fecha programada: 95 % o más','Reporte cerrado 24 h o menos después del servicio','Retrabajos menores al 5 %']},
+{id:'tecnico',n:'Técnico',tag:'Ejecuta el servicio y documenta todo lo que hizo',
+ m:'Llega a tiempo con el material correcto, hace el trabajo con seguridad y deja un reporte que cualquier persona pueda entender sin preguntarle.',
+ flow:['Revisa su agenda del día en el sistema','Recoge su kit en Almacén y firma la salida de material','Llega con el cliente e inicia el servicio: estado En proceso','Ejecuta: inspección, mantenimiento preventivo o correctivo, análisis químico, limpieza, calibración',{q:'¿Encontró trabajo extra fuera del alcance?',no:'Continúa con lo cotizado'},'Si hay extra: lo documenta con fotos y avisa al Líder técnico para nueva cotización','Captura el reporte: mediciones, actividades, fotos de antes y después','Obtiene la firma del cliente en el reporte','Devuelve a Almacén el material sobrante y declara lo usado',{end:'Reporte firmado en el sistema el mismo día'}],
+ d:['Checklist de seguridad y herramienta antes de salir','Reporte capturado y firmado el mismo día','Devolver material sobrante al regresar'],
+ w:['Mantenimiento y limpieza de herramienta y equipo de medición','Reportar faltantes de herramienta al Líder técnico'],mo:['Capacitación técnica o de seguridad','Revisar calibración de sus instrumentos'],
+ rin:['Asignación del Líder técnico','Kit de material de Almacén'],rout:['Reporte firmado al Líder técnico','Sobrantes a Almacén','Trabajos extra detectados (oportunidad de venta)'],
+ mod:['Mis servicios / calendario','Reportes de servicio'],kpi:['Reportes aceptados al primer intento','Puntualidad en la cita','Material conciliado al 100 %']},
+{id:'almacen',n:'Almacenista',tag:'Dueño del inventario: lo que entra, sale y regresa',
+ m:'Garantiza que ningún servicio se detenga por falta de material y que el inventario del sistema coincida con lo que hay físicamente.',
+ flow:['Recibe la requisición de materiales planeados del Líder técnico',{q:'¿Hay existencia suficiente?',no:'Genera solicitud de compra a Finanzas; al llegar, compara factura contra pedido y da entrada'},'Prepara el kit por servicio y avisa “material listo”','Entrega al técnico y registra el movimiento de salida','Recibe el sobrante y registra materiales usados y devueltos','Concilia planeado contra usado contra devuelto',{q:'¿Cuadra la conciliación?',no:'Reporta la diferencia al Líder técnico para aclararla'},{end:'Inventario actualizado en el sistema'}],
+ d:['Registrar toda entrada y salida el mismo día','Preparar kits de los servicios de mañana'],
+ w:['Revisar mínimos y generar requisiciones de compra','Conteo cíclico de una familia de productos','Mantener al día proveedores y precios'],
+ mo:['Inventario físico completo','Reporte de mermas y diferencias','Valuación de inventario para Finanzas'],
+ rin:['Requisición del Líder técnico','Compras autorizadas por Finanzas','Sobrantes del Técnico'],rout:['Material listo','Solicitudes de compra a Finanzas','Diferencias al Líder técnico'],
+ mod:['Productos, categorías y marcas','Proveedores','Movimientos de inventario','Pedidos y envíos'],
+ kpi:['Exactitud de inventario: 98 % o más','Cero servicios detenidos por falta de material','Conciliación por servicio en 48 h o menos']},
+{id:'finanzas',n:'Finanzas',tag:'Dueño de la factura, el cobro y los pagos',
+ m:'Factura en cuanto el servicio se cierra, cobra en plazo y paga a proveedores y personal con la información del sistema.',
+ flow:['Recibe el aviso de servicio cerrado (o pedido entregado)','Valida contra la cotización aceptada y el reporte firmado',{q:'¿Coinciden importe y alcance?',no:'Aclara con el Líder técnico o Ventas antes de facturar'},'Emite la factura CFDI y la envía al cliente',{q:'¿Pagó dentro del plazo?',no:'Cobranza: recordatorios y escalamiento a Ventas y Dirección'},'Registra el cobro y concilia con el banco',{end:'Servicio cobrado; se informa a Mercadotecnia para seguimiento'}],
+ d:['Facturar los servicios cerrados del día','Registrar pagos recibidos'],w:['Reporte de cuentas por cobrar vencidas','Autorizar y programar pagos a proveedores','Viáticos y gastos de técnicos'],
+ mo:['Cierre contable y estado de resultados','Costo real por servicio (material más horas)','Presupuesto contra real por área'],
+ rin:['Aviso de facturar del Líder técnico','Solicitudes de compra de Almacén','Datos fiscales de Ventas'],rout:['Facturas y estados de cuenta','Compras autorizadas','Resultados a Dirección'],
+ mod:['Cotizaciones (lectura)','Clientes y datos fiscales','Proveedores','Pedidos'],
+ kpi:['Factura emitida 24 h o menos después del cierre','Días promedio de cobro','Margen por tipo de servicio']},
+{id:'mercadotecnia',n:'Mercadotecnia',tag:'Dueño de la demanda: que lleguen prospectos y que vuelvan',
+ m:'Atrae prospectos calificados con el sitio, SEO, anuncios y correo, y trae de vuelta a los clientes que ya atendimos.',
+ flow:['Plan mensual de contenido y campañas (blog, SEO, Google Ads, correo, redes)','Publica y optimiza páginas de servicios y productos','Captura prospectos de formularios, WhatsApp y anuncios',{q:'¿El prospecto está calificado?',no:'Lo deja en una lista de correo para nutrirlo'},'Entrega el lead a Ventas con su origen','Mide resultados en Analítica y ajusta campañas','Después del cobro: pide reseña, caso de éxito (con permiso) y agenda recordatorio de próximo mantenimiento',{end:'Cliente listo para recompra'}],
+ d:['Revisar leads nuevos y pasarlos a Ventas','Responder comentarios y mensajes en redes'],w:['Publicar contenido del calendario','Revisar gasto y resultados de Google Ads'],
+ mo:['Reporte de leads, costo por lead y conversión','Revisión de SEO técnico con Dev','Campaña de correo a clientes con mantenimiento por vencer'],
+ rin:['Motivos de rechazo de Ventas','Clientes cobrados de Finanzas'],rout:['Leads calificados a Ventas','Solicitudes de cambios web a Dev'],
+ mod:['Blog','SEO de páginas, categorías y marcas','Google Ads','Email marketing','Analítica','WhatsApp'],
+ kpi:['Leads calificados por mes','Costo por lead','Conversión lead a cotización']},
+{id:'dev',n:'Desarrollo (Dev)',tag:'Dueño de que el sistema esté optimizado y operando al 100 %',
+ m:'Mantiene el sitio y el panel disponibles, rápidos y seguros; corrige fallas a tiempo y entrega las mejoras que piden las áreas.',
+ flow:['Recibe incidencia o solicitud de cualquier rol (con captura y pasos)',{q:'¿Es una falla crítica (sistema caído, datos o cobro afectados)?',no:'Se agrega al backlog; Dirección prioriza cada semana'},'Reproduce y corrige en una rama propia','Prueba en local y en ambiente de pruebas; revisión de código','Respalda la base de datos antes de publicar','Despliega a producción y verifica el módulo afectado',{q:'¿Funciona en producción?',no:'Revierte a la versión anterior y vuelve a corregir'},{end:'Avisa al área que lo pidió y documenta el cambio'}],
+ d:['Revisar logs del sistema y errores','Confirmar que el respaldo nocturno se generó','Atender incidencias críticas'],
+ w:['Liberar mejoras priorizadas','Actualizaciones de seguridad de dependencias','Revisar velocidad del sitio y del panel'],
+ mo:['Auditoría de usuarios, roles y permisos','Prueba de restauración de un respaldo','Retirar rutas de prueba y credenciales del código','Reporte de disponibilidad a Dirección'],
+ rin:['Incidencias y solicitudes de todas las áreas','Prioridades de Dirección'],rout:['Sistema disponible y respaldado','Mejoras liberadas y documentadas'],
+ mod:['Todos','Roles y permisos','Usuarios','Configuración y logs'],
+ kpi:['Disponibilidad de 99.5 % o más','Fallas críticas resueltas en menos de 4 h','Carga de página menor a 2.5 s']}];
+
+const li=a=>a.map(x=>`<li>${esc(x)}</li>`).join('');
+const step=f=>{
+ if(typeof f==='string')return `<li><div class="st">${esc(f)}</div></li>`;
+ if(f.end)return `<li class="end"><div class="st">${esc(f.end)}</div></li>`;
+ return `<li class="dec"><div class="st"><b>◆ ${esc(f.q)}</b> Sí: continúa</div><div class="no"><b>No:</b> ${esc(f.no)}</div></li>`;};
+document.getElementById('chips').innerHTML=roles.map(r=>`<a href="#${r.id}">${esc(r.n)}</a>`).join('');
+document.getElementById('sheets').innerHTML=roles.map(r=>`
+<article class="role" id="${r.id}">
+ <div class="rhead"><h3>${esc(r.n)}</h3><span class="tag">${esc(r.tag)}</span></div>
+ <p class="mission">${esc(r.m)}</p>
+ <div class="rgrid">
+  <div><p class="lbl">Proceso</p><ol class="flow">${r.flow.map(step).join('')}</ol></div>
+  <div>
+   <p class="lbl">Responsabilidades por frecuencia</p>
+   <div class="freq"><div><h4>Diario</h4><ul>${li(r.d)}</ul></div><div><h4>Semanal</h4><ul>${li(r.w)}</ul></div><div><h4>Mensual</h4><ul>${li(r.mo)}</ul></div></div>
+   <div class="side">
+    <div><p class="lbl">Recibe</p><ul>${li(r.rin)}</ul></div>
+    <div><p class="lbl">Entrega</p><ul>${li(r.rout)}</ul></div>
+    <div><p class="lbl">Módulos que usa</p><ul>${li(r.mod)}</ul></div>
+    <div><p class="lbl">Indicadores</p><ul class="kpi">${li(r.kpi)}</ul></div>
+   </div>
+  </div>
+ </div>
+</article>`).join('');
+
+/* ---------- State machines ---------- */
+const sms=[
+ {t:'Cotización',s:[['Borrador'],['Ventas','Enviada'],['Cliente / Ventas','Aceptada']],x:'También: Rechazada o Vencida (la marca Ventas con el motivo)'},
+ {t:'Servicio técnico',s:[['Borrador'],['Líder técnico','Programado'],['Técnico','En proceso'],['Líder técnico','Completado']],x:'Cancelado: solo Líder técnico, con aviso a Dirección si ya había material surtido'},
+ {t:'Reporte de servicio',s:[['Borrador'],['Técnico','En proceso'],['Técnico','Completado'],['Firma del cliente','Firmado']],x:'Si el Líder técnico lo rechaza, regresa al Técnico antes de cerrar el servicio'}];
+document.getElementById('sms').innerHTML=sms.map(m=>`<h3 style="margin-top:18px">${esc(m.t)}</h3><div class="sm">${m.s.map((p,i)=>(i?`<span class="t">${esc(p[0])}</span>`:'')+`<span class="s">${esc(p[p.length-1])}</span>`).join('')}</div><p class="note" style="margin-top:-14px">${esc(m.x)}</p>`).join('');
+
+/* ---------- RACI ---------- */
+const cols=['Dirección','Ventas','Líder técnico','Técnico','Almacén','Finanzas','Mercadotecnia','Dev'];
+const raci=[
+ ['Atraer prospectos (web, SEO, Ads, correo)','I','C','','','','','A','C'],
+ ['Alta de cliente y datos fiscales','','A','','','','C','',''],
+ ['Cotizar y dar seguimiento','C','A','C','','','C','',''],
+ ['Aprobar descuentos fuera de límite','A','R','','','','C','',''],
+ ['Crear servicio, programar y asignar','I','I','A','I','I','','',''],
+ ['Planear materiales del servicio','','','A','C','R','','',''],
+ ['Comprar a proveedores','C','','I','','R','A','',''],
+ ['Surtir y registrar salidas','','','I','I','A','','',''],
+ ['Ejecutar el servicio','','','A','R','','','',''],
+ ['Reporte de servicio y firma del cliente','','','A','R','','','',''],
+ ['Conciliar material usado y devuelto','','','C','C','A','I','',''],
+ ['Facturar y cobrar','I','C','I','','','A','',''],
+ ['Reseña y recompra','','C','','','','I','A',''],
+ ['Sistema disponible, respaldos y seguridad','I','','','','','','','A'],
+ ['Usuarios, roles y permisos','A','','','','','','','R'],
+ ['Metas e indicadores por área','A','R','R','','R','R','R','R']];
+document.getElementById('rt').innerHTML=`<thead><tr><th>Proceso</th>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${raci.map(r=>`<tr><td>${esc(r[0])}</td>${r.slice(1).map(v=>`<td class="${v}">${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody>`;
+
+/* ---------- Rules ---------- */
+const rules=[
+ ['Nada se trabaja fuera del sistema','Si un servicio, una salida de material o una cotización no está en el sistema, no existe. Cada quien captura lo suyo el mismo día.'],
+ ['Un dueño por paso','Cada proceso de la matriz tiene una sola A. Si algo se atora, se pregunta primero a esa persona.'],
+ ['Sin material no hay fecha','El Líder técnico confirma la fecha con el cliente hasta que Almacén avisa “material listo”.'],
+ ['Sin reporte firmado no hay factura','Finanzas factura solo servicios en estado Completado con reporte firmado.'],
+ ['El sobrante regresa el mismo día','El técnico devuelve el material al regresar; Almacén concilia en 48 h o menos.'],
+ ['Las fallas del sistema van a Dev con evidencia','Captura de pantalla, módulo, hora y pasos. Lo crítico se atiende en menos de 4 h; lo demás entra al backlog semanal.']];
+document.getElementById('rules').innerHTML=rules.map(r=>`<div><h4>${esc(r[0])}</h4><p style="margin:0">${esc(r[1])}</p></div>`).join('');
+}
+</script>
+</body>
+</html>
