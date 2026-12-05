@@ -113,6 +113,7 @@
     @endphp
 
     <div class="lw-shell {{ $selected ? 'has-lead' : '' }}" data-lw>
+        @include('admin.leads-inbox._close_modal')
         {{-- Confirmaciones y errores salen como aviso emergente (mismo estilo que las notificaciones), no como barra fija. --}}
         @if (session('success') || session('error') || $errors->any())
             <script>
@@ -324,7 +325,7 @@
                                         <button class="erp-btn erp-btn--sm lw-reopen-btn" type="submit" title="Reabrir conversación: vuelve a la bandeja"><svg class="lw-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><span>Reabrir</span></button>
                                     </form>
                                 @else
-                                    <form method="POST" action="{{ route('admin.leads-inbox.close', $selected) }}" onsubmit="return confirm('¿Cerrar esta conversación? Saldrá de la bandeja y volverá sola cuando el cliente escriba de nuevo.');">
+                                    <form method="POST" action="{{ route('admin.leads-inbox.close', $selected) }}" data-lw-close-confirm="{{ $selected->display_name }}">
                                         @csrf
                                         @foreach ($convReturn as $rk => $rv)
                                             @if (is_scalar($rv))<input type="hidden" name="{{ $rk }}" value="{{ $rv }}">@endif

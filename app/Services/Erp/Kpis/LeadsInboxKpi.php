@@ -9,7 +9,8 @@ class LeadsInboxKpi
     /** Leads nuevos sin atender (sin responsable ni primer contacto). */
     public static function kpi(): ?array
     {
-        $n = Lead::where('status', 'nuevo')->whereNull('first_contact_at')->count();
+        // Las conversaciones cerradas en la bandeja no cuentan como pendientes.
+        $n = Lead::inboxActive()->where('status', 'nuevo')->whereNull('first_contact_at')->count();
 
         return [
             'value' => $n,

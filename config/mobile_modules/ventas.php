@@ -224,6 +224,8 @@ return [
         'group'  => $group,
         'icon'   => 'inbox',
         'with'   => ['assignee', 'customer'],
+        // Conversaciones cerradas en la bandeja no se listan (vuelven cuando el cliente escribe).
+        'scopes' => ['inboxActive'],
         'order'  => ['last_activity_at', 'desc'],
         'search' => ['contact_name', 'contact_company', 'contact_phone', 'contact_whatsapp', 'contact_email', 'utm_campaign'],
         'list'   => ['title' => 'display_name', 'subtitle' => 'contact_company', 'status' => 'status', 'date' => 'last_activity_at'],

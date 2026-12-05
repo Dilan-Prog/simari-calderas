@@ -139,6 +139,11 @@ class ModuleCatalog
         foreach ($def['has'] ?? [] as $relation) {
             $query->has($relation);
         }
+        // Scopes locales del modelo (p. ej. 'inboxActive' en Lead), útiles cuando el filtro depende
+        // de una columna que puede no existir aún en producción.
+        foreach ($def['scopes'] ?? [] as $scope) {
+            $query->{$scope}();
+        }
 
         return $query;
     }
