@@ -344,6 +344,8 @@ class LeadService
     {
         try {
             Lead::whereKey($lead->id)->update(['reply_pending_at' => $at ?: now()]);
+            // El cliente volvió a escribir: si la conversación estaba cerrada en la bandeja, se reabre.
+            $this->reopenInbox($lead);
 
             if (! $isNew) {
                 app(NotificationService::class)->notifyLead(
@@ -353,6 +355,51 @@ class LeadService
                     $lead->display_name . ' dice: ' . NotificationService::preview($text),
                     $dedupeKey
                 );
+            }
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
+    // ── Cerrar / reabrir conversación en la bandeja ─────────────────────
+
+    /**
+     * «Cerrar conversación»: el lead sale de la bandeja (lista y conteos) sin cambiar su estado ni su etapa.
+     * Solo vuelve cuando el cliente escribe o llama de nuevo (reopenInbox) o alguien la reabre a mano.
+     * Se guarda con Eloquent para que quede en la bitácora (system_logs). Devuelve false si aún no hay columna.
+     */
+    public function closeInbox(Lead $lead, ?int $userId = null): bool
+    {
+        if (! Lead::supportsInboxClose()) {
+            return false;
+        }
+        if ($lead->inbox_closed_at === null) {
+            $lead->forceFill(['inbox_closed_at' => now(), 'inbox_closed_by' => $userId])->save();
+        }
+        // Cerrada ya no está "pendiente de respuesta" (deja de resaltarse en avisos y embudo).
+        self::clearReplyPending($lead);
+
+        return true;
+    }
+
+    /**
+     * Reabre una conversación cerrada. La llaman los mensajes ENTRANTES del cliente (WhatsApp Cloud API y QR,
+     * correo, llamada entrante) y el botón «Reabrir»; los mensajes que enviamos nosotros nunca la reabren.
+     * Nunca rompe la captura del mensaje.
+     */
+    public function reopenInbox(Lead|int|null $lead): void
+    {
+        if (! $lead || ! Lead::supportsInboxClose()) {
+            return;
+        }
+        try {
+            $id = $lead instanceof Lead ? $lead->id : $lead;
+            $fresh = Lead::whereKey($id)->whereNotNull('inbox_closed_at')->first();
+            if ($fresh) {
+                $fresh->forceFill(['inbox_closed_at' => null, 'inbox_closed_by' => null])->save();
+                if ($lead instanceof Lead) {
+                    $lead->setRawAttributes(array_merge($lead->getAttributes(), ['inbox_closed_at' => null, 'inbox_closed_by' => null]), true);
+                }
             }
         } catch (\Throwable $e) {
             report($e);
@@ -588,7 +635,7 @@ class LeadService
             return null;
         };
 
-        return $this->capture([
+        $lead = $this->capture([
             'source'                  => 'formulario',
             'name'                    => $pick(['nombre', 'name']) ?? 'Calculadora de alberca ' . $pool->ref,
             'phone'                   => $pick(['telefono', 'phone', 'whatsapp', 'celular']),
@@ -597,6 +644,10 @@ class LeadService
             'pool_calculator_lead_id' => $pool->id,
             'notes'                   => 'Calculadora de alberca · Ref ' . $pool->ref,
         ]);
+        // El cliente volvió a llenar el formulario: reabre la conversación si estaba cerrada.
+        $this->reopenInbox($lead);
+
+        return $lead;
     }
 
     // ── Llamadas ────────────────────────────────────────────────────────
@@ -643,6 +694,11 @@ class LeadService
         ]);
 
         $lead->forceFill(['last_activity_at' => $startedAt])->save();
+
+        // Llamada del cliente (entrante): reabre la conversación si estaba cerrada. Una saliente nuestra no.
+        if ($call->direction === 'entrante') {
+            $this->reopenInbox($lead);
+        }
 
         $needsFollowUp = $status === 'perdida'
             || ($status === 'contestada' && $call->direction === 'entrante' && $duration < self::callMinSeconds());

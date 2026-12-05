@@ -42,6 +42,18 @@
                     <button class="erp-btn" type="submit">Crear cliente</button>
                 </form>
             @endunless
+            {{-- Cerrar conversación: sale de la bandeja hasta que el cliente vuelva a escribir. --}}
+            @if (\App\Models\Lead::supportsInboxClose())
+                @if ($lead->inbox_closed_at)
+                    <form method="POST" action="{{ route('admin.leads-inbox.reopen', $lead) }}">@csrf
+                        <button class="erp-btn" type="submit" title="Conversación cerrada el {{ $lead->inbox_closed_at->format('d/m/Y H:i') }}">Reabrir conversación</button>
+                    </form>
+                @else
+                    <form method="POST" action="{{ route('admin.leads-inbox.close', $lead) }}" onsubmit="return confirm('¿Cerrar esta conversación? Saldrá de la bandeja y volverá sola cuando el cliente escriba de nuevo.');">@csrf
+                        <button class="erp-btn" type="submit">Cerrar conversación</button>
+                    </form>
+                @endif
+            @endif
         </x-erp.object-header>
 
         @if (session('success'))<div class="crm-flash ok" role="status">{{ session('success') }}</div>@endif

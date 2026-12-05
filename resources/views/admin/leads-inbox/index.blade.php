@@ -22,6 +22,14 @@
         .lw-more > summary::before { content: '▸ '; }
         .lw-more[open] > summary::before { content: '▾ '; }
         .lw-more-b { margin-top: 6px; font-size: 12px; color: var(--erp-muted, #6b7280); max-height: 340px; overflow: auto; }
+        /* Cerrar / reabrir conversación (encabezado de la conversación). */
+        .lw-actions form { display: contents; }
+        .lw-actions .lw-ic--close { color: #64748b; }
+        .lw-actions .lw-close-btn:hover { border-color: var(--erp-ink); }
+        .lw-actions .lw-reopen-btn .lw-ic { color: var(--lw-ok-solid, #1f9d55); }
+        .lw-closed-tag { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 5px; font-size: 11px; font-weight: 700; background: var(--erp-neu-bg); color: var(--erp-neu, #64748b); white-space: nowrap; }
+        .lw-conv-closed { display: flex; align-items: center; gap: 8px; margin: 0 16px; padding: 8px 12px; border-radius: 9px; background: var(--erp-neu-bg); color: var(--erp-muted, #6b7280); font-size: 12.5px; }
+        .lw-conv-closed b { color: var(--erp-ink); }
     </style>
 @endpush
 @push('scripts')
@@ -79,6 +87,11 @@
         $stages = ['nuevo' => 'Nuevo', 'contactado' => 'Contactado', 'calificado' => 'Calificado', 'convertido' => 'Convertido'];
         $activeSource = request('source');
         $activeChip = request('chip');
+        // «Cerrar conversación» solo si ya existe la columna (las migraciones no corren solas en producción).
+        $canCloseConv = \App\Models\Lead::supportsInboxClose();
+        $selClosed = $selected && $canCloseConv && $selected->inbox_closed_at;
+        // Filtros actuales para regresar a la misma vista al cerrar / reabrir.
+        $convReturn = \Illuminate\Support\Arr::only(request()->query(), ['source', 'chip', 'q', 'assigned_to', 'campaign', 'status', 'from']);
         $thread = isset($timeline) ? array_reverse(is_array($timeline) ? $timeline : (array) $timeline) : [];
         // El chat solo muestra mensajes (WhatsApp, correo), notas y el renglon de "Lead creado"; el resto vive en la Bitacora.
         $bubbleTypes = ['whatsapp', 'correo', 'nota'];
@@ -210,6 +223,10 @@
                     @foreach ([[null, 'Todos', 'todos'], ['sin_atender', 'Sin atender', 'sin_atender'], ['mios', 'Míos', 'mios'], ['sin_asignar', 'Sin asignar', 'sin_asignar']] as [$ck, $cl, $cc])
                         <a class="lw-chip {{ ($activeChip ?: null) === $ck ? 'is-on' : '' }}" href="{{ $inboxUrl(['chip' => $ck], ['lead']) }}">{{ $cl }} <b>{{ $chipCounts[$cc] ?? 0 }}</b></a>
                     @endforeach
+                    {{-- Conversaciones cerradas: fuera de la bandeja hasta que el cliente vuelva a escribir. --}}
+                    @if ($canCloseConv)
+                        <a class="lw-chip {{ $activeChip === 'cerradas' ? 'is-on' : '' }}" href="{{ $inboxUrl(['chip' => 'cerradas'], ['lead']) }}" title="Conversaciones cerradas: vuelven a la bandeja cuando el cliente escribe">Cerradas <b>{{ $chipCounts['cerradas'] ?? 0 }}</b></a>
+                    @endif
                 </div>
 
                 @php $rowStages = \App\Support\LeadStages::defaultPipeline()?->stages()->get() ?? collect(); @endphp
@@ -232,6 +249,7 @@
                                 </span>
                                 <span class="lw-row-meta">
                                     <span class="hot-tag">Respondió{{ $l->reply_pending_at ? ' · ' . $l->reply_pending_at->diffForHumans(null, true, true) : '' }}</span>
+                                    @if ($canCloseConv && $l->inbox_closed_at)<span class="lw-closed-tag" title="Conversación cerrada el {{ $l->inbox_closed_at->format('d/m/Y H:i') }}">Cerrada</span>@endif
                                     <span class="lw-stage">{{ \App\Support\LeadStages::current($l, $rowStages ?? null)?->name ?? $l->status_label }}</span>
                                     @include('admin.leads-inbox._channels', ['lead' => $l, 'icon' => $icon])
                                     <span class="lw-row-who" title="{{ $l->assignee ? $l->assignee->full_name : 'Sin asignar' }}">{{ $l->assignee ? $initials($l->assignee->full_name) : '—' }}</span>
@@ -296,9 +314,34 @@
                             @if ($selected->contact_email)
                                 <a class="erp-btn erp-btn--sm" href="mailto:{{ $selected->contact_email }}" data-lw-mail-open title="Correo"><svg class="lw-ic lw-ic--mail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18v12H3zM3 7l9 7 9-7"/></svg><span>Correo</span></a>
                             @endif
+                            @if ($canCloseConv)
+                                @if ($selClosed)
+                                    <form method="POST" action="{{ route('admin.leads-inbox.reopen', $selected) }}">
+                                        @csrf
+                                        @foreach ($convReturn as $rk => $rv)
+                                            @if (is_scalar($rv))<input type="hidden" name="{{ $rk }}" value="{{ $rv }}">@endif
+                                        @endforeach
+                                        <button class="erp-btn erp-btn--sm lw-reopen-btn" type="submit" title="Reabrir conversación: vuelve a la bandeja"><svg class="lw-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><span>Reabrir</span></button>
+                                    </form>
+                                @else
+                                    <form method="POST" action="{{ route('admin.leads-inbox.close', $selected) }}" onsubmit="return confirm('¿Cerrar esta conversación? Saldrá de la bandeja y volverá sola cuando el cliente escriba de nuevo.');">
+                                        @csrf
+                                        @foreach ($convReturn as $rk => $rv)
+                                            @if (is_scalar($rv))<input type="hidden" name="{{ $rk }}" value="{{ $rv }}">@endif
+                                        @endforeach
+                                        <button class="erp-btn erp-btn--sm lw-close-btn" type="submit" title="Cerrar conversación: sale de la bandeja hasta que el cliente vuelva a escribir"><svg class="lw-ic lw-ic--close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Cerrar conversación</span></button>
+                                    </form>
+                                @endif
+                            @endif
                             <button type="button" class="lw-info-toggle" data-lw-info title="Ficha del lead" aria-label="Ficha del lead"><svg class="lw-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18"/></svg></button>
                         </div>
                     </div>
+
+                    @if ($selClosed)
+                        <div class="lw-conv-closed" role="status">
+                            <span><b>Conversación cerrada</b> el {{ $selected->inbox_closed_at->format('d/m/Y H:i') }}@if ($selected->inboxCloser) por {{ $selected->inboxCloser->first_name }}@endif. No aparece en la bandeja; vuelve sola cuando el cliente escriba de nuevo.</span>
+                        </div>
+                    @endif
 
                     @php
                         $pipeStages = \App\Support\LeadStages::stages($selected);

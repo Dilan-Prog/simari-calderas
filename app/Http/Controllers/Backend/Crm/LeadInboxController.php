@@ -78,6 +78,13 @@ class LeadInboxController extends Controller
                 ? $q->whereNull('assigned_to')
                 : $q->where('assigned_to', (int) $request->assigned_to);
         }
+        // Conversaciones cerradas: fuera de la bandeja hasta que el cliente vuelva a escribir. Se ven con el
+        // chip «Cerradas» y la búsqueda también las encuentra (para reabrir una a mano).
+        if ($withChip && $request->input('chip') === 'cerradas') {
+            $q->inboxClosed();
+        } elseif (! $request->filled('q')) {
+            $q->inboxActive();
+        }
         if ($withChip) {
             match ($request->input('chip')) {
                 'sin_atender' => $q->where('status', 'nuevo'),
@@ -141,7 +148,7 @@ class LeadInboxController extends Controller
             $nextTask = $openTasks->first();
         }
 
-        $bySource = Lead::inbox($inbox)->open()->selectRaw('source, count(*) as c')->groupBy('source')->pluck('c', 'source');
+        $bySource = Lead::inbox($inbox)->inboxActive()->open()->selectRaw('source, count(*) as c')->groupBy('source')->pluck('c', 'source');
         // Conteos de la bandeja activa. «correo» ya no es un canal de la entrada: tiene su propia bandeja.
         $channels = [
             'todos'      => (int) $bySource->sum(),
@@ -153,9 +160,10 @@ class LeadInboxController extends Controller
         $uid = $request->user()?->id ?? 0;
         $chipCounts = [
             'todos'       => $channels['todos'],
-            'sin_atender' => Lead::inbox($inbox)->where('status', 'nuevo')->count(),
-            'mios'        => Lead::inbox($inbox)->open()->where('assigned_to', $uid)->count(),
-            'sin_asignar' => Lead::inbox($inbox)->open()->whereNull('assigned_to')->count(),
+            'sin_atender' => Lead::inbox($inbox)->inboxActive()->where('status', 'nuevo')->count(),
+            'mios'        => Lead::inbox($inbox)->inboxActive()->open()->where('assigned_to', $uid)->count(),
+            'sin_asignar' => Lead::inbox($inbox)->inboxActive()->open()->whereNull('assigned_to')->count(),
+            'cerradas'    => Lead::supportsInboxClose() ? Lead::inbox($inbox)->inboxClosed()->open()->count() : 0,
         ];
 
         $times = Lead::inbox($inbox)->whereNotNull('first_contact_at')->where('created_at', '>=', now()->subDays(30))
@@ -171,12 +179,12 @@ class LeadInboxController extends Controller
             'inbox'      => $inbox,
             'inboxCounts' => [
                 Lead::INBOX_ENTRADA => [
-                    'abiertos' => Lead::inbox(Lead::INBOX_ENTRADA)->open()->count(),
-                    'nuevos'   => Lead::inbox(Lead::INBOX_ENTRADA)->where('status', 'nuevo')->count(),
+                    'abiertos' => Lead::inbox(Lead::INBOX_ENTRADA)->inboxActive()->open()->count(),
+                    'nuevos'   => Lead::inbox(Lead::INBOX_ENTRADA)->inboxActive()->where('status', 'nuevo')->count(),
                 ],
                 Lead::INBOX_CORREO => [
-                    'abiertos' => Lead::inbox(Lead::INBOX_CORREO)->open()->count(),
-                    'nuevos'   => Lead::inbox(Lead::INBOX_CORREO)->where('status', 'nuevo')->count(),
+                    'abiertos' => Lead::inbox(Lead::INBOX_CORREO)->inboxActive()->open()->count(),
+                    'nuevos'   => Lead::inbox(Lead::INBOX_CORREO)->inboxActive()->where('status', 'nuevo')->count(),
                 ],
             ],
             'chips'      => $this->activeChips($request),
@@ -532,6 +540,51 @@ class LeadInboxController extends Controller
         $this->leads->changeStatus($lead, 'calificado');
 
         return redirect()->route('admin.deals.show', $deal->id)->with('success', 'Negocio creado desde el lead.');
+    }
+
+    /**
+     * «Cerrar conversación»: el lead sale de la bandeja (lista y conteos) hasta que el cliente vuelva a
+     * escribir o llamar (LeadService::reopenInbox). No cambia su estado ni su etapa.
+     */
+    public function closeConversation(Request $request, Lead $lead)
+    {
+        if (! $this->leads->closeInbox($lead, $request->user()?->id)) {
+            return back()->with('error', 'Falta aplicar la migración de «Cerrar conversación» (php artisan migrate).');
+        }
+
+        // De vuelta a la bandeja con los mismos filtros, sin el lead (ya no aparece en la lista). Dentro de la
+        // Ficha del lead del Embudo (embed / from=embudo) se queda en el mismo lead, ahora marcado como cerrado.
+        $params = $this->inboxReturnParams($request, $lead);
+        if ($request->boolean('embed') || $request->input('from') === 'embudo') {
+            $params['lead'] = $lead->id;
+        }
+
+        return redirect()->route('admin.leads-inbox.index', $params)
+            ->with('success', 'Conversación cerrada. Volverá a la bandeja cuando el cliente escriba de nuevo.');
+    }
+
+    public function reopenConversation(Request $request, Lead $lead)
+    {
+        $this->leads->reopenInbox($lead);
+
+        $params = $this->inboxReturnParams($request, $lead);
+        if (($params['chip'] ?? null) === 'cerradas') {
+            unset($params['chip']);
+        }
+
+        return redirect()->route('admin.leads-inbox.index', $params + ['lead' => $lead->id])
+            ->with('success', 'Conversación reabierta: vuelve a estar en la bandeja.');
+    }
+
+    /** Filtros de la bandeja que vienen del formulario (campos ocultos) para regresar a la misma vista. */
+    private function inboxReturnParams(Request $request, Lead $lead): array
+    {
+        $params = array_filter(
+            $request->only(['source', 'chip', 'q', 'assigned_to', 'campaign', 'status', 'from']),
+            fn ($v) => is_scalar($v) && $v !== ''
+        );
+
+        return ['inbox' => Lead::inboxOf($lead->source)] + $params;
     }
 
     public function storeNote(Request $request, Lead $lead)

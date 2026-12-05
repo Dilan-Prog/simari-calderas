@@ -23,6 +23,9 @@ Route::prefix('leads')->name('leads-inbox.')->middleware('permission:leads-inbox
     Route::get('/{lead}/correo/cotizacion', [\App\Http\Controllers\Backend\Crm\LeadEmailActionsController::class, 'createQuote'])->whereNumber('lead')->name('email.quote')->middleware('permission:leads-inbox,edit');
     Route::post('/{lead}/asignar', [LeadInboxController::class, 'assign'])->whereNumber('lead')->name('assign')->middleware('permission:leads-inbox,edit');
     Route::post('/{lead}/convertir', [LeadInboxController::class, 'convert'])->whereNumber('lead')->name('convert')->middleware('permission:leads-inbox,edit');
+    // Cerrar conversación: sale de la bandeja hasta que el cliente vuelva a escribir (o se reabra a mano).
+    Route::post('/{lead}/cerrar', [LeadInboxController::class, 'closeConversation'])->whereNumber('lead')->name('close')->middleware('permission:leads-inbox,edit');
+    Route::post('/{lead}/reabrir', [LeadInboxController::class, 'reopenConversation'])->whereNumber('lead')->name('reopen')->middleware('permission:leads-inbox,edit');
     Route::post('/{lead}/notas', [LeadInboxController::class, 'storeNote'])->whereNumber('lead')->name('notes.store')->middleware('permission:leads-inbox,create');
     Route::post('/{lead}/llamadas', [LeadInboxController::class, 'storeCall'])->whereNumber('lead')->name('calls.store')->middleware('permission:leads-inbox,create');
 });
