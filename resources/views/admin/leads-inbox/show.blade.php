@@ -49,7 +49,7 @@
                         <button class="erp-btn" type="submit" title="Conversación cerrada el {{ $lead->inbox_closed_at->format('d/m/Y H:i') }}">Reabrir conversación</button>
                     </form>
                 @else
-                    <form method="POST" action="{{ route('admin.leads-inbox.close', $lead) }}" onsubmit="return confirm('¿Cerrar esta conversación? Saldrá de la bandeja y volverá sola cuando el cliente escriba de nuevo.');">@csrf
+                    <form method="POST" action="{{ route('admin.leads-inbox.close', $lead) }}" data-lw-close-confirm="{{ $lead->display_name }}">@csrf
                         <button class="erp-btn" type="submit">Cerrar conversación</button>
                     </form>
                 @endif
@@ -158,4 +158,5 @@
             </div>
         </div>
     </div>
+    @include('admin.leads-inbox._close_modal')
 @endsection

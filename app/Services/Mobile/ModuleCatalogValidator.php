@@ -125,6 +125,11 @@ class ModuleCatalogValidator
                 $e[] = "where_null: columna inexistente $column";
             }
         }
+        foreach ($def['scopes'] ?? [] as $scope) {
+            if (! method_exists($model, 'scope' . ucfirst($scope))) {
+                $e[] = "scopes: scope inexistente $scope";
+            }
+        }
         foreach ($def['has'] ?? [] as $rel) {
             if (! $this->relation($model, $rel)) {
                 $e[] = "has: relación inexistente $rel";
