@@ -379,6 +379,13 @@ class LeadLog
                 if (! $new) {
                     $e->push($this->entry($at, 'negocio', 'Negocio desligado', null, $by));
                 }
+            } elseif ($f === 'inbox_closed_at') {
+                // «Cerrar conversación» en la bandeja; la reabre el cliente al escribir (Sistema) o alguien a mano.
+                if ($new) {
+                    $e->push($this->entry($at, 'sistema', 'Conversación cerrada', 'Sale de la bandeja hasta que el cliente vuelva a escribir.', $by));
+                } elseif ($old) {
+                    $e->push($this->entry($at, 'sistema', 'Conversación reabierta', $l->performed_by_user_id ? null : 'El cliente volvió a escribir.', $by));
+                }
             } elseif (isset($contactLabels[$f])) {
                 $contact[$l->id]['log'] = $l;
                 $contact[$l->id]['fields'][] = $contactLabels[$f];

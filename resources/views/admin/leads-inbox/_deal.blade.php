@@ -73,11 +73,13 @@
             <details class="lw-deal-item" data-deal="{{ $deal->id }}" @if ($loop->first) open @endif>
                 <summary class="lw-deal-item-h">
                     <span class="lw-deal-folio">{{ $deal->folio }}</span>
+                    @if ($deal->name)<span class="lw-deal-name" title="{{ $deal->name }}">{{ $deal->name }}</span>@endif
                     <span class="lw-deal-stage">{{ $deal->stage?->name ?? '—' }}</span>
                     <strong class="lw-deal-amt">{{ $money($deal->amount, $deal->currency) }}</strong>
                 </summary>
                 <div class="lw-deal-item-b">
                     <dl class="lw-kv lw-deal-client">
+                        <dt>Negocio</dt><dd><strong>{{ $deal->name ?: '—' }}</strong></dd>
                         <dt>Folio</dt><dd><a class="lw-mini" href="{{ route('admin.deals.show', $deal) }}">{{ $deal->folio }}</a></dd>
                         <dt>Etapa</dt><dd>{{ $deal->stage?->name ?? '—' }}</dd>
                         <dt>Monto</dt><dd><strong>{{ $money($deal->amount, $deal->currency) }}</strong></dd>

@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Lead unificado (bandeja): una fila por contacto con oportunidad abierta,
@@ -45,6 +47,21 @@ class Lead extends Model
         return 'lead';
     }
 
+    private static ?bool $hasInboxClosed = null;
+
+    /**
+     * «Cerrar conversación» en la bandeja (leads.inbox_closed_at). En producción las migraciones no corren
+     * solas: mientras la columna no exista el botón se oculta y la bandeja no filtra cerradas.
+     */
+    public static function supportsInboxClose(): bool
+    {
+        return self::$hasInboxClosed ??= (bool) Cache::remember(
+            'leads.has_inbox_closed',
+            600,
+            fn () => Schema::hasColumn('leads', 'inbox_closed_at')
+        );
+    }
+
     protected $fillable = [
         'source', 'status',
         'contact_name', 'contact_company', 'contact_phone', 'phone_normalized', 'contact_whatsapp', 'whatsapp_normalized', 'contact_email', 'contact_website',
@@ -60,6 +77,7 @@ class Lead extends Model
         'first_contact_at' => 'datetime',
         'last_activity_at' => 'datetime',
         'reply_pending_at' => 'datetime',
+        'inbox_closed_at'  => 'datetime',
         'first_click'      => 'array',
         'last_click'       => 'array',
     ];
@@ -136,6 +154,28 @@ class Lead extends Model
         return $inbox === self::INBOX_CORREO
             ? $query->where('source', 'correo')
             : $query->where(fn ($q) => $q->where('source', '!=', 'correo')->orWhereNull('source'));
+    }
+
+    /** Conversaciones que siguen en la bandeja (no cerradas). Sin la columna aún, no filtra nada. */
+    public function scopeInboxActive($query)
+    {
+        return self::supportsInboxClose() ? $query->whereNull($this->qualifyColumn('inbox_closed_at')) : $query;
+    }
+
+    /** Conversaciones cerradas desde la bandeja. Sin la columna aún, ninguna. */
+    public function scopeInboxClosed($query)
+    {
+        return self::supportsInboxClose() ? $query->whereNotNull($this->qualifyColumn('inbox_closed_at')) : $query->whereRaw('1 = 0');
+    }
+
+    public function isInboxClosed(): bool
+    {
+        return self::supportsInboxClose() && $this->inbox_closed_at !== null;
+    }
+
+    public function inboxCloser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'inbox_closed_by');
     }
 
     public static function inboxOf(?string $source): string
