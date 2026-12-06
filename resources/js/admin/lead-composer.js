@@ -85,5 +85,34 @@ export function initComposer() {
     if (pane) pane.addEventListener('change', syncMode);
 }
 
+// Enviar una sola vez: al primer clic (o Enter) el boton se bloquea hasta que la pagina responde, asi un
+// doble clic no manda el mensaje dos veces. Delegado en document porque el compositor se reemplaza.
+document.addEventListener('submit', (e) => {
+    const form = e.target;
+    if (!(form instanceof HTMLFormElement) || !form.closest('[data-lw-composer]')) return;
+    if (form.dataset.lwSending) { e.preventDefault(); return; }
+    form.dataset.lwSending = '1';
+    const buttons = form.querySelectorAll('button[type="submit"]');
+    buttons.forEach((b) => b.classList.add('is-sending'));
+    // Se deshabilitan despues de este evento (deshabilitarlos dentro de el podria cancelar el envio).
+    // Si otro script cancelo el envio (p. ej. una validacion), se vuelve a habilitar.
+    setTimeout(() => {
+        if (e.defaultPrevented) {
+            delete form.dataset.lwSending;
+            buttons.forEach((b) => b.classList.remove('is-sending'));
+            return;
+        }
+        buttons.forEach((b) => { b.disabled = true; });
+    }, 0);
+});
+
+// Al volver con Atras (cache del navegador) el formulario no debe quedar bloqueado.
+window.addEventListener('pageshow', () => {
+    document.querySelectorAll('[data-lw-composer] form[data-lw-sending]').forEach((form) => {
+        delete form.dataset.lwSending;
+        form.querySelectorAll('button[type="submit"]').forEach((b) => { b.disabled = false; b.classList.remove('is-sending'); });
+    });
+});
+
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initComposer);
 else initComposer();

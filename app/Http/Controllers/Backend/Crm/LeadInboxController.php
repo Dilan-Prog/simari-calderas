@@ -22,6 +22,7 @@ use App\Services\WhatsappGateway;
 use App\Services\WhatsappService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -800,66 +801,83 @@ class LeadInboxController extends Controller
 
         $back = redirect()->route('admin.leads-inbox.index', ['lead' => $lead->id])->with('composer_tab', 'whatsapp');
 
-        $state = $this->whatsappState($lead);
-        if (! $state['ready']) {
-            return $back->withInput()->with('error', $state['reason']);
-        }
-        if ($data['type'] === 'template' && ! $state['templates']) {
-            return $back->withInput()->with('error', 'Las plantillas solo existen en la API oficial de Meta. Por WhatsApp QR envía un mensaje de texto.');
-        }
-        if ($data['type'] === 'text' && ! $state['window_open']) {
-            return $back->withInput()->with('error', 'La ventana de 24 h está cerrada: solo puedes enviar una plantilla aprobada para reabrir la conversación.');
+        // Doble clic en Enviar: el mismo mensaje del mismo usuario al mismo lead en pocos segundos se envia una sola vez.
+        $fingerprint = sha1(json_encode([$data['type'], trim((string) ($data['text'] ?? '')), $data['template_name'] ?? null, $data['params'] ?? []]));
+        $dupKey = "lead-wa-send:{$request->user()?->id}:{$lead->id}:{$fingerprint}";
+        if (! Cache::add($dupKey, 1, 10)) {
+            return $back;
         }
 
-        $account = $this->whatsappAccountFor($lead);
-        $service = $gateway->for($account);
-        $conversation = $this->whatsappConversationFor($lead, $account) ?? WhatsappConversation::create([
-            'account_id'    => $account->id,
-            'customer_id'   => $lead->customer_id,
-            'contact_phone' => ltrim($lead->whatsapp_target, '+'),
-            'status'        => 'open',
-            'started_at'    => now(),
-            'unread_count'  => 0,
-        ]);
-
-        if ($data['type'] === 'template') {
-            $params = array_values(array_map('trim', $data['params'] ?? []));
-            if (in_array('', $params, true)) {
-                return $back->withInput()->with('error', 'Completa todos los parámetros de la plantilla.');
+        $sent = false;
+        try {
+            $state = $this->whatsappState($lead);
+            if (! $state['ready']) {
+                return $back->withInput()->with('error', $state['reason']);
             }
-            $message = $service->sendTemplateMessage($conversation, $data['template_name'], $params, $data['language'] ?? 'es_MX');
-        } else {
-            $message = $service->sendTextMessage($conversation, trim($data['text']));
-        }
-
-        if (! $message->external_message_id) {
-            // El proveedor no aceptó el mensaje: no se deja en el historial como si se hubiera enviado.
-            $message->delete();
-            $detail = $service->lastError['message'] ?? null;
-            $code = (int) ($service->lastError['code'] ?? 0);
-
-            if ($account->isQr()) {
-                return $back->withInput()->with('error', 'WhatsApp QR no aceptó el mensaje' . ($detail ? ': ' . $detail : '.') . ' Revisa que el número siga vinculado en Integraciones > WhatsApp QR.');
+            if ($data['type'] === 'template' && ! $state['templates']) {
+                return $back->withInput()->with('error', 'Las plantillas solo existen en la API oficial de Meta. Por WhatsApp QR envía un mensaje de texto.');
+            }
+            if ($data['type'] === 'text' && ! $state['window_open']) {
+                return $back->withInput()->with('error', 'La ventana de 24 h está cerrada: solo puedes enviar una plantilla aprobada para reabrir la conversación.');
             }
 
-            if ($code === 190) {
-                return $back->withInput()->with('error', 'WhatsApp rechazó el token de acceso (expirado o inválido). Recibir mensajes sigue funcionando, pero para enviar hay que poner un Access Token vigente en Integraciones > WhatsApp API > Credenciales > Editar (usa un token permanente de usuario del sistema).');
+            $account = $this->whatsappAccountFor($lead);
+            $service = $gateway->for($account);
+            $conversation = $this->whatsappConversationFor($lead, $account) ?? WhatsappConversation::create([
+                'account_id'    => $account->id,
+                'customer_id'   => $lead->customer_id,
+                'contact_phone' => ltrim($lead->whatsapp_target, '+'),
+                'status'        => 'open',
+                'started_at'    => now(),
+                'unread_count'  => 0,
+            ]);
+
+            if ($data['type'] === 'template') {
+                $params = array_values(array_map('trim', $data['params'] ?? []));
+                if (in_array('', $params, true)) {
+                    return $back->withInput()->with('error', 'Completa todos los parámetros de la plantilla.');
+                }
+                $message = $service->sendTemplateMessage($conversation, $data['template_name'], $params, $data['language'] ?? 'es_MX');
+            } else {
+                $message = $service->sendTextMessage($conversation, trim($data['text']));
             }
 
-            return $back->withInput()->with('error', 'WhatsApp no aceptó el mensaje' . ($detail ? ': ' . $detail : '.') . ' Revisa Integraciones > WhatsApp API > Probar conexión.');
-        }
+            if (! $message->external_message_id) {
+                // El proveedor no aceptó el mensaje: no se deja en el historial como si se hubiera enviado.
+                $message->delete();
+                $detail = $service->lastError['message'] ?? null;
+                $code = (int) ($service->lastError['code'] ?? 0);
 
-        if ((int) $lead->whatsapp_conversation_id !== (int) $conversation->id) {
-            $lead->whatsapp_conversation_id = $conversation->id;
-        }
-        $lead->last_activity_at = now();
-        $lead->save();
-        LeadService::clearReplyPending($lead);
-        if ($lead->status === 'nuevo') {
-            $this->leads->changeStatus($lead, 'contactado');
-        }
+                if ($account->isQr()) {
+                    return $back->withInput()->with('error', 'WhatsApp QR no aceptó el mensaje' . ($detail ? ': ' . $detail : '.') . ' Revisa que el número siga vinculado en Integraciones > WhatsApp QR.');
+                }
 
-        return $back->with('success', $data['type'] === 'template' ? 'Plantilla enviada por WhatsApp.' : 'Mensaje enviado por WhatsApp.');
+                if ($code === 190) {
+                    return $back->withInput()->with('error', 'WhatsApp rechazó el token de acceso (expirado o inválido). Recibir mensajes sigue funcionando, pero para enviar hay que poner un Access Token vigente en Integraciones > WhatsApp API > Credenciales > Editar (usa un token permanente de usuario del sistema).');
+                }
+
+                return $back->withInput()->with('error', 'WhatsApp no aceptó el mensaje' . ($detail ? ': ' . $detail : '.') . ' Revisa Integraciones > WhatsApp API > Probar conexión.');
+            }
+
+            if ((int) $lead->whatsapp_conversation_id !== (int) $conversation->id) {
+                $lead->whatsapp_conversation_id = $conversation->id;
+            }
+            $lead->last_activity_at = now();
+            $lead->save();
+            LeadService::clearReplyPending($lead);
+            if ($lead->status === 'nuevo') {
+                $this->leads->changeStatus($lead, 'contactado');
+            }
+
+            $sent = true;
+
+            return $back->with('success', $data['type'] === 'template' ? 'Plantilla enviada por WhatsApp.' : 'Mensaje enviado por WhatsApp.');
+        } finally {
+            // Si no se envio (error del proveedor, validacion, excepcion) se puede reintentar de inmediato.
+            if (! $sent) {
+                Cache::forget($dupKey);
+            }
+        }
     }
 
     // ── Correo desde la bandeja ─────────────────────────────────────────

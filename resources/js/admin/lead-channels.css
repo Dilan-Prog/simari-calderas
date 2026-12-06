@@ -61,3 +61,6 @@
 /* Cambio de chat sin recargar (lead-switch.js): la conversacion se atenua mientras llega la del lead nuevo. */
 .lw-conv { transition: opacity .12s ease; }
 .lw-conv.is-switching { opacity: .55; pointer-events: none; }
+
+/* Boton Enviar mientras se envia (lead-composer.js): evita el doble envio. */
+.lw-send.is-sending { opacity: .6; cursor: progress; }
