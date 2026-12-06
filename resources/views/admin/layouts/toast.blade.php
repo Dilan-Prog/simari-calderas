@@ -1,6 +1,6 @@
 {{-- Toast notifications --}}
 @if (session('success'))
-    <div class="toast-notification toast-success" id="toastNotification">
+    <div class="toast-notification toast-success" id="toastNotification" data-eq-global-toast>
         <div class="toast-icon-wrap">
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
                 stroke="#16a34a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
@@ -27,7 +27,7 @@
 @endif
 
 @if ($errors->any())
-    <div class="toast-notification toast-error" id="toastNotification">
+    <div class="toast-notification toast-error" id="toastNotification" data-eq-global-toast>
         <div class="toast-icon-wrap">
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
                 stroke="#dc2626" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
@@ -51,5 +51,23 @@
                 setTimeout(() => toast.remove(), 300);
             }, 7000);
         });
+    </script>
+@endif
+
+@if (session('success') || $errors->any())
+    {{-- Un solo aviso por accion: muchas pantallas (bandeja de leads, tareas, almacen, MRP, etc.) ya muestran
+         su propio mensaje de exito o la lista de errores. Si el mismo texto ya esta en la pagina, este aviso
+         general no se muestra. Corre despues de los DOMContentLoaded de la pagina, que crean sus propios avisos. --}}
+    <script>
+        document.addEventListener('DOMContentLoaded', () => setTimeout(() => {
+            document.querySelectorAll('[data-eq-global-toast]').forEach((toast) => {
+                const msg = (toast.querySelector('.toast-message')?.textContent || '').trim();
+                if (!msg) return;
+                const shown = [...document.body.querySelectorAll('*')].some((el) =>
+                    !toast.contains(el) && !el.contains(toast) && !['SCRIPT', 'STYLE', 'TEMPLATE'].includes(el.tagName) &&
+                    el.textContent.trim() === msg && el.getClientRects().length > 0);
+                if (shown) toast.remove();
+            });
+        }, 0));
     </script>
 @endif
