@@ -349,6 +349,26 @@
         let waQrPollTimer = null;
         let waQrPollAccountId = null;
         let waQrDidConnect = false;
+        // Sondeos seguidos sin QR ni conexión. Si las credenciales guardadas ya no sirven, el
+        // servicio reintenta con ellas y nunca emite QR: tras ~12 s se pide un QR nuevo (una vez).
+        let waQrIdlePolls = 0;
+        let waQrFreshRequested = false;
+        const WA_QR_FRESH_AFTER = 5;
+
+        const requestFreshWaQr = async (accountId) => {
+            waQrFreshRequested = true;
+            const loadingText = waQrScanLoading.querySelector('p');
+            if (loadingText) loadingText.textContent = 'La sesión anterior ya no responde. Generando un código QR nuevo…';
+            try {
+                await fetch(`${waAccountUrl}/${accountId}/qr/reconectar`, {
+                    method: 'POST',
+                    headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken() },
+                    body: JSON.stringify({ fresh: true }),
+                });
+            } catch (err) {
+                console.error('Error:', err);
+            }
+        };
 
         const stopWaQrPolling = () => {
             if (waQrPollTimer) {
@@ -396,6 +416,7 @@
                 }
 
                 if (data.status === 'qr_pending' && data.qr) {
+                    waQrIdlePolls = 0;
                     waQrScanImage.src = data.qr;
                     showWaQrState('qr');
                     return;
@@ -403,6 +424,10 @@
 
                 // Sin QR todavía: se sigue reintentando en el próximo sondeo.
                 showWaQrState('loading');
+                waQrIdlePolls++;
+                if (!waQrFreshRequested && waQrIdlePolls >= WA_QR_FRESH_AFTER) {
+                    await requestFreshWaQr(accountId);
+                }
             } catch (err) {
                 console.error('Error:', err);
                 if (waQrPollAccountId !== accountId) return;
@@ -413,6 +438,10 @@
         const openWaQrScanModal = (accountId, accountName) => {
             stopWaQrPolling();
             waQrDidConnect = false;
+            waQrIdlePolls = 0;
+            waQrFreshRequested = false;
+            const loadingText = waQrScanLoading.querySelector('p');
+            if (loadingText) loadingText.textContent = 'Generando código QR…';
             showWaQrState('loading');
             document.getElementById('waQrScanTitle').textContent =
                 accountName ? `Escanea el código QR — ${accountName}` : 'Escanea el código QR';

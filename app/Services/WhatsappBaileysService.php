@@ -157,7 +157,7 @@ class WhatsappBaileysService
      *
      * @return array{status:string, qr:?string, reachable:bool}
      */
-    public function startSession(WhatsappAccount $account): array
+    public function startSession(WhatsappAccount $account, bool $fresh = false): array
     {
         if (empty($account->session_id)) {
             $account->session_id = (string) Str::random(32);
@@ -165,7 +165,8 @@ class WhatsappBaileysService
         }
 
         // /start espera hasta ~8 s a que salga el QR: timeout más largo que el normal.
-        return $this->callSessionEndpoint($account, 'post', "/sessions/{$account->session_id}/start", 15);
+        // $fresh: descarta las credenciales guardadas (ya no reconectan) y pide un QR nuevo.
+        return $this->callSessionEndpoint($account, 'post', "/sessions/{$account->session_id}/start", 15, $fresh ? ['fresh' => true] : []);
     }
 
     /** @return array{status:string, qr:?string, reachable:bool} */
@@ -242,11 +243,11 @@ class WhatsappBaileysService
         }
     }
 
-    private function callSessionEndpoint(WhatsappAccount $account, string $method, string $path, int $timeout = 8): array
+    private function callSessionEndpoint(WhatsappAccount $account, string $method, string $path, int $timeout = 8, array $body = []): array
     {
         try {
             $response = $method === 'post'
-                ? $this->client($timeout)->post($this->baseUrl() . $path)
+                ? $this->client($timeout)->post($this->baseUrl() . $path, $body)
                 : $this->client($timeout)->get($this->baseUrl() . $path);
         } catch (\Throwable $e) {
             Log::warning('WhatsappBaileysService: excepción al llamar al microservicio', [

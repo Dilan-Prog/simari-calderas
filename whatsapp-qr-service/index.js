@@ -926,9 +926,36 @@ app.param('sessionId', (req, res, next, id) => {
   next();
 });
 
+/**
+ * Descarta una sesion que no esta conectada (socket viejo + credenciales) para que el
+ * siguiente startSession pida un QR nuevo. Se usa cuando las credenciales guardadas ya no
+ * sirven: Baileys reintenta con ellas y nunca emite QR.
+ */
+async function discardStaleSession(sessionId) {
+  const entry = sessions.get(sessionId);
+  if (entry) {
+    if (entry.status === 'connected') return false;
+    entry.stopped = true;
+    clearTimeout(entry.reconnectTimer);
+    sessions.delete(sessionId); // los eventos del socket viejo se ignoran desde aqui (isCurrent)
+    if (entry.sock) {
+      try {
+        await entry.sock.end(undefined);
+      } catch {
+        /* ignorar */
+      }
+    }
+  }
+  await clearAuthFolder(sessionId);
+  log.info({ session: sessionId }, 'credenciales descartadas: se generara un QR nuevo');
+  return true;
+}
+
 app.post('/sessions/:sessionId/start', async (req, res) => {
   const { sessionId } = req.params;
   try {
+    // { fresh: true }: la reconexion con las credenciales guardadas no avanza; empezar de cero con QR nuevo.
+    if (req.body?.fresh === true) await discardStaleSession(sessionId);
     const prev = sessions.get(sessionId);
     if (prev && !prev.connecting && prev.status === 'disconnected') prev.attempts = 0; // /start manual: contador nuevo
     const entry = await startSession(sessionId);

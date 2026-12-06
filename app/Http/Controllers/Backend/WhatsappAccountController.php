@@ -195,13 +195,17 @@ class WhatsappAccountController extends Controller
     }
 
     /** "Reconectar": vuelve a iniciar la sesión (si quedó desvinculada, genera un QR nuevo). */
-    public function qrReconnect(WhatsappAccount $whatsappAccount, WhatsappBaileysService $qr)
+    public function qrReconnect(Request $request, WhatsappAccount $whatsappAccount, WhatsappBaileysService $qr)
     {
         if (! $whatsappAccount->isQr()) {
             return response()->json(['message' => 'Esta cuenta no se conecta por QR.'], 422);
         }
 
-        return response()->json($this->qrPayload($whatsappAccount, $qr->startSession($whatsappAccount)));
+        // fresh=1: las credenciales guardadas ya no reconectan (se queda en "Generando código QR…"):
+        // se descartan y el servicio genera un QR nuevo para volver a vincular el teléfono.
+        $fresh = $request->boolean('fresh');
+
+        return response()->json($this->qrPayload($whatsappAccount, $qr->startSession($whatsappAccount, $fresh)));
     }
 
     /** "Desvincular": cierra la sesión de WhatsApp Web en el teléfono. */
