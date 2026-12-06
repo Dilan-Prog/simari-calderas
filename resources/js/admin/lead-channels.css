@@ -71,3 +71,8 @@
 .lw-quick-cfg:hover { background: var(--erp-neu-bg, #f3f4f6); color: var(--erp-ink, #17191c); }
 .lw-quick-cfg .lw-ic { width: 15px; height: 15px; }
 .lwe-quick { margin: 0 0 -4px; }
+
+/* Avisos emergentes en la bandeja: arriba a la derecha (sobre la ficha del lead), no encima del boton Enviar. */
+body:has(.lw-shell[data-lw]) .eq-toasts { top: 58px; bottom: auto; right: 10px; width: 290px; }
+body:has(.lw-shell[data-lw]) .eq-toast.is-leaving { transform: translateY(-12px); }
+@media (max-width: 900px) { body:has(.lw-shell[data-lw]) .eq-toasts { top: 65px; right: 8px; left: 8px; width: auto; } }

@@ -115,7 +115,7 @@
                 document.addEventListener('DOMContentLoaded', function () {
                     if (!window.eqToast) return;
                     @if (session('success'))
-                        window.eqToast({ type: 'ok', title: 'Listo', body: @json(session('success'), JSON_UNESCAPED_UNICODE) });
+                        window.eqToast({ type: 'ok', title: 'Listo', body: @json(session('success'), JSON_UNESCAPED_UNICODE), seconds: 5 });
                     @endif
                     @if (session('error'))
                         window.eqToast({ type: 'err', title: 'No se pudo completar', body: @json(session('error'), JSON_UNESCAPED_UNICODE) });
