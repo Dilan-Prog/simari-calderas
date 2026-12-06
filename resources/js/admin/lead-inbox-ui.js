@@ -93,6 +93,11 @@ document.addEventListener('input', (e) => {
     filterQuick(m ? m[1].split('\n')[0] : '');
 });
 
+// Si ya escribiste en el cuerpo del correo, la respuesta rapida va donde dejaste el cursor.
+document.addEventListener('focusin', (e) => {
+    if (e.target instanceof HTMLTextAreaElement && e.target.matches('[data-lwe-body]')) e.target.dataset.lweCaret = '1';
+});
+
 document.addEventListener('keydown', (e) => {
     const ta = e.target;
     if (e.key !== 'Enter' || e.shiftKey || !(ta instanceof HTMLTextAreaElement) || !ta.closest('[data-lw-composer]')) return;
@@ -142,6 +147,25 @@ document.addEventListener('click', (e) => {
         return;
     }
     if (!e.target.closest?.('.lw-input-row')) document.querySelectorAll('[data-lw-emoji]').forEach((p) => { p.hidden = true; });
+
+    // Respuestas rapidas del correo: se insertan donde esta el cursor del cuerpo (o al final).
+    const mailQuick = e.target.closest?.('[data-lwe-quick-text]');
+    if (mailQuick) {
+        const body = mailQuick.closest('form')?.querySelector('[data-lwe-body]');
+        if (!body) return;
+        const text = mailQuick.dataset.lweQuickText;
+        const focused = document.activeElement === body || body.dataset.lweCaret;
+        const s = focused ? (body.selectionStart ?? body.value.length) : body.value.length;
+        const en = focused ? (body.selectionEnd ?? s) : s;
+        const before = body.value.slice(0, s);
+        const glue = before === '' || /\s$/.test(before) ? '' : (s === body.value.length ? '\n\n' : ' ');
+        body.value = before + glue + text + body.value.slice(en);
+        const pos = (before + glue + text).length;
+        body.focus();
+        body.setSelectionRange(pos, pos);
+        body.dispatchEvent(new Event('input', { bubbles: true }));
+        return;
+    }
 
     const quick = e.target.closest?.('[data-quick-text]');
     if (quick) {

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Backend\Crm\GoogleConversionUploadController;
 use App\Http\Controllers\Backend\Crm\LeadInboxController;
+use App\Http\Controllers\Backend\Crm\LeadQuickReplyController;
 use Illuminate\Support\Facades\Route;
 
 // Fase 7 — CRM propio. Se cargan dentro del grupo admin (prefijo admin/, nombres admin.*).
@@ -10,6 +11,11 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('leads')->name('leads-inbox.')->middleware('permission:leads-inbox')->group(function () {
     Route::get('/', [LeadInboxController::class, 'index'])->name('index');
     Route::post('/', [LeadInboxController::class, 'store'])->name('store')->middleware('permission:leads-inbox,create');
+    // Respuestas rápidas configurables (botones del compositor) y en qué canales aparece cada una.
+    Route::get('/respuestas-rapidas', [LeadQuickReplyController::class, 'index'])->name('quick-replies.index');
+    Route::post('/respuestas-rapidas', [LeadQuickReplyController::class, 'store'])->name('quick-replies.store')->middleware('permission:leads-inbox,edit');
+    Route::put('/respuestas-rapidas/{reply}', [LeadQuickReplyController::class, 'update'])->whereNumber('reply')->name('quick-replies.update')->middleware('permission:leads-inbox,edit');
+    Route::delete('/respuestas-rapidas/{reply}', [LeadQuickReplyController::class, 'destroy'])->whereNumber('reply')->name('quick-replies.destroy')->middleware('permission:leads-inbox,edit');
     Route::get('/{lead}', [LeadInboxController::class, 'show'])->whereNumber('lead')->name('show');
     Route::put('/{lead}', [LeadInboxController::class, 'update'])->whereNumber('lead')->name('update')->middleware('permission:leads-inbox,edit');
     Route::put('/{lead}/contacto', [LeadInboxController::class, 'updateContact'])->whereNumber('lead')->name('contact.update')->middleware('permission:leads-inbox,edit');

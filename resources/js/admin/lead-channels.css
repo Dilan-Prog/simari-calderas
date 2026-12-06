@@ -64,3 +64,10 @@
 
 /* Boton Enviar mientras se envia (lead-composer.js): evita el doble envio. */
 .lw-send.is-sending { opacity: .6; cursor: progress; }
+
+/* Respuestas rapidas configurables: engrane para ir a configurarlas y barra dentro del correo. */
+.lw-quick { align-items: center; }
+.lw-quick-cfg { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 28px; height: 28px; padding: 0 6px; border-radius: 999px; color: var(--erp-muted, #6b7280); text-decoration: none; font-size: 12px; font-weight: 700; }
+.lw-quick-cfg:hover { background: var(--erp-neu-bg, #f3f4f6); color: var(--erp-ink, #17191c); }
+.lw-quick-cfg .lw-ic { width: 15px; height: 15px; }
+.lwe-quick { margin: 0 0 -4px; }

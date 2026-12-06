@@ -85,6 +85,15 @@
             @error('subject')<p class="lwe-err" id="lwe-subject-err" role="alert">{{ $message }}</p>@enderror
         </div>
 
+        @php $emailQuick = \App\Models\LeadQuickReply::forChannel('email', $lead); @endphp
+        @if (count($emailQuick))
+            <div class="lw-quick lwe-quick" data-lwe-quick aria-label="Respuestas rápidas">
+                @foreach ($emailQuick as $qLabel => $qText)
+                    <button type="button" data-lwe-quick-text="{{ $qText }}">{{ $qLabel }}</button>
+                @endforeach
+                <a class="lw-quick-cfg" href="{{ route('admin.leads-inbox.quick-replies.index') }}" title="Configurar respuestas rápidas" aria-label="Configurar respuestas rápidas">Configurar</a>
+            </div>
+        @endif
         <div class="lwe-field">
             <label class="lwe-lbl" for="lwe-body">Mensaje</label>
             <textarea class="erp-input lwe-body" id="lwe-body" name="body" rows="6" maxlength="20000" required data-lwe-body

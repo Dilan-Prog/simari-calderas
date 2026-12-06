@@ -100,16 +100,11 @@
         $lidPhone = fn (?string $n) => $selected && \App\Http\Controllers\Backend\Crm\LeadInboxController::isLidNumber($selected, $n);
         $phoneDigits = $selected && ! $lidPhone($selected->whatsapp_target) ? preg_replace('/\D+/', '', (string) $selected->whatsapp_target) : '';
         $firstName = $selected ? trim(explode(' ', trim((string) $selected->contact_name))[0] ?? '') : '';
-        // Respuestas rapidas (texto estatico): {nombre} se reemplaza por el primer nombre del lead.
-        $quickReplies = [
-            'Saludo' => 'Hola {nombre}, gracias por escribir a Equiterm Industries. ¿En qué podemos ayudarte?',
-            'Pedir datos' => 'Para preparar tu cotización, ¿nos compartes tu nombre, empresa, ciudad y correo electrónico?',
-            'Cotización en proceso' => 'Perfecto, ya estamos preparando tu cotización. Te la enviamos por este medio en breve.',
-            'Confirmar modelo' => '¿Nos confirmas el modelo exacto y la cantidad de piezas que necesitas?',
-            'Horario' => 'Nuestro horario de atención es de lunes a viernes de 9:00 a 18:00 h y sábados de 9:00 a 14:00 h.',
-            'Agendar llamada' => '¿Te parece si te llamamos para revisar los detalles? Indícanos el horario que te acomode.',
-        ];
-        $quickReplies = array_map(fn ($t) => str_replace('{nombre}', $firstName !== '' ? $firstName : 'buen día', $t), $quickReplies);
+        // Respuestas rapidas configurables (Bandeja de leads > Respuestas rapidas): solo las activas en el canal
+        // de WhatsApp de este lead (API o QR); {nombre} y {empresa} ya vienen reemplazados.
+        $quickReplies = $selected
+            ? \App\Models\LeadQuickReply::forChannel(($wa['channel'] ?? null) === 'qr' ? 'wa_qr' : 'wa_api', $selected)
+            : [];
     @endphp
 
     <div class="lw-shell {{ $selected ? 'has-lead' : '' }}" data-lw>
@@ -443,6 +438,7 @@
                                 @foreach ($quickReplies as $qLabel => $qText)
                                     <button type="button" data-quick-text="{{ $qText }}">{{ $qLabel }}</button>
                                 @endforeach
+                                <a class="lw-quick-cfg" href="{{ route('admin.leads-inbox.quick-replies.index') }}" title="Configurar respuestas rápidas" aria-label="Configurar respuestas rápidas"><svg class="lw-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></a>
                             </div>
                         @endif
                         <div class="lw-pane lw-wa" data-pane="whatsapp" data-wa-templates="{{ route('admin.leads-inbox.whatsapp.templates', $selected) }}" data-wa-first-name="{{ trim(explode(' ', (string) $selected->contact_name)[0] ?? '') }}">

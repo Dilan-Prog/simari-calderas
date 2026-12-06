@@ -394,12 +394,12 @@
     "isEntry": true
   },
   "resources/js/admin/erp-crm.js": {
-    "file": "assets/erp-crm-CF5TUGPN.js",
+    "file": "assets/erp-crm-gocjTM_7.js",
     "name": "erp-crm",
     "src": "resources/js/admin/erp-crm.js",
     "isEntry": true,
     "css": [
-      "assets/erp-crm-DLHHLROR.css"
+      "assets/erp-crm-CWfDKl-R.css"
     ]
   },
   "resources/js/admin/erp-datagrid.js": {
