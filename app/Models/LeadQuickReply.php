@@ -8,7 +8,8 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * Respuesta rápida de la bandeja de leads (botones naranjas del compositor).
- * Variables: {nombre} = primer nombre del contacto, {empresa} = empresa del contacto.
+ * Variables: {nombre} = nombre completo del contacto (como está guardado, p. ej. "Lic Arturo Keri"),
+ * {primer_nombre} = solo el nombre de pila sin título ("Arturo"), {empresa} = empresa del contacto.
  */
 class LeadQuickReply extends Model
 {
@@ -50,13 +51,27 @@ class LeadQuickReply extends Model
 
     public static function fillVars(string $text, ?Lead $lead): string
     {
-        $first = $lead ? trim(explode(' ', trim((string) $lead->contact_name))[0] ?? '') : '';
+        $full = $lead ? trim(preg_replace('/\s+/u', ' ', (string) $lead->contact_name)) : '';
         $company = $lead ? trim((string) ($lead->contact_company ?: optional($lead->customer)->company)) : '';
 
         return strtr($text, [
-            '{nombre}'  => $first !== '' ? $first : 'buen día',
-            '{empresa}' => $company !== '' ? $company : 'tu empresa',
+            '{nombre}'        => $full !== '' ? $full : 'buen día',
+            '{primer_nombre}' => static::firstName($full) ?: ($full !== '' ? $full : 'buen día'),
+            '{empresa}'       => $company !== '' ? $company : 'tu empresa',
         ]);
+    }
+
+    /** Nombre de pila: la primera palabra que no sea un título (Lic, Ing, Dr, Sr, Arq...). */
+    public static function firstName(string $full): string
+    {
+        $titles = ['lic', 'licda', 'ing', 'dr', 'dra', 'sr', 'sra', 'srta', 'arq', 'mtro', 'mtra', 'c.p', 'cp', 'prof', 'profa', 'don', 'doña'];
+        foreach (preg_split('/\s+/u', $full) ?: [] as $word) {
+            if ($word !== '' && ! in_array(mb_strtolower(rtrim($word, '.')), $titles, true)) {
+                return $word;
+            }
+        }
+
+        return '';
     }
 
     /** Las 6 respuestas que había antes de poder configurarlas (sin la tabla). */

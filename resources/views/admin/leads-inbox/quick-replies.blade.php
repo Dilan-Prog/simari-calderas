@@ -13,7 +13,7 @@
         .qr-card--new { border: 1px dashed var(--erp-accent, #f97316); }
         .qr-form { display: grid; grid-template-columns: minmax(160px, 240px) minmax(0, 1fr); gap: 12px 16px; align-items: start; }
         .qr-form label.qr-f { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: var(--erp-text); }
-        .qr-form textarea { min-height: 84px; resize: vertical; }
+        .qr-form textarea { min-height: 120px; resize: vertical; field-sizing: content; max-height: 360px; }
         .qr-side { display: flex; flex-direction: column; gap: 10px; }
         .qr-ch { display: flex; flex-wrap: wrap; gap: 6px; }
         .qr-ch label { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--erp-line, #e6e8eb); border-radius: 999px; font-size: 12.5px; font-weight: 600; cursor: pointer; user-select: none; }
@@ -51,7 +51,7 @@
         </x-erp.page-header>
         <p class="erp-subtitle qr-intro qr-vars">
             Son los botones naranjas del compositor del chat. Elige en qué canal aparece cada una: WhatsApp API, WhatsApp Web (QR) y/o Correo.
-            Puedes usar <code>{nombre}</code> (primer nombre del contacto) y <code>{empresa}</code>. Escribe <b>/</b> en el chat para buscarlas.
+            Variables: <code>{nombre}</code> = nombre completo como está guardado (p. ej. «Lic Arturo Keri»), <code>{primer_nombre}</code> = solo el nombre sin título («Arturo») y <code>{empresa}</code>. Escribe <b>/</b> en el chat para buscarlas.
         </p>
 
         @if (session('success'))<div class="crm-flash ok" role="status">{{ session('success') }}</div>@endif
