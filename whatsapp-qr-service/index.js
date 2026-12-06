@@ -377,7 +377,7 @@ function scheduleReconnect(entry, delayMs) {
   }
   entry.attempts += 1;
   const backoff = delayMs ?? Math.min(60000, 2000 * 2 ** Math.min(entry.attempts - 1, 5)) + Math.floor(Math.random() * 1000);
-  log.info({ session: entry.id, attempt: entry.attempts, inMs: backoff }, 'reconexion programada');
+  log.info({ session: entry.id, attempt: entry.attempts, inMs: backoff }, `reconexion programada [${entry.id.slice(0, 6)}] intento=${entry.attempts} en=${backoff}ms`);
   entry.reconnectTimer = setTimeout(() => {
     startSession(entry.id).catch((err) => {
       log.error({ session: entry.id, err: err.message }, 'reconexion fallida');
@@ -461,7 +461,7 @@ async function startSession(sessionId) {
         entry.latestQr = null;
         const statusCode = lastDisconnect?.error?.output?.statusCode;
         const wasRegistered = !!state.creds?.registered;
-        log.info({ session: sessionId, statusCode, reason: lastDisconnect?.error?.message }, 'conexion cerrada');
+        log.info({ session: sessionId, statusCode, reason: lastDisconnect?.error?.message }, `conexion cerrada [${sessionId.slice(0, 6)}] code=${statusCode ?? '-'} registered=${wasRegistered} reason=${lastDisconnect?.error?.message || '-'}`);
 
         if (statusCode === DisconnectReason.loggedOut) {
           // Logout real (desvinculado desde el telefono): borrar credenciales.
