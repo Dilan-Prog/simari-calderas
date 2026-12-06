@@ -3,6 +3,8 @@ import './leads-live.js';
 import './lead-customer.js';
 import './lead-deal.js';
 import './lead-inbox-ui.js';
+import './lead-composer.js';
+import './lead-switch.js';
 import './lead-channels.css';
 
 // ERP crm: JS del módulo (entrada de Vite).
@@ -32,12 +34,13 @@ document.addEventListener('DOMContentLoaded', () => {
         if (e.target.closest('[data-lw-info]')) shell.classList.toggle('show-info');
     });
 
-    const composer = shell.querySelector('[data-lw-composer]');
-    composer?.querySelectorAll('.lw-tabs [data-tab]').forEach((tab) => {
-        tab.addEventListener('click', () => {
-            composer.querySelectorAll('.lw-tabs [data-tab]').forEach((t) => t.classList.toggle('is-on', t === tab));
-            composer.querySelectorAll('[data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== tab.dataset.tab; });
-        });
+    // Pestanas del compositor, delegadas: lead-switch.js reemplaza el compositor al cambiar de chat.
+    shell.addEventListener('click', (e) => {
+        const tab = e.target.closest('[data-lw-composer] .lw-tabs [data-tab]');
+        if (!tab) return;
+        const composer = tab.closest('[data-lw-composer]');
+        composer.querySelectorAll('.lw-tabs [data-tab]').forEach((t) => t.classList.toggle('is-on', t === tab));
+        composer.querySelectorAll('[data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== tab.dataset.tab; });
     });
 
     const thread = shell.querySelector('[data-lw-thread]');

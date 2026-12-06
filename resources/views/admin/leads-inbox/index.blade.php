@@ -445,7 +445,7 @@
                                 @endforeach
                             </div>
                         @endif
-                        <div class="lw-pane lw-wa" data-pane="whatsapp" data-wa-templates="{{ route('admin.leads-inbox.whatsapp.templates', $selected) }}">
+                        <div class="lw-pane lw-wa" data-pane="whatsapp" data-wa-templates="{{ route('admin.leads-inbox.whatsapp.templates', $selected) }}" data-wa-first-name="{{ trim(explode(' ', (string) $selected->contact_name)[0] ?? '') }}">
                             @if (! ($wa['ready'] ?? false))
                                 <p class="lw-soon">{{ $wa['reason'] ?? 'WhatsApp no está disponible para este lead.' }}</p>
                                 @if ($phoneDigits)<a class="erp-btn erp-btn--sm" href="https://wa.me/{{ $phoneDigits }}" target="_blank" rel="noopener">Abrir WhatsApp</a>@endif
@@ -638,6 +638,8 @@
         @endif
     </div>
 
+    {{-- Lo que depende del lead y vive fuera del shell: lead-switch.js lo reemplaza al cambiar de chat sin recargar. --}}
+    <div data-lw-lead-extra>
     @if ($selected)
         @include('admin.tasks._form_modal', [
             'mode' => 'lead',
@@ -648,86 +650,17 @@
             'relatedLabel' => 'Lead ' . $selected->display_name,
             'defaultAssignee' => $selected->assigned_to ?: auth()->id(),
         ])
-        <script>
-            document.addEventListener('DOMContentLoaded', function () {
-                var composer = document.querySelector('[data-lw-composer]');
-                if (!composer) return;
-                var pane = composer.querySelector('[data-pane="whatsapp"]');
-                var tab = composer.querySelector('.lw-tabs [data-tab="whatsapp"]');
-                var loaded = false;
-
-                function loadTemplates() {
-                    if (loaded || !pane) return;
-                    var select = pane.querySelector('[data-wa-template]');
-                    if (!select) return;
-                    loaded = true;
-                    var params = pane.querySelector('[data-wa-params]');
-                    var lang = pane.querySelector('[data-wa-language]');
-                    var hint = pane.querySelector('[data-wa-hint]');
-                    var templates = [];
-
-                    function renderParams() {
-                        var t = templates.find(function (x) { return x.name === select.value; });
-                        params.innerHTML = '';
-                        if (lang) lang.value = (t && t.language) || 'es_MX';
-                        ((t && t.params) || []).forEach(function (label, i) {
-                            var l = document.createElement('label');
-                            l.textContent = label + ' ';
-                            var inp = document.createElement('input');
-                            inp.className = 'erp-input'; inp.type = 'text'; inp.name = 'params[]'; inp.maxLength = 1024; inp.required = true;
-                            if (i === 0 && /nombre/i.test(label)) inp.value = {!! json_encode(trim(explode(' ', (string) $selected->contact_name)[0] ?? '')) !!};
-                            l.appendChild(inp);
-                            params.appendChild(l);
-                        });
-                        syncMode();
-                    }
-
-                    fetch(pane.dataset.waTemplates, { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
-                        .then(function (r) { return r.json(); })
-                        .then(function (data) {
-                            templates = data.templates || [];
-                            select.innerHTML = '';
-                            var first = document.createElement('option');
-                            first.value = ''; first.textContent = templates.length ? 'Elige una plantilla aprobada…' : 'No hay plantillas aprobadas';
-                            select.appendChild(first);
-                            templates.forEach(function (t) {
-                                var o = document.createElement('option');
-                                o.value = t.name; o.textContent = t.label + ' (' + t.name + ')';
-                                select.appendChild(o);
-                            });
-                            if (select.dataset.old) { select.value = select.dataset.old; }
-                            if (!templates.length && hint) {
-                                hint.hidden = false;
-                                hint.textContent = 'Crea y aprueba plantillas en Meta (WhatsApp Manager). Aparecerán aquí en unos minutos.';
-                            }
-                            renderParams();
-                        })
-                        .catch(function () { select.innerHTML = '<option value="">No se pudieron cargar las plantillas</option>'; });
-                    select.addEventListener('change', renderParams);
-                }
-
-                function syncMode() {
-                    if (!pane) return;
-                    var checked = pane.querySelector('[data-wa-mode]:checked');
-                    // Sin selector (WhatsApp QR) el modo siempre es texto.
-                    var mode = checked ? checked.value : (pane.querySelector('[data-wa-mode]') ? 'template' : 'text');
-                    pane.querySelectorAll('[data-wa-part]').forEach(function (p) { p.hidden = p.dataset.waPart !== mode; });
-                    var tpl = pane.querySelector('[data-wa-template]');
-                    if (tpl) tpl.disabled = mode !== 'template';
-                    pane.querySelectorAll('[data-wa-params] input').forEach(function (i) { i.disabled = mode !== 'template'; });
-                    var txt = pane.querySelector('textarea[name="text"]');
-                    if (txt) txt.required = mode === 'text' && !txt.disabled;
-                }
-
-                function openWhatsapp() { if (tab) { tab.click(); } composer.scrollIntoView({ block: 'nearest' }); }
-
-                if (tab) tab.addEventListener('click', function () { loadTemplates(); syncMode(); });
-                if (tab && tab.classList.contains('is-on')) { loadTemplates(); syncMode(); }
-                if (pane) pane.addEventListener('change', syncMode);
-                @if (session('composer_tab') === 'whatsapp')
-                    openWhatsapp();
-                @endif
-            });
-        </script>
+        {{-- El compositor de WhatsApp vive en resources/js/admin/lead-composer.js. --}}
+        @if (session('composer_tab') === 'whatsapp')
+            <script>
+                document.addEventListener('DOMContentLoaded', function () {
+                    var composer = document.querySelector('[data-lw-composer]');
+                    var tab = composer && composer.querySelector('.lw-tabs [data-tab="whatsapp"]');
+                    if (tab) tab.click();
+                    if (composer) composer.scrollIntoView({ block: 'nearest' });
+                });
+            </script>
+        @endif
     @endif
+    </div>
 @endsection

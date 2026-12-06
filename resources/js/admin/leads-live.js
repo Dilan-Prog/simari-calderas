@@ -57,6 +57,8 @@ function start() {
     let busy = false;
     let failures = 0;
     let timer = null;
+    let switching = false;
+    let switchGen = 0;
 
     // Lead que se esta viendo: se fija explicitamente para que un lead nuevo no cambie la conversacion.
     const currentLeadId = () => {
@@ -74,6 +76,7 @@ function start() {
     };
 
     async function refresh() {
+        const gen = switchGen;
         const url = new URL(location.href);
         const id = currentLeadId();
         if (id) url.searchParams.set('lead', id);
@@ -82,6 +85,8 @@ function start() {
         if (!res.ok || res.redirected) throw new Error('refresh failed');
         const next = new DOMParser().parseFromString(await res.text(), 'text/html').querySelector('[data-lw]');
         if (!next) throw new Error('no shell');
+        // Se cambio de chat mientras llegaba la respuesta (lead-switch.js): seria del lead anterior.
+        if (gen !== switchGen || switching) return;
 
         // Panel izquierdo (el buscador no se toca) y barra superior.
         swap('.lw-tiles', next);
@@ -120,7 +125,7 @@ function start() {
     }
 
     async function tick() {
-        if (busy || document.hidden) return schedule(POLL_MS);
+        if (busy || switching || document.hidden) return schedule(POLL_MS);
         busy = true;
         try {
             const res = await fetch(liveUrl, { credentials: 'same-origin', headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
@@ -145,6 +150,10 @@ function start() {
         clearTimeout(timer);
         timer = setTimeout(tick, ms);
     }
+
+    // Cambio de chat sin recargar (lead-switch.js): pausa mientras carga y toma la huella de nuevo al terminar.
+    window.addEventListener('lw:switching', () => { switching = true; switchGen += 1; });
+    window.addEventListener('lw:switched', () => { switching = false; fingerprint = null; schedule(POLL_MS); });
 
     document.addEventListener('visibilitychange', () => { if (!document.hidden) schedule(300); });
     schedule(POLL_MS);

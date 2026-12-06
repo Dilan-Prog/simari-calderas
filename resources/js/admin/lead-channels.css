@@ -57,3 +57,7 @@
 .lw-shell[data-theme="dark"] .lw-deal-form .erp-input, .lw-shell[data-theme="dark"] .lw-deal-form .erp-select, .lw-shell[data-theme="dark"] .lw-notes textarea { background: var(--lw-field); color: var(--erp-ink); border-color: var(--lw-field-line); }
 .lw-chs-all { font-size: 10.5px; }
 .lw-shell[data-theme="dark"] .lw-lost button { border-color: #5a2a2a; } .lw-shell[data-theme="dark"] .lw-lost.is-on button { border-color: var(--erp-bad); }
+
+/* Cambio de chat sin recargar (lead-switch.js): la conversacion se atenua mientras llega la del lead nuevo. */
+.lw-conv { transition: opacity .12s ease; }
+.lw-conv.is-switching { opacity: .55; pointer-events: none; }

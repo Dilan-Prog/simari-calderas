@@ -87,19 +87,22 @@
 </style>
 
 <script>
+    // Al cambiar de chat sin recargar (lead-switch.js) el modal se reemplaza por el del lead nuevo:
+    // los listeners van una sola vez en document y el modal se busca cada vez (getRoot), no se guarda.
     (function () {
-        var root = document.querySelector('[data-lwm]');
-        if (!root || root.dataset.lwmReady) return;
-        root.dataset.lwmReady = '1';
+        if (window.__lwmBound) return;
+        window.__lwmBound = true;
 
-        var chat = root.querySelector('[data-lwm-chat]');
         var MAX_NODES = 14;
         var lastFocus = null, observer = null;
 
+        function getRoot() { return document.querySelector('[data-lwm]'); }
         function thread() { return document.querySelector('[data-lw-thread]'); }
 
         // Copia los ultimos mensajes del hilo (sin las acciones de cada correo) al panel izquierdo.
         function renderChat() {
+            var root = getRoot();
+            var chat = root && root.querySelector('[data-lwm-chat]');
             var t = thread();
             if (!t || !chat) return;
             var atBottom = !chat.children.length || chat.scrollHeight - chat.scrollTop - chat.clientHeight < 60;
@@ -121,12 +124,14 @@
         }
 
         function open() {
-            if (!root.hidden) return;
+            var root = getRoot();
+            if (!root || !root.hidden) return;
+            var chat = root.querySelector('[data-lwm-chat]');
             lastFocus = document.activeElement;
             root.hidden = false;
             document.documentElement.classList.add('lwm-lock');
             renderChat();
-            chat.scrollTop = chat.scrollHeight;
+            if (chat) chat.scrollTop = chat.scrollHeight;
 
             var t = thread();
             if (t && window.MutationObserver) {
@@ -146,7 +151,8 @@
         }
 
         function close() {
-            if (root.hidden) return;
+            var root = getRoot();
+            if (!root || root.hidden) return;
             root.hidden = true;
             document.documentElement.classList.remove('lwm-lock');
             if (observer) { observer.disconnect(); observer = null; }
@@ -157,20 +163,22 @@
         // En fase de captura para que la pestaña no cambie de panel (el panel de correo ya no vive ahi).
         document.addEventListener('click', function (e) {
             var trigger = e.target.closest && e.target.closest('[data-lw-mail-open], .lw-tabs [data-tab="correo"]');
-            if (!trigger) return;
+            if (!trigger || !getRoot()) return;
             e.preventDefault();
             e.stopPropagation();
             open();
         }, true);
 
-        root.addEventListener('click', function (e) {
+        document.addEventListener('click', function (e) {
+            if (!e.target.closest || !e.target.closest('[data-lwm]')) return;
             if (e.target.closest('[data-lwm-close]')) { close(); return; }
             var bubble = e.target.closest('.lwm-chat-list .lw-bubble');
             if (bubble) bubble.classList.toggle('is-open');
         });
 
         document.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape' && !root.hidden) { e.preventDefault(); close(); }
+            var root = getRoot();
+            if (e.key === 'Escape' && root && !root.hidden) { e.preventDefault(); close(); }
         });
 
         @if ($mReopen)

@@ -184,11 +184,14 @@
             // En celular no se enfoca para no abrir el teclado encima del formulario.
             if (!window.matchMedia('(max-width: 640px)').matches) { var f = o.querySelector('input[type="text"]'); if (f) f.focus(); }
         });
-        document.querySelectorAll('[data-task-modal]').forEach(function (o) {
-            o.addEventListener('click', function (e) { if (e.target === o) closeModal(o); });
-            o.querySelectorAll('[data-task-modal-close]').forEach(function (b) { b.addEventListener('click', function () { closeModal(o); }); });
-            var form = o.querySelector('form');
-            if (form) form.addEventListener('submit', function () { document.body.classList.remove('task-modal-open'); });
+        // Delegado en document: la bandeja de leads reemplaza este modal al cambiar de chat sin recargar.
+        document.addEventListener('click', function (e) {
+            var o = e.target.closest && e.target.closest('[data-task-modal]');
+            if (!o) return;
+            if (e.target === o || e.target.closest('[data-task-modal-close]')) closeModal(o);
+        });
+        document.addEventListener('submit', function (e) {
+            if (e.target.closest && e.target.closest('[data-task-modal]')) document.body.classList.remove('task-modal-open');
         });
         document.addEventListener('keydown', function (e) {
             if (e.key === 'Escape') document.querySelectorAll('[data-task-modal].active').forEach(closeModal);
