@@ -52,6 +52,14 @@ class Kernel extends ConsoleKernel
         // sí. `queue:work --stop-when-empty` se deja corriendo en primer plano
         // (comportamiento sin cambios) porque su propósito es justamente ocupar
         // el minuto procesando la cola.
+        // WhatsApp QR: Hostinger apaga la app de Node tras 300 s sin peticiones y se caen
+        // las sesiones de WhatsApp. Un ping a /health cada minuto la mantiene despierta.
+        // Va antes de queue:work (que corre en primer plano) para que no se retrase.
+        $schedule->command('whatsapp-qr:keepalive')
+            ->everyMinute()
+            ->withoutOverlapping(2)
+            ->runInBackground();
+
         $schedule->command('queue:work --stop-when-empty')
             ->everyMinute()
             ->withoutOverlapping();
