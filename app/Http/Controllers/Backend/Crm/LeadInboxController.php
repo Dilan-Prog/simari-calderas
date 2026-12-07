@@ -18,6 +18,7 @@ use App\Models\WhatsappConversation;
 use App\Services\EmailTemplateService;
 use App\Services\LeadMailService;
 use App\Services\LeadService;
+use App\Services\QuoteFollowUpService;
 use App\Services\WhatsappGateway;
 use App\Services\WhatsappService;
 use Illuminate\Http\Request;
@@ -136,6 +137,7 @@ class LeadInboxController extends Controller
         $openTasks = collect();
         $wa = null;
         $emailCompose = null;
+        $leadQuotes = null; // null = sin permiso para ver cotizaciones (la sección no se muestra)
         if ($selected && $request->filled('lead')) {
             // Abrir el lead desde un aviso: lo marca como leído y quita el resaltado de "respuesta pendiente".
             \App\Models\AdminNotification::markSubjectRead($request->user()?->id, 'lead', $selected->id);
@@ -151,6 +153,9 @@ class LeadInboxController extends Controller
                 ->sortBy(fn ($t) => [$t->due_at ? 0 : 1, $t->due_at?->timestamp ?? 0, $t->id])
                 ->values();
             $nextTask = $openTasks->first();
+            if ($request->user()?->hasPermission('quotes')) {
+                $leadQuotes = app(QuoteFollowUpService::class)->quotesForLead($selected);
+            }
         }
 
         $bySource = Lead::inbox($inbox)->inboxActive()->open()->selectRaw('source, count(*) as c')->groupBy('source')->pluck('c', 'source');
@@ -200,6 +205,7 @@ class LeadInboxController extends Controller
             'openTasks'  => $openTasks,
             'wa'         => $wa,
             'emailCompose' => $emailCompose,
+            'leadQuotes' => $leadQuotes,
             'channels'   => $channels,
             'chipCounts' => $chipCounts,
             'kpis'       => $kpis,

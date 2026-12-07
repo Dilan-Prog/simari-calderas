@@ -758,6 +758,57 @@
                         </div>
                     </details>
 
+                    @if (isset($leadQuotes) && $leadQuotes !== null)
+                    @php($canFollowQuote = (bool) auth()->user()?->hasPermission('leads-inbox', 'create'))
+                    <details class="lw-card lw-sec lw-lq" data-sec="cotizaciones">
+                        <summary class="lw-sec-h"><h3>Cotizaciones del cliente ({{ $leadQuotes->count() }})</h3><span class="lw-sec-chev" aria-hidden="true"></span></summary>
+                        <div class="lw-sec-b">
+                        <style>
+                            .lw-lq-row { align-items: flex-start; }
+                            .lw-lq-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+                            .lw-lq-main .lw-deal-quote-meta { display: block; }
+                            .lw-lq-side { flex: none; display: flex; align-items: center; }
+                            .lw-lq-side form { margin: 0; }
+                            .lw-lq-tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; text-decoration: none; }
+                            .lw-lq-tag--deal { background: #e8f1fd; color: #1d4ed8; }
+                            .lw-lq-tag--follow { background: #e8f7ee; color: #15803d; }
+                            .lw-lq .lw-deal-quote.lw-lq-more { display: none; }
+                            .lw-lq.is-all .lw-deal-quote.lw-lq-more { display: flex; }
+                            .lw-lq.is-all [data-lq-toggle] { display: none; }
+                            [data-theme="dark"] .lw-lq-tag--deal { background: rgba(59, 130, 246, .16); color: #93c5fd; }
+                            [data-theme="dark"] .lw-lq-tag--follow { background: rgba(34, 197, 94, .14); color: #86efac; }
+                        </style>
+                        @forelse ($leadQuotes as $q)
+                            @php($qDeal = $q->deals->first())
+                            <div class="lw-deal-quote lw-lq-row {{ $loop->index >= 5 ? 'lw-lq-more' : '' }}">
+                                <div class="lw-lq-main">
+                                    <a class="lw-mini" href="{{ route('admin.quotes.show', $q) }}">{{ $q->quote_number }}</a>
+                                    <span class="lw-deal-quote-meta"><b>${{ number_format((float) $q->total, 2) }} {{ $q->currency ?: 'MXN' }}</b> · {{ \App\Models\Quote::statusLabel((string) $q->status) }}</span>
+                                    <span class="lw-deal-quote-meta">Válida hasta {{ $q->valid_until ? $q->valid_until->format('d/m/Y') : '—' }}</span>
+                                </div>
+                                <div class="lw-lq-side">
+                                    @if ($qDeal)
+                                        <a class="lw-lq-tag lw-lq-tag--deal" href="{{ route('admin.deals.show', $qDeal) }}">En negocio {{ $qDeal->folio ?: '#' . $qDeal->id }}</a>
+                                    @elseif ((int) $q->lead_id === (int) $selected->id)
+                                        <span class="lw-lq-tag lw-lq-tag--follow">En seguimiento</span>
+                                    @elseif ($canFollowQuote)
+                                        <form method="POST" action="{{ route('admin.quotes.follow-up', $q) }}">
+                                            @csrf
+                                            <button type="submit" class="erp-btn erp-btn--sm">Dar seguimiento</button>
+                                        </form>
+                                    @endif
+                                </div>
+                            </div>
+                        @empty
+                            <p class="lw-muted">Este contacto no tiene cotizaciones.</p>
+                        @endforelse
+                        @if ($leadQuotes->count() > 5)
+                            <button type="button" class="erp-btn erp-btn--sm" data-lq-toggle onclick="this.closest('.lw-lq').classList.add('is-all')">Ver todas ({{ $leadQuotes->count() }})</button>
+                        @endif
+                        </div>
+                    </details>
+                    @endif
+
                     @php($leadNotes = $selected->noteEntries->sortByDesc('id')->values())
                     <details class="lw-card lw-sec lw-notes" data-sec="notas" @if ($errors->has('body') || old('body')) open data-force-open @endif>
                         <summary class="lw-sec-h"><h3>Notas @if ($leadNotes->count())({{ $leadNotes->count() }})@endif</h3><span class="lw-sec-chev" aria-hidden="true"></span></summary>

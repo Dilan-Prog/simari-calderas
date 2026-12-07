@@ -77,6 +77,18 @@ class Quote extends Model
         return $this->belongsTo(Customer::class);
     }
 
+    /** Lead de la Bandeja al que se mandó a seguimiento («Dar seguimiento»). */
+    public function lead(): BelongsTo
+    {
+        return $this->belongsTo(Lead::class);
+    }
+
+    /** Negocios a los que está ligada (tabla deal_quote). */
+    public function deals(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(Deal::class, 'deal_quote')->withTimestamps();
+    }
+
     /** El "Servicio ID": el servicio web (página de servicio) al que corresponde este documento. */
     public function servicePage(): BelongsTo
     {

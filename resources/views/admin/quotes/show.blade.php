@@ -173,6 +173,23 @@
             </a>
             @endforeach
 
+            {{-- «Dar seguimiento»: lead + negocio + tarea en la Bandeja de leads. --}}
+            @if($quote->lead_id)
+            <a href="{{ route('admin.leads-inbox.index', ['lead' => $quote->lead_id, 'inbox' => \App\Models\Lead::inboxOf($quote->lead?->source)]) }}"
+               class="btn-action btn-action--secondary" title="Ver seguimiento en la Bandeja de leads">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="16 11 18 13 22 9"/></svg>
+                Ver seguimiento
+            </a>
+            @elseif(Route::has('admin.quotes.follow-up') && auth()->user()->hasPermission('leads-inbox', 'create'))
+            <form method="POST" action="{{ route('admin.quotes.follow-up', $quote) }}" class="js-quote-followup-form" style="display:contents">
+                @csrf
+                <button type="submit" class="btn-action btn-action--secondary" title="Dar seguimiento" aria-label="Dar seguimiento">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" x2="19" y1="8" y2="14"/><line x1="22" x2="16" y1="11" y2="11"/></svg>
+                    Dar seguimiento
+                </button>
+            </form>
+            @endif
+
             @php $sendRecipient = $quote->customer?->email ?: $quote->guest_email; @endphp
             @if($sendRecipient)
             <form method="POST" id="quotes-send-email" action="{{ route('admin.quotes.send-email', $quote) }}">
@@ -740,4 +757,5 @@ document.addEventListener('keydown', function(e) {
     if (mq.addEventListener) mq.addEventListener('change', sync); else if (mq.addListener) mq.addListener(sync);
 })();
 </script>
+@include('admin.quotes.partials._followup_script')
 @endpush

@@ -24,7 +24,7 @@ class QuoteController extends Controller
 
     public function index(Request $request)
     {
-        $query = Quote::with('createdBy')->latest();
+        $query = Quote::with(['createdBy', 'lead:id,source'])->latest();
 
         if ($request->filled('search')) {
             $search = trim((string) $request->input('search'));

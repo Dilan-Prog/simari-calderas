@@ -24,6 +24,7 @@ class Lead extends Model
         'formulario' => 'Formulario',
         'llamada'    => 'Llamada',
         'correo'     => 'Correo',
+        'cotizacion' => 'Cotización',
         'manual'     => 'Manual',
     ];
 
