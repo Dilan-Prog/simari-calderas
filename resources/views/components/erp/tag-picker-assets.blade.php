@@ -129,6 +129,38 @@
         if (input) input.setAttribute('aria-expanded', 'false');
     }
 
+    // La lista se dibuja ENCIMA de todo (position: fixed respecto a la pantalla):
+    // dentro de la ficha del lead quedaba recortada / debajo de la tarjeta siguiente.
+    // Si abajo no cabe, se abre hacia arriba.
+    function placeMenu(input, menu) {
+        var r = input.getBoundingClientRect();
+        var vh = window.innerHeight || document.documentElement.clientHeight;
+        var want = Math.min(260, menu.scrollHeight || 260);
+        menu.style.position = 'fixed';
+        menu.style.left = r.left + 'px';
+        menu.style.right = 'auto';
+        menu.style.width = Math.max(r.width, 200) + 'px';
+        menu.style.zIndex = '2000';
+        if (vh - r.bottom < want + 12 && r.top > vh - r.bottom) {
+            menu.style.top = 'auto';
+            menu.style.bottom = (vh - r.top + 4) + 'px';
+            menu.style.maxHeight = Math.min(260, r.top - 12) + 'px';
+        } else {
+            menu.style.bottom = 'auto';
+            menu.style.top = (r.bottom + 4) + 'px';
+            menu.style.maxHeight = Math.min(260, vh - r.bottom - 12) + 'px';
+        }
+    }
+    function repositionOpenMenus() {
+        document.querySelectorAll('[data-tp-menu]:not([hidden])').forEach(function (menu) {
+            var root = menu.closest('.tp');
+            var input = root && root.querySelector('[data-tp-input]');
+            if (input) placeMenu(input, menu);
+        });
+    }
+    window.addEventListener('scroll', repositionOpenMenus, true);
+    window.addEventListener('resize', repositionOpenMenus);
+
     function openMenu(root) {
         var input = root.querySelector('[data-tp-input]');
         var menu = root.querySelector('[data-tp-menu]');
@@ -158,6 +190,7 @@
             }
             menu.innerHTML = html;
             menu.hidden = false;
+            placeMenu(input, menu);
             input.setAttribute('aria-expanded', 'true');
         };
         loadCatalog(root).then(draw).catch(function () { draw([]); });

@@ -240,9 +240,12 @@
         }
         var q = e.target.closest('[data-mx-quick]');
         if (q) {
-            if (!confirm('¿Crear un lead con ' + q.getAttribute('data-email') + ' y ligarlo a esta conversación?')) return;
+            if (!confirm('¿Crear un lead con ' + q.getAttribute('data-email') + ' con los correos de esta conversación y pasarlo a Inbox de correo?')) return;
             post(q.getAttribute('data-mx-quick'), { email: q.getAttribute('data-email'), name: q.getAttribute('data-name') })
-                .then(function (j) { toast(true, j.message); refresh(); }).catch(function (err) { toast(false, err.message); });
+                .then(function (j) {
+                    toast(true, j.message); refresh();
+                    if (j.lead_url && confirm(j.message + '\n\n¿Abrir el lead en la Bandeja de leads?')) { window.location.href = j.lead_url; }
+                }).catch(function (err) { toast(false, err.message); });
         }
     });
     shell.addEventListener('change', function (e) {
