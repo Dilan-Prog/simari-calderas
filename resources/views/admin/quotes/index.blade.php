@@ -81,7 +81,10 @@
 .quotes-badge-accepted { background: #F0FDF4; color: #16A34A;  border-color: #BBF7D0; }
 .quotes-badge-rejected { background: #FEF2F2; color: #DC2626;  border-color: #FECACA; }
 .quotes-badge-expired  { background: #FFF7ED; color: #EA580C;  border-color: #FED7AA; }
+.quotes-badge-followup  { background: #F5F3FF; color: #7C3AED;  border-color: #DDD6FE; }
+.quotes-td-muted { font-size: 13px; color: #9CA3AF; }
 .quotes-actions { display: flex; align-items: center; gap: 4px; }
+.quotes-action-btn-followup-on { color: #7C3AED; }
 .quotes-action-btn { width: 32px; height: 32px; border-radius: 6px; border: none; background: transparent; display: inline-flex; align-items: center; justify-content: center; color: var(--text-description-color); text-decoration: none; cursor: pointer; transition: background .15s, color .15s; padding: 0; }
 .quotes-action-btn:hover { background: #F3F4F6; color: var(--secondary-color); }
 .quotes-action-btn-delete:hover { background: #FEF2F2 !important; color: #DC2626 !important; }
@@ -265,7 +268,7 @@
     .quotes-table tbody { display: grid; gap: 10px; max-height: none; overflow: visible; scrollbar-gutter: auto; }
     .quotes-table tbody tr.quotes-row {
         display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 12px;
-        grid-template-areas: "folio estado" "receptor receptor" "empresa empresa" "total valido" "elaboro elaboro" "actions actions";
+        grid-template-areas: "folio estado" "receptor receptor" "empresa empresa" "total valido" "elaboro seguimiento" "actions actions";
         height: auto; padding: 12px 14px; background: #fff; border: 1px solid #EEF0F3; border-radius: 12px;
         box-shadow: var(--shadow-sm); table-layout: auto;
     }
@@ -286,6 +289,7 @@
     .quotes-c-total { grid-area: total; font-size: 16px; font-weight: 700; }
     .quotes-c-valido { grid-area: valido; }
     .quotes-c-elaboro { grid-area: elaboro; }
+    .quotes-c-seguimiento { grid-area: seguimiento; }
     .quotes-c-actions { grid-area: actions; padding-top: 10px !important; border-top: 1px solid #F3F4F6; }
     .quotes-actions { gap: 8px; }
     .quotes-actions > .quotes-action-btn, .quotes-action-form { flex: 1 1 0; min-width: 0; }
@@ -359,6 +363,7 @@
                     'estado' => 'Estado',
                     'valido_hasta' => 'Válido hasta',
                     'elaboro' => 'Elaboró',
+                    'seguimiento' => 'Seguimiento',
                 ],
             ])
             <a href="{{ route('admin.quotes.create') }}" class="quotes-btn-new">
@@ -436,10 +441,16 @@
                         <th data-col="estado">Estado</th>
                         <th data-col="valido_hasta">Válido hasta</th>
                         <th data-col="elaboro">Elaboró</th>
+                        <th data-col="seguimiento">Seguimiento</th>
                         <th>Acciones</th>
                     </tr>
                 </thead>
                 <tbody>
+                    @php
+                        // «Dar seguimiento»: mismo permiso que exige la ruta (crear en la Bandeja de leads).
+                        $canFollowUp = Route::has('admin.quotes.follow-up')
+                            && auth()->user()->hasPermission('leads-inbox', 'create');
+                    @endphp
                     @forelse($quotes as $quote)
                     <tr class="quotes-row">
                         <td class="quotes-c-folio"><a href="{{ route('admin.quotes.show', $quote) }}" class="quotes-td-folio">{{ $quote->quote_number }}</a></td>
@@ -461,6 +472,13 @@
                         </td>
                         <td class="quotes-td-fecha quotes-c-valido" data-col="valido_hasta" data-label="Válido hasta">{{ $quote->valid_until ? $quote->valid_until->format('d M Y') : '—' }}</td>
                         <td class="quotes-c-elaboro" data-col="elaboro" data-label="Elaboró">{{ $quote->createdBy ? trim($quote->createdBy->first_name . ' ' . $quote->createdBy->last_name) : '—' }}</td>
+                        <td class="quotes-c-seguimiento" data-col="seguimiento" data-label="Seguimiento">
+                            @if($quote->lead_id)
+                                <span class="quotes-badge quotes-badge-followup">En seguimiento</span>
+                            @else
+                                <span class="quotes-td-muted">—</span>
+                            @endif
+                        </td>
                         <td class="quotes-c-actions">
                             <div class="quotes-actions">
                                 <a href="{{ route('admin.quotes.show', $quote) }}" class="quotes-action-btn" title="Ver">
@@ -472,6 +490,21 @@
                                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg>
                                     <span class="quotes-action-label">Editar</span>
                                 </a>
+                                @endif
+                                @if($quote->lead_id)
+                                <a href="{{ route('admin.leads-inbox.index', ['lead' => $quote->lead_id, 'inbox' => \App\Models\Lead::inboxOf($quote->lead?->source)]) }}"
+                                   class="quotes-action-btn quotes-action-btn-followup-on" title="Ver seguimiento" aria-label="Ver seguimiento">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="16 11 18 13 22 9"/></svg>
+                                    <span class="quotes-action-label">Seguimiento</span>
+                                </a>
+                                @elseif($canFollowUp)
+                                <form method="POST" action="{{ route('admin.quotes.follow-up', $quote) }}" class="quotes-action-form js-quote-followup-form">
+                                    @csrf
+                                    <button type="submit" class="quotes-action-btn" title="Dar seguimiento" aria-label="Dar seguimiento">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" x2="19" y1="8" y2="14"/><line x1="22" x2="16" y1="11" y2="11"/></svg>
+                                        <span class="quotes-action-label">Seguimiento</span>
+                                    </button>
+                                </form>
                                 @endif
                                 <form method="POST" action="{{ route('admin.quotes.destroy', $quote) }}" class="quotes-action-form" onsubmit="return confirm('¿Cancelar esta cotización?')">
                                     @csrf @method('DELETE')
@@ -485,7 +518,7 @@
                     </tr>
                     @empty
                     <tr class="quotes-empty-row">
-                        <td colspan="8">
+                        <td colspan="9">
                             <div class="quotes-empty-inner">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg>
                                 <p>No se encontraron cotizaciones con los filtros actuales.</p>
@@ -871,4 +904,5 @@
         saveUrl: '{{ route('admin.column-preferences.update') }}',
     });
 </script>
+@include('admin.quotes.partials._followup_script')
 @endpush
