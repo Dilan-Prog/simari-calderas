@@ -84,6 +84,21 @@
                             </span>
                         </span>
                     </button>
+                    {{-- Gestión de correos: buzón IMAP/SMTP, etiquetas y reglas (partials/_mail_account_panel). --}}
+                    @php
+                        $mailSidebarAccount = \Illuminate\Support\Facades\Schema::hasTable('email_accounts')
+                            ? \App\Models\Mail\EmailAccount::query()->orderBy('id')->first() : null;
+                    @endphp
+                    <button type="button" class="integr-sidebar-item" data-panel="mail-imap">
+                        <span class="integr-avatar">IM</span>
+                        <span class="integr-sidebar-item-text">
+                            <span class="integr-sidebar-item-title">Correo (buzón IMAP)</span>
+                            <span class="integr-sidebar-item-status">
+                                <i class="integr-dot {{ $mailSidebarAccount && ! $mailSidebarAccount->last_error ? 'is-on' : '' }}"></i>
+                                {{ ! $mailSidebarAccount ? 'Sin configurar' : ($mailSidebarAccount->last_error ? 'Con errores' : 'Conectado') }}
+                            </span>
+                        </span>
+                    </button>
                     <button type="button" class="integr-sidebar-item" data-panel="whatsapp-api">
                         <span class="integr-avatar">WA</span>
                         <span class="integr-sidebar-item-text">
@@ -364,6 +379,9 @@
                             </div>
                         </div>
                     </div>
+
+                    {{-- ============ Panel: Correo (buzón IMAP) — Gestión de correos ============ --}}
+                    @include('admin.integrations.partials._mail_account_panel')
 
                     {{-- ============ Panel 2a: WhatsApp API (Meta Cloud API) ============
                          Fusión de la antigua pantalla standalone

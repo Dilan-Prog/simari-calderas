@@ -52,6 +52,17 @@ class Kernel extends ConsoleKernel
         // sí. `queue:work --stop-when-empty` se deja corriendo en primer plano
         // (comportamiento sin cambios) porque su propósito es justamente ocupar
         // el minuto procesando la cola.
+        // Gestión de correos: sincroniza por IMAP los buzones activos con
+        // sincronización habilitada (el comando filtra is_active + sync_enabled).
+        // Va en background y con candado de 10 min: la importación inicial de un
+        // buzón grande avanza por tandas (--max por carpeta) en varias corridas;
+        // cada corrida se corta sola a los ~8 min (MailSyncService::TIME_BUDGET).
+        $schedule->command('mail:sync')
+            ->everyMinute()
+            ->when(fn () => rescue(fn () => \App\Models\Mail\EmailAccount::where('is_active', true)->where('sync_enabled', true)->exists(), false, false))
+            ->withoutOverlapping(10)
+            ->runInBackground();
+
         $schedule->command('queue:work --stop-when-empty')
             ->everyMinute()
             ->withoutOverlapping();

@@ -62,7 +62,7 @@ class RoleController extends Controller
                 'crm-reports', 'statistics', 'audit', 'blog', 'seo', 'whatsapp',
             ],
             'CRM' => [
-                'clients', 'leads-inbox', 'pipeline', 'sales-funnel', 'deals', 'automations',
+                'clients', 'leads-inbox', 'emails', 'pipeline', 'sales-funnel', 'deals', 'automations',
                 'google-conversions', 'pool-calculator-leads',
             ],
         ];

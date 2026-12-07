@@ -77,7 +77,11 @@ class SecurityHeaders
             "frame-src 'self' {$mercadoPagoFrame}",
             "frame-ancestors 'self'",
         ]);
-        $response->headers->set('Content-Security-Policy', $csp);
+        // Una respuesta que ya trae su propia política más estricta (p. ej. el cuerpo de un correo
+        // en Gestión de correos, que se muestra en un iframe aislado) la conserva.
+        if (! $response->headers->has('Content-Security-Policy')) {
+            $response->headers->set('Content-Security-Policy', $csp);
+        }
 
         return $response;
     }

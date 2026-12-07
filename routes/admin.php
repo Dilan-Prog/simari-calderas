@@ -1104,6 +1104,32 @@ Route::controller(IntegrationController::class)
         Route::post('/integraciones/probar-correo', 'sendTestMail')->name('integrations.test-mail');
         Route::post('/integraciones/probar-correo-cotizacion', 'sendTestQuoteEmail')->name('integrations.test-quote-mail');
         Route::put('/integraciones/mercadopago', 'updateMercadoPago')->name('integrations.update-mercadopago')->middleware('permission:settings,edit');
+
+        // Gestión de correos: buzón IMAP/SMTP, etiquetas y reglas (panel «Correo (buzón IMAP)»).
+        Route::prefix('integraciones/correo')->name('integrations.')->group(function () {
+            $mailAccount = \App\Http\Controllers\Backend\Integrations\MailAccountController::class;
+            $mailLabel = \App\Http\Controllers\Backend\Integrations\MailLabelController::class;
+            $mailRule = \App\Http\Controllers\Backend\Integrations\MailRuleController::class;
+            $edit = 'permission:settings,edit';
+
+            Route::post('/buzon', [$mailAccount, 'store'])->name('mail-account.store')->middleware($edit);
+            Route::post('/buzon/probar', [$mailAccount, 'test'])->name('mail-account.test')->middleware($edit);
+            Route::post('/buzon/importar-buzon-leads', [$mailAccount, 'importLegacy'])->name('mail-account.import-legacy')->middleware($edit);
+            Route::put('/buzon/{account}', [$mailAccount, 'update'])->name('mail-account.update')->middleware($edit);
+            Route::post('/buzon/{account}/sincronizar', [$mailAccount, 'sync'])->name('mail-account.sync')->middleware($edit);
+            Route::get('/buzon/{account}/estado', [$mailAccount, 'status'])->name('mail-account.status');
+
+            Route::post('/etiquetas', [$mailLabel, 'store'])->name('mail-labels.store')->middleware($edit);
+            Route::put('/etiquetas/{label}', [$mailLabel, 'update'])->name('mail-labels.update')->middleware($edit);
+            Route::delete('/etiquetas/{label}', [$mailLabel, 'destroy'])->name('mail-labels.destroy')->middleware($edit);
+
+            Route::get('/reglas/buscar', [$mailRule, 'lookup'])->name('mail-rules.lookup');
+            Route::post('/reglas/aplicar', [$mailRule, 'applyExisting'])->name('mail-rules.apply')->middleware($edit);
+            Route::post('/reglas', [$mailRule, 'store'])->name('mail-rules.store')->middleware($edit);
+            Route::put('/reglas/{rule}', [$mailRule, 'update'])->name('mail-rules.update')->middleware($edit);
+            Route::patch('/reglas/{rule}/activa', [$mailRule, 'toggle'])->name('mail-rules.toggle')->middleware($edit);
+            Route::delete('/reglas/{rule}', [$mailRule, 'destroy'])->name('mail-rules.destroy')->middleware($edit);
+        });
     });
 
 // CRUD del catálogo "Webhooks" (entidad reutilizable para el nodo "Llamar
