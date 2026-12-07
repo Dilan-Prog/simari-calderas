@@ -40,6 +40,7 @@ class Quote extends Model
         'isr_retention_total',
         'total',
         'valid_until',
+        'delivery_time',
         'sent_at',
         'last_reminder_sent_at',
         'accepted_at',

@@ -136,6 +136,7 @@ class QuoteController extends Controller
             'guest_company'    => 'nullable|string|max:255',
             'guest_rfc'        => 'nullable|string|max:20',
             'valid_until'      => 'nullable|date',
+            'delivery_time'    => 'nullable|string|max:150',
             'tax_rate'         => 'required|numeric|min:0|max:100',
             'discount_total'   => 'nullable|numeric|min:0',
             // FIX: ISR retention — only meaningful (and only enabled in the
@@ -163,7 +164,7 @@ class QuoteController extends Controller
 
         $data = $request->only([
             'customer_id', 'guest_name', 'guest_email', 'guest_phone', 'guest_company',
-            'guest_rfc', 'valid_until', 'tax_rate', 'discount_total', 'isr_retention_rate',
+            'guest_rfc', 'valid_until', 'delivery_time', 'tax_rate', 'discount_total', 'isr_retention_rate',
             'currency', 'exchange_rate', 'notes', 'terms_conditions', 'service_page_id',
         ]);
         $data['items'] = $items;
@@ -485,6 +486,7 @@ class QuoteController extends Controller
             'guest_company'    => 'nullable|string|max:255',
             'guest_rfc'        => 'nullable|string|max:20',
             'valid_until'      => 'nullable|date',
+            'delivery_time'    => 'nullable|string|max:150',
             'tax_rate'         => 'required|numeric|min:0|max:100',
             'discount_total'   => 'nullable|numeric|min:0',
             'isr_retention_rate' => 'nullable|numeric|min:0|max:100',
@@ -507,7 +509,7 @@ class QuoteController extends Controller
 
         $data = $request->only([
             'customer_id', 'guest_name', 'guest_email', 'guest_phone', 'guest_company',
-            'guest_rfc', 'valid_until', 'tax_rate', 'discount_total', 'isr_retention_rate',
+            'guest_rfc', 'valid_until', 'delivery_time', 'tax_rate', 'discount_total', 'isr_retention_rate',
             'currency', 'exchange_rate', 'notes', 'terms_conditions', 'service_page_id',
         ]);
         $data['items'] = $items;
@@ -557,7 +559,7 @@ class QuoteController extends Controller
                       ->orWhereHas('category', fn($c) => $c->where('name', 'like', "%{$q}%"));
             })
             ->when(ServiceIdService::newMode(), fn ($query) => ServiceProductDetector::scopeExcludeServiceProducts($query, 'products.name', 'products.category_id'))
-            ->select('id', 'name', 'sku', 'price', 'price_includes_tax', 'stock', 'cover_image_url', 'brand_id', 'category_id', 'currency')
+            ->select('id', 'name', 'sku', 'price', 'price_includes_tax', 'stock', 'cover_image_url', 'brand_id', 'category_id', 'currency', 'lead_time_text')
             ->take(12)
             ->get()
             ->map(function ($p) use ($documentCurrency, $exchangeRate) {
@@ -594,6 +596,7 @@ class QuoteController extends Controller
                     // encima, así que nunca se debe cobrar el impuesto dos veces.
                     'price'     => $price,
                     'stock'     => $p->stock,
+                    'lead_time_text' => $p->lead_time_text,
                     'image_url' => $p->cover_image_url,
                     'category'  => $p->category?->name,
                     'brand'     => $p->brand?->name,
@@ -683,6 +686,7 @@ class QuoteController extends Controller
                 // Igual que store(): se usa el line_total del formulario; si falta, se recalcula como quotes.js.
                 'line_total'       => $num($it['line_total'] ?? null, $qty * $price * (1 - $disc / 100)),
                 'notes'            => $str($it['notes'] ?? null),
+                'delivery_time'    => QuoteService::deliveryText($it['delivery_time'] ?? null),
                 'sort_order'       => $i,
             ];
         }
@@ -728,6 +732,7 @@ class QuoteController extends Controller
                 'isr_retention_total' => $totals['isr_retention_total'],
                 'total'               => $totals['total'],
                 'valid_until'         => $validUntil,
+                'delivery_time'       => QuoteService::deliveryText($request->input('delivery_time')),
                 'notes'               => $str($request->input('notes')),
                 'terms_conditions'    => $data['terms_conditions'] ?? null,
                 'terms_selection'     => $data['terms_selection'] ?? null,
