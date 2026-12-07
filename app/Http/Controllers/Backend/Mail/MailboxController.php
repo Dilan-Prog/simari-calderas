@@ -393,19 +393,22 @@ class MailboxController extends Controller
             return $this->done($request, false, 'No tienes permiso para crear leads.', 403);
         }
         $data = $request->validate([
-            'email'   => 'required|email|max:150',
+            'email'   => 'nullable|email|max:150',
             'name'    => 'nullable|string|max:150',
-        ], ['email.required' => 'Falta el correo del contacto.', 'email.email' => 'El correo del contacto no es válido.']);
+        ], ['email.email' => 'El correo del contacto no es válido.']);
 
-        $lead = app(LeadService::class)->capture([
-            'name'   => $data['name'] ?? null,
-            'email'  => $data['email'],
-            'source' => 'correo',
-            'notes'  => 'Creado desde Gestión de correos: «' . Str::limit((string) $thread->subject, 120) . '»',
-        ]);
-        $thread->forceFill(['lead_id' => $lead->id, 'category' => $thread->category ?: 'lead'])->save();
+        try {
+            [$lead, $copied] = app(\App\Services\Mail\ThreadToLeadService::class)
+                ->convert($thread, $request->user(), $data['email'] ?? null, $data['name'] ?? null);
+        } catch (\InvalidArgumentException $e) {
+            return $this->done($request, false, $e->getMessage(), 422);
+        }
 
-        return $this->done($request, true, 'Lead creado y ligado a la conversación.', 200, ['lead_id' => $lead->id]);
+        $url = route('admin.leads-inbox.index', ['lead' => $lead->id, 'inbox' => \App\Models\Lead::inboxOf($lead->source)]);
+        $msg = 'Lead creado con ' . $copied . ' ' . ($copied === 1 ? 'correo' : 'correos') . ' de la conversación'
+            . ($lead->source === 'correo' ? '; ya aparece en Inbox de correo.' : ' (el contacto ya tenía un lead abierto, quedó ligado a ese).');
+
+        return $this->done($request, true, $msg, 200, ['lead_id' => $lead->id, 'lead_url' => $url, 'redirect' => $url]);
     }
 
     /** «Crear cliente» rápido con los datos del remitente (si el correo ya existe, se liga ese cliente). */

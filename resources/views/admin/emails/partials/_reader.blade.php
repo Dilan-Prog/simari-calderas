@@ -220,10 +220,13 @@
                                         </form>
                                     </details>
                                 @endif
-                                @if ($can['create_lead'])
-                                    <button type="button" class="erp-btn erp-btn--sm" data-mx-quick="{{ route('admin.emails.threads.create-lead', $selected) }}" data-email="{{ $extEmail }}" data-name="{{ str_contains($extName, '@') ? '' : $extName }}">+ Crear lead</button>
-                                @endif
                             </div>
+                        @endif
+                        {{-- Crear lead (con el historial del hilo) aunque el contacto ya sea cliente; o ir a su lead. --}}
+                        @if ($selected->lead_id)
+                            <a class="erp-btn erp-btn--sm" style="margin-top:8px" href="{{ route('admin.leads-inbox.index', ['lead' => $selected->lead_id, 'inbox' => \App\Models\Lead::inboxOf(\App\Models\Lead::whereKey($selected->lead_id)->value('source'))]) }}">Ver en Bandeja de leads</a>
+                        @elseif ($can['create_lead'] && $extEmail)
+                            <button type="button" class="erp-btn erp-btn--sm" style="margin-top:8px" data-mx-quick="{{ route('admin.emails.threads.create-lead', $selected) }}" data-email="{{ $extEmail }}" data-name="{{ str_contains($extName, '@') ? '' : $extName }}" title="Crea el lead con los correos de esta conversación y lo pasa a Inbox de correo">+ Crear lead (Inbox de correo)</button>
                         @endif
                     </div>
                 @endif
