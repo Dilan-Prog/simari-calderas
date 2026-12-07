@@ -55,6 +55,18 @@ class SecurityHeaders
         // (y c.bing.com para el enlace con Bing Webmaster Tools).
         $clarity = 'https://*.clarity.ms';
 
+        // GA4 y Google Ads (ambos disparados desde GTM). GA4 ya no envía los
+        // hits a www.google-analytics.com sino a region1.google-analytics.com
+        // (y en algunos casos a *.analytics.google.com); con solo el host www
+        // en connect-src el navegador bloqueaba cada /g/collect en silencio y
+        // la propiedad no registraba ninguna visita real de México. Ads manda
+        // conversiones y remarketing a google.com, doubleclick y
+        // googleadservices, y usa un iframe de td.doubleclick.net. Lista
+        // tomada de la guía de CSP de Google Tag Platform.
+        $googleConnect = 'https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://www.google.com https://*.g.doubleclick.net https://www.googleadservices.com https://pagead2.googlesyndication.com';
+        $googleScript = 'https://www.googletagmanager.com https://www.google-analytics.com https://www.googleadservices.com https://www.google.com https://googleads.g.doubleclick.net';
+        $googleFrame = 'https://td.doubleclick.net https://www.googletagmanager.com';
+
         $mercadoPagoScript = 'https://sdk.mercadopago.com https://*.mlstatic.com';
         $mercadoPagoConnect = 'https://*.mercadopago.com https://*.mlstatic.com';
         $mercadoPagoFrame = 'https://*.mercadopago.com https://*.mercadolibre.com';
@@ -69,12 +81,12 @@ class SecurityHeaders
             // al usuario, simplemente deja de evaluar condiciones y los
             // elementos x-show quedan permanentemente en su estado inicial del
             // DOM (visible), como el mega-menú "Próximamente" que nunca cierra.
-            "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://www.google-analytics.com {$clarity} {$mercadoPagoScript}" . (app()->environment('local') ? ' http://127.0.0.1:5173 http://localhost:5173' : ''),
+            "script-src 'self' 'unsafe-inline' 'unsafe-eval' {$googleScript} {$clarity} {$mercadoPagoScript}" . (app()->environment('local') ? ' http://127.0.0.1:5173 http://localhost:5173' : ''),
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com {$mercadoPagoStyle}" . (app()->environment('local') ? ' http://127.0.0.1:5173 http://localhost:5173' : ''),
             "font-src 'self' https://fonts.gstatic.com https://*.mlstatic.com",
             "img-src 'self' data: https:",
-            "connect-src 'self' https://www.google-analytics.com {$clarity} https://c.bing.com {$mercadoPagoConnect}" . (app()->environment('local') ? ' ' . implode(' ', $viteDevOrigins) : ''),
-            "frame-src 'self' {$mercadoPagoFrame}",
+            "connect-src 'self' {$googleConnect} {$clarity} https://c.bing.com {$mercadoPagoConnect}" . (app()->environment('local') ? ' ' . implode(' ', $viteDevOrigins) : ''),
+            "frame-src 'self' {$googleFrame} {$mercadoPagoFrame}",
             "frame-ancestors 'self'",
         ]);
         $response->headers->set('Content-Security-Policy', $csp);
