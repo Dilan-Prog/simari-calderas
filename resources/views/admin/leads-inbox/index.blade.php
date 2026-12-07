@@ -434,7 +434,7 @@
                             <span class="lw-tabs-hint">Escribe <b>/</b> para respuestas rápidas</span>
                         </div>
                         @if (($wa['ready'] ?? false) && $wa['window_open'])
-                            <div class="lw-quick" data-lw-quick aria-label="Respuestas rápidas">
+                            <div class="lw-quick" data-lw-quick data-lw-deals="{{ json_encode(\App\Models\LeadQuickReply::openDeals($selected), JSON_UNESCAPED_UNICODE) }}" aria-label="Respuestas rápidas">
                                 @foreach ($quickReplies as $qLabel => $qText)
                                     <button type="button" data-quick-text="{{ $qText }}">{{ $qLabel }}</button>
                                 @endforeach

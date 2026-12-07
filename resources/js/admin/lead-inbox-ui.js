@@ -106,6 +106,65 @@ document.addEventListener('keydown', (e) => {
     if (first) { e.preventDefault(); first.click(); }
 });
 
+// Inserta en el cuadro de WhatsApp/Nota (reemplaza el "/busqueda" o agrega al final).
+function insertWa(ta, text) {
+    const slash = /^\s*\//.test(ta.value);
+    ta.value = (ta.value.trim() === '' || slash) ? text : ta.value.replace(/\s+$/, '') + ' ' + text;
+    filterQuick('');
+    ta.focus();
+    ta.setSelectionRange(ta.value.length, ta.value.length);
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+// Inserta en el cuerpo del correo donde esta el cursor (o al final).
+function insertMail(body, text) {
+    const focused = document.activeElement === body || body.dataset.lweCaret;
+    const s = focused ? (body.selectionStart ?? body.value.length) : body.value.length;
+    const en = focused ? (body.selectionEnd ?? s) : s;
+    const before = body.value.slice(0, s);
+    const glue = before === '' || /\s$/.test(before) ? '' : (s === body.value.length ? '\n\n' : ' ');
+    body.value = before + glue + text + body.value.slice(en);
+    const pos = (before + glue + text).length;
+    body.focus();
+    body.setSelectionRange(pos, pos);
+    body.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+const escHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/**
+ * {negocio} con varios negocios abiertos: muestra un selector bajo la barra y, al elegir, inserta el texto.
+ * Devuelve true si se abrio el selector (la insercion queda pendiente).
+ */
+function askDeal(btn, text, insert) {
+    if (!text.includes('{negocio}')) return false;
+    const bar = btn.closest('[data-lw-deals]');
+    let deals = [];
+    try { deals = JSON.parse(bar?.dataset.lwDeals || '[]'); } catch (_) { deals = []; }
+    if (deals.length < 2) {
+        insert(text.split('{negocio}').join(deals[0] || 'tu proyecto'));
+        return true;
+    }
+    document.querySelectorAll('[data-lw-deal-pick]').forEach((p) => p.remove());
+    const pick = document.createElement('div');
+    pick.className = 'lw-deal-pick';
+    pick.setAttribute('data-lw-deal-pick', '');
+    pick.innerHTML = `<label>¿De qué negocio? <select>${deals.map((d) => `<option value="${escHtml(d)}">${escHtml(d)}</option>`).join('')}</select></label>`
+        + '<button type="button" class="lw-deal-ok" data-lw-deal-ok>Insertar</button>'
+        + '<button type="button" class="lw-deal-x" data-lw-deal-cancel aria-label="Cancelar">×</button>';
+    pick._lwInsert = (deal) => insert(text.split('{negocio}').join(deal || 'tu proyecto'));
+    bar.after(pick);
+    pick.querySelector('select').focus();
+    return true;
+}
+
+document.addEventListener('keydown', (e) => {
+    const pick = e.target.closest?.('[data-lw-deal-pick]');
+    if (!pick) return;
+    if (e.key === 'Enter') { e.preventDefault(); pick.querySelector('[data-lw-deal-ok]')?.click(); }
+    if (e.key === 'Escape') { e.preventDefault(); pick.remove(); }
+});
+
 function init() {
     const shell = shellEl();
     if (!shell) return;
@@ -148,22 +207,28 @@ document.addEventListener('click', (e) => {
     }
     if (!e.target.closest?.('.lw-input-row')) document.querySelectorAll('[data-lw-emoji]').forEach((p) => { p.hidden = true; });
 
+    // Selector de negocio ({negocio} con varios negocios abiertos).
+    if (e.target.closest?.('[data-lw-deal-cancel]')) {
+        e.target.closest('[data-lw-deal-pick]')?.remove();
+        return;
+    }
+    const dealOk = e.target.closest?.('[data-lw-deal-ok]');
+    if (dealOk) {
+        const pick = dealOk.closest('[data-lw-deal-pick]');
+        const deal = pick?.querySelector('select')?.value || '';
+        const run = pick?._lwInsert;
+        pick?.remove();
+        if (run) run(deal);
+        return;
+    }
+
     // Respuestas rapidas del correo: se insertan donde esta el cursor del cuerpo (o al final).
     const mailQuick = e.target.closest?.('[data-lwe-quick-text]');
     if (mailQuick) {
         const body = mailQuick.closest('form')?.querySelector('[data-lwe-body]');
         if (!body) return;
-        const text = mailQuick.dataset.lweQuickText;
-        const focused = document.activeElement === body || body.dataset.lweCaret;
-        const s = focused ? (body.selectionStart ?? body.value.length) : body.value.length;
-        const en = focused ? (body.selectionEnd ?? s) : s;
-        const before = body.value.slice(0, s);
-        const glue = before === '' || /\s$/.test(before) ? '' : (s === body.value.length ? '\n\n' : ' ');
-        body.value = before + glue + text + body.value.slice(en);
-        const pos = (before + glue + text).length;
-        body.focus();
-        body.setSelectionRange(pos, pos);
-        body.dispatchEvent(new Event('input', { bubbles: true }));
+        if (askDeal(mailQuick, mailQuick.dataset.lweQuickText, (t) => insertMail(body, t))) return;
+        insertMail(body, mailQuick.dataset.lweQuickText);
         return;
     }
 
@@ -171,16 +236,10 @@ document.addEventListener('click', (e) => {
     if (quick) {
         const ta = quickTarget();
         if (!ta) return;
-        const text = quick.dataset.quickText;
-        const slash = /^\s*\//.test(ta.value);
-        ta.value = (ta.value.trim() === '' || slash) ? text : ta.value.replace(/\s+$/, '') + ' ' + text;
-        filterQuick('');
-        ta.focus();
-        ta.setSelectionRange(ta.value.length, ta.value.length);
-        ta.dispatchEvent(new Event('input', { bubbles: true }));
+        if (askDeal(quick, quick.dataset.quickText, (t) => insertWa(ta, t))) return;
+        insertWa(ta, quick.dataset.quickText);
         return;
     }
-
     // "Escribir" del contacto: abre la pestana de WhatsApp del compositor.
     const open = e.target.closest?.('[data-wa-open]');
     if (open) {

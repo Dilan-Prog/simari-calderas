@@ -9,7 +9,8 @@ use Illuminate\Support\Facades\Schema;
 /**
  * Respuesta rápida de la bandeja de leads (botones naranjas del compositor).
  * Variables: {nombre} = nombre completo del contacto (como está guardado, p. ej. "Lic Arturo Keri"),
- * {primer_nombre} = solo el nombre de pila sin título ("Arturo"), {empresa} = empresa del contacto.
+ * {primer_nombre} = solo el nombre de pila sin título ("Arturo"), {empresa} = empresa del contacto,
+ * {negocio} = nombre del negocio abierto del lead (si tiene varios, la bandeja pide elegir al insertar).
  */
 class LeadQuickReply extends Model
 {
@@ -54,11 +55,36 @@ class LeadQuickReply extends Model
         $full = $lead ? trim(preg_replace('/\s+/u', ' ', (string) $lead->contact_name)) : '';
         $company = $lead ? trim((string) ($lead->contact_company ?: optional($lead->customer)->company)) : '';
 
-        return strtr($text, [
+        $deals = static::openDeals($lead);
+        $vars = [
             '{nombre}'        => $full !== '' ? $full : 'buen día',
             '{primer_nombre}' => static::firstName($full) ?: ($full !== '' ? $full : 'buen día'),
             '{empresa}'       => $company !== '' ? $company : 'tu empresa',
-        ]);
+        ];
+        // Con varios negocios abiertos {negocio} se deja tal cual: la bandeja muestra un selector al insertar.
+        if (count($deals) <= 1) {
+            $vars['{negocio}'] = $deals[0] ?? 'tu proyecto';
+        }
+
+        return strtr($text, $vars);
+    }
+
+    /** @var array<int, array<int, string>> negocios abiertos por lead (se piden una vez por petición) */
+    private static array $dealCache = [];
+
+    /**
+     * Nombres de los negocios abiertos del lead, el más reciente primero (sin repetidos).
+     *
+     * @return array<int, string>
+     */
+    public static function openDeals(?Lead $lead): array
+    {
+        if (! $lead?->id) {
+            return [];
+        }
+
+        return static::$dealCache[$lead->id] ??= $lead->deals()->open()->pluck('name')
+            ->map(fn ($n) => trim((string) $n))->filter()->unique()->values()->all();
     }
 
     /** Nombre de pila: la primera palabra que no sea un título (Lic, Ing, Dr, Sr, Arq...). */

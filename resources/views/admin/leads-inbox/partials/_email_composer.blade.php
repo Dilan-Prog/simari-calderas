@@ -87,7 +87,7 @@
 
         @php $emailQuick = \App\Models\LeadQuickReply::forChannel('email', $lead); @endphp
         @if (count($emailQuick))
-            <div class="lw-quick lwe-quick" data-lwe-quick aria-label="Respuestas rápidas">
+            <div class="lw-quick lwe-quick" data-lwe-quick data-lw-deals="{{ json_encode(\App\Models\LeadQuickReply::openDeals($lead), JSON_UNESCAPED_UNICODE) }}" aria-label="Respuestas rápidas">
                 @foreach ($emailQuick as $qLabel => $qText)
                     <button type="button" data-lwe-quick-text="{{ $qText }}">{{ $qLabel }}</button>
                 @endforeach

@@ -51,7 +51,7 @@
         </x-erp.page-header>
         <p class="erp-subtitle qr-intro qr-vars">
             Son los botones naranjas del compositor del chat. Elige en qué canal aparece cada una: WhatsApp API, WhatsApp Web (QR) y/o Correo.
-            Variables: <code>{nombre}</code> = nombre completo como está guardado (p. ej. «Lic Arturo Keri»), <code>{primer_nombre}</code> = solo el nombre sin título («Arturo») y <code>{empresa}</code>. Escribe <b>/</b> en el chat para buscarlas.
+            Variables: <code>{nombre}</code> = nombre completo como está guardado (p. ej. «Lic Arturo Keri»), <code>{primer_nombre}</code> = solo el nombre sin título («Arturo») <code>{empresa}</code> y <code>{negocio}</code> = nombre del negocio abierto (si el lead tiene varios, al presionar la respuesta te pide elegir cuál). Escribe <b>/</b> en el chat para buscarlas.
         </p>
 
         @if (session('success'))<div class="crm-flash ok" role="status">{{ session('success') }}</div>@endif
