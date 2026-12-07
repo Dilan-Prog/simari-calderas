@@ -82,6 +82,7 @@
     @include('admin.layouts.toast')
     <div class="eq-toasts" id="eqToasts" aria-live="polite" aria-atomic="false"></div>
     @include('admin.components._image_picker_modal')
+    @include('admin.components._confirm_modal')
     <section class="admin-main">
         @include('admin.layouts.navbar')
         @yield('content')

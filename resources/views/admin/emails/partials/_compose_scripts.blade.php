@@ -3,6 +3,8 @@
 <script>
 (function () {
     'use strict';
+    // Ventana de confirmación del panel (window.eqConfirm) en lugar de confirm().
+    function ask(opts) { return window.eqConfirm ? window.eqConfirm(opts) : Promise.resolve(true); }
     var page = document.querySelector('[data-mx-compose-page]');
     if (!page) return;
     var form = page.querySelector('[data-mx-cform]');
@@ -15,7 +17,7 @@
 
     function toast(ok, body) {
         if (window.eqToast) window.eqToast({ type: ok ? 'ok' : 'err', title: ok ? 'Listo' : 'Revisa el correo', body: body, seconds: ok ? 3 : 7 });
-        else if (!ok) alert(body);
+        else if (!ok && window.eqAlert) window.eqAlert({ title: 'No se pudo completar', message: body, tone: 'danger' });
     }
     function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
     function fmtSize(b) { return b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : (b >= 1024 ? Math.round(b / 1024) + ' KB' : b + ' B'); }
@@ -223,9 +225,13 @@
             .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
             .then(function (j) {
                 var subj = form.querySelector('[name=subject]');
-                if (j.subject && (!subj.value.trim() || confirm('¿Reemplazar el asunto por el de la plantilla?\n\n' + j.subject))) subj.value = j.subject;
                 if (j.html) insertHtml(j.html);
                 tplSel.value = '';
+                if (j.subject && !subj.value.trim()) subj.value = j.subject;
+                else if (j.subject && subj.value.trim() !== j.subject) {
+                    ask({ title: 'Asunto de la plantilla', message: '¿Reemplazar el asunto actual por el de la plantilla?\n\n«' + j.subject + '»', confirmText: 'Reemplazar', cancelText: 'Dejar el mío' })
+                        .then(function (ok) { if (ok) subj.value = j.subject; });
+                }
             }).catch(function () { toast(false, 'No se pudo cargar la plantilla.'); });
     });
 
@@ -347,15 +353,18 @@
 
     page.querySelector('[data-mx-discard]').addEventListener('click', function () {
         var id = form.querySelector('[name=draft_id]').value;
-        if (!confirm('¿Descartar este correo?' + (id ? ' Se elimina también el borrador guardado.' : ''))) return;
-        dirty = false; sending = true;
-        var go = function () { location.href = page.getAttribute('data-back'); };
-        if (!id) return go();
-        request(page.getAttribute('data-draft-discard') + '/' + id, new FormData(), 'DELETE').then(go, go);
+        ask({ title: '¿Descartar este correo?', message: id ? 'También se elimina el borrador guardado.' : 'Se perderá lo que escribiste.', tone: 'danger', confirmText: 'Descartar' }).then(function (ok) {
+            if (!ok) return;
+            dirty = false; sending = true;
+            var go = function () { location.href = page.getAttribute('data-back'); };
+            if (!id) return go();
+            request(page.getAttribute('data-draft-discard') + '/' + id, new FormData(), 'DELETE').then(go, go);
+        });
     });
 
     // ── Enviar ──
-    function send() {
+    function send(opts) {
+        opts = opts || {};
         if (sending) return;
         clearErrs();
         var fd = payload(true);
@@ -364,7 +373,11 @@
         var bad = page.querySelector('.mx-rchip.is-bad');
         if (bad) { toast(false, 'Corrige la dirección «' + bad.getAttribute('data-email') + '».'); return; }
         if (totalBytes() > MAX) { renderTotal(); toast(false, 'Los adjuntos pasan de 25 MB.'); return; }
-        if (!form.querySelector('[name=subject]').value.trim() && !confirm('¿Enviar sin asunto?')) return;
+        if (!form.querySelector('[name=subject]').value.trim() && !opts.noSubjectOk) {
+            ask({ title: '¿Enviar sin asunto?', message: 'El correo no tiene asunto.', confirmText: 'Enviar así', cancelText: 'Agregar asunto' })
+                .then(function (ok) { if (ok) send({ noSubjectOk: true }); else { var s = form.querySelector('[name=subject]'); if (s) s.focus(); } });
+            return;
+        }
         sending = true;
         var btn = page.querySelector('[data-mx-send]'); btn.disabled = true; var label = btn.innerHTML; btn.textContent = 'Enviando…';
         setStatus('Enviando…');
@@ -388,7 +401,7 @@
             sending = false; btn.disabled = false; btn.innerHTML = label; setStatus('');
         });
     }
-    page.querySelector('[data-mx-send]').addEventListener('click', send);
+    page.querySelector('[data-mx-send]').addEventListener('click', function () { send(); });
     document.addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); send(); } });
 
     // Menús desplegables: cerrar al hacer clic fuera.
