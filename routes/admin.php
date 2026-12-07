@@ -124,6 +124,16 @@ Route::controller(ClientManageController::class)
         Route::get('/clientes/{id}/constancia-portal', 'downloadPortalCertificate')->name('clients.portal-certificate');
     });
 
+// Etiquetas del cliente (ficha y modal de edición; selector x-erp.tag-picker).
+Route::controller(\App\Http\Controllers\Backend\Crm\ContactTagController::class)
+    ->middleware('permission:clients')
+    ->whereNumber(['customer', 'tag'])
+    ->group(function () {
+        Route::get('/clientes/{customer}/etiquetas', 'customerIndex')->name('clients.tags.index');
+        Route::post('/clientes/{customer}/etiquetas', 'customerAttach')->name('clients.tags.attach')->middleware('permission:clients,edit');
+        Route::delete('/clientes/{customer}/etiquetas/{tag}', 'customerDetach')->name('clients.tags.detach')->middleware('permission:clients,edit');
+    });
+
 // >>> Usuarios del portal (ficha)
 Route::controller(\App\Http\Controllers\Backend\Customers\PortalUserAdminController::class)
     ->middleware(['permission:clients', 'permission:clients,edit'])

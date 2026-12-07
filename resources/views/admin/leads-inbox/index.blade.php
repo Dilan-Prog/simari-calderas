@@ -27,6 +27,10 @@
         .lw-actions .lw-ic--close { color: #64748b; }
         .lw-actions .lw-close-btn:hover { border-color: var(--erp-ink); }
         .lw-actions .lw-reopen-btn .lw-ic { color: var(--lw-ok-solid, #1f9d55); }
+        /* Etiquetas del lead en la lista + filtro por etiqueta (x-erp.tag-chips / tag-picker). */
+        .lw-row-tags { display: flex; margin-top: 3px; overflow: hidden; flex-wrap: nowrap; }
+        .lw-chips .lw-tag-filter { appearance: none; -webkit-appearance: none; border: 0; max-width: 170px; padding-right: 22px; cursor: pointer; text-overflow: ellipsis;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='3'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 8px center; }
         .lw-closed-tag { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 5px; font-size: 11px; font-weight: 700; background: var(--erp-neu-bg); color: var(--erp-neu, #64748b); white-space: nowrap; }
         .lw-conv-closed { display: flex; align-items: center; gap: 8px; margin: 0 16px; padding: 8px 12px; border-radius: 9px; background: var(--erp-neu-bg); color: var(--erp-muted, #6b7280); font-size: 12.5px; }
         .lw-conv-closed b { color: var(--erp-ink); }
@@ -228,6 +232,16 @@
                     @if ($canCloseConv)
                         <a class="lw-chip {{ $activeChip === 'cerradas' ? 'is-on' : '' }}" href="{{ $inboxUrl(['chip' => 'cerradas'], ['lead']) }}" title="Conversaciones cerradas: vuelven a la bandeja cuando el cliente escribe">Cerradas <b>{{ $chipCounts['cerradas'] ?? 0 }}</b></a>
                     @endif
+                    {{-- Filtro por etiqueta (?tag=ID): solo etiquetas que usa algún lead. --}}
+                    @php $leadTagOptions = \App\Models\Tag::whereHas('leads')->orderBy('name')->get(['id', 'name', 'color']); $activeTag = (int) request('tag'); @endphp
+                    @if ($leadTagOptions->isNotEmpty() || $activeTag)
+                        <select class="lw-chip lw-tag-filter {{ $activeTag ? 'is-on' : '' }}" aria-label="Filtrar por etiqueta" onchange="location.href = this.value">
+                            <option value="{{ $inboxUrl([], ['tag', 'lead']) }}">Etiqueta: todas</option>
+                            @foreach ($leadTagOptions as $to)
+                                <option value="{{ $inboxUrl(['tag' => $to->id], ['lead']) }}" @selected($activeTag === $to->id)>{{ $to->name }}</option>
+                            @endforeach
+                        </select>
+                    @endif
                 </div>
 
                 @php $rowStages = \App\Support\LeadStages::defaultPipeline()?->stages()->get() ?? collect(); @endphp
@@ -248,6 +262,7 @@
                                     <span class="lw-row-prev {{ $unattended ? 'is-bold' : '' }}">{{ $l->preview ?: '—' }}</span>
                                     @if ($unattended)<span class="lw-unread" title="Sin atender" aria-label="Sin atender"></span>@endif
                                 </span>
+                                @if ($l->relationLoaded('tags'))<x-erp.tag-chips class="lw-row-tags" :tags="$l->tags" :max="3" :key="'lead:' . $l->id" />@endif
                                 <span class="lw-row-meta">
                                     <span class="hot-tag">Respondió{{ $l->reply_pending_at ? ' · ' . $l->reply_pending_at->diffForHumans(null, true, true) : '' }}</span>
                                     @if ($canCloseConv && $l->inbox_closed_at)<span class="lw-closed-tag" title="Conversación cerrada el {{ $l->inbox_closed_at->format('d/m/Y H:i') }}">Cerrada</span>@endif
@@ -538,6 +553,8 @@
                         <dl class="lw-kv">
                             <dt>Empresa</dt>
                             <dd>{{ $selected->contact_company ?: optional($selected->customer)->company ?: '—' }}</dd>
+                            <dt>Cargo</dt>
+                            <dd>@if ($selected->contact_position){{ $selected->contact_position }}@else<span class="lw-cargo-def">Contacto</span>@endif</dd>
                             <dt>Teléfono</dt>
                             <dd>@if ($lidPhone($selected->contact_phone))<span title="WhatsApp solo compartió un identificador privado del contacto">sin número</span>@else{{ $selected->contact_phone ? \App\Support\PhoneFormat::pretty($selected->contact_phone) : '—' }} @if ($selected->contact_phone)<a class="lw-mini" href="tel:{{ $selected->contact_phone }}">Llamar</a>@endif @endif</dd>
                             <dt>WhatsApp</dt>
@@ -547,23 +564,158 @@
                             <dt>Sitio web</dt>
                             <dd>@if ($selected->contact_website)<a class="lw-mini" href="{{ $selected->contact_website }}" target="_blank" rel="noopener noreferrer">{{ preg_replace('#^https?://(www\.)?#i', '', rtrim($selected->contact_website, '/')) }}</a>@else —@endif</dd>
                         </dl>
-                        <details class="lw-edit" data-lw-edit @if ($errors->hasAny(['name', 'company', 'phone', 'whatsapp', 'email', 'website'])) open @endif>
+                        @php $lwMatches = \App\Http\Controllers\Backend\Crm\LeadContactLookupController::matchesFor($selected); @endphp
+                        @if ($lwMatches)
+                            <div class="lw-match" data-lw-matches>
+                                <p class="lw-match-h">Coincidencias</p>
+                                @foreach ($lwMatches as $lwLabel => $lwItems)
+                                    <div class="lw-match-g">
+                                        <span class="lw-match-l">{{ $lwLabel }}</span>
+                                        <div class="lw-match-chips">
+                                            @foreach ($lwItems as $it)
+                                                <a class="lw-chip-m" href="{{ $it['url'] }}" title="{{ $it['subtitle'] }}" @if ($it['type'] !== 'lead') target="_blank" rel="noopener" @endif>
+                                                    <em class="lw-tb lw-tb--{{ $it['type'] }}">{{ ['cliente' => 'Cliente', 'lead' => 'Lead', 'proveedor' => 'Proveedor'][$it['type']] }}</em>
+                                                    <span>{{ $it['title'] }}@if (! empty($it['extra'])) · {{ $it['extra'] }}@endif</span>
+                                                </a>
+                                            @endforeach
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+                        @endif
+                        <details class="lw-edit" data-lw-edit @if ($errors->hasAny(['name', 'company', 'position', 'phone', 'whatsapp', 'email', 'website'])) open @endif>
                             <summary class="erp-btn erp-btn--sm">Editar contacto</summary>
-                            <form method="POST" action="{{ route('admin.leads-inbox.contact.update', $selected) }}" class="lw-edit-form">
+                            <form method="POST" action="{{ route('admin.leads-inbox.contact.update', $selected) }}" class="lw-edit-form" autocomplete="off"
+                                  data-lw-lookup-url="{{ route('admin.leads-inbox.contact.lookup') }}" data-lw-lead="{{ $selected->id }}"
+                                  @if (! $selected->customer_id && \Illuminate\Support\Facades\Route::has('admin.leads-inbox.customer.store')) data-lw-link-url="{{ route('admin.leads-inbox.customer.store', $selected) }}" @endif>
                                 @csrf @method('PUT')
                                 <label>Nombre <input class="erp-input" type="text" name="name" maxlength="150" value="{{ old('name', $selected->contact_name) }}"></label>
-                                <label>Empresa <input class="erp-input" type="text" name="company" maxlength="150" value="{{ old('company', $selected->contact_company ?: optional($selected->customer)->company) }}" placeholder="Nombre de la empresa"></label>
-                                <label>Teléfono <input class="erp-input" type="text" name="phone" maxlength="40" inputmode="tel" value="{{ old('phone', $selected->contact_phone) }}" placeholder="449 123 4567"></label>
+                                <label>Cargo <input class="erp-input" type="text" name="position" maxlength="120" value="{{ old('position', $selected->contact_position) }}" placeholder="Ej. Contacto, Compras, Gerente de mantenimiento"></label>
+                                <div class="lw-lk"><label>Empresa <input class="erp-input" type="text" name="company" maxlength="150" value="{{ old('company', $selected->contact_company ?: optional($selected->customer)->company) }}" placeholder="Nombre de la empresa" data-lw-lookup="company"></label><div class="lw-lk-dd" hidden></div></div>
+                                <div class="lw-lk"><label>Teléfono <input class="erp-input" type="text" name="phone" maxlength="40" inputmode="tel" value="{{ old('phone', $selected->contact_phone) }}" placeholder="449 123 4567" data-lw-lookup="phone"></label><div class="lw-lk-dd" hidden></div></div>
                                 <label>WhatsApp <input class="erp-input" type="text" name="whatsapp" maxlength="40" inputmode="tel" value="{{ old('whatsapp', $selected->contact_whatsapp) }}" placeholder="Vacío = el mismo que el teléfono"></label>
-                                <label>Correo <input class="erp-input" type="email" name="email" maxlength="150" value="{{ old('email', $selected->contact_email) }}" placeholder="correo@empresa.com"></label>
+                                <div class="lw-lk"><label>Correo <input class="erp-input" type="email" name="email" maxlength="150" value="{{ old('email', $selected->contact_email) }}" placeholder="correo@empresa.com" data-lw-lookup="email"></label><div class="lw-lk-dd" hidden></div></div>
                                 <label>Sitio web <input class="erp-input" type="text" name="website" maxlength="255" value="{{ old('website', $selected->contact_website) }}" placeholder="www.empresa.com"></label>
                                 <p class="lw-muted">Sin lada se asume México (+52).</p>
                                 <div class="lw-pane-foot"><button class="erp-btn erp-btn--primary erp-btn--sm" type="submit">Guardar datos</button></div>
                             </form>
                         </details>
+                        {{-- Coincidencias y búsqueda de contacto existente: estilos y script propios (la ficha se reemplaza al cambiar de lead; el script se instala una sola vez y usa delegación). --}}
+                        <style>
+                            .lw-cargo-def { color: var(--erp-faint, #9ca3af); font-weight: 600; }
+                            .lw-match { margin-top: 10px; padding: 8px 10px; border: 1px dashed var(--erp-line, #e5e7eb); border-radius: 10px; background: var(--erp-neu-bg, #f8fafc); display: grid; gap: 6px; }
+                            .lw-match-h { margin: 0; font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--erp-muted, #6b7280); }
+                            .lw-match-g { display: grid; gap: 4px; }
+                            .lw-match-l { font-size: 11px; font-weight: 700; color: var(--erp-muted, #6b7280); }
+                            .lw-match-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+                            .lw-chip-m { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 3px 8px 3px 3px; border: 1px solid var(--erp-line, #e5e7eb); border-radius: 999px; background: var(--erp-surface, #fff); color: var(--erp-ink, #111827); font-size: 11.5px; font-weight: 600; text-decoration: none; }
+                            .lw-chip-m span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+                            .lw-chip-m:hover { border-color: var(--erp-accent, #ff6213); color: var(--erp-accent-dark, #c4480a); }
+                            .lw-tb { flex-shrink: 0; font-style: normal; font-size: 9.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; padding: 2px 6px; border-radius: 999px; background: #e0e7ff; color: #3730a3; }
+                            .lw-tb--cliente { background: #dcfce7; color: #166534; }
+                            .lw-tb--proveedor { background: #fef3c7; color: #92400e; }
+                            .lw-lk { position: relative; }
+                            .lw-lk-dd { position: absolute; z-index: 30; left: 0; right: 0; top: 100%; margin-top: 3px; max-height: 280px; overflow: auto; background: var(--erp-surface, #fff); border: 1px solid var(--erp-line, #e5e7eb); border-radius: 10px; box-shadow: 0 8px 24px rgba(16, 24, 40, .14); padding: 4px; }
+                            .lw-lk-dd[hidden] { display: none; }
+                            .lw-lk-it { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; align-items: start; padding: 6px; border-radius: 7px; cursor: pointer; }
+                            .lw-lk-it:hover, .lw-lk-it.is-on { background: var(--erp-neu-bg, #f3f4f6); }
+                            .lw-lk-it .lw-tb { grid-row: span 2; margin-top: 1px; }
+                            .lw-lk-t { font-size: 12.5px; font-weight: 700; color: var(--erp-ink, #111827); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+                            .lw-lk-s { font-size: 11px; color: var(--erp-muted, #6b7280); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+                            .lw-lk-a { grid-column: 2; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
+                            .lw-lk-a a, .lw-lk-a button { border: 0; padding: 0; background: none; cursor: pointer; font-size: 11px; font-weight: 700; color: var(--erp-accent-dark, #c4480a); text-decoration: none; }
+                            .lw-lk-empty { margin: 0; padding: 6px; font-size: 11.5px; color: var(--erp-muted, #6b7280); }
+                        </style>
+                        <script>
+                        (function () {
+                            if (window.__lwContactLookup) return;
+                            window.__lwContactLookup = true;
+                            var LABEL = { cliente: 'Cliente', lead: 'Lead', proveedor: 'Proveedor' };
+                            var timers = new WeakMap(), ctrls = new WeakMap();
+                            function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+                            function ddOf(input) { var w = input.closest('.lw-lk'); return w && w.querySelector('.lw-lk-dd'); }
+                            function hide(dd) { if (dd) { dd.hidden = true; dd.innerHTML = ''; } }
+                            function enough(field, q) { return field === 'phone' ? q.replace(/\D+/g, '').length >= 4 : q.trim().length >= 2; }
+                            function render(input, list) {
+                                var dd = ddOf(input), form = input.form;
+                                if (!dd) return;
+                                if (!list.length) { dd.innerHTML = '<p class="lw-lk-empty">Sin coincidencias en clientes, leads ni proveedores.</p>'; dd.hidden = false; return; }
+                                var canLink = form && form.getAttribute('data-lw-link-url');
+                                dd.innerHTML = list.map(function (it, i) {
+                                    return '<div class="lw-lk-it" data-i="' + i + '">' +
+                                        '<em class="lw-tb lw-tb--' + esc(it.type) + '">' + esc(LABEL[it.type] || it.type) + '</em>' +
+                                        '<span class="lw-lk-t">' + esc(it.title) + '</span>' +
+                                        '<span class="lw-lk-s">' + esc(it.subtitle || '') + '</span>' +
+                                        '<span class="lw-lk-a"><a href="' + esc(it.url) + '" target="_blank" rel="noopener" data-lk-open>Ver</a>' +
+                                        (it.type === 'cliente' && canLink ? '<button type="button" data-lk-link="' + esc(it.id) + '">Ligar este lead al cliente</button>' : '') +
+                                        '</span></div>';
+                                }).join('');
+                                dd.__items = list;
+                                dd.hidden = false;
+                            }
+                            function search(input) {
+                                var form = input.form, field = input.getAttribute('data-lw-lookup'), q = input.value || '';
+                                if (!form || !enough(field, q)) { hide(ddOf(input)); return; }
+                                var prev = ctrls.get(input); if (prev) prev.abort();
+                                var ctrl = new AbortController(); ctrls.set(input, ctrl);
+                                var url = form.getAttribute('data-lw-lookup-url') + '?field=' + encodeURIComponent(field) + '&q=' + encodeURIComponent(q) + '&lead=' + encodeURIComponent(form.getAttribute('data-lw-lead') || '');
+                                fetch(url, { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, signal: ctrl.signal, credentials: 'same-origin' })
+                                    .then(function (r) { return r.ok ? r.json() : { suggestions: [] }; })
+                                    .then(function (d) { if (document.activeElement === input || ddOf(input).contains(document.activeElement)) render(input, d.suggestions || []); })
+                                    .catch(function () {});
+                            }
+                            document.addEventListener('input', function (e) {
+                                var input = e.target;
+                                if (!input.matches || !input.matches('[data-lw-lookup]')) return;
+                                clearTimeout(timers.get(input));
+                                timers.set(input, setTimeout(function () { search(input); }, 400));
+                            });
+                            document.addEventListener('keydown', function (e) {
+                                if (e.key === 'Escape' && e.target.matches && e.target.matches('[data-lw-lookup]')) hide(ddOf(e.target));
+                            });
+                            document.addEventListener('mousedown', function (e) {
+                                document.querySelectorAll('.lw-lk-dd:not([hidden])').forEach(function (dd) { if (!dd.closest('.lw-lk').contains(e.target)) hide(dd); });
+                            });
+                            document.addEventListener('click', function (e) {
+                                var dd = e.target.closest && e.target.closest('.lw-lk-dd');
+                                if (!dd) return;
+                                var row = e.target.closest('.lw-lk-it');
+                                if (!row || e.target.closest('[data-lk-open]')) return;
+                                var it = (dd.__items || [])[+row.getAttribute('data-i')];
+                                var input = dd.closest('.lw-lk').querySelector('[data-lw-lookup]');
+                                var form = input && input.form;
+                                if (!it || !input) return;
+                                var link = e.target.closest('[data-lk-link]');
+                                if (link) {
+                                    if (!confirm('¿Ligar este lead al cliente "' + it.title + '"?')) return;
+                                    link.disabled = true;
+                                    var body = new FormData();
+                                    body.append('_token', form.querySelector('input[name="_token"]').value);
+                                    body.append('link_customer_id', it.id);
+                                    fetch(form.getAttribute('data-lw-link-url'), { method: 'POST', body: body, credentials: 'same-origin', headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
+                                        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, status: r.status, d: d }; }); })
+                                        .then(function (res) {
+                                            if (res.ok && res.d.redirect) { location.href = res.d.redirect; return; }
+                                            link.disabled = false;
+                                            alert(res.status === 403 ? 'No tienes permiso para ligar leads a clientes.' : (res.d.message || 'No se pudo ligar el lead al cliente.'));
+                                        })
+                                        .catch(function () { link.disabled = false; alert('No se pudo ligar el lead al cliente.'); });
+                                    return;
+                                }
+                                var field = input.getAttribute('data-lw-lookup');
+                                var value = field === 'company' ? (it.company || it.title) : (field === 'phone' ? it.phone : it.email);
+                                if (value) input.value = value;
+                                var name = form && form.querySelector('input[name="name"]');
+                                if (name && !name.value.trim() && it.name && field !== 'company') name.value = it.name;
+                                hide(dd);
+                                input.focus();
+                            });
+                        })();
+                        </script>
                         </div>
                     </details>
 
+                    @include('admin.leads-inbox.partials._lead_tags', ['lead' => $selected])
                     <details class="lw-card lw-sec" data-sec="lead" open>
                         <summary class="lw-sec-h"><h3>Lead</h3><span class="lw-sec-chev" aria-hidden="true"></span></summary>
                         <div class="lw-sec-b">

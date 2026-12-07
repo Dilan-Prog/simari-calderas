@@ -131,6 +131,7 @@ class LeadCustomerController extends Controller
             $lead->phone_normalized = LeadService::normalizePhone($customer->phone);
         }
         $lead->save();
+        \App\Support\ContactTags::copyLeadToCustomer($lead, $customer); // las etiquetas siguen al contacto
 
         if ($lead->whatsapp_conversation_id) {
             WhatsappConversation::where('id', $lead->whatsapp_conversation_id)->whereNull('customer_id')->update(['customer_id' => $customer->id]);

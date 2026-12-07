@@ -60,7 +60,7 @@ class RoleController extends Controller
                 'receivables', 'payables', 'payments',
             ],
             'Administración' => [
-                'roles', 'users', 'credentials', 'google-ads', 'ad-tracking', 'email-marketing', 'analytics',
+                'roles', 'users', 'credentials', 'google-ads', 'ad-tracking', 'email-marketing', 'audiences', 'analytics',
                 'crm-reports', 'statistics', 'audit', 'blog', 'seo', 'whatsapp',
             ],
             'CRM' => [

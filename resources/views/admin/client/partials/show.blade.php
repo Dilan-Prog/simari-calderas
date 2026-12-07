@@ -270,6 +270,12 @@
                     </div>
 
                     <div class="notes-information-show">
+                        {{-- Etiquetas reutilizables (las mismas del lead; se guardan al momento). --}}
+                        <div class="card-information-show client-tags-card">
+                            <h3>Etiquetas</h3>
+                            <x-erp.tag-picker :tags="$customer->tags" :url="route('admin.clients.tags.index', $customer->id)"
+                                :editable="(bool) auth()->user()?->hasPermission('clients', 'edit')" :key="'customer:' . $customer->id" />
+                        </div>
                         <div class="card-information-show notes">
                             <h3>Notas Internas</h3>
                             <div class="note-box-information-client">
