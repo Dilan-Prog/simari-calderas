@@ -123,6 +123,7 @@
                         <option value="web" {{ old('source') == 'web' ? 'selected' : '' }}>Web</option>
                         <option value="whatsapp" {{ old('source') == 'whatsapp' ? 'selected' : '' }}>WhatsApp</option>
                         <option value="admin" {{ old('source') == 'admin' ? 'selected' : '' }}>Admin</option>
+                        <option value="correo" {{ old('source') == 'correo' ? 'selected' : '' }}>Correo</option>
                         <option value="campaña" {{ old('source') == 'campaña' ? 'selected' : '' }}>Campaña</option>
                         <option value="referido" {{ old('source') == 'referido' ? 'selected' : '' }}>Referido</option>
                     </select>

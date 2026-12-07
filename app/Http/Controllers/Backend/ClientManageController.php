@@ -83,7 +83,7 @@ class ClientManageController extends Controller
             // FIX QA-6: Changed to 'required|in:...' — source is NOT NULL in the
             // DB but had no required rule, causing the same silent 500 pattern
             // as document_type (QA-5) when the field is missing/empty.
-            'source' => 'required|in:web,whatsapp,admin,campaña,referido',
+            'source' => 'required|in:web,whatsapp,admin,correo,campaña,referido',
             'status' => 'required|in:active,inactive,suspended',
             'address_line1' => 'nullable|string|max:255',
             'address_line2' => 'nullable|string|max:255',
@@ -346,7 +346,7 @@ class ClientManageController extends Controller
             'document_type' => 'nullable|in:ine,pasaporte,curp,cfdi',
             // FIX QA-6: Changed to 'required|in:...' — same NOT NULL mismatch as
             // document_type, mirrored here so update() matches store().
-            'source' => 'required|in:web,whatsapp,admin,campaña,referido',
+            'source' => 'required|in:web,whatsapp,admin,correo,campaña,referido',
             'status' => 'required|in:active,inactive,suspended',
             'address_line1' => 'nullable|string|max:255',
             'address_line2' => 'nullable|string|max:255',

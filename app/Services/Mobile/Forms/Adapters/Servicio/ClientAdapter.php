@@ -48,7 +48,7 @@ class ClientAdapter extends ServicioAdapter
             'sin_correo'     => ['nullable', 'boolean'],
             'rfc_generic'    => ['nullable', 'boolean'],
             'document_type'  => ['nullable', 'in:ine,pasaporte,curp,cfdi'],
-            'source'         => ['required', 'in:web,whatsapp,admin,campaña,referido'],
+            'source'         => ['required', 'in:web,whatsapp,admin,correo,campaña,referido'],
             'status'         => ['required', 'in:active,inactive,suspended'],
             'address_line1'  => ['nullable', 'string', 'max:255'],
             'address_line2'  => ['nullable', 'string', 'max:255'],

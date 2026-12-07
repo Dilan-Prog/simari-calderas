@@ -25,6 +25,8 @@ Route::prefix('leads')->name('leads-inbox.')->middleware('permission:leads-inbox
     // y acciones a partir de un correo (negocio / cotización).
     Route::post('/{lead}/correo', [LeadInboxController::class, 'sendEmail'])->whereNumber('lead')->name('email.send')->middleware(['permission:leads-inbox,edit', 'throttle:10,1']);
     Route::get('/{lead}/correo/plantilla/{template}', [LeadInboxController::class, 'emailTemplate'])->whereNumber(['lead', 'template'])->name('email.template')->middleware('permission:leads-inbox,edit');
+    // Adjuntos de los correos del lead (los descarga la Gestión de correos por IMAP; N8N solo manda texto).
+    Route::get('/{lead}/correo/adjuntos/{attachment}', [\App\Http\Controllers\Backend\Crm\LeadEmailAttachmentController::class, 'show'])->whereNumber(['lead', 'attachment'])->name('email.attachment');
     Route::post('/{lead}/correo/negocio', [\App\Http\Controllers\Backend\Crm\LeadEmailActionsController::class, 'createDeal'])->whereNumber('lead')->name('email.deal')->middleware('permission:leads-inbox,edit');
     Route::get('/{lead}/correo/cotizacion', [\App\Http\Controllers\Backend\Crm\LeadEmailActionsController::class, 'createQuote'])->whereNumber('lead')->name('email.quote')->middleware('permission:leads-inbox,edit');
     Route::post('/{lead}/asignar', [LeadInboxController::class, 'assign'])->whereNumber('lead')->name('assign')->middleware('permission:leads-inbox,edit');

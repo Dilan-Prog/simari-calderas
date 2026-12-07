@@ -30,7 +30,12 @@
         .lw-closed-tag { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 5px; font-size: 11px; font-weight: 700; background: var(--erp-neu-bg); color: var(--erp-neu, #64748b); white-space: nowrap; }
         .lw-conv-closed { display: flex; align-items: center; gap: 8px; margin: 0 16px; padding: 8px 12px; border-radius: 9px; background: var(--erp-neu-bg); color: var(--erp-muted, #6b7280); font-size: 12.5px; }
         .lw-conv-closed b { color: var(--erp-ink); }
-    </style>
+    .lw-mail-files{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 2px}
+.lw-mail-file{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:5px 9px;border:1px solid #e5e7eb;border-radius:8px;background:#fff;color:#111827;font-size:12px;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lw-mail-file:hover{border-color:#ff6213;color:#c2410c}
+.lw-mail-file small{color:#6b7280}
+.lw-mail-file.is-off{opacity:.6;cursor:default}
+</style>
 @endpush
 @push('scripts')
     @vite(['resources/js/admin/erp-crm.js', 'resources/js/admin/hot-highlight.js'])
@@ -412,6 +417,17 @@
                                                 <div class="lw-bubble-b">{!! preg_replace('~(https?://[^\s<>"\']+)~i', '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>', e($ev['body'])) !!}</div>
                                             @endif
                                         @elseif (! empty($ev['body']))<div class="lw-bubble-b">{{ $ev['body'] }}</div>@endif
+                                        @if ($t === 'correo' && ! empty($ev['files']))
+                                            <div class="lw-mail-files">
+                                                @foreach ($ev['files'] as $f)
+                                                    @if ($f['available'])
+                                                        <a class="lw-mail-file" href="{{ route('admin.leads-inbox.email.attachment', [$selected->id, $f['id']]) }}" target="_blank" rel="noopener" title="Abrir {{ $f['name'] }}">📎 {{ $f['name'] }} <small>{{ $f['size'] >= 1048576 ? number_format($f['size'] / 1048576, 1) . ' MB' : max(1, (int) round($f['size'] / 1024)) . ' KB' }}</small></a>
+                                                    @else
+                                                        <span class="lw-mail-file is-off" title="Demasiado grande para descargarse">📎 {{ $f['name'] }}</span>
+                                                    @endif
+                                                @endforeach
+                                            </div>
+                                        @endif
                                         @if ($t === 'correo')
                                             @include('admin.leads-inbox.partials._email_actions', ['ev' => $ev, 'lead' => $selected])
                                         @endif

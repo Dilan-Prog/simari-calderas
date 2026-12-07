@@ -53,7 +53,7 @@ return [
         // Estatus del cliente + «¿Cómo nos conoció?» (campo source, tipo status).
         'status_labels' => [
             'active' => 'Activo', 'inactive' => 'Inactivo', 'suspended' => 'Suspendido',
-            'web' => 'Web', 'whatsapp' => 'WhatsApp', 'admin' => 'Admin', 'campaña' => 'Campaña', 'referido' => 'Referido',
+            'web' => 'Web', 'whatsapp' => 'WhatsApp', 'admin' => 'Admin', 'correo' => 'Correo', 'campaña' => 'Campaña', 'referido' => 'Referido',
         ],
         'fields' => [
             ['key' => 'first_name', 'label' => 'Nombre'],
