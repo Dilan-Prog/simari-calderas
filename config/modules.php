@@ -352,6 +352,13 @@ return [
         'route' => 'admin.whatsapp-funnel.index',
         'order' => 45,
     ],
+    // Gestión de correos: cliente IMAP/SMTP del buzón (reemplaza Outlook para Ventas). Ver docs/correo/CONTRATO.md.
+    'emails' => [
+        'name'  => 'Gestión de correos',
+        'icon'  => 'mail',
+        'route' => 'admin.emails.index',
+        'order' => 43,
+    ],
     'google-conversions' => [
         'name'  => 'Conversiones a Google',
         'icon'  => 'line-chart',

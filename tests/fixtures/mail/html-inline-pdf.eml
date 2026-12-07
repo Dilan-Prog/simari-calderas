@@ -1,0 +1,47 @@
+Message-ID: <html-002@proveedora.mx>
+Date: Tue, 02 Dec 2026 09:00:00 -0600
+From: =?UTF-8?Q?Mar=C3=ADa_L=C3=B3pez?= <ventas@proveedora.mx>
+To: administracion@equiterm.test
+Cc: "Compras" <compras@equiterm.test>
+Subject: =?UTF-8?B?TGlzdGEgZGUgcHJlY2lvcyBkaWNpZW1icmU=?=
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="MIXED"
+
+--MIXED
+Content-Type: multipart/related; boundary="REL"
+
+--REL
+Content-Type: multipart/alternative; boundary="ALT"
+
+--ALT
+Content-Type: text/plain; charset=UTF-8
+
+Adjuntamos la lista de precios.
+
+--ALT
+Content-Type: text/html; charset=UTF-8
+Content-Transfer-Encoding: quoted-printable
+
+<html><head><script>alert(1)</script></head><body><p onclick=3D"x()">Adjuntamos l=
+a <b>lista de precios</b>.</p><img src=3D"cid:logo123@proveedora.mx" alt=3D"Logo"><img src=3D"https://tracker.example.com/open.gif"><a href=3D"https://proveedora.mx">Sitio</a><form action=3D"https://evil"><input name=3D"p"></form></body></html>
+
+--ALT--
+
+--REL
+Content-Type: image/png; name="logo.png"
+Content-Transfer-Encoding: base64
+Content-ID: <logo123@proveedora.mx>
+Content-Disposition: inline; filename="logo.png"
+
+iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgAAAAAgAB4iG8MwAAAABJRU5ErkJggg==
+
+--REL--
+
+--MIXED
+Content-Type: application/pdf; name="=?UTF-8?Q?Lista_de_precios_Diciembre.pdf?="
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="=?UTF-8?Q?Lista_de_precios_Diciembre.pdf?="
+
+JVBERi0xLjQKMSAwIG9iajw8Pj5lbmRvYmoKdHJhaWxlcjw8Pj4KJSVFT0YK
+
+--MIXED--

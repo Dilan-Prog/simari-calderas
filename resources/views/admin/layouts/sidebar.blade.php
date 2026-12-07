@@ -108,7 +108,7 @@
         $activeGroup = collect($groupSections)->search(fn ($sections) => in_array($activeSection, $sections));
         // Módulos nuevos (Operaciones): se resaltan por patrón de ruta.
         $groupRoutes = [
-            'ventas' => ['admin.leads-inbox.*', 'admin.google-conversions.*'],
+            'ventas' => ['admin.leads-inbox.*', 'admin.emails.*', 'admin.google-conversions.*'],
             'planeacion' => ['admin.projects.*', 'admin.boms.*', 'admin.mrp.*'],
             'produccion' => ['admin.production-orders.*', 'admin.service-calendar.*'],
             'logistica' => ['admin.pickups.*'],
@@ -632,6 +632,8 @@
 
                 {{-- Bandeja de leads dividida: Inbox de entrada (WhatsApp, etc.) e Inbox de correo --}}
                 @include('admin.layouts.partials.sidebar-leads-inbox')
+
+                @include('admin.layouts.partials.sidebar-erp-item', ['perm' => 'emails'])
 
                 @include('admin.layouts.partials.sidebar-erp-item', ['perm' => 'google-conversions'])
 
