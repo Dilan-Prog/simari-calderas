@@ -133,7 +133,8 @@
                         var h = document.createElement('div'); h.className = 'mx-sugg-h'; h.textContent = g.label; list.appendChild(h);
                         g.items.forEach(function (it) {
                             var b = document.createElement('button'); b.type = 'button';
-                            b.innerHTML = '<b>' + esc(it.name || it.email) + '</b><small>' + esc([it.email, it.company].filter(Boolean).join(' · ')) + '</small>';
+                            b.innerHTML = '<b>' + esc(it.name || it.email) + '</b><small>' + esc([it.email, it.company].filter(Boolean).join(' · ')) + '</small>'
+                                + (it.bounced ? '<small style="color:#b91c1c;font-weight:600">⚠ Un correo a esta dirección rebotó (no existe o la rechazaron)</small>' : '');
                             b.addEventListener('mousedown', function (e) { e.preventDefault(); onPick(it); closeSugg(box); });
                             list.appendChild(b);
                         });

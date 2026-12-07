@@ -146,6 +146,10 @@ class ContactMatcher
             }
         }
 
+        // Direcciones que ya rebotaron (buzón inexistente, p. ej. "facturacio@" mal
+        // escrita): no se vuelven a sugerir como "contacto" usado antes.
+        $bounced = $this->bouncedAddresses();
+
         // Deduplicar por correo (prioridad cliente > proveedor > lead > contacto) y ordenar por relevancia.
         $prio = ['cliente' => 0, 'proveedor' => 1, 'lead' => 2, 'contacto' => 3];
         $needle = $this->fold($q);
@@ -158,6 +162,12 @@ class ContactMatcher
             $hay = $this->fold($email . ' ' . ($r['name'] ?? '') . ' ' . ($r['company'] ?? ''));
             if (! str_contains($hay, $needle)) {
                 continue; // p. ej. correos de un JSON que coincidió por otra dirección
+            }
+            if (isset($bounced[$email])) {
+                if ($r['type'] === 'contacto') {
+                    continue;
+                }
+                $r['bounced'] = true; // cliente/proveedor/lead con correo que rebotó: se avisa en la sugerencia
             }
             $r['email'] = $email;
             $rank = $this->rank($needle, $email, (string) ($r['name'] ?? ''), (string) ($r['company'] ?? ''));
@@ -282,5 +292,31 @@ class ContactMatcher
     private function fold(string $s): string
     {
         return mb_strtolower(Str::ascii($s));
+    }
+
+    /**
+     * Correos a los que un envío ya rebotó: destinatarios reportados en los avisos
+     * de "no entregado" y envíos del sistema que fallaron. [correo => true]
+     */
+    public function bouncedAddresses(): array
+    {
+        $out = [];
+        foreach (EmailMessage::query()->where('is_bounce', true)->whereNotNull('bounce_recipient')->pluck('bounce_recipient') as $e) {
+            $out[mb_strtolower(trim((string) $e))] = true;
+        }
+        // Envíos del sistema con error 550 / buzón inexistente.
+        EmailMessage::query()->where('direction', 'out')->where('send_status', 'failed')
+            ->where(fn ($w) => $w->where('send_error', 'like', '%550%')->orWhere('send_error', 'like', '%undeliverable%')->orWhere('send_error', 'like', '%does not exist%'))
+            ->get(['to', 'send_error'])
+            ->each(function ($m) use (&$out) {
+                foreach ((array) $m->to as $r) {
+                    $e = mb_strtolower(trim((string) ($r['email'] ?? '')));
+                    if ($e !== '' && str_contains(mb_strtolower((string) $m->send_error), $e)) {
+                        $out[$e] = true;
+                    }
+                }
+            });
+
+        return $out;
     }
 }
