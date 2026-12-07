@@ -2,6 +2,7 @@
 @push('styles')
     @vite('resources/css/admin/pages/clientes.css')
     @vite('resources/css/admin/pages/clientes-modals.css')
+    <style>.clients-row-tags { display: flex; margin-top: 4px; }</style>
 @endpush
 
 @section('title')
@@ -57,6 +58,16 @@
                         <option value="inactive">Inactivo</option>
                         <option value="suspended">Suspendido</option>
                     </select>
+                    {{-- Filtro por etiqueta: lee data-tags de cada fila (se actualiza al editar etiquetas sin recargar). --}}
+                    @php $clientTagOptions = \App\Models\Tag::whereHas('customers')->orderBy('name')->get(['id', 'name']); @endphp
+                    @if ($clientTagOptions->isNotEmpty())
+                        <select id="clientTagFilter" class="clients-status-filter" aria-label="Filtrar por etiqueta">
+                            <option value="">Todas las etiquetas</option>
+                            @foreach ($clientTagOptions as $to)
+                                <option value="{{ $to->id }}" @selected((int) request('tag') === $to->id)>{{ $to->name }}</option>
+                            @endforeach
+                        </select>
+                    @endif
                     <label class="clients-per-page">
                         Mostrar
                         <select id="clients-per-page" aria-label="Clientes por página">
@@ -103,8 +114,8 @@
                                     };
                                     $hasAccess = !empty($customer->password_hash);
                                 @endphp
-                                <tr class="clients-row"
-                                    data-search="{{ mb_strtolower(trim($customer->company . ' ' . $fullName . ' ' . $customer->email . ' ' . $customer->phone . ' ' . $customer->rfc . ' ' . ($address ? $address->city . ' ' . $address->state : ''))) }}">
+                                <tr class="clients-row" data-tags=",{{ $customer->tags->pluck('id')->implode(',') }},"
+                                    data-search=""{{ mb_strtolower(trim($customer->company . ' ' . $fullName . ' ' . $customer->email . ' ' . $customer->phone . ' ' . $customer->rfc . ' ' . ($address ? $address->city . ' ' . $address->state : ''))) }}">
                                     <td class="clients-manager-table-cell clients-cell-company">
                                         <span class="clients-company-icon" aria-hidden="true">
                                             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"
@@ -125,6 +136,7 @@
                                             <span class="clients-manager-ubication-client">
                                                 {{ $address ? $address->city . ', ' . $address->state : '—' }}
                                             </span>
+                                            <x-erp.tag-chips class="clients-row-tags" :tags="$customer->tags" :max="3" :key="'customer:' . $customer->id" />
                                         </div>
                                     </td>
                                     <td class="clients-cell-client" data-col="cliente" data-label="Cliente">
@@ -288,6 +300,7 @@
             function init() {
                 var searchInput = document.getElementById('clientSearch');
                 var statusSel   = document.getElementById('clientStatusFilter');
+                var tagSel      = document.getElementById('clientTagFilter');
                 var perPageSel  = document.getElementById('clients-per-page');
                 var pagerInfo   = document.getElementById('clients-pager-info');
                 var pagerNav    = document.getElementById('clients-pager-nav');
@@ -306,6 +319,7 @@
                     var noResults = tbody.querySelector('tr.clients-no-results');
                     var term     = normalize(searchInput ? searchInput.value.trim() : '');
                     var status   = statusSel ? statusSel.value : 'all';
+                    var tag      = tagSel ? tagSel.value : '';
                     var perPage  = parseInt(perPageSel ? perPageSel.value : '10', 10) || 10;
 
                     Array.prototype.forEach.call(tbody.rows, function (tr) { tr.style.display = ''; });
@@ -315,7 +329,8 @@
                         var haystack = normalize((tr.dataset.search || '') + ' ' + tr.textContent);
                         var badge = tr.querySelector('.users-manager-badge');
                         var hit = (!term || haystack.indexOf(term) !== -1) &&
-                            (status === 'all' || (badge && badge.dataset.status === status));
+                            (status === 'all' || (badge && badge.dataset.status === status)) &&
+                            (!tag || (tr.dataset.tags || '').indexOf(',' + tag + ',') !== -1);
                         tr.hidden = !hit;
                         return hit;
                     });
@@ -344,6 +359,9 @@
 
                 if (searchInput) searchInput.addEventListener('input', function () { currentPage = 1; renderTable(); });
                 if (statusSel)   statusSel.addEventListener('change', function () { currentPage = 1; renderTable(); });
+                if (tagSel)      tagSel.addEventListener('change', function () { currentPage = 1; renderTable(); });
+                // Etiquetas editadas desde el modal: la fila ya trae su nuevo data-tags.
+                document.addEventListener('tags:changed', function () { if (tagSel && tagSel.value) renderTable(); });
                 if (perPageSel)  perPageSel.addEventListener('change', function () { currentPage = 1; renderTable(); });
                 pagerNav.addEventListener('click', function (e) {
                     var btn = e.target.closest('[data-page]');

@@ -130,4 +130,10 @@ class Customer extends Authenticatable
     {
         return $this->hasMany(\App\Models\CustomerPortalUser::class);
     }
+
+    /** Etiquetas reutilizables (tabla tags, compartida con Negocios). */
+    public function tags(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(\App\Models\Tag::class, 'customer_tag')->withTimestamps()->orderBy('name');
+    }
 }

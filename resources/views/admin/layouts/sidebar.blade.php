@@ -114,6 +114,7 @@
             'logistica' => ['admin.pickups.*'],
             'finanzas' => ['admin.receivables.*', 'admin.payables.*', 'admin.payments.*'],
             'almacen' => ['admin.warehouse-transfers.*', 'admin.stock-counts.*', 'admin.warehouse-locations.*'],
+            'administracion' => ['admin.audiences.*'],
         ];
         if ($activeGroup === false) {
             foreach ($groupRoutes as $groupKey => $patterns) {
@@ -164,6 +165,7 @@
             || $authUser->hasPermission('ad-tracking')
             || $authUser->hasPermission('pool-calculator-leads')
             || $authUser->hasPermission('email-marketing')
+            || $authUser->hasPermission('audiences')
             || $authUser->hasPermission('crm-reports')
             || $authUser->hasPermission('audit')
             || $authUser->hasPermission('blog')
@@ -1133,6 +1135,9 @@
                         </div>
                     </a>
                 @endif
+
+                {{-- Audiencias (segmentos de leads/clientes por reglas) --}}
+                @include('admin.layouts.partials.sidebar-erp-item', ['perm' => 'audiences'])
 
                 {{-- Dashboards (CRM) --}}
                 @if ($authUser->hasPermission('crm-reports'))

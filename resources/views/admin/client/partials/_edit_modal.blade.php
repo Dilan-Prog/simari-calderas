@@ -182,6 +182,14 @@
                 </div>
             </div>
 
+            {{-- Etiquetas: se guardan al momento (no dependen de "Guardar Cambios"). El cliente se toma
+                 del data-id del botón de editar que abrió el modal. --}}
+            <h3>Etiquetas</h3>
+            <div class="client-modal-address-section">
+                <x-erp.tag-picker :template="route('admin.clients.tags.index', ['customer' => '__ID__'])"
+                    bind=".btn-edit-client, .btn-edit-client-show" :editable="true" />
+            </div>
+
             </div>{{-- /.clients-modal-scroll --}}
 
             {{-- Footer --}}

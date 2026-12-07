@@ -25,7 +25,7 @@ class ClientManageController extends Controller
      */
     public function index()
     {
-        $customers = Customer::with(['customer_addresses:city,state,customer_id,id', 'portalRequest:id,customer_id,completed_at'])
+        $customers = Customer::with(['customer_addresses:city,state,customer_id,id', 'portalRequest:id,customer_id,completed_at', 'tags' => fn ($q) => $q->select('tags.id', 'tags.name', 'tags.color')])
             ->get(['id', 'first_name', 'last_name', 'company', 'email', 'phone', 'rfc', 'status', 'source', 'password_hash', 'portal_access']);
 
         $visibleColumns = \App\Models\UserColumnPreference::where('user_id', auth()->id())
@@ -37,7 +37,7 @@ class ClientManageController extends Controller
 
     public function information(string $id)
     {
-        $customer = Customer::with(['customer_addresses'])->findOrFail($id);
+        $customer = Customer::with(['customer_addresses', 'tags'])->findOrFail($id);
         // Historial completo (cotizaciones, pedidos, entregas, servicios, tienda, negocios, cobranza),
         // limitado a los módulos que el usuario puede ver.
         $history = app(\App\Services\CustomerHistoryService::class)->build($customer, auth()->user());

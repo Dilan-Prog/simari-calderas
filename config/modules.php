@@ -165,6 +165,14 @@ return [
         'route' => 'admin.email-marketing.index',
         'order' => 17,
     ],
+    // Audiencias: segmentos dinámicos de leads/clientes por reglas (etiquetas, origen, etapa...), exportables
+    // a CSV / Customer Match y sincronizables con una lista de Email marketing.
+    'audiences' => [
+        'name'  => 'Audiencias',
+        'icon'  => 'users',
+        'route' => 'admin.audiences.index',
+        'order' => 17,
+    ],
     'crm-reports' => [
         'name'  => 'Analíticas',
         'icon'  => 'bar-chart',

@@ -64,7 +64,7 @@ class Lead extends Model
 
     protected $fillable = [
         'source', 'status',
-        'contact_name', 'contact_company', 'contact_phone', 'phone_normalized', 'contact_whatsapp', 'whatsapp_normalized', 'contact_email', 'contact_website',
+        'contact_name', 'contact_company', 'contact_position', 'contact_phone', 'phone_normalized', 'contact_whatsapp', 'whatsapp_normalized', 'contact_email', 'contact_website',
         'customer_id', 'deal_id', 'whatsapp_conversation_id', 'pool_calculator_lead_id', 'assigned_to',
         'visitor_uuid', 'gclid', 'gbraid', 'wbraid',
         'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term',
@@ -237,5 +237,11 @@ class Lead extends Model
         }
 
         return null;
+    }
+
+    /** Etiquetas reutilizables (tabla tags, compartida con Negocios). */
+    public function tags(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(\App\Models\Tag::class, 'lead_tag')->withTimestamps()->orderBy('name');
     }
 }

@@ -10,6 +10,8 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('leads')->name('leads-inbox.')->middleware('permission:leads-inbox')->group(function () {
     Route::get('/', [LeadInboxController::class, 'index'])->name('index');
     Route::post('/', [LeadInboxController::class, 'store'])->name('store')->middleware('permission:leads-inbox,create');
+    // Ficha del lead: buscar empresa / teléfono / correo entre clientes, leads y proveedores existentes.
+    Route::get('/contacto/buscar', [\App\Http\Controllers\Backend\Crm\LeadContactLookupController::class, 'lookup'])->name('contact.lookup');
     Route::get('/{lead}', [LeadInboxController::class, 'show'])->whereNumber('lead')->name('show');
     Route::put('/{lead}', [LeadInboxController::class, 'update'])->whereNumber('lead')->name('update')->middleware('permission:leads-inbox,edit');
     Route::put('/{lead}/contacto', [LeadInboxController::class, 'updateContact'])->whereNumber('lead')->name('contact.update')->middleware('permission:leads-inbox,edit');
@@ -30,7 +32,16 @@ Route::prefix('leads')->name('leads-inbox.')->middleware('permission:leads-inbox
     Route::post('/{lead}/reabrir', [LeadInboxController::class, 'reopenConversation'])->whereNumber('lead')->name('reopen')->middleware('permission:leads-inbox,edit');
     Route::post('/{lead}/notas', [LeadInboxController::class, 'storeNote'])->whereNumber('lead')->name('notes.store')->middleware('permission:leads-inbox,create');
     Route::post('/{lead}/llamadas', [LeadInboxController::class, 'storeCall'])->whereNumber('lead')->name('calls.store')->middleware('permission:leads-inbox,create');
+    // Etiquetas de la ficha del lead (selector x-erp.tag-picker).
+    Route::get('/{lead}/etiquetas', [\App\Http\Controllers\Backend\Crm\ContactTagController::class, 'leadIndex'])->whereNumber('lead')->name('tags.index');
+    Route::post('/{lead}/etiquetas', [\App\Http\Controllers\Backend\Crm\ContactTagController::class, 'leadAttach'])->whereNumber('lead')->name('tags.attach')->middleware('permission:leads-inbox,edit');
+    Route::delete('/{lead}/etiquetas/{tag}', [\App\Http\Controllers\Backend\Crm\ContactTagController::class, 'leadDetach'])->whereNumber(['lead', 'tag'])->name('tags.detach')->middleware('permission:leads-inbox,edit');
 });
+
+// Catálogo de etiquetas de contacto (leads y clientes): búsqueda con conteo de uso y color.
+// El permiso (leads-inbox O clients) se revisa en el controlador.
+Route::get('/etiquetas-contacto/buscar', [\App\Http\Controllers\Backend\Crm\ContactTagController::class, 'search'])->name('contact-tags.search');
+Route::patch('/etiquetas-contacto/{tag}/color', [\App\Http\Controllers\Backend\Crm\ContactTagController::class, 'color'])->whereNumber('tag')->name('contact-tags.color');
 
 // Conversiones a Google (Data Manager API) — convive con el panel legado admin.google-ads.*
 Route::prefix('conversiones-google')->name('google-conversions.')->middleware('permission:google-conversions')->group(function () {

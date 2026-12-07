@@ -54,7 +54,11 @@ class LeadInboxController extends Controller
     private function filtered(Request $request, bool $withStatus = true, bool $withChip = true)
     {
         $inbox = $this->inboxFor($request);
-        $q = Lead::query()->with(['assignee', 'customer'])->inbox($inbox);
+        $q = Lead::query()->with(['assignee', 'customer', 'tags'])->inbox($inbox);
+        // Filtro por etiqueta (?tag=ID) de la lista de la bandeja.
+        if ($request->filled('tag') && ctype_digit((string) $request->input('tag'))) {
+            $q->whereHas('tags', fn ($t) => $t->where('tags.id', (int) $request->input('tag')));
+        }
 
         // Los canales (WhatsApp, llamadas, formulario) solo existen en la bandeja de entrada.
         if ($request->filled('source') && $inbox === Lead::INBOX_ENTRADA) {
@@ -220,6 +224,9 @@ class LeadInboxController extends Controller
                 };
                 $chips[] = ['label' => $label, 'value' => $value, 'remove' => $request->fullUrlWithoutQuery([$key, 'page'])];
             }
+        }
+        if ($request->filled('tag')) {
+            $chips[] = ['label' => 'Etiqueta', 'value' => \App\Models\Tag::whereKey((int) $request->input('tag'))->value('name') ?? '—', 'remove' => $request->fullUrlWithoutQuery(['tag', 'page'])];
         }
         if ($request->filled('assigned_to')) {
             $u = $request->assigned_to === 'sin' ? 'Sin asignar' : optional(User::find($request->assigned_to))->first_name;
@@ -578,9 +585,15 @@ class LeadInboxController extends Controller
             'whatsapp' => 'nullable|string|max:40',
             'email'    => 'nullable|string|max:150',
             'website'  => 'nullable|string|max:255',
+            'position' => 'nullable|string|max:120',
         ]);
 
         $this->leads->updateContact($lead, $data);
+
+        // Cargo del contacto (vacío = "Contacto").
+        if ($request->has('position')) {
+            $lead->forceFill(['contact_position' => trim((string) ($data['position'] ?? '')) ?: null])->save();
+        }
 
         return redirect()->route('admin.leads-inbox.index', ['lead' => $lead->id])->with('success', 'Datos de contacto actualizados.');
     }
