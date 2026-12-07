@@ -164,6 +164,7 @@ class WhatsappAccountController extends Controller
         // Archivos recibidos por esa cuenta (WhatsappQrWebhookController::storeMedia).
         if ($isQr) {
             rescue(fn () => Storage::disk('public')->deleteDirectory('whatsapp-media/' . $accountId), null, true);
+            rescue(fn () => \Illuminate\Support\Facades\File::deleteDirectory(\App\Support\UploadPath::full('whatsapp-media/' . $accountId)), null, true);
         }
 
         return response()->json(array_filter([

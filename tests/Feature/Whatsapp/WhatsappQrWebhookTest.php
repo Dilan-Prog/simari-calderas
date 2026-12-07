@@ -355,9 +355,10 @@ class WhatsappQrWebhookTest extends TestCase
         $this->assertSame('5219991234567', $conversation->fresh()->contact_phone);
     }
 
-    public function test_imagen_se_guarda_en_disco_public(): void
+    public function test_imagen_se_guarda_fuera_de_public_y_se_ve_con_sesion(): void
     {
-        Storage::fake('public');
+        $base = storage_path('framework/testing/uploads-' . uniqid());
+        config(['uploads.base_path' => $base]);
         $account = $this->makeAccount();
 
         $this->hook($this->inbound([
@@ -370,12 +371,36 @@ class WhatsappQrWebhookTest extends TestCase
         $this->assertSame('image', $message->message_type);
         $this->assertSame('Mira la caldera', $message->content);
         $this->assertNotNull($message->media_url);
-        $this->assertStringContainsString('/storage/whatsapp-media/' . $account->id . '/' . now()->format('Y/m') . '/', $message->media_url);
+        $this->assertStringContainsString('/whatsapp-media/' . $account->id . '/' . now()->format('Y/m') . '/', $message->media_url);
+        $this->assertStringNotContainsString('/storage/', $message->media_url);
         $this->assertStringEndsWith('.jpg', $message->media_url);
 
-        $files = Storage::disk('public')->allFiles('whatsapp-media');
+        $files = glob($base . '/whatsapp-media/' . $account->id . '/*/*/*.jpg');
         $this->assertCount(1, $files);
-        $this->assertSame('fake-jpeg-bytes', Storage::disk('public')->get($files[0]));
+        $this->assertSame('fake-jpeg-bytes', file_get_contents($files[0]));
+
+        // Sin sesión no se ve; con sesión del panel (permiso de la bandeja) sí.
+        $path = parse_url($message->media_url, PHP_URL_PATH);
+        $this->get($path)->assertRedirect();
+        $role = \App\Models\Role::firstOrCreate(['name_role' => 'Administrador'], ['name_role_es' => 'Administrador']);
+        $admin = \App\Models\User::create(['first_name' => 'A', 'last_name' => 'B', 'position' => 'x', 'phone' => '5555555555', 'email' => 'wa-' . uniqid() . '@x.com', 'password' => bcrypt('p'), 'status' => 'active', 'rfc' => 'XAXX010101000', 'role_id' => $role->id]);
+        $this->actingAs($admin)->get($path)->assertOk();
+
+        \Illuminate\Support\Facades\File::deleteDirectory($base);
+    }
+
+    public function test_url_vieja_de_storage_se_sirve_aunque_falte_el_enlace(): void
+    {
+        $rel = 'whatsapp-media/9/2026/11/vieja.jpg';
+        @mkdir(dirname(storage_path('app/public/' . $rel)), 0775, true);
+        file_put_contents(storage_path('app/public/' . $rel), 'old-bytes');
+        $role = \App\Models\Role::firstOrCreate(['name_role' => 'Administrador'], ['name_role_es' => 'Administrador']);
+        $admin = \App\Models\User::create(['first_name' => 'A', 'last_name' => 'B', 'position' => 'x', 'phone' => '5555555555', 'email' => 'wa-' . uniqid() . '@x.com', 'password' => bcrypt('p'), 'status' => 'active', 'rfc' => 'XAXX010101000', 'role_id' => $role->id]);
+
+        $this->actingAs($admin)->get('/storage/' . $rel)->assertOk();
+        $this->actingAs($admin)->get('/storage/whatsapp-media/../../.env')->assertNotFound();
+
+        @unlink(storage_path('app/public/' . $rel));
     }
 
     public function test_archivo_de_tipo_no_permitido_no_se_guarda(): void

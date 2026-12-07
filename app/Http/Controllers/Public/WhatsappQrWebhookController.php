@@ -363,13 +363,22 @@ class WhatsappQrWebhookController extends Controller
             return null;
         }
 
-        $path = 'whatsapp-media/' . $account->id . '/' . now()->format('Y/m') . '/' . Str::random(40) . '.' . self::MEDIA_EXTENSIONS[$mimetype];
-
-        if (! Storage::disk('public')->put($path, $binary)) {
+        // Fuera de public_html (UploadPath): el auto-deploy de Hostinger no lo borra.
+        // Se sirve con sesión por WhatsappMediaController.
+        $sub = $account->id . '/' . now()->format('Y/m') . '/' . Str::random(40) . '.' . self::MEDIA_EXTENSIONS[$mimetype];
+        $full = \App\Support\UploadPath::full(\App\Http\Controllers\Backend\WhatsappMediaController::DIR . '/' . $sub);
+        if (! is_dir(dirname($full)) && ! @mkdir(dirname($full), 0775, true) && ! is_dir(dirname($full))) {
+            return null;
+        }
+        $root = \App\Support\UploadPath::full(\App\Http\Controllers\Backend\WhatsappMediaController::DIR);
+        if (! is_file($root . '/.htaccess')) {
+            @file_put_contents($root . '/.htaccess', "# Archivos de WhatsApp: privados (se ven solo desde el panel)\nRequire all denied\nDeny from all\n");
+        }
+        if (@file_put_contents($full, $binary) === false) {
             return null;
         }
 
-        return Storage::disk('public')->url($path);
+        return \App\Http\Controllers\Backend\WhatsappMediaController::urlFor($sub);
     }
 
     // ── ack ─────────────────────────────────────────────────────────────

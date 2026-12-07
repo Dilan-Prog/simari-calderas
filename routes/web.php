@@ -64,6 +64,12 @@ Route::post('/webhooks/mercadopago', [MercadoPagoWebhookController::class, 'rece
 
 // Serves uploaded product/service-report/document files from UploadPath::base(),
 // which may live outside public_html in production (see App\Support\UploadPath).
+// Archivos de WhatsApp QR: solo con sesión del panel. También atiende las URL
+// viejas /storage/whatsapp-media/… cuando el enlace public/storage no existe.
+Route::middleware('auth')->group(function () {
+    Route::get('/whatsapp-media/{path}', [\App\Http\Controllers\Backend\WhatsappMediaController::class, 'show'])->where('path', '.*')->name('whatsapp-media.show');
+    Route::get('/storage/whatsapp-media/{path}', [\App\Http\Controllers\Backend\WhatsappMediaController::class, 'show'])->where('path', '.*')->name('whatsapp-media.legacy');
+});
 Route::get('/media/{path}', [MediaServeController::class, 'show'])
     ->where('path', '.*')
     ->name('media.show');
