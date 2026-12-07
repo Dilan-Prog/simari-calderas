@@ -287,6 +287,7 @@ return [
                  ['value' => 'web', 'label' => 'Web'],
                  ['value' => 'whatsapp', 'label' => 'WhatsApp'],
                  ['value' => 'admin', 'label' => 'Admin'],
+                 ['value' => 'correo', 'label' => 'Correo'],
                  ['value' => 'campaña', 'label' => 'Campaña'],
                  ['value' => 'referido', 'label' => 'Referido'],
              ]],

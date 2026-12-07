@@ -104,6 +104,7 @@
                         <option value="web">Web</option>
                         <option value="whatsapp">WhatsApp</option>
                         <option value="admin">Admin</option>
+                        <option value="correo">Correo</option>
                         <option value="campaña">Campaña</option>
                         <option value="referido">Referido</option>
                     </select>

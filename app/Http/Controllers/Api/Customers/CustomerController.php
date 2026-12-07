@@ -131,7 +131,7 @@ class CustomerController extends Controller
             'rfc'           => ['nullable', 'string', 'max:20'],
             'tipo_persona'  => ['nullable', 'in:fisica,moral'],
             'document_type' => ['nullable', 'in:ine,pasaporte,curp,cfdi'],
-            'source'        => ['required', 'in:web,whatsapp,admin,campaña,referido'],
+            'source'        => ['required', 'in:web,whatsapp,admin,correo,campaña,referido'],
             'status'        => ['nullable', 'in:active,inactive,suspended'],
             'notes'         => ['nullable', 'string', 'regex:/^[a-zA-ZÀ-ÿ0-9\s]+$/'],
         ]);

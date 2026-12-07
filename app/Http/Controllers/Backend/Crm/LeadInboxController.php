@@ -388,8 +388,17 @@ class LeadInboxController extends Controller
             ];
         }
 
-        foreach (LeadInboundEmail::where('lead_id', $lead->id)->latest('id')->limit(30)->get() as $em) {
+        $inboundEmails = LeadInboundEmail::where('lead_id', $lead->id)->latest('id')->limit(30)->get();
+        $outboundEmails = LeadOutboundEmail::with('sentBy')->where('lead_id', $lead->id)->latest('id')->limit(30)->get();
+        // Adjuntos: los guarda la Gestión de correos (IMAP); se cruzan por Message-ID.
+        $mailFiles = \App\Http\Controllers\Backend\Crm\LeadEmailAttachmentController::attachmentsByMessageId(
+            $inboundEmails->pluck('message_id')->merge($outboundEmails->pluck('message_id'))->all()
+        );
+        $filesFor = fn ($messageId) => $mailFiles[\App\Models\Mail\EmailMessage::hashMessageId($messageId)] ?? [];
+
+        foreach ($inboundEmails as $em) {
             $items[] = [
+                'files'    => $filesFor($em->message_id),
                 'at'       => $em->received_at ?? $em->created_at,
                 'type'     => 'correo',
                 'title'    => 'Correo recibido: ' . ($em->subject ?: '(sin asunto)'),
@@ -402,8 +411,9 @@ class LeadInboxController extends Controller
             ];
         }
 
-        foreach (LeadOutboundEmail::with('sentBy')->where('lead_id', $lead->id)->latest('id')->limit(30)->get() as $m) {
+        foreach ($outboundEmails as $m) {
             $items[] = [
+                'files'    => $filesFor($m->message_id),
                 'at'       => $m->sent_at ?? $m->created_at,
                 'type'     => 'correo',
                 'out'      => true,

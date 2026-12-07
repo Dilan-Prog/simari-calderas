@@ -21,7 +21,7 @@ use Illuminate\View\View;
 class LeadCustomerController extends Controller
 {
     public const DOCUMENT_TYPES = ['ine' => 'INE', 'pasaporte' => 'Pasaporte', 'curp' => 'CURP', 'cfdi' => 'CFDI'];
-    public const SOURCES = ['whatsapp' => 'WhatsApp', 'web' => 'Sitio web', 'admin' => 'Administración', 'campaña' => 'Campaña', 'referido' => 'Referido'];
+    public const SOURCES = ['whatsapp' => 'WhatsApp', 'web' => 'Sitio web', 'admin' => 'Administración', 'correo' => 'Correo', 'campaña' => 'Campaña', 'referido' => 'Referido'];
 
     /** Origen del cliente que mejor corresponde al canal por el que llegó el lead. */
     private static function sourceFor(Lead $lead): string
@@ -29,6 +29,7 @@ class LeadCustomerController extends Controller
         return match ($lead->source) {
             'whatsapp'   => 'whatsapp',
             'formulario' => 'web',
+            'correo'     => 'correo',
             default      => 'admin',
         };
     }
