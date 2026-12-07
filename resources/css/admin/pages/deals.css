@@ -166,9 +166,14 @@
 /* Theme toggle */
 .dh-theme-toggle { width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--bg-panel); color: var(--muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 .dh-theme-toggle:hover { color: var(--text); background: var(--bg-hover); }
-.dh-theme-toggle .dh-icon-sun { display: none; }
-#deals-hub-root[data-theme="dark"] .dh-theme-toggle .dh-icon-moon { display: none; }
-#deals-hub-root[data-theme="dark"] .dh-theme-toggle .dh-icon-sun { display: block; }
+/* El botón real es #dhThemeToggle (clases dh-btn dh-btn-icon): solo se ve un ícono,
+   luna en claro y sol en oscuro. Antes se apuntaba solo a .dh-theme-toggle y salían los dos. */
+.dh-theme-toggle .dh-icon-sun,
+#dhThemeToggle .dh-icon-sun { display: none; }
+#deals-hub-root[data-theme="dark"] .dh-theme-toggle .dh-icon-moon,
+#deals-hub-root[data-theme="dark"] #dhThemeToggle .dh-icon-moon { display: none; }
+#deals-hub-root[data-theme="dark"] .dh-theme-toggle .dh-icon-sun,
+#deals-hub-root[data-theme="dark"] #dhThemeToggle .dh-icon-sun { display: block; }
 
 /* ── Filtros rápidos ─────────────────────── */
 .dh-filters-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

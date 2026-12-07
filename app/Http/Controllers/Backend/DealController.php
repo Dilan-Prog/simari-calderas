@@ -312,6 +312,11 @@ class DealController extends Controller
             'owner_id'     => 'required_if:action,assign_owner|nullable|exists:users,id',
         ]);
 
+        // La ruta pide deals,edit; borrar en lote exige además deals,delete (igual que borrar uno).
+        if ($data['action'] === 'delete' && ! $request->user()->hasPermission('deals', 'delete')) {
+            return response()->json(['message' => 'No tienes permiso para eliminar negocios.'], 403);
+        }
+
         $affected = DB::transaction(function () use ($data) {
             $deals = Deal::whereIn('id', $data['ids'])->get();
 

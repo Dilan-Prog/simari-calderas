@@ -179,6 +179,52 @@ class DealBulkActionAndExportTest extends TestCase
         $this->assertSoftDeleted('deals', ['id' => $dealTwo->id]);
     }
 
+    /** Usuario no administrador con los permisos "modulo:accion" indicados. */
+    private function userWith(array $perms): User
+    {
+        \App\Models\Permission::syncFromConfig();
+        $role = Role::create(['name_role' => 'Vendedor ' . uniqid(), 'name_role_es' => 'Vendedor']);
+        $ids = [];
+        foreach ($perms as $p) {
+            [$m, $a] = explode(':', $p);
+            $ids[] = \App\Models\Permission::where('module', $m)->where('action', $a)->value('id');
+        }
+        $role->permissions()->sync($ids);
+
+        return User::create([
+            'first_name' => 'Vendedor', 'last_name' => 'Test', 'position' => 'Ventas', 'phone' => '5555555556',
+            'email' => 'v-' . uniqid() . '@example.com', 'password' => bcrypt('password'), 'status' => 'active',
+            'rfc' => 'XAXX010101001', 'role_id' => $role->id,
+        ]);
+    }
+
+    public function test_bulk_delete_requires_the_delete_permission(): void
+    {
+        $user = $this->userWith(['deals:view', 'deals:edit']);
+        [$pipeline, $stageA] = $this->pipelineWithStages();
+        $deal = $this->makeDeal($pipeline, $stageA);
+
+        $this->actingAs($user)->postJson('/admin/negocios/accion-masiva', ['ids' => [$deal->id], 'action' => 'delete'])
+            ->assertForbidden();
+        $this->assertNotSoftDeleted('deals', ['id' => $deal->id]);
+
+        $html = $this->actingAs($user)->get(route('admin.deals.show', $deal))->assertOk()->getContent();
+        $this->assertStringNotContainsString('data-deal-delete', $html);
+    }
+
+    public function test_detail_page_shows_delete_button_and_deletes_the_deal(): void
+    {
+        $user = $this->userWith(['deals:view', 'deals:edit', 'deals:delete']);
+        [$pipeline, $stageA] = $this->pipelineWithStages();
+        $deal = $this->makeDeal($pipeline, $stageA);
+
+        $html = $this->actingAs($user)->get(route('admin.deals.show', $deal))->assertOk()->getContent();
+        $this->assertStringContainsString('data-deal-delete', $html);
+
+        $this->actingAs($user)->delete(route('admin.deals.destroy', $deal))->assertRedirect(route('admin.deals.index'));
+        $this->assertSoftDeleted('deals', ['id' => $deal->id]);
+    }
+
     public function test_bulk_action_move_stage_requires_a_stage_id(): void
     {
         $admin = $this->adminUser();

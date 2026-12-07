@@ -332,7 +332,9 @@
         </select>
         <button type="button" class="dh-btn" id="dhBulkOwnerApply">Asignar</button>
 
+        @if(auth()->user()->hasPermission('deals', 'delete'))
         <button type="button" class="dh-btn" id="dhBulkDelete" style="color:var(--err);">Eliminar</button>
+        @endif
         <button type="button" class="dh-btn" id="dhBulkClear">Cancelar</button>
     </div>
 
