@@ -833,6 +833,10 @@ class LeadInboxController extends Controller
 
         $sent = false;
         try {
+            // WhatsApp QR caído (reinicio del servicio): se intenta retomar la sesión antes de rechazar.
+            if (($qrAccount = $this->whatsappAccountFor($lead)) && $qrAccount->isQr()) {
+                app(\App\Services\WhatsappBaileysService::class)->ensureReady($qrAccount);
+            }
             $state = $this->whatsappState($lead);
             if (! $state['ready']) {
                 return $back->withInput()->with('error', $state['reason']);

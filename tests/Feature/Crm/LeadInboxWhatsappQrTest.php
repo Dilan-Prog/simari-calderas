@@ -195,7 +195,8 @@ class LeadInboxWhatsappQrTest extends TestCase
             ->assertSessionHas('error');
         $this->assertStringContainsString('Vincula el número en Integraciones > WhatsApp QR', session('error'));
 
-        Http::assertNothingSent();
+        // Se intenta retomar la sesión (status/start), pero el mensaje nunca se envía.
+        Http::assertNotSent(fn ($r) => str_ends_with($r->url(), '/send'));
     }
 
     public function test_la_cuenta_qr_preferida_del_embudo_va_primero(): void

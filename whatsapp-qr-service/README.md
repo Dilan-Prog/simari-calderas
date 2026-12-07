@@ -102,9 +102,11 @@ Si nadie escanea el QR, WhatsApp cierra por timeout: la sesión queda
 
 ### `GET /sessions/:sessionId/status`
 ```json
-{ "status": "qr_pending|connected|disconnected|logged_out", "qr": "base64png|null", "phone": "5214491234567|null", "name": "string|null" }
+{ "status": "qr_pending|connected|disconnected|logged_out", "qr": "base64png|null", "phone": "5214491234567|null", "name": "string|null", "has_credentials": true }
 ```
-No inicia nada. Para un id desconocido devuelve `disconnected`.
+No inicia nada. Para un id desconocido devuelve `disconnected`. `has_credentials` indica si
+hay una vinculación guardada (`creds.json`): Laravel (`whatsapp-qr:keepalive` y el envío)
+solo retoma con `/start` una sesión caída si es `true`, así nunca genera un QR por su cuenta.
 
 ### `POST /sessions/:sessionId/send`
 ```json

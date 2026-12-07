@@ -56,7 +56,7 @@ class WhatsappSendController extends Controller
                     'type' => ['Las plantillas solo existen en la API oficial de Meta. Para una cuenta de WhatsApp QR envía type=text.'],
                 ]);
             }
-            if (!$account->isQrConnected()) {
+            if (!app(\App\Services\WhatsappBaileysService::class)->ensureReady($account)) {
                 throw ValidationException::withMessages([
                     'account' => ['La sesión de WhatsApp QR está desconectada. Vincula el número en Integraciones > WhatsApp QR.'],
                 ]);

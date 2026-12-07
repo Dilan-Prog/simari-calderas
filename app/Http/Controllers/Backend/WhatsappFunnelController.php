@@ -348,6 +348,7 @@ class WhatsappFunnelController extends Controller
                     'message' => 'Las plantillas solo existen en la API oficial de Meta. Por WhatsApp QR envía un mensaje de texto.',
                 ], 422);
             }
+            $service instanceof WhatsappBaileysService && $service->ensureReady($account);
             if ($reason = $this->cannotSendReason($account)) {
                 return response()->json(['message' => $reason], 422);
             }
@@ -582,6 +583,7 @@ class WhatsappFunnelController extends Controller
 
         $qrText = null;
         if ($account->isQr()) {
+            app(WhatsappBaileysService::class)->ensureReady($account);
             if ($reason = $this->cannotSendReason($account)) {
                 return response()->json(['message' => $reason], 422);
             }

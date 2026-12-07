@@ -67,20 +67,26 @@ class WhatsappBaileysService
             ]);
         } else {
             try {
-                // 45 s: el servicio Node confirma el número con WhatsApp (hasta 2 × 8 s) y espera el envío hasta 30 s.
-                // Con menos, Laravel daría por fallido un mensaje que sí salió.
-                $response = $this->client(45)
-                    ->post($this->baseUrl() . "/sessions/{$sessionId}/send", [
-                        'to'   => $this->recipientFor($conversation),
-                        'text' => $text,
-                    ]);
+                $response = $this->postSend($conversation, $sessionId, $text);
+
+                // 409 = el servicio Node no tiene la sesión abierta (se reinició o agotó los
+                // reintentos) aunque aquí siga marcada como conectada. Se intenta retomarla con
+                // las credenciales guardadas (sin QR nuevo) y, si vuelve, se reenvía una vez.
+                if ($response->status() === 409) {
+                    $resumed = $this->resumeSession($account);
+                    if ($resumed['status'] === 'connected') {
+                        $response = $this->postSend($conversation, $sessionId, $text);
+                    }
+                }
 
                 if ($response->successful() && $response->json('success') === true && $response->json('id')) {
                     $externalId = (string) $response->json('id');
                 } else {
                     $this->lastError = [
-                        'message' => (string) ($response->json('error') ?: 'El servicio de WhatsApp QR rechazó el envío (HTTP ' . $response->status() . ').'),
-                        'code'    => $response->json('code') ?? $response->status(),
+                        'message' => $response->status() === 409
+                            ? $this->notConnectedMessage($account->fresh() ?? $account)
+                            : (string) ($response->json('error') ?: 'El servicio de WhatsApp QR rechazó el envío (HTTP ' . $response->status() . ').'),
+                        'code'    => $response->status() === 409 ? 'not_connected' : ($response->json('code') ?? $response->status()),
                     ];
                     Log::warning('WhatsappBaileysService: envío fallido', [
                         'conversation_id' => $conversation->id,
@@ -118,6 +124,66 @@ class WhatsappBaileysService
         $conversation->update(['last_message_at' => now()]);
 
         return $message;
+    }
+
+    private function postSend(WhatsappConversation $conversation, string $sessionId, string $text)
+    {
+        // 45 s: el servicio Node confirma el número con WhatsApp (hasta 2 × 8 s) y espera el envío hasta 30 s.
+        // Con menos, Laravel daría por fallido un mensaje que sí salió.
+        return $this->client(45)
+            ->post($this->baseUrl() . "/sessions/{$sessionId}/send", [
+                'to'   => $this->recipientFor($conversation),
+                'text' => $text,
+            ]);
+    }
+
+    /**
+     * Retoma una sesión que el servicio Node perdió (reinicio del hosting o reintentos
+     * agotados) usando las credenciales guardadas: NO descarta la vinculación ni pide QR
+     * nuevo a propósito. Si el servicio dice que ya no hay credenciales
+     * (has_credentials=false) no hace nada: ahí solo sirve escanear el QR otra vez.
+     *
+     * @return array{status:string, qr:?string, reachable:bool}
+     */
+    public function resumeSession(WhatsappAccount $account): array
+    {
+        if (empty($account->session_id) || $account->session_status === 'logged_out') {
+            return ['status' => (string) ($account->session_status ?: 'disconnected'), 'qr' => null, 'reachable' => true];
+        }
+
+        $current = $this->sessionStatus($account);
+        if (! $current['reachable'] || in_array($current['status'], ['connected', 'qr_pending'], true)
+            || ($current['has_credentials'] ?? null) === false) {
+            return $current;
+        }
+
+        return $this->startSession($account);
+    }
+
+    /**
+     * Antes de enviar: si la cuenta QR quedó 'disconnected' (el servicio se reinició o agotó
+     * los reintentos) se intenta retomar la sesión. Devuelve si la cuenta puede enviar ya.
+     */
+    public function ensureReady(WhatsappAccount $account): bool
+    {
+        if ($account->canSend() || ! $account->isQr() || ! $account->is_active
+            || $account->session_status !== 'disconnected' || empty($account->session_id)) {
+            return $account->canSend();
+        }
+
+        $this->resumeSession($account);
+        $account->refresh();
+
+        return $account->canSend();
+    }
+
+    /** Mensaje claro para el usuario cuando la sesión no está abierta en el servicio Node. */
+    private function notConnectedMessage(WhatsappAccount $account): string
+    {
+        return match ($account->session_status) {
+            'qr_pending', 'logged_out' => 'el número se desvinculó de WhatsApp. Ve a Integraciones > WhatsApp QR y escanea el código QR otra vez.',
+            default => 'la sesión de WhatsApp se cayó y no se pudo recuperar sola. Ve a Integraciones > WhatsApp QR y presiona «Reconectar» (si aparece un código QR, escanéalo desde el teléfono).',
+        };
     }
 
     /**
@@ -275,6 +341,7 @@ class WhatsappBaileysService
             'status'    => $status,
             'qr'        => $status === 'qr_pending' ? $this->qrDataUrl($response->json('qr')) : null,
             'reachable' => true,
+            'has_credentials' => is_bool($response->json('has_credentials')) ? $response->json('has_credentials') : null,
         ];
 
         // Solo se persiste lo que el microservicio confirmó; un fallo transitorio no pisa el último estado.

@@ -438,4 +438,90 @@ class WhatsappBaileysServiceTest extends TestCase
         $this->assertFalse($health['ok']);
         $this->assertStringContainsString('el secreto no coincide', $health['message']);
     }
+
+    public function test_send_con_409_retoma_la_sesion_y_reenvia(): void
+    {
+        $this->configureQrService();
+        $account = $this->makeAccount(['session_id' => 'sess-409', 'session_status' => 'connected']);
+        $conversation = $this->makeConversation($account);
+
+        $sends = 0;
+        Http::fake(function ($request) use (&$sends) {
+            $url = $request->url();
+            if (str_ends_with($url, '/send')) {
+                return ++$sends === 1
+                    ? Http::response(['success' => false, 'error' => 'La sesion no esta conectada.'], 409)
+                    : Http::response(['success' => true, 'id' => 'WAMSG-OK'], 200);
+            }
+            if (str_ends_with($url, '/status')) {
+                return Http::response(['status' => 'disconnected', 'has_credentials' => true], 200);
+            }
+            if (str_ends_with($url, '/start')) {
+                return Http::response(['status' => 'connected', 'phone' => '5215598765432'], 200);
+            }
+
+            return Http::response([], 404);
+        });
+
+        $service = app(WhatsappBaileysService::class);
+        $message = $service->sendTextMessage($conversation, 'Hola');
+
+        $this->assertSame('WAMSG-OK', $message->external_message_id);
+        $this->assertNull($service->lastError);
+        $this->assertSame(2, $sends);
+        Http::assertSent(fn ($r) => str_ends_with($r->url(), '/start') && ! isset($r->data()['fresh']));
+        $this->assertSame('connected', $account->fresh()->session_status);
+    }
+
+    public function test_send_con_409_sin_credenciales_no_pide_qr_y_explica_que_hacer(): void
+    {
+        $this->configureQrService();
+        $account = $this->makeAccount(['session_id' => 'sess-gone', 'session_status' => 'connected']);
+        $conversation = $this->makeConversation($account);
+
+        Http::fake([
+            'qr.example.test/sessions/sess-gone/send'   => Http::response(['success' => false, 'error' => 'La sesion no esta conectada.'], 409),
+            'qr.example.test/sessions/sess-gone/status' => Http::response(['status' => 'disconnected', 'has_credentials' => false], 200),
+        ]);
+
+        $service = app(WhatsappBaileysService::class);
+        $message = $service->sendTextMessage($conversation, 'Hola');
+
+        $this->assertNull($message->external_message_id);
+        $this->assertSame('not_connected', $service->lastError['code']);
+        $this->assertStringContainsString('Reconectar', $service->lastError['message']);
+        Http::assertNotSent(fn ($r) => str_ends_with($r->url(), '/start'));
+        // El panel ya no dice «Conectado»: quedó el estado real.
+        $this->assertSame('disconnected', $account->fresh()->session_status);
+    }
+
+    public function test_keepalive_sincroniza_el_estado_y_retoma_la_sesion_caida(): void
+    {
+        $this->configureQrService();
+        $account = $this->makeAccount(['session_id' => 'sess-keep', 'session_status' => 'connected']);
+        $other = $this->makeAccount(['session_id' => 'sess-nocreds', 'session_status' => 'connected']);
+
+        Http::fake([
+            'qr.example.test/health'                      => Http::response(['ok' => true, 'auth' => true], 200),
+            'qr.example.test/sessions/sess-keep/status'   => Http::response(['status' => 'disconnected', 'has_credentials' => true], 200),
+            'qr.example.test/sessions/sess-keep/start'    => Http::response(['status' => 'connected'], 200),
+            'qr.example.test/sessions/sess-nocreds/status' => Http::response(['status' => 'disconnected', 'has_credentials' => false], 200),
+        ]);
+
+        $this->artisan('whatsapp-qr:keepalive')->assertSuccessful();
+
+        $this->assertSame('connected', $account->fresh()->session_status);
+        $this->assertSame('disconnected', $other->fresh()->session_status);
+        Http::assertSent(fn ($r) => str_ends_with($r->url(), 'sess-keep/start'));
+        Http::assertNotSent(fn ($r) => str_ends_with($r->url(), 'sess-nocreds/start'));
+
+        // Dentro de 5 min no se vuelve a intentar retomar la misma cuenta.
+        $account->update(['session_status' => 'disconnected']);
+        Http::fake([
+            'qr.example.test/health'  => Http::response(['ok' => true, 'auth' => true], 200),
+            'qr.example.test/sessions/*' => Http::response(['status' => 'disconnected', 'has_credentials' => true], 200),
+        ]);
+        $this->artisan('whatsapp-qr:keepalive')->assertSuccessful();
+        Http::assertNotSent(fn ($r) => str_ends_with($r->url(), 'sess-keep/start'));
+    }
 }

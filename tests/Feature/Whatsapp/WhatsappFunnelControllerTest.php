@@ -529,7 +529,8 @@ class WhatsappFunnelControllerTest extends TestCase
             'type' => 'text', 'text' => 'Hola',
         ])->assertStatus(422)->assertJsonPath('message', fn ($m) => str_contains($m, 'Integraciones > WhatsApp QR'));
 
-        Http::assertNothingSent();
+        // Se intenta retomar la sesión (status/start), pero el mensaje nunca se envía.
+        Http::assertNotSent(fn ($r) => str_ends_with($r->url(), '/send'));
         $this->assertSame(0, $conversation->messages()->count());
     }
 

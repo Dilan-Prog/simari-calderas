@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Models\WhatsappAccount;
 use App\Services\WhatsappBaileysService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
@@ -42,6 +43,42 @@ class WhatsappQrKeepalive extends Command
 
         Cache::forget('whatsapp-qr:keepalive:warned');
 
+        $this->healSessions($qr);
+
         return self::SUCCESS;
+    }
+
+    /**
+     * Sincroniza el estado guardado con el real y retoma sesiones caídas.
+     *
+     * El panel muestra session_status de la BD; si el servicio Node se reinició o agotó sus
+     * reintentos, la BD podía seguir diciendo «Conectado» mientras los envíos fallaban
+     * ("La sesión no está conectada"). Aquí se consulta el estado real de cada cuenta QR
+     * activa y, si está caída pero tiene la vinculación guardada, se retoma (sin pedir QR).
+     * Un intento de retomar por cuenta cada 5 minutos como mucho.
+     */
+    private function healSessions(WhatsappBaileysService $qr): void
+    {
+        $accounts = WhatsappAccount::qr()
+            ->where('is_active', true)
+            ->whereNotNull('session_id')
+            ->whereIn('session_status', ['connected', 'disconnected'])
+            ->get();
+
+        foreach ($accounts as $account) {
+            try {
+                $live = $qr->sessionStatus($account); // también guarda el estado real en la BD
+                if (! $live['reachable'] || $live['status'] !== 'disconnected' || ($live['has_credentials'] ?? null) !== true) {
+                    continue;
+                }
+                if (! Cache::add('whatsapp-qr:resume:' . $account->id, true, 300)) {
+                    continue;
+                }
+                $result = $qr->startSession($account->fresh());
+                Log::info('whatsapp-qr:keepalive: sesión retomada', ['account_id' => $account->id, 'status' => $result['status']]);
+            } catch (\Throwable $e) {
+                Log::warning('whatsapp-qr:keepalive: no se pudo revisar la sesión', ['account_id' => $account->id, 'error' => $e->getMessage()]);
+            }
+        }
     }
 }

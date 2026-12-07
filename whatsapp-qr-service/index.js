@@ -871,8 +871,11 @@ async function logoutSession(sessionId) {
 
 function publicState(sessionId) {
   const entry = sessions.get(sessionId);
-  if (!entry) return { status: 'disconnected', qr: null, phone: null, name: null };
+  // has_credentials: hay vinculacion guardada (creds.json); Laravel solo intenta retomar si es true.
+  const has_credentials = fs.existsSync(path.join(sessionDir(sessionId), 'creds.json'));
+  if (!entry) return { status: 'disconnected', qr: null, phone: null, name: null, has_credentials };
   return {
+    has_credentials,
     status: entry.status,
     qr: entry.status === 'qr_pending' ? entry.latestQr : null,
     phone: entry.phone || null,
