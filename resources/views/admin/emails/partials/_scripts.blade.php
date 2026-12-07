@@ -10,7 +10,7 @@
 
     function toast(ok, body) {
         if (window.eqToast) window.eqToast({ type: ok ? 'ok' : 'err', title: ok ? 'Listo' : 'No se pudo completar', body: body, seconds: ok ? 3 : 6 });
-        else if (!ok) alert(body);
+        else if (!ok && window.eqAlert) window.eqAlert({ title: 'No se pudo completar', message: body, tone: 'danger' });
     }
     function pane(name, root) { return (root || document).querySelector('[data-mx-pane="' + name + '"]'); }
 
@@ -120,9 +120,16 @@
                 });
             });
     }
+    // Ventana de confirmación del panel (window.eqConfirm); si no existe, se continúa.
+    function ask(opts) { return window.eqConfirm ? window.eqConfirm(opts) : Promise.resolve(true); }
+
     function act(action, ids, extra, confirmText) {
         if (!ids.length) return;
-        if (confirmText && !confirm(confirmText)) return;
+        if (confirmText) {
+            var danger = ['destroy', 'trash', 'spam'].indexOf(action) !== -1;
+            return ask({ title: danger ? '¿Seguro?' : 'Confirmar', message: confirmText, tone: danger ? 'danger' : 'primary', confirmText: danger ? 'Sí, continuar' : 'Aceptar' })
+                .then(function (ok) { return ok ? act(action, ids, extra, null) : undefined; });
+        }
         var data = Object.assign({ ids: ids, action: action, ctx_folder: shell.getAttribute('data-mx-ctx-folder') || '' }, extra || {});
         var url = action === 'destroy' ? shell.getAttribute('data-mx-destroy') : shell.getAttribute('data-mx-bulk');
         return post(url, data).then(function (j) {
@@ -187,8 +194,10 @@
         }
         var empty = e.target.closest('[data-mx-empty-folder]');
         if (empty) {
-            if (!confirm(empty.getAttribute('data-mx-confirm'))) return;
-            post(empty.getAttribute('data-mx-empty-folder'), {}).then(function (j) { toast(true, j.message); refresh(); }).catch(function (err) { toast(false, err.message); });
+            ask({ title: 'Vaciar carpeta', message: empty.getAttribute('data-mx-confirm'), tone: 'danger', confirmText: 'Vaciar' }).then(function (ok) {
+                if (!ok) return;
+                post(empty.getAttribute('data-mx-empty-folder'), {}).then(function (j) { toast(true, j.message); refresh(); }).catch(function (err) { toast(false, err.message); });
+            });
             return;
         }
         if (e.target.closest('[data-mx-refresh]')) { refresh(['folders', 'list']); return; }
@@ -240,12 +249,16 @@
         }
         var q = e.target.closest('[data-mx-quick]');
         if (q) {
-            if (!confirm('¿Crear un lead con ' + q.getAttribute('data-email') + ' con los correos de esta conversación y pasarlo a Inbox de correo?')) return;
-            post(q.getAttribute('data-mx-quick'), { email: q.getAttribute('data-email'), name: q.getAttribute('data-name') })
-                .then(function (j) {
-                    toast(true, j.message); refresh();
-                    if (j.lead_url && confirm(j.message + '\n\n¿Abrir el lead en la Bandeja de leads?')) { window.location.href = j.lead_url; }
-                }).catch(function (err) { toast(false, err.message); });
+            ask({ title: 'Crear lead', message: 'Se creará un lead con ' + q.getAttribute('data-email') + ' y los correos de esta conversación, y aparecerá en Inbox de correo.', confirmText: 'Crear lead' }).then(function (ok) {
+                if (!ok) return;
+                post(q.getAttribute('data-mx-quick'), { email: q.getAttribute('data-email'), name: q.getAttribute('data-name') })
+                    .then(function (j) {
+                        refresh();
+                        if (!j.lead_url) { toast(true, j.message); return; }
+                        ask({ title: 'Lead creado', message: j.message + '\n\n¿Quieres abrirlo en la Bandeja de leads?', tone: 'info', confirmText: 'Abrir lead', cancelText: 'Quedarme aquí' })
+                            .then(function (go) { if (go) window.location.href = j.lead_url; else toast(true, j.message); });
+                    }).catch(function (err) { toast(false, err.message); });
+            });
         }
     });
     shell.addEventListener('change', function (e) {
