@@ -117,4 +117,20 @@ class LeadPanelTest extends TestCase
 
         $this->assertDatabaseHas('lead_notes', ['lead_id' => $lead->id, 'body' => 'Cliente pide visita']);
     }
+
+    public function test_las_notas_guardadas_se_ven_en_la_ficha(): void
+    {
+        $lead = $this->lead();
+        $this->actingAs($this->admin)->post(route('admin.leads-inbox.notes.store', $lead), ['body' => 'Precio 1399 se aplicó el 10%']);
+        $this->actingAs($this->admin)->post(route('admin.leads-inbox.notes.store', $lead), ['body' => "Segunda nota\ncon salto"]);
+
+        $html = $this->actingAs($this->admin)->get(route('admin.leads-inbox.index', ['lead' => $lead->id]))->assertOk()->getContent();
+
+        $this->assertStringContainsString('<h3>Notas (2)</h3>', $html);
+        $this->assertStringContainsString('Precio 1399 se aplicó el 10%', $html);
+        $this->assertStringContainsString('Segunda nota<br />', $html);
+        // La más reciente va primero.
+        $list = substr($html, strpos($html, '<ul class="lw-note-list">'));
+        $this->assertLessThan(strpos($list, 'Precio 1399 se aplicó'), strpos($list, 'Segunda nota<br />'));
+    }
 }

@@ -758,14 +758,33 @@
                         </div>
                     </details>
 
+                    @php($leadNotes = $selected->noteEntries->sortByDesc('id')->values())
                     <details class="lw-card lw-sec lw-notes" data-sec="notas" @if ($errors->has('body') || old('body')) open data-force-open @endif>
-                        <summary class="lw-sec-h"><h3>Notas</h3><span class="lw-sec-chev" aria-hidden="true"></span></summary>
+                        <summary class="lw-sec-h"><h3>Notas @if ($leadNotes->count())({{ $leadNotes->count() }})@endif</h3><span class="lw-sec-chev" aria-hidden="true"></span></summary>
                         <div class="lw-sec-b">
                         <form method="POST" action="{{ route('admin.leads-inbox.notes.store', $selected) }}">
                             @csrf
                             <textarea class="erp-input" name="body" rows="3" placeholder="Escribe una nota interna…" required>{{ old('body') }}</textarea>
                             <div class="lw-pane-foot"><button class="erp-btn erp-btn--primary erp-btn--sm" type="submit">Guardar nota</button></div>
                         </form>
+                        @if ($leadNotes->count())
+                            <style>
+                                .lw-note-list { list-style: none; margin: 12px 0 0; padding: 0; max-height: 320px; overflow-y: auto; }
+                                .lw-note-item { padding: 8px 10px; border-radius: 8px; background: #fffbea; border: 1px solid #f6e3a1; font-size: 13px; color: var(--erp-ink); }
+                                .lw-note-item + .lw-note-item { margin-top: 8px; }
+                                .lw-note-item p { margin: 0 0 4px; word-break: break-word; }
+                                .lw-note-item span { font-size: 11px; color: var(--erp-muted); }
+                                [data-theme="dark"] .lw-note-item { background: rgba(250, 204, 21, .08); border-color: rgba(250, 204, 21, .25); }
+                            </style>
+                            <ul class="lw-note-list">
+                                @foreach ($leadNotes as $n)
+                                    <li class="lw-note-item">
+                                        <p>{!! nl2br(e($n->body)) !!}</p>
+                                        <span>{{ $n->author ? (trim($n->author->first_name . ' ' . $n->author->last_name) ?: $n->author->email) : 'Sistema' }} · {{ $n->created_at?->format('d/m/Y H:i') }}</span>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        @endif
                         </div>
                     </details>
 
