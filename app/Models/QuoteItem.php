@@ -16,6 +16,7 @@ class QuoteItem extends Model
         'quantity',
         'unit_price',
         'discount_percent',
+        'delivery_time',
         'tax_percent',
         'line_total',
         'notes',

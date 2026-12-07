@@ -41,6 +41,9 @@
                 '<td class="col-qty">' +
                     '<input type="number" class="cell-input item-qty" value="' + qty + '" min="1" step="1">' +
                 '</td>' +
+                '<td class="col-lead">' +
+                    '<input type="text" class="cell-input item-lead" maxlength="150" value="' + _esc((isExisting ? (product.delivery_time || '') : (product.lead_time_text || product.delivery_time || ''))) + '" placeholder="Ej. Inmediato" title="Tiempo de entrega de esta partida">' +
+                '</td>' +
                 '<td class="col-price">' +
                     '<input type="number" class="cell-input item-price" value="' + parseFloat(price).toFixed(2) + '" min="0" step="0.01">' +
                 '</td>' +
@@ -111,6 +114,9 @@
                 '<td class="col-qty">' +
                     '<input type="number" class="cell-input item-qty" value="1" min="1" step="1">' +
                 '</td>' +
+                '<td class="col-lead">' +
+                    '<input type="text" class="cell-input item-lead" maxlength="150" value="' + _esc((p.lead_time_text || '')) + '" placeholder="Ej. Inmediato" title="Tiempo de entrega de esta partida">' +
+                '</td>' +
                 '<td class="col-price">' +
                     '<input type="number" class="cell-input item-price" value="' + price.toFixed(2) + '" min="0" step="0.01">' +
                 '</td>' +
@@ -175,6 +181,9 @@
                 '<td class="col-qty">' +
                     '<input type="number" class="cell-input item-qty" value="1" min="1" step="1">' +
                 '</td>' +
+                '<td class="col-lead">' +
+                    '<input type="text" class="cell-input item-lead" maxlength="150" value="' + _esc((s.delivery_time || '')) + '" placeholder="Ej. Inmediato" title="Tiempo de entrega de esta partida">' +
+                '</td>' +
                 '<td class="col-price">' +
                     '<input type="number" class="cell-input item-price" value="' + price.toFixed(2) + '" min="0" step="0.01">' +
                 '</td>' +
@@ -220,7 +229,7 @@
             if (document.getElementById('itemsTableBody').children.length === 0) {
                 var empty = document.createElement('tr');
                 empty.id = 'emptyRow';
-                empty.innerHTML = '<td colspan="8" style="text-align:center;padding:30px;color:#444;font-size:13px;">Agrega productos usando los botones de arriba</td>';
+                empty.innerHTML = '<td colspan="9" style="text-align:center;padding:30px;color:#444;font-size:13px;">Agrega productos usando los botones de arriba</td>';
                 document.getElementById('itemsTableBody').appendChild(empty);
             }
         },
@@ -296,6 +305,7 @@
                     tax_percent:      parseFloat((document.getElementById('taxRate') || {}).value) || 16,
                     line_total:       QuoteForm._calcLineTotal(qty, price, disc),
                     notes:            notesEl ? (notesEl.value.trim() || null) : null,
+                    delivery_time:    (tr.querySelector('.item-lead') || {}).value ? tr.querySelector('.item-lead').value.trim() || null : null,
                 });
             });
 

@@ -59,6 +59,7 @@ class QuoteService
                 'isr_retention_total' => $totals['isr_retention_total'],
                 'total'             => $totals['total'],
                 'valid_until'       => $data['valid_until'] ?? null,
+                'delivery_time'     => self::deliveryText($data['delivery_time'] ?? null),
                 'notes'             => $data['notes'] ?? null,
                 'terms_conditions'  => $data['terms_conditions'] ?? null,
                 'terms_selection'   => $data['terms_selection'] ?? null,
@@ -77,6 +78,7 @@ class QuoteService
                     'tax_percent'      => (float) ($item['tax_percent'] ?? $data['tax_rate'] ?? 16),
                     'line_total'       => (float) $item['line_total'],
                     'notes'            => $item['notes'] ?? null,
+                    'delivery_time'    => self::deliveryText($item['delivery_time'] ?? null),
                     'sort_order'       => $index,
                 ]);
             }
@@ -121,7 +123,10 @@ class QuoteService
                 'notes'            => $data['notes'] ?? null,
                 'terms_conditions' => $data['terms_conditions'] ?? null,
                 'terms_selection'  => $data['terms_selection'] ?? null,
-            ]);
+            ] + (array_key_exists('delivery_time', $data)
+                // Solo si viene: la app móvil / API que no lo manda no lo borra.
+                ? ['delivery_time' => self::deliveryText($data['delivery_time'])]
+                : []));
 
             $quote->items()->delete();
 
@@ -138,6 +143,7 @@ class QuoteService
                     'tax_percent'      => (float) ($item['tax_percent'] ?? $data['tax_rate'] ?? 16),
                     'line_total'       => (float) $item['line_total'],
                     'notes'            => $item['notes'] ?? null,
+                    'delivery_time'    => self::deliveryText($item['delivery_time'] ?? null),
                     'sort_order'       => $index,
                 ]);
             }
@@ -187,5 +193,13 @@ class QuoteService
         }
 
         return app(SalesOrderService::class)->createFromQuoteItems($quote, $productItems);
+    }
+
+    /** Tiempo de entrega (general o por partida): texto libre recortado a 150, vacío → null. */
+    public static function deliveryText($value): ?string
+    {
+        $value = trim((string) ($value ?? ''));
+
+        return $value === '' ? null : mb_substr($value, 0, 150);
     }
 }

@@ -157,6 +157,7 @@ thead { display: table-header-group; }
 .items-table tbody td.td-right  { text-align: right; }
 .items-table tbody td.td-name   { font-weight: bold; color: #1a1a2e; }
 .items-table tbody td.td-sku    { font-size: 9.5px; color: #999; }
+.items-table tbody td.td-delivery { font-size: 9px; color: #555; white-space: normal; word-wrap: break-word; }
 .item-desc-text {
     font-size: 9px; font-weight: normal; color: #555;
     margin-top: 4px; line-height: 1.55;
@@ -347,20 +348,30 @@ thead { display: table-header-group; }
             <div class="cond-value">{{ $quote->valid_until->format('d/m/Y') }}</div>
         </div>
         @endif
+        @if(filled($quote->delivery_time))
+        <div class="cond-item">
+            <div class="cond-label">Tiempo de entrega</div>
+            <div class="cond-value">{{ $quote->delivery_time }}</div>
+        </div>
+        @endif
     </div>
 
     @php $longItems = []; @endphp
+    @php $showDelivery = $quote->items->contains(fn($i) => filled($i->delivery_time)); @endphp
     {{-- Tabla de productos --}}
     <table class="items-table">
         <thead>
             <tr>
                 <th style="width:4%;">#</th>
-                <th style="width:34%;">Descripción</th>
-                <th style="width:13%;">SKU</th>
+                <th style="width:{{ $showDelivery ? 27 : 34 }}%;">Descripción</th>
+                <th style="width:{{ $showDelivery ? 11 : 13 }}%;">SKU</th>
                 <th class="th-right" style="width:6%;white-space:nowrap;">Cant.</th>
+                @if($showDelivery)
+                <th style="width:11%;">Entrega</th>
+                @endif
                 <th class="th-right" style="width:17%;">Precio Unit.</th>
                 <th class="th-right" style="width:8%;white-space:nowrap;">Desc.%</th>
-                <th class="th-right" style="width:18%;white-space:nowrap;">Total</th>
+                <th class="th-right" style="width:{{ $showDelivery ? 16 : 18 }}%;white-space:nowrap;">Total</th>
             </tr>
         </thead>
         <tbody>
@@ -382,6 +393,9 @@ thead { display: table-header-group; }
                 </td>
                 <td class="td-sku">{{ $item->product_sku ?? '—' }}</td>
                 <td class="td-right" style="white-space:nowrap;">{{ $item->quantity }}</td>
+                @if($showDelivery)
+                <td class="td-delivery">{{ filled($item->delivery_time) ? $item->delivery_time : '—' }}</td>
+                @endif
                 <td class="td-right">{{ $quote->currency }} ${{ number_format($item->unit_price, 2) }}</td>
                 <td class="td-right" style="white-space:nowrap;">{{ $item->discount_percent > 0 ? $item->discount_percent . '%' : '—' }}</td>
                 <td class="td-right" style="font-weight:bold;white-space:nowrap;">${{ number_format($item->line_total, 2) }}</td>
@@ -389,7 +403,7 @@ thead { display: table-header-group; }
             @foreach($descBlocks as $b => $block)
             <tr class="desc-row {{ $alt }} {{ $b === 0 ? 'desc-first' : '' }} {{ $b === count($descBlocks) - 1 ? 'desc-last' : '' }}">
                 <td></td>
-                <td colspan="6">@include('admin.quotes.partials._pdf_block', ['block' => $block])</td>
+                <td colspan="{{ $showDelivery ? 7 : 6 }}">@include('admin.quotes.partials._pdf_block', ['block' => $block])</td>
             </tr>
             @endforeach
             @endforeach

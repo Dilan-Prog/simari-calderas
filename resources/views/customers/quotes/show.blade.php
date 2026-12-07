@@ -122,6 +122,12 @@
                 <span class="ts-detail-value">{{ $quote->valid_until ? $quote->valid_until->format('d/m/Y') : '—' }}</span>
                 @if($note)<span class="qt-note {{ $noteClass }}">{{ $note }}</span>@endif
             </div>
+            @if(filled($quote->delivery_time))
+                <div class="ts-detail-field">
+                    <span class="ts-detail-label">Tiempo de entrega</span>
+                    <span class="ts-detail-value">{{ $quote->delivery_time }}</span>
+                </div>
+            @endif
             @if($quote->accepted_at)
                 <div class="ts-detail-field">
                     <span class="ts-detail-label">Aceptada</span>
@@ -142,6 +148,7 @@
         <h2 class="ts-card__title">Partidas</h2>
         <div class="ts-card__divider" style="margin-top:.75rem"></div>
 
+        @php $showDelivery = $quote->items->contains(fn($i) => filled($i->delivery_time)); @endphp
         <div class="qt-items-wrap">
             <table class="qt-items">
                 <thead>
@@ -149,6 +156,7 @@
                         <th>Producto</th>
                         <th>SKU</th>
                         <th class="qt-num">Cantidad</th>
+                        @if($showDelivery)<th>Entrega</th>@endif
                         <th class="qt-num">Precio unitario</th>
                         <th class="qt-num">Desc. %</th>
                         <th class="qt-num">Importe</th>
@@ -173,12 +181,13 @@
                             </td>
                             <td class="qt-sku">{{ $item->product_sku ?: '—' }}</td>
                             <td class="qt-num">{{ rtrim(rtrim(number_format((float) $item->quantity, 2), '0'), '.') }}</td>
+                            @if($showDelivery)<td style="font-size:.75rem;white-space:normal">{{ filled($item->delivery_time) ? $item->delivery_time : '—' }}</td>@endif
                             <td class="qt-num">{{ $money($item->unit_price) }}</td>
                             <td class="qt-num">{{ (float) $item->discount_percent > 0 ? rtrim(rtrim(number_format((float) $item->discount_percent, 2), '0'), '.') . '%' : '—' }}</td>
                             <td class="qt-num"><strong>{{ $money($item->line_total) }}</strong></td>
                         </tr>
                     @empty
-                        <tr><td colspan="6" style="text-align:center;color:var(--ts-text-muted)">Esta cotización no tiene partidas.</td></tr>
+                        <tr><td colspan="{{ $showDelivery ? 7 : 6 }}" style="text-align:center;color:var(--ts-text-muted)">Esta cotización no tiene partidas.</td></tr>
                     @endforelse
                 </tbody>
             </table>

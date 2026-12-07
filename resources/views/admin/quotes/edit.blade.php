@@ -4,6 +4,19 @@
 
 @push('styles')
 @vite(['resources/css/admin-quotes.css'])
+<style>
+    /* Tiempo de entrega por partida (columna nueva; el CSS de Vite no se recompila aquí). */
+    .products-table .col-lead { width: 130px; }
+    .products-table .col-lead .cell-input { font-size: 12.5px; }
+    @media (max-width: 768px) {
+        .quotes-page--wizard .products-table td.col-lead { order: 6; grid-column: 1 / -1; }
+        .quotes-page--wizard .products-table td.col-lead::before {
+            content: "Tiempo de entrega"; display: block; margin-bottom: 4px; font-size: 11px; font-weight: 700;
+            line-height: 1.3; letter-spacing: .4px; text-transform: uppercase; color: var(--aq-text-sec);
+        }
+    }
+</style>
+
 @endpush
 
 @section('content')
@@ -145,6 +158,14 @@
                             <label class="form-label">Válido hasta</label>
                             <input type="date" name="valid_until" class="form-input"
                                    value="{{ old('valid_until', $quote->valid_until ? $quote->valid_until->format('Y-m-d') : '') }}">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Tiempo de entrega</label>
+                            <input type="text" name="delivery_time" class="form-input" maxlength="150"
+                                   value="{{ old('delivery_time', $quote->delivery_time) }}" placeholder="Ej. Inmediato, 2 a 3 semanas" list="quoteDeliveryOptions">
+                            <datalist id="quoteDeliveryOptions">
+                                <option value="Inmediato"><option value="1 a 2 días hábiles"><option value="3 a 5 días hábiles"><option value="1 a 2 semanas"><option value="2 a 3 semanas"><option value="4 a 6 semanas"><option value="Sobre pedido">
+                            </datalist>
                         </div>
                     </div>
                 </div>
@@ -403,6 +424,7 @@
                                         <th class="col-name">Producto / Descripción</th>
                                         <th class="col-sku">SKU</th>
                                         <th class="col-qty">Cant.</th>
+                                        <th class="col-lead" title="Tiempo de entrega de cada partida">Entrega</th>
                                         <th class="col-price">Precio Unit.</th>
                                         <th class="col-disc">Desc. %</th>
                                         <th class="col-total">Subtotal</th>
@@ -411,7 +433,7 @@
                                 </thead>
                                 <tbody id="itemsTableBody">
                                     <tr id="emptyRow" class="products-table-empty">
-                                        <td colspan="8">Agrega productos usando los botones de arriba</td>
+                                        <td colspan="9">Agrega productos usando los botones de arriba</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -517,7 +539,7 @@
 @endsection
 
 @push('scripts')
-<script src="{{ asset('js/quotes.js') }}"></script>
+<script src="{{ asset('js/quotes.js') }}?v={{ @filemtime(public_path('js/quotes.js')) }}"></script>
 <script>
 window.ADMIN_QUOTES_CONFIG = {
     searchUrl: "{{ route('admin.quotes.search-products') }}",
@@ -538,6 +560,7 @@ window.ADMIN_QUOTES_CONFIG = {
             'tax_percent'      => (float) $i->tax_percent,
             'line_total'       => (float) $i->line_total,
             'notes'            => $i->notes,
+            'delivery_time'    => $i->delivery_time,
         ];
     })) !!};
 

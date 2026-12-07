@@ -278,6 +278,12 @@
                                 <div class="info-item__value">{{ $quote->valid_until->format('d/m/Y') }}</div>
                             </div>
                             @endif
+                            @if(filled($quote->delivery_time))
+                            <div>
+                                <div class="info-item__label">Tiempo de entrega</div>
+                                <div class="info-item__value">{{ $quote->delivery_time }}</div>
+                            </div>
+                            @endif
                             <div>
                                 <div class="info-item__label">Elaboró</div>
                                 <div class="info-item__value">{{ $quote->createdBy ? $quote->createdBy->first_name . ' ' . $quote->createdBy->last_name : '—' }}</div>
@@ -287,6 +293,7 @@
                 </div>
 
                 {{-- Tabla de productos --}}
+                @php $showDelivery = $quote->items->contains(fn($i) => filled($i->delivery_time)); @endphp
                 <div class="qshow-table-wrap">
                 <table class="quote-preview__table qshow-items">
                     <thead>
@@ -295,6 +302,9 @@
                             <th>Descripción</th>
                             <th>SKU</th>
                             <th class="td-right">Cant.</th>
+                            @if($showDelivery)
+                            <th>Entrega</th>
+                            @endif
                             <th class="td-right">Precio Unit.</th>
                             <th class="td-right">Desc. %</th>
                             <th class="td-right">Total línea</th>
@@ -312,6 +322,9 @@
                             </td>
                             <td class="td-sku" data-label="SKU">{{ $item->product_sku ?? '—' }}</td>
                             <td class="td-right" data-label="Cantidad">{{ $item->quantity }}</td>
+                            @if($showDelivery)
+                            <td data-label="Entrega" style="font-size:12px;white-space:normal;">{{ filled($item->delivery_time) ? $item->delivery_time : '—' }}</td>
+                            @endif
                             <td class="td-right" data-label="Precio unit.">{{ $quote->currency }} ${{ number_format($item->unit_price, 2) }}</td>
                             <td class="td-right" data-label="Desc. %">{{ $item->discount_percent > 0 ? $item->discount_percent . '%' : '—' }}</td>
                             <td class="td-total" data-label="Total línea">{{ $quote->currency }} ${{ number_format($item->line_total, 2) }}</td>
@@ -426,6 +439,12 @@
                         <div class="info-item__label">Válido hasta</div>
                         <div class="info-item__value">{{ $quote->valid_until ? $quote->valid_until->format('d/m/Y') : '—' }}</div>
                     </div>
+                    @if(filled($quote->delivery_time))
+                    <div>
+                        <div class="info-item__label">Tiempo de entrega</div>
+                        <div class="info-item__value">{{ $quote->delivery_time }}</div>
+                    </div>
+                    @endif
                     <div>
                         <div class="info-item__label">Elaboró</div>
                         <div class="info-item__value">{{ $quote->createdBy ? $quote->createdBy->first_name . ' ' . $quote->createdBy->last_name : '—' }}</div>
