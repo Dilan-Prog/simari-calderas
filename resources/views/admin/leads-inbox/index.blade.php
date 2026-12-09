@@ -42,6 +42,9 @@
 .lw-input-row{flex-wrap:wrap}
 .lw-wa-filechip{order:-1;flex-basis:100%;display:flex;align-items:center;gap:8px;margin:0 0 6px;padding:6px 10px;border:1px solid var(--erp-line,#e5e7eb);border-radius:10px;background:var(--erp-surface-2,#f8fafc);font-size:12.5px;max-width:100%}
 .lw-wa-filechip[hidden]{display:none}
+.lw-wa-filechip-thumb{width:44px;height:44px;object-fit:cover;border-radius:6px;border:1px solid var(--erp-line,#e5e7eb)}
+.lw-wa-filechip-thumb[hidden]{display:none}
+[data-wa-form].is-drop .lw-box{outline:2px dashed var(--erp-accent,#f97316);outline-offset:2px}
 .lw-wa-filechip-name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1}
 .lw-wa-filechip-size{color:var(--erp-muted,#6b7280);white-space:nowrap}
 .lw-wa-filechip-x{border:0;background:none;font-size:18px;line-height:1;cursor:pointer;color:var(--erp-muted,#6b7280)}
@@ -85,11 +88,67 @@
                 if (chip) chip.hidden = !f;
                 if (btn) btn.classList.toggle('is-on', !!f);
                 if (f) { form.querySelector('[data-wa-filename]').textContent = f.name; form.querySelector('[data-wa-filesize]').textContent = fmt(f.size); }
+                var thumb = form.querySelector('[data-wa-filethumb]');
+                if (thumb) {
+                    // data: (FileReader) y no blob:, que la CSP del panel no permite en img-src.
+                    var isImg = f && /^image\/(png|jpe?g|gif|webp)$/.test(f.type);
+                    thumb.hidden = !isImg;
+                    thumb.removeAttribute('src');
+                    form.querySelector('.lw-wa-filechip-ic').hidden = !!isImg;
+                    if (isImg) {
+                        var rd = new FileReader();
+                        rd.onload = function () { if (input.files[0] === f) thumb.src = rd.result; };
+                        rd.readAsDataURL(f);
+                    }
+                }
                 if (ta) {
                     if (!ta.dataset.ph) ta.dataset.ph = ta.getAttribute('placeholder') || '';
                     ta.setAttribute('placeholder', f ? 'Texto que acompaña al archivo (opcional)…' : ta.dataset.ph);
                 }
             }
+            /* Pone un archivo (pegado o arrastrado) en el input del formulario. */
+            function setFile(form, file) {
+                var input = form && form.querySelector('[data-wa-file]');
+                if (!input || !file) return false;
+                if (file.size > MAX) {
+                    var msg = 'WhatsApp permite archivos de hasta 16 MB. Este pesa ' + fmt(file.size) + '.';
+                    if (window.eqAlert) window.eqAlert({ title: 'Archivo muy grande', message: msg, tone: 'danger' }); else alert(msg);
+                    return true;
+                }
+                if (!file.name || file.name === 'image.png') {
+                    var d = new Date(), pad = function (n) { return String(n).padStart(2, '0'); };
+                    var ext = (file.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
+                    file = new File([file], 'imagen-' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds()) + '.' + ext, { type: file.type });
+                }
+                var dt = new DataTransfer();
+                dt.items.add(file);
+                input.files = dt.files;
+                refresh(form);
+                return true;
+            }
+            /* Ctrl+V de una imagen (captura de pantalla, imagen copiada) en el cuadro de WhatsApp. */
+            document.addEventListener('paste', function (e) {
+                var ta = e.target;
+                var form = ta && ta.closest && ta.closest('[data-wa-form]');
+                if (!form || !form.querySelector('[data-wa-file]') || !e.clipboardData) return;
+                var items = Array.prototype.slice.call(e.clipboardData.items || []);
+                var it = items.find(function (i) { return i.kind === 'file'; });
+                if (!it) return; // texto normal: se pega como siempre
+                var file = it.getAsFile();
+                if (file && setFile(form, file)) e.preventDefault();
+            });
+            /* Arrastrar y soltar un archivo sobre el cuadro de WhatsApp. */
+            ['dragover', 'dragleave', 'drop'].forEach(function (type) {
+                document.addEventListener(type, function (e) {
+                    var form = e.target && e.target.closest && e.target.closest('[data-wa-form]');
+                    if (!form || !form.querySelector('[data-wa-file]')) return;
+                    var hasFiles = e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') !== -1;
+                    if (!hasFiles) return;
+                    e.preventDefault();
+                    form.classList.toggle('is-drop', type === 'dragover');
+                    if (type === 'drop' && e.dataTransfer.files[0]) setFile(form, e.dataTransfer.files[0]);
+                });
+            });
             document.addEventListener('click', function (e) {
                 var a = e.target.closest && e.target.closest('[data-wa-attach]');
                 if (a) { var inp = a.closest('form').querySelector('[data-wa-file]'); if (inp) inp.click(); return; }
@@ -555,7 +614,7 @@
                                             <button type="button" class="lw-emoji-btn" data-lw-emoji-toggle title="Emoji" aria-label="Insertar emoji" @disabled(! $wa['window_open'])><svg class="lw-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9.5h.01M15 9.5h.01" stroke-width="2.6"/></svg></button>
                                             @if (! empty($wa['is_qr']))
                                                 {{-- Adjuntar archivo (solo WhatsApp QR): el texto se manda como pie del archivo. --}}
-                                                <button type="button" class="lw-emoji-btn lw-attach-btn" data-wa-attach title="Adjuntar archivo (imagen, PDF, documento… máx. 16 MB)" aria-label="Adjuntar archivo"><svg class="lw-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button>
+                                                <button type="button" class="lw-emoji-btn lw-attach-btn" data-wa-attach title="Adjuntar archivo (imagen, PDF, documento… máx. 16 MB). También puedes pegar una imagen con Ctrl+V o arrastrar el archivo aquí." aria-label="Adjuntar archivo"><svg class="lw-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button>
                                                 <input type="file" name="file" hidden data-wa-file accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,.dwg">
                                             @endif
                                             <textarea class="erp-input" name="text" rows="1" maxlength="4000" placeholder="Escribe tu mensaje de WhatsApp…" data-lw-text @disabled(! $wa['window_open'])>{{ old('text') }}</textarea>
@@ -564,6 +623,7 @@
                                         @if (! empty($wa['is_qr']))
                                         <div class="lw-wa-filechip" data-wa-filechip hidden>
                                             <span class="lw-wa-filechip-ic" aria-hidden="true">📎</span>
+                                            <img class="lw-wa-filechip-thumb" data-wa-filethumb alt="" hidden>
                                             <span class="lw-wa-filechip-name" data-wa-filename></span>
                                             <span class="lw-wa-filechip-size" data-wa-filesize></span>
                                             <button type="button" class="lw-wa-filechip-x" data-wa-fileclear aria-label="Quitar archivo" title="Quitar archivo">&times;</button>
