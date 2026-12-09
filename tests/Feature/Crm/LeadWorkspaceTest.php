@@ -137,13 +137,13 @@ class LeadWorkspaceTest extends TestCase
         // Inbox de entrada (todo menos el correo); los conteos ignoran los filtros.
         $res = $this->data(['inbox' => 'entrada', 'source' => 'whatsapp']);
         $this->assertSame(['todos' => 2, 'whatsapp' => 2, 'llamada' => 0, 'formulario' => 0], $res->viewData('channels'));
-        $this->assertSame(['todos' => 2, 'sin_atender' => 1, 'mios' => 1, 'sin_asignar' => 1], $res->viewData('chipCounts'));
+        $this->assertSame(['todos' => 2, 'sin_atender' => 1, 'mios' => 1, 'sin_asignar' => 1, 'cerradas' => 0], $res->viewData('chipCounts'));
         $this->assertSame(1, $res->viewData('kpis')['sin_atender']);
         $this->assertSame(30, $res->viewData('kpis')['primera_respuesta_min']);
 
         // Inbox de correo: solo el lead de correo.
         $mail = $this->data(['inbox' => 'correo']);
-        $this->assertSame(['todos' => 1, 'sin_atender' => 1, 'mios' => 0, 'sin_asignar' => 1], $mail->viewData('chipCounts'));
+        $this->assertSame(['todos' => 1, 'sin_atender' => 1, 'mios' => 0, 'sin_asignar' => 1, 'cerradas' => 0], $mail->viewData('chipCounts'));
         $this->assertSame(1, $mail->viewData('kpis')['sin_atender']);
         $this->assertNull($mail->viewData('kpis')['primera_respuesta_min']);
     }
