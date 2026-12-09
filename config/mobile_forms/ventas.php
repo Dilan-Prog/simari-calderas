@@ -67,6 +67,8 @@ return [
              'help' => 'Solo si el cliente es persona moral.'],
             ['key' => 'discount_total', 'label' => 'Descuento global', 'type' => 'money', 'min' => 0, 'section' => 'Moneda y configuración'],
             ['key' => 'valid_until', 'label' => 'Vigencia', 'type' => 'date', 'section' => 'Moneda y configuración'],
+            ['key' => 'delivery_time', 'label' => 'Tiempo de entrega', 'type' => 'text', 'max' => 150, 'section' => 'Moneda y configuración',
+             'help' => 'Texto libre, p. ej. «Inmediato» o «1 a 2 semanas».'],
 
             ['key' => 'items', 'label' => 'Partidas', 'type' => 'lines', 'min' => 1, 'section' => 'Partidas',
              'help' => 'Producto, servicio o texto libre. Los importes y totales los calcula el servidor.',
@@ -85,6 +87,8 @@ return [
                  ['key' => 'unit_price', 'label' => 'Precio unitario (sin IVA)', 'type' => 'money', 'required' => true, 'min' => 0],
                  ['key' => 'discount_percent', 'label' => 'Descuento (%)', 'type' => 'percent', 'min' => 0, 'max' => 100],
                  ['key' => 'notes', 'label' => 'Descripción', 'type' => 'longtext'],
+                 ['key' => 'delivery_time', 'label' => 'Entrega', 'type' => 'text', 'max' => 150,
+                  'help' => 'Tiempo de entrega de la partida. Si no se manda: en una edición se conserva el anterior y en un alta se toma el estimado del producto.'],
              ]],
 
             ['key' => 'term_ids', 'label' => 'Términos y condiciones', 'type' => 'relation', 'multiple' => true, 'section' => 'Términos',

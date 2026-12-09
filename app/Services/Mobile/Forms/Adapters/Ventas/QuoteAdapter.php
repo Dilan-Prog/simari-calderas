@@ -56,7 +56,7 @@ class QuoteAdapter extends BaseAdapter
 
         $out = [];
         foreach (['customer_id', 'guest_name', 'guest_company', 'guest_email', 'guest_phone', 'guest_rfc',
-                  'currency', 'notes', 'service_page_id', 'project_id'] as $key) {
+                  'currency', 'notes', 'service_page_id', 'project_id', 'delivery_time'] as $key) {
             $out[$key] = $record->getAttribute($key);
         }
         foreach (['exchange_rate', 'tax_rate', 'isr_retention_rate', 'discount_total'] as $key) {
@@ -72,6 +72,7 @@ class QuoteAdapter extends BaseAdapter
             'unit_price'       => (float) $i->unit_price,
             'discount_percent' => (float) $i->discount_percent,
             'notes'            => $i->notes,
+            'delivery_time'    => $i->delivery_time,
             'line_total'       => (float) $i->line_total, // solo lectura
         ])->values()->all();
         $out['term_ids'] = $sel ? array_values(array_map('intval', $sel['term_ids'] ?? [])) : [];
@@ -172,6 +173,7 @@ class QuoteAdapter extends BaseAdapter
             'guest_company'      => 'nullable|string|max:255',
             'guest_rfc'          => 'nullable|string|max:20',
             'valid_until'        => 'nullable|date',
+            'delivery_time'      => 'nullable|string|max:150',
             'tax_rate'           => 'required|numeric|min:0|max:100',
             'discount_total'     => 'nullable|numeric|min:0',
             'isr_retention_rate' => 'nullable|numeric|min:0|max:100',
@@ -192,6 +194,7 @@ class QuoteAdapter extends BaseAdapter
             'items.*.unit_price'       => 'required|numeric|min:0',
             'items.*.discount_percent' => 'nullable|numeric|min:0|max:100',
             'items.*.notes'            => 'nullable|string',
+            'items.*.delivery_time'    => 'nullable|string|max:150',
         ];
         $v = Validator::make($data, $rules, [
             'items.required' => 'Debe agregar al menos un producto.',
@@ -230,7 +233,7 @@ class QuoteAdapter extends BaseAdapter
             $qty = (int) $item['quantity'];
             $price = (float) $item['unit_price'];
             $disc = (float) ($item['discount_percent'] ?? 0);
-            $items[] = [
+            $line = [
                 'product_id'       => $productId,
                 'service_page_id'  => $serviceId,
                 'product_name'     => $name,
@@ -243,6 +246,12 @@ class QuoteAdapter extends BaseAdapter
                 'line_total'       => round($qty * $price * (1 - $disc / 100), 2),
                 'notes'            => $item['notes'] ?? null,
             ];
+            // Tiempo de entrega de la partida: solo si la app lo manda. Si no, QuoteService conserva
+            // el de la partida anterior (edición) o toma el estimado del producto (alta).
+            if (array_key_exists('delivery_time', $item)) {
+                $line['delivery_time'] = $item['delivery_time'];
+            }
+            $items[] = $line;
         }
         if ($errors) {
             throw ValidationException::withMessages($errors);
@@ -250,7 +259,7 @@ class QuoteAdapter extends BaseAdapter
 
         $quote = [];
         foreach (['customer_id', 'guest_name', 'guest_email', 'guest_phone', 'guest_company', 'guest_rfc', 'valid_until',
-                  'tax_rate', 'discount_total', 'isr_retention_rate', 'currency', 'exchange_rate', 'notes'] as $k) {
+                  'delivery_time', 'tax_rate', 'discount_total', 'isr_retention_rate', 'currency', 'exchange_rate', 'notes'] as $k) {
             if (array_key_exists($k, $validated)) {
                 $quote[$k] = $validated[$k];
             }

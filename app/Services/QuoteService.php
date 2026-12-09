@@ -78,7 +78,11 @@ class QuoteService
                     'tax_percent'      => (float) ($item['tax_percent'] ?? $data['tax_rate'] ?? 16),
                     'line_total'       => (float) $item['line_total'],
                     'notes'            => $item['notes'] ?? null,
-                    'delivery_time'    => self::deliveryText($item['delivery_time'] ?? null),
+                    // Si el llamador no manda el campo (app/API), se prellena con el tiempo estimado
+                    // del producto, igual que el asistente del panel.
+                    'delivery_time'    => array_key_exists('delivery_time', $item)
+                        ? self::deliveryText($item['delivery_time'])
+                        : self::productLeadTime($item['product_id'] ?? null),
                     'sort_order'       => $index,
                 ]);
             }
@@ -128,9 +132,18 @@ class QuoteService
                 ? ['delivery_time' => self::deliveryText($data['delivery_time'])]
                 : []));
 
+            // Las partidas se recrean: el tiempo de entrega de cada una se conserva cuando el llamador
+            // no manda el campo (app móvil / API), buscando la partida anterior del mismo producto,
+            // servicio o concepto. El panel siempre lo manda (vacío = se borra a propósito).
+            $previousDelivery = $this->previousDeliveryTimes($quote);
+
             $quote->items()->delete();
 
             foreach ($items as $index => $item) {
+                $deliveryTime = array_key_exists('delivery_time', $item)
+                    ? self::deliveryText($item['delivery_time'])
+                    : $this->takePreviousDelivery($previousDelivery, $item);
+
                 QuoteItem::create([
                     'quote_id'         => $quote->id,
                     'product_id'       => $item['product_id'] ?? null,
@@ -143,7 +156,7 @@ class QuoteService
                     'tax_percent'      => (float) ($item['tax_percent'] ?? $data['tax_rate'] ?? 16),
                     'line_total'       => (float) $item['line_total'],
                     'notes'            => $item['notes'] ?? null,
-                    'delivery_time'    => self::deliveryText($item['delivery_time'] ?? null),
+                    'delivery_time'    => $deliveryTime,
                     'sort_order'       => $index,
                 ]);
             }
@@ -193,6 +206,51 @@ class QuoteService
         }
 
         return app(SalesOrderService::class)->createFromQuoteItems($quote, $productItems);
+    }
+
+    /** Clave para emparejar una partida nueva con la anterior: producto, servicio o concepto. */
+    private static function itemMatchKey(array $item): string
+    {
+        if (! empty($item['product_id'])) {
+            return 'p:' . (int) $item['product_id'];
+        }
+        if (! empty($item['service_page_id'])) {
+            return 's:' . (int) $item['service_page_id'];
+        }
+
+        return 'n:' . mb_strtolower(trim((string) ($item['product_name'] ?? '')));
+    }
+
+    /** @return array<string, array<int, ?string>> tiempos de entrega de las partidas actuales, en orden, por clave. */
+    private function previousDeliveryTimes(Quote $quote): array
+    {
+        $map = [];
+        foreach ($quote->items()->orderBy('sort_order')->get(['product_id', 'service_page_id', 'product_name', 'delivery_time']) as $old) {
+            $map[self::itemMatchKey($old->only(['product_id', 'service_page_id', 'product_name']))][] = $old->delivery_time;
+        }
+
+        return $map;
+    }
+
+    /** Toma (y consume) el tiempo de la partida anterior equivalente; si no hay, el estimado del producto. */
+    private function takePreviousDelivery(array &$previous, array $item): ?string
+    {
+        $key = self::itemMatchKey($item);
+        if (! empty($previous[$key])) {
+            return array_shift($previous[$key]);
+        }
+
+        return self::productLeadTime($item['product_id'] ?? null);
+    }
+
+    /** «Tiempo de entrega estimado» del producto (products.lead_time_text), o null. */
+    private static function productLeadTime($productId): ?string
+    {
+        if (empty($productId)) {
+            return null;
+        }
+
+        return self::deliveryText(\App\Models\Products::whereKey((int) $productId)->value('lead_time_text'));
     }
 
     /** Tiempo de entrega (general o por partida): texto libre recortado a 150, vacío → null. */

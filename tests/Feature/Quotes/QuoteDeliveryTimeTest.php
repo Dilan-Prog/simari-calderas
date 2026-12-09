@@ -66,6 +66,59 @@ class QuoteDeliveryTimeTest extends TestCase
             ->assertSee('name="delivery_time"', false)->assertSee('value="2 a 3 semanas"', false)->assertSee('"delivery_time":"Inmediato"', false);
     }
 
+    /** Partidas como las manda la app móvil / API antigua: sin la clave delivery_time. */
+    private function itemsWithoutDelivery(?int $productId = null): array
+    {
+        return [
+            ['product_id' => $productId, 'product_name' => 'Control de nivel 150S-M', 'quantity' => 3, 'unit_price' => 1399,
+                'discount_percent' => 0, 'tax_percent' => 16, 'line_total' => 4197],
+            ['product_id' => null, 'product_name' => 'Brida de 2 pulgadas', 'quantity' => 1, 'unit_price' => 500,
+                'discount_percent' => 0, 'tax_percent' => 16, 'line_total' => 500],
+        ];
+    }
+
+    public function test_k26_editar_sin_el_campo_conserva_el_tiempo_de_cada_partida(): void
+    {
+        $c = $this->customer();
+        $this->actingAs($this->admin)->post(route('admin.quotes.store'), $this->payload($c));
+        $quote = Quote::firstOrFail();
+
+        // Edición como la de la app: reordena las partidas y no manda delivery_time.
+        app(\App\Services\QuoteService::class)->update($quote, [
+            'customer_id' => $c->id, 'guest_name' => 'Juan Cortez', 'tax_rate' => 16, 'currency' => 'MXN',
+            'items' => array_reverse($this->itemsWithoutDelivery()),
+        ]);
+
+        $items = $quote->fresh()->items()->orderBy('sort_order')->get();
+        $this->assertSame('Brida de 2 pulgadas', $items[0]->product_name);
+        $this->assertNull($items[0]->delivery_time);
+        $this->assertSame('Inmediato', $items[1]->delivery_time, 'La partida conserva su tiempo aunque cambie de lugar');
+        $this->assertSame(3, (int) $items[1]->quantity);
+        $this->assertSame('2 a 3 semanas', $quote->fresh()->delivery_time, 'El tiempo general tampoco se borra');
+    }
+
+    public function test_alta_sin_el_campo_toma_el_tiempo_estimado_del_producto(): void
+    {
+        $category = \App\Models\Category::create(['name' => 'Controles', 'slug' => 'controles-' . uniqid(), 'is_active' => true]);
+        $product = \App\Models\Products::create([
+            'category_id' => $category->id, 'name' => 'Control de nivel 150S-M', 'slug' => 'control-' . uniqid(),
+            'sku' => 'CN-' . uniqid(), 'price' => 1399, 'stock' => 5, 'is_active' => true,
+        ]);
+        // lead_time_text no está en $fillable de Products: se asigna por propiedad, como el panel.
+        $product->lead_time_text = '1 a 2 semanas';
+        $product->save();
+        $productId = $product->id;
+
+        $quote = app(\App\Services\QuoteService::class)->store([
+            'customer_id' => $this->customer()->id, 'guest_name' => 'Juan Cortez', 'tax_rate' => 16, 'currency' => 'MXN',
+            'items' => $this->itemsWithoutDelivery($productId),
+        ], $this->admin->id);
+
+        $items = $quote->items()->orderBy('sort_order')->get();
+        $this->assertSame('1 a 2 semanas', $items[0]->delivery_time);
+        $this->assertNull($items[1]->delivery_time);
+    }
+
     public function test_editar_actualiza_y_vacio_lo_quita(): void
     {
         $c = $this->customer();
