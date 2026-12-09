@@ -414,10 +414,14 @@ import Sortable from 'sortablejs';
 
     function renderKanban() {
         if (!kanbanEl) return;
-        var deals = filteredDeals(false);
+        // Las columnas de cierre (Venta Cerrada / Perdida) muestran los negocios ganados o perdidos;
+        // antes solo se pintaban los abiertos y esas columnas siempre salian vacias.
+        var deals = filteredDeals(true);
 
         kanbanEl.innerHTML = STAGES.map(function (stage) {
-            var stageDeals = deals.filter(function (d) { return d.stage_id === stage.id; });
+            var stageDeals = deals.filter(function (d) {
+                return d.stage_id === stage.id && (d.status === 'open' || stage.is_won || stage.is_lost);
+            });
             var total = stageDeals.reduce(function (s, d) { return s + (parseFloat(d.amount) || 0); }, 0);
             var health = stageHealthLabel(stageDeals);
             var wipLimit = stage.wip_limit;
