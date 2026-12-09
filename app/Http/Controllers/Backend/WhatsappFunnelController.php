@@ -328,10 +328,18 @@ class WhatsappFunnelController extends Controller
     {
         $data = $request->validate([
             'type' => 'required|in:text,template',
-            'text' => 'required_if:type,text|nullable|string',
+            'text' => 'nullable|string|max:4000',
+            'file' => 'nullable|file|max:16384',
             'template_name' => 'required_if:type,template|nullable|string|max:150',
             'params' => 'nullable|array',
         ]);
+        $upload = $request->file('file');
+        if ($data['type'] === 'text' && !$upload && trim((string) ($data['text'] ?? '')) === '') {
+            return response()->json([
+                'message' => 'Escribe un mensaje o adjunta un archivo.',
+                'errors' => ['text' => ['Escribe un mensaje o adjunta un archivo.']],
+            ], 422);
+        }
 
         if (!$conversation->account) {
             return response()->json([
@@ -361,7 +369,17 @@ class WhatsappFunnelController extends Controller
                 ], 422);
             }
 
-            $message = $service->sendTextMessage($conversation, $data['text']);
+            if ($upload) {
+                if (!$service instanceof WhatsappBaileysService) {
+                    return response()->json([
+                        'message' => 'Por ahora los archivos solo se pueden enviar por WhatsApp QR. En la API de Meta envía el mensaje como texto.',
+                    ], 422);
+                }
+                $caption = trim((string) ($data['text'] ?? ''));
+                $message = $service->sendMediaMessage($conversation, $upload, $caption !== '' ? $caption : null);
+            } else {
+                $message = $service->sendTextMessage($conversation, $data['text']);
+            }
         } else {
             $message = $service->sendTemplateMessage(
                 $conversation,

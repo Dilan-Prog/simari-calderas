@@ -426,6 +426,110 @@ class WhatsappFunnelControllerTest extends TestCase
         });
     }
 
+    public function test_send_message_for_qr_account_sends_an_attached_file_with_caption(): void
+    {
+        Config::set('services.whatsapp_qr.url', 'https://qr.example.test');
+        Config::set('services.whatsapp_qr.secret', 'qr-shared-secret');
+        $base = sys_get_temp_dir().'/wf-media-'.uniqid();
+        config(['uploads.base_path' => $base]);
+
+        $admin = $this->adminUser();
+        $account = $this->makeQrAccount();
+        $conversation = WhatsappConversation::create([
+            'account_id' => $account->id,
+            'contact_phone' => '5215512345678',
+            'status' => 'open',
+            'started_at' => now(),
+            'unread_count' => 0,
+        ]);
+
+        Http::preventStrayRequests();
+        Http::fake([
+            'qr.example.test/*' => Http::response(['success' => true, 'id' => 'baileys-media-1'], 200),
+        ]);
+
+        $file = \Illuminate\Http\UploadedFile::fake()->createWithContent('cotizacion.pdf', '%PDF-1.4 prueba');
+
+        $response = $this->actingAs($admin)->post(
+            "/admin/embudo-de-venta/{$conversation->id}/mensajes",
+            ['type' => 'text', 'text' => 'Te comparto la cotización', 'file' => $file],
+            ['Accept' => 'application/json']
+        );
+
+        $response->assertOk()->assertJsonPath('success', true);
+
+        Http::assertSent(function ($request) use ($account) {
+            return $request->url() === "https://qr.example.test/sessions/{$account->session_id}/send-media"
+                && $request['filename'] === 'cotizacion.pdf'
+                && $request['caption'] === 'Te comparto la cotización'
+                && base64_decode($request['data']) === '%PDF-1.4 prueba';
+        });
+        Http::assertNotSent(fn ($r) => str_ends_with($r->url(), '/send'));
+
+        $this->assertDatabaseHas('whatsapp_messages', [
+            'conversation_id' => $conversation->id,
+            'external_message_id' => 'baileys-media-1',
+            'message_type' => 'document',
+        ]);
+
+        \Illuminate\Support\Facades\File::deleteDirectory($base);
+    }
+
+    public function test_send_message_requires_text_or_file_and_rejects_files_on_meta(): void
+    {
+        $admin = $this->adminUser();
+        $qr = $this->makeQrAccount();
+        $qrConversation = WhatsappConversation::create([
+            'account_id' => $qr->id,
+            'contact_phone' => '5215512345678',
+            'status' => 'open',
+            'started_at' => now(),
+            'unread_count' => 0,
+        ]);
+
+        Http::preventStrayRequests();
+        Http::fake();
+
+        $this->actingAs($admin)->postJson(
+            "/admin/embudo-de-venta/{$qrConversation->id}/mensajes",
+            ['type' => 'text', 'text' => '   ']
+        )->assertStatus(422)->assertJsonPath('message', 'Escribe un mensaje o adjunta un archivo.');
+
+        $meta = $this->makeAccount();
+        $metaConversation = WhatsappConversation::create([
+            'account_id' => $meta->id,
+            'contact_phone' => '5215512340000',
+            'status' => 'open',
+            'started_at' => now(),
+            'unread_count' => 0,
+        ]);
+        WhatsappMessage::create([
+            'conversation_id' => $metaConversation->id,
+            'sender_type' => WhatsappMessage::SENDER_CONTACT,
+            'message_type' => 'text',
+            'content' => 'Hola',
+            'sent_at' => now()->subHour(),
+        ]);
+
+        $this->actingAs($admin)->post(
+            "/admin/embudo-de-venta/{$metaConversation->id}/mensajes",
+            ['type' => 'text', 'file' => \Illuminate\Http\UploadedFile::fake()->createWithContent('a.txt', 'hola')],
+            ['Accept' => 'application/json']
+        )->assertStatus(422);
+
+        Http::assertNothingSent();
+        $this->assertSame(1, WhatsappMessage::count());
+    }
+
+    public function test_chat_modal_renders_the_attach_button(): void
+    {
+        [$pipeline] = $this->whatsappPipelineWithStages();
+        $this->actingAs($this->adminUser())->get('/admin/embudo-de-venta')
+            ->assertOk()
+            ->assertSee('id="wfChatAttachBtn"', false)
+            ->assertSee('id="wfChatFileInput"', false);
+    }
+
     public function test_new_chat_for_baileys_qr_account_sends_plain_text_not_a_forced_template(): void
     {
         Config::set('services.whatsapp_qr.url', 'https://qr.example.test');

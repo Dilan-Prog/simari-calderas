@@ -30,7 +30,17 @@
                     {{-- WhatsApp QR desvinculado: el motivo lo manda el servidor (send_blocked_reason). --}}
                     <div class="wf-chat-window-notice" id="wfChatBlockedNotice" style="display:none;"></div>
 
+                    {{-- Archivo adjunto (solo WhatsApp QR): clip, Ctrl+V o arrastrar. Ver script al final. --}}
+                    <div class="wf-filechip" id="wfChatFileChip" hidden>
+                        <span class="wf-filechip-ic" id="wfChatFileIc" aria-hidden="true">📎</span>
+                        <img class="wf-filechip-thumb" id="wfChatFileThumb" alt="" hidden>
+                        <span class="wf-filechip-name" id="wfChatFileName"></span>
+                        <span class="wf-filechip-size" id="wfChatFileSize"></span>
+                        <button type="button" class="wf-filechip-x" id="wfChatFileClear" aria-label="Quitar archivo" title="Quitar archivo">&times;</button>
+                    </div>
                     <div class="wf-chat-composer-row" id="wfChatTextRow">
+                        <button type="button" class="wf-attach-btn" id="wfChatAttachBtn" title="Adjuntar archivo (imagen, PDF, documento… máx. 16 MB). También puedes pegar una imagen con Ctrl+V o arrastrar el archivo aquí." aria-label="Adjuntar archivo"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button>
+                        <input type="file" id="wfChatFileInput" hidden accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,.dwg">
                         <textarea id="wfChatTextInput" class="wf-chat-textarea" rows="2" placeholder="Escribe un mensaje..."></textarea>
                         <button type="button" class="button-primary size-adjustment" id="wfChatSendTextBtn">Enviar</button>
                     </div>
@@ -115,3 +125,162 @@
         </form>
     </div>
 </div>
+
+<style>
+    .wf-attach-btn{display:none;align-items:center;justify-content:center;width:38px;height:38px;flex:0 0 auto;border:1px solid var(--border-header-footer-color,#e5e7eb);border-radius:8px;background:#fff;color:#6b7280;cursor:pointer}
+    #wfChatModal:has(.wf-chat-channel.is-qr) .wf-attach-btn{display:inline-flex}
+    .wf-attach-btn:hover,.wf-attach-btn.is-on{border-color:#ff6213;color:#ff6213}
+    .wf-filechip{display:flex;align-items:center;gap:8px;margin:0 0 8px;padding:6px 10px;border:1px solid var(--border-header-footer-color,#e5e7eb);border-radius:10px;background:#f8fafc;font-size:12.5px}
+    .wf-filechip[hidden],.wf-filechip-thumb[hidden],.wf-filechip-ic[hidden]{display:none}
+    .wf-filechip-thumb{width:44px;height:44px;object-fit:cover;border-radius:6px;border:1px solid #e5e7eb}
+    .wf-filechip-name{text-align:left;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1}
+    .wf-filechip-size{color:#6b7280;white-space:nowrap}
+    .wf-filechip-x{border:0;background:none;font-size:18px;line-height:1;cursor:pointer;color:#6b7280}
+    #wfChatComposer.is-drop{outline:2px dashed #ff6213;outline-offset:-4px;background:#fff7f2}
+</style>
+<script>
+/* Envío de archivos desde el modal de chat del Embudo (solo WhatsApp QR).
+   El bundle (whatsapp-funnel-board.js) maneja el texto; aquí solo se
+   intercepta el botón Enviar cuando hay un archivo elegido y se manda como
+   multipart al mismo endpoint (send-message acepta "file"). */
+(function () {
+    if (window.__wfChatFile) return; window.__wfChatFile = true;
+    var MAX = 16 * 1024 * 1024;
+    var modal = document.getElementById('wfChatModal');
+    var board = document.getElementById('wfBoard');
+    if (!modal || !board) return;
+    var input = document.getElementById('wfChatFileInput');
+    var chip = document.getElementById('wfChatFileChip');
+    var thumb = document.getElementById('wfChatFileThumb');
+    var ic = document.getElementById('wfChatFileIc');
+    var attach = document.getElementById('wfChatAttachBtn');
+    var ta = document.getElementById('wfChatTextInput');
+    var sendBtn = document.getElementById('wfChatSendTextBtn');
+    var composer = document.getElementById('wfChatComposer');
+    var msgTpl = board.dataset.messagesUrlTemplate || '';
+    var sendTpl = board.dataset.sendMessageUrlTemplate || '';
+    var convId = null;
+
+    // La conversación abierta vive dentro del bundle: se toma de la URL con la que carga el hilo.
+    if (msgTpl && window.fetch) {
+        var parts = msgTpl.split('__CONV_ID__');
+        var esc = function (t) { return t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); };
+        var re = new RegExp(esc(parts[0].replace(/^https?:\/\/[^/]+/, '')) + '(\\d+)' + esc(parts[1] || '') + '(?:[?#]|$)');
+        var origFetch = window.fetch;
+        window.fetch = function (url) {
+            try { var m = String(url && url.url ? url.url : url).match(re); if (m) convId = m[1]; } catch (e) {}
+            return origFetch.apply(this, arguments);
+        };
+    }
+
+    function isQr() { var c = document.getElementById('wfChatModalChannel'); return !!(c && c.classList.contains('is-qr')); }
+    function fmt(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
+    function current() { return input.files && input.files[0]; }
+    function warn(msg) { (window.eqAlert || window.alert)(msg); }
+
+    function refresh() {
+        var f = current();
+        chip.hidden = !f;
+        attach.classList.toggle('is-on', !!f);
+        thumb.hidden = true; thumb.removeAttribute('src'); ic.hidden = false;
+        if (!f) { ta.placeholder = 'Escribe un mensaje...'; return; }
+        document.getElementById('wfChatFileName').textContent = f.name;
+        document.getElementById('wfChatFileSize').textContent = fmt(f.size);
+        ta.placeholder = 'Agrega un comentario (opcional)…';
+        if (/^image\//.test(f.type) && window.FileReader) {
+            // data: URL (la CSP no permite blob: en img-src).
+            var r = new FileReader();
+            r.onload = function () { if (current() === f) { thumb.src = r.result; thumb.hidden = false; ic.hidden = true; } };
+            r.readAsDataURL(f);
+        }
+    }
+    function clear() { input.value = ''; refresh(); }
+    function setFile(f) {
+        if (!f) return;
+        if (f.size > MAX) { warn('El archivo pesa ' + fmt(f.size) + '. WhatsApp permite hasta 16 MB.'); return; }
+        if (!f.name || f.name === 'image.png' || f.name === 'blob') {
+            var d = new Date(), p = function (n) { return String(n).padStart(2, '0'); };
+            var ext = (f.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
+            f = new File([f], 'imagen-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + '.' + ext, { type: f.type });
+        }
+        try { var dt = new DataTransfer(); dt.items.add(f); input.files = dt.files; } catch (e) { warn('Tu navegador no permite adjuntar así; usa el clip.'); return; }
+        refresh();
+    }
+
+    attach.addEventListener('click', function () { input.click(); });
+    document.getElementById('wfChatFileClear').addEventListener('click', clear);
+    input.addEventListener('change', function () {
+        var f = current();
+        if (f && f.size > MAX) { warn('El archivo pesa ' + fmt(f.size) + '. WhatsApp permite hasta 16 MB.'); clear(); return; }
+        refresh();
+    });
+    ta.addEventListener('paste', function (e) {
+        if (!isQr() || !e.clipboardData) return;
+        var items = e.clipboardData.items || [];
+        for (var i = 0; i < items.length; i++) {
+            if (items[i].kind === 'file') { var f = items[i].getAsFile(); if (f) { e.preventDefault(); setFile(f); return; } }
+        }
+    });
+    composer.addEventListener('dragover', function (e) {
+        if (!isQr() || !e.dataTransfer || [].indexOf.call(e.dataTransfer.types || [], 'Files') < 0) return;
+        e.preventDefault(); composer.classList.add('is-drop');
+    });
+    composer.addEventListener('dragleave', function (e) { if (!composer.contains(e.relatedTarget)) composer.classList.remove('is-drop'); });
+    composer.addEventListener('drop', function (e) {
+        composer.classList.remove('is-drop');
+        if (!isQr() || !e.dataTransfer || !e.dataTransfer.files.length) return;
+        e.preventDefault(); setFile(e.dataTransfer.files[0]);
+    });
+
+    // Al cerrar/cambiar de chat no se arrastra el archivo a otra conversación.
+    new MutationObserver(function () { if (!modal.classList.contains('active') && current()) clear(); })
+        .observe(modal, { attributes: true, attributeFilter: ['class', 'style'] });
+
+    sendBtn.addEventListener('click', function (e) {
+        var f = current();
+        if (!f) return; // texto normal: lo maneja el bundle
+        e.preventDefault(); e.stopImmediatePropagation();
+        if (!convId || !sendTpl) { warn('Abre de nuevo la conversación e intenta otra vez.'); return; }
+        if (!isQr()) { warn('Por ahora los archivos solo se pueden enviar por WhatsApp QR.'); return; }
+        var fd = new FormData();
+        fd.append('type', 'text');
+        fd.append('text', (ta.value || '').trim());
+        fd.append('file', f);
+        var token = (document.querySelector('meta[name="csrf-token"]') || {}).content || '';
+        var label = sendBtn.textContent;
+        sendBtn.disabled = true; sendBtn.textContent = 'Enviando…';
+        var id = convId;
+        fetch(sendTpl.replace('__CONV_ID__', id), {
+            method: 'POST', body: fd,
+            headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': token, 'X-Requested-With': 'XMLHttpRequest' },
+        })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (b) { return { ok: r.ok, status: r.status, body: b }; }); })
+        .then(function (res) {
+            if (!res.ok) {
+                var m = res.body && res.body.message;
+                if (res.status === 413) m = 'El archivo es demasiado grande para el servidor.';
+                warn(m || 'No se pudo enviar el archivo.');
+                return;
+            }
+            var caption = (ta.value || '').trim(), name = f.name;
+            ta.value = ''; clear();
+            // Recargar el hilo con el mismo flujo del bundle (click en la tarjeta);
+            // si la tarjeta abre la ficha del lead, se agrega la burbuja aquí.
+            var card = board.querySelector('.wf2-card[data-conv-id="' + id + '"]');
+            if (card && !card.getAttribute('data-open-url')) { card.click(); return; }
+            var thread = document.getElementById('wfChatThread');
+            if (thread) {
+                [].forEach.call(thread.querySelectorAll('.wf-chat-loading'), function (n) { n.remove(); });
+                var b = document.createElement('div');
+                b.className = 'wf-bubble wf-bubble-out';
+                b.textContent = '📎 ' + name + (caption ? ' — ' + caption : '');
+                var meta = document.createElement('span');
+                meta.className = 'wf-bubble-meta'; meta.textContent = 'Enviado';
+                b.appendChild(meta); thread.appendChild(b); thread.scrollTop = thread.scrollHeight;
+            }
+        })
+        .catch(function (err) { console.error(err); warn('Error de red al enviar el archivo.'); })
+        .finally(function () { sendBtn.disabled = false; sendBtn.textContent = label; });
+    }, true);
+})();
+</script>
