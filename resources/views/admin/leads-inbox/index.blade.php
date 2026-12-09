@@ -564,6 +564,8 @@
                                         <div class="lw-bubble-t"><span>{{ $at ? $at->format('H:i') : '' }}</span>@if ($isOut && $t === 'whatsapp')<svg class="lw-tick lw-tick--{{ $ev['ack'] ?? 'sent' }}" data-wa-ack="{{ $ev['ack'] ?? 'sent' }}" viewBox="0 0 16 11" width="16" height="11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 5.8l2.6 2.6L9.5 2.5M6.5 8.4L12.4 2.5"/></svg>@endif</div>
                                     </div>
                                 </div>
+                            @elseif ($t === 'more')
+                                <div class="lw-event lw-event--more"><a href="{{ request()->fullUrlWithQuery(['lead' => $selected->id, 'wa' => 'todo']) }}">{{ $ev['title'] }}</a></div>
                             @elseif ($t === 'lead')
                                 <div class="lw-event"><span>{{ $ev['title'] ?? '' }}@if ($at)<em>{{ $at->format('H:i') }}</em>@endif</span></div>
                             @endif

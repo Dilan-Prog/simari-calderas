@@ -598,6 +598,7 @@ const IGNORED_TYPES = new Set([
   'pinInChatMessage',
   'callLogMesssage',
   'botInvokeMessage',
+  'secretEncryptedMessage', // ediciones cifradas (WhatsApp nuevo): no son un mensaje nuevo
 ]);
 
 /**

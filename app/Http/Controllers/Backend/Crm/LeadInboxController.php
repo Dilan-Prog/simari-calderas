@@ -147,7 +147,7 @@ class LeadInboxController extends Controller
             $wa = $this->whatsappState($selected);
             $emailCompose = $this->emailCompose($selected);
             $selected->load(['assignee', 'customer', 'deal', 'deals.quotes', 'deals.stage', 'calls', 'tasks.assignee', 'whatsappConversation', 'noteEntries.author']);
-            $timeline = $this->timeline($selected);
+            $timeline = $this->timeline($selected, $request->query('wa') === 'todo' ? self::WA_ALL : self::WA_DEFAULT, true);
             $openTasks = $selected->tasks
                 ->where('status', 'open')
                 ->sortBy(fn ($t) => [$t->due_at ? 0 : 1, $t->due_at?->timestamp ?? 0, $t->id])
@@ -331,12 +331,28 @@ class LeadInboxController extends Controller
     }
 
     /** Línea de tiempo: mensajes, llamadas, visitas/eventos de anuncio y tareas. */
-    private function timeline(Lead $lead): array
+    /** Mensajes de WhatsApp que se cargan en el chat (antes eran 50 y los de días anteriores desaparecían). */
+    private const WA_DEFAULT = 200;
+    private const WA_ALL = 5000;
+
+    /**
+     * @param  bool  $withMore  agrega el renglón "Ver mensajes anteriores" si quedaron mensajes sin cargar (solo en la bandeja)
+     */
+    private function timeline(Lead $lead, int $waLimit = self::WA_DEFAULT, bool $withMore = false): array
     {
         $items = [];
 
         if ($lead->whatsapp_conversation_id) {
-            foreach ($lead->whatsappConversation?->messages()->latest('sent_at')->limit(50)->get() ?? [] as $m) {
+            $waMessages = $lead->whatsappConversation?->messages()->latest('sent_at')->limit($waLimit + 1)->get() ?? collect();
+            if ($withMore && $waMessages->count() > $waLimit) {
+                // Fecha mínima: tras ordenar queda hasta arriba del chat (el tipo "more" no lleva separador de día).
+                $items[] = ['at' => Carbon::createFromTimestamp(0), 'type' => 'more', 'title' => 'Ver mensajes anteriores', 'body' => null];
+            }
+            foreach ($waMessages->take($waLimit) as $m) {
+                // Ediciones de WhatsApp cifradas que el servicio QR no sabe leer: no son un mensaje real.
+                if ($m->content === '[secretEncryptedMessage]') {
+                    continue;
+                }
                 $media = self::whatsappMedia($m->message_type, $m->media_url);
                 $out = $m->sender_type !== 'contact';
                 $items[] = [
