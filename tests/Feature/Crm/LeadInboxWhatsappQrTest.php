@@ -298,4 +298,76 @@ class LeadInboxWhatsappQrTest extends TestCase
         $this->assertSame('BAE5LID1', $conv->messages()->where('sender_type', 'agent')->value('external_message_id'));
         $this->assertSame(1, WhatsappConversation::count());
     }
+
+    public function test_envia_un_archivo_por_qr_con_pie_y_se_ve_en_el_chat(): void
+    {
+        $base = sys_get_temp_dir() . '/wa-up-' . uniqid();
+        config(['uploads.base_path' => $base]);
+        Http::fake(['qr.test/*' => Http::response(['success' => true, 'id' => 'BAE5FILE'])]);
+        $account = $this->qrAccount();
+        $lead = $this->lead();
+        $conv = $this->conversationWithInbound($account, $lead, 1);
+        $pdf = \Illuminate\Http\UploadedFile::fake()->createWithContent('Cotizacion COT-0179.pdf', "%PDF-1.4\n%prueba\n");
+
+        $this->actingAs($this->admin)->post(route('admin.leads-inbox.whatsapp.send', $lead), ['type' => 'text', 'text' => 'Te comparto la cotización', 'file' => $pdf])
+            ->assertSessionHas('success', 'Archivo enviado por WhatsApp.');
+
+        Http::assertSent(fn (HttpRequest $r) => $r->url() === 'http://qr.test/sessions/sess-1/send-media'
+            && $r['filename'] === 'Cotizacion COT-0179.pdf' && $r['mimetype'] === 'application/pdf'
+            && $r['caption'] === 'Te comparto la cotización' && base64_decode($r['data']) === "%PDF-1.4\n%prueba\n");
+
+        $msg = $conv->messages()->where('sender_type', 'agent')->firstOrFail();
+        $this->assertSame('BAE5FILE', $msg->external_message_id);
+        $this->assertSame('document', $msg->message_type);
+        $this->assertStringContainsString('/whatsapp-media/', (string) $msg->media_url);
+        $sub = \Illuminate\Support\Str::after((string) $msg->media_url, '/whatsapp-media/');
+        $this->assertFileExists($base . '/whatsapp-media/' . $sub);
+
+        // Se ve en el chat de la ficha y se puede abrir.
+        $this->assertStringContainsString($msg->media_url, $this->page($lead));
+        $this->actingAs($this->admin)->get($msg->media_url)->assertOk();
+
+        \Illuminate\Support\Facades\File::deleteDirectory($base);
+    }
+
+    public function test_si_falla_el_archivo_no_queda_ni_el_mensaje_ni_la_copia(): void
+    {
+        $base = sys_get_temp_dir() . '/wa-up-' . uniqid();
+        config(['uploads.base_path' => $base]);
+        Http::fake(['qr.test/*' => Http::response(['success' => false, 'error' => 'Archivo no soportado'])]);
+        $account = $this->qrAccount();
+        $lead = $this->lead();
+        $conv = $this->conversationWithInbound($account, $lead, 1);
+
+        $this->actingAs($this->admin)->post(route('admin.leads-inbox.whatsapp.send', $lead), ['type' => 'text', 'file' => \Illuminate\Http\UploadedFile::fake()->image('foto.jpg')])
+            ->assertSessionHas('error');
+
+        $this->assertStringContainsString('Archivo no soportado', session('error'));
+        $this->assertSame(0, $conv->messages()->where('sender_type', 'agent')->count());
+        $this->assertSame([], glob($base . '/whatsapp-media/*/*/*/*') ?: []);
+        \Illuminate\Support\Facades\File::deleteDirectory($base);
+    }
+
+    public function test_sin_texto_ni_archivo_se_pide_el_mensaje(): void
+    {
+        Http::fake();
+        $account = $this->qrAccount();
+        $lead = $this->lead();
+        $this->conversationWithInbound($account, $lead, 1);
+
+        $this->actingAs($this->admin)->post(route('admin.leads-inbox.whatsapp.send', $lead), ['type' => 'text', 'text' => ''])
+            ->assertSessionHasErrors('text');
+        Http::assertNothingSent();
+    }
+
+    public function test_el_compositor_qr_muestra_el_boton_de_adjuntar(): void
+    {
+        $account = $this->qrAccount();
+        $lead = $this->lead();
+        $this->conversationWithInbound($account, $lead, 1);
+
+        $html = $this->page($lead);
+        $this->assertStringContainsString('data-wa-attach', $html);
+        $this->assertStringContainsString('enctype="multipart/form-data"', $html);
+    }
 }

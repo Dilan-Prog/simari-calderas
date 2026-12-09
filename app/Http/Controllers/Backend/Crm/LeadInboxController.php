@@ -821,7 +821,9 @@ class LeadInboxController extends Controller
     {
         $data = $request->validate([
             'type'          => 'required|in:text,template',
-            'text'          => 'required_if:type,text|nullable|string|max:4000',
+            // Con archivo (solo WhatsApp QR) el texto es opcional: va como pie del archivo.
+            'text'          => 'nullable|string|max:4000|required_without_all:file,template_name',
+            'file'          => 'nullable|file|max:16384',
             'template_name' => ['required_if:type,template', 'nullable', 'string', 'max:150', 'regex:/^[a-z0-9_]+$/'],
             'language'      => ['nullable', 'string', 'max:10', 'regex:/^[a-z]{2,3}(_[A-Za-z]{2})?$/'],
             'params'        => 'nullable|array|max:10',
@@ -831,7 +833,9 @@ class LeadInboxController extends Controller
         $back = redirect()->route('admin.leads-inbox.index', ['lead' => $lead->id])->with('composer_tab', 'whatsapp');
 
         // Doble clic en Enviar: el mismo mensaje del mismo usuario al mismo lead en pocos segundos se envia una sola vez.
-        $fingerprint = sha1(json_encode([$data['type'], trim((string) ($data['text'] ?? '')), $data['template_name'] ?? null, $data['params'] ?? []]));
+        $upload = $request->file('file');
+        $fingerprint = sha1(json_encode([$data['type'], trim((string) ($data['text'] ?? '')), $data['template_name'] ?? null, $data['params'] ?? [],
+            $upload ? [$upload->getClientOriginalName(), $upload->getSize()] : null]));
         $dupKey = "lead-wa-send:{$request->user()?->id}:{$lead->id}:{$fingerprint}";
         if (! Cache::add($dupKey, 1, 10)) {
             return $back;
@@ -871,6 +875,11 @@ class LeadInboxController extends Controller
                     return $back->withInput()->with('error', 'Completa todos los parámetros de la plantilla.');
                 }
                 $message = $service->sendTemplateMessage($conversation, $data['template_name'], $params, $data['language'] ?? 'es_MX');
+            } elseif ($upload) {
+                if (! $service instanceof \App\Services\WhatsappBaileysService) {
+                    return $back->withInput()->with('error', 'Por ahora los archivos solo se pueden enviar por WhatsApp QR. Por la API oficial manda el archivo por correo o desde el teléfono.');
+                }
+                $message = $service->sendMediaMessage($conversation, $upload, $data['text'] ?? null);
             } else {
                 $message = $service->sendTextMessage($conversation, trim($data['text']));
             }
@@ -904,7 +913,7 @@ class LeadInboxController extends Controller
 
             $sent = true;
 
-            return $back->with('success', $data['type'] === 'template' ? 'Plantilla enviada por WhatsApp.' : 'Mensaje enviado por WhatsApp.');
+            return $back->with('success', $data['type'] === 'template' ? 'Plantilla enviada por WhatsApp.' : ($upload ? 'Archivo enviado por WhatsApp.' : 'Mensaje enviado por WhatsApp.'));
         } finally {
             // Si no se envio (error del proveedor, validacion, excepcion) se puede reintentar de inmediato.
             if (! $sent) {

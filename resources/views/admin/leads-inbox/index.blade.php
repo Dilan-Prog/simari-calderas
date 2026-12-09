@@ -39,6 +39,13 @@
 .lw-mail-file:hover{border-color:#ff6213;color:#c2410c}
 .lw-mail-file small{color:#6b7280}
 .lw-mail-file.is-off{opacity:.6;cursor:default}
+.lw-input-row{flex-wrap:wrap}
+.lw-wa-filechip{order:-1;flex-basis:100%;display:flex;align-items:center;gap:8px;margin:0 0 6px;padding:6px 10px;border:1px solid var(--erp-line,#e5e7eb);border-radius:10px;background:var(--erp-surface-2,#f8fafc);font-size:12.5px;max-width:100%}
+.lw-wa-filechip[hidden]{display:none}
+.lw-wa-filechip-name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1}
+.lw-wa-filechip-size{color:var(--erp-muted,#6b7280);white-space:nowrap}
+.lw-wa-filechip-x{border:0;background:none;font-size:18px;line-height:1;cursor:pointer;color:var(--erp-muted,#6b7280)}
+.lw-attach-btn.is-on{color:var(--erp-accent,#f97316)}
 </style>
 @endpush
 @push('scripts')
@@ -59,6 +66,55 @@
                     if (open.has(d.getAttribute('data-lw-more')) && !d.open) d.open = true;
                 });
             }).observe(document.body, { childList: true, subtree: true });
+        })();
+    </script>
+@endpush
+@push('scripts')
+    <script>
+        /* WhatsApp QR: adjuntar archivo. Delegado en document porque al cambiar de lead la
+           conversación se reemplaza (innerHTML) y los scripts de adentro no se vuelven a ejecutar. */
+        (function () {
+            if (window.__lwWaFile) return;
+            window.__lwWaFile = true;
+            var MAX = 16 * 1024 * 1024;
+            function fmt(n) { return n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
+            function refresh(form) {
+                var input = form.querySelector('[data-wa-file]'), chip = form.querySelector('[data-wa-filechip]');
+                var btn = form.querySelector('[data-wa-attach]'), ta = form.querySelector('textarea[data-lw-text]');
+                var f = input && input.files && input.files[0];
+                if (chip) chip.hidden = !f;
+                if (btn) btn.classList.toggle('is-on', !!f);
+                if (f) { form.querySelector('[data-wa-filename]').textContent = f.name; form.querySelector('[data-wa-filesize]').textContent = fmt(f.size); }
+                if (ta) {
+                    if (!ta.dataset.ph) ta.dataset.ph = ta.getAttribute('placeholder') || '';
+                    ta.setAttribute('placeholder', f ? 'Texto que acompaña al archivo (opcional)…' : ta.dataset.ph);
+                }
+            }
+            document.addEventListener('click', function (e) {
+                var a = e.target.closest && e.target.closest('[data-wa-attach]');
+                if (a) { var inp = a.closest('form').querySelector('[data-wa-file]'); if (inp) inp.click(); return; }
+                var x = e.target.closest && e.target.closest('[data-wa-fileclear]');
+                if (x) { var form = x.closest('form'); form.querySelector('[data-wa-file]').value = ''; refresh(form); }
+            });
+            document.addEventListener('change', function (e) {
+                var input = e.target;
+                if (!input.matches || !input.matches('[data-wa-file]')) return;
+                var f = input.files && input.files[0];
+                if (f && f.size > MAX) {
+                    input.value = '';
+                    var msg = 'WhatsApp permite archivos de hasta 16 MB. Este pesa ' + fmt(f.size) + '.';
+                    if (window.eqAlert) window.eqAlert({ title: 'Archivo muy grande', message: msg, tone: 'danger' }); else alert(msg);
+                }
+                refresh(input.closest('form'));
+            });
+            document.addEventListener('submit', function (e) {
+                var form = e.target;
+                if (!form.matches || !form.matches('[data-wa-form]')) return;
+                var input = form.querySelector('[data-wa-file]');
+                if (input && input.files && input.files[0]) {
+                    form.querySelectorAll('.lw-send--wa').forEach(function (b) { b.disabled = true; b.style.opacity = '.6'; });
+                }
+            });
         })();
     </script>
 @endpush
@@ -477,7 +533,7 @@
                                 <p class="lw-soon">{{ $wa['reason'] ?? 'WhatsApp no está disponible para este lead.' }}</p>
                                 @if ($phoneDigits)<a class="erp-btn erp-btn--sm" href="https://wa.me/{{ $phoneDigits }}" target="_blank" rel="noopener">Abrir WhatsApp</a>@endif
                             @else
-                                <form method="POST" action="{{ route('admin.leads-inbox.whatsapp.send', $selected) }}" data-wa-form data-wa-window="{{ $wa['window_open'] ? 'open' : 'closed' }}">
+                                <form method="POST" action="{{ route('admin.leads-inbox.whatsapp.send', $selected) }}" enctype="multipart/form-data" data-wa-form data-wa-window="{{ $wa['window_open'] ? 'open' : 'closed' }}">
                                     @csrf
                                     @if (! ($wa['templates'] ?? true))
                                         {{-- WhatsApp QR: sin plantillas ni ventana de 24 h, siempre texto libre. --}}
@@ -497,9 +553,22 @@
                                     <div data-wa-part="text" class="lw-input-row">
                                         <div class="lw-box">
                                             <button type="button" class="lw-emoji-btn" data-lw-emoji-toggle title="Emoji" aria-label="Insertar emoji" @disabled(! $wa['window_open'])><svg class="lw-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9.5h.01M15 9.5h.01" stroke-width="2.6"/></svg></button>
+                                            @if (! empty($wa['is_qr']))
+                                                {{-- Adjuntar archivo (solo WhatsApp QR): el texto se manda como pie del archivo. --}}
+                                                <button type="button" class="lw-emoji-btn lw-attach-btn" data-wa-attach title="Adjuntar archivo (imagen, PDF, documento… máx. 16 MB)" aria-label="Adjuntar archivo"><svg class="lw-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button>
+                                                <input type="file" name="file" hidden data-wa-file accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,.dwg">
+                                            @endif
                                             <textarea class="erp-input" name="text" rows="1" maxlength="4000" placeholder="Escribe tu mensaje de WhatsApp…" data-lw-text @disabled(! $wa['window_open'])>{{ old('text') }}</textarea>
                                         </div>
                                         <button class="lw-send lw-send--wa" type="submit" title="Enviar por WhatsApp" aria-label="Enviar por WhatsApp"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg><span class="sr-only">Enviar por WhatsApp</span></button>
+                                        @if (! empty($wa['is_qr']))
+                                        <div class="lw-wa-filechip" data-wa-filechip hidden>
+                                            <span class="lw-wa-filechip-ic" aria-hidden="true">📎</span>
+                                            <span class="lw-wa-filechip-name" data-wa-filename></span>
+                                            <span class="lw-wa-filechip-size" data-wa-filesize></span>
+                                            <button type="button" class="lw-wa-filechip-x" data-wa-fileclear aria-label="Quitar archivo" title="Quitar archivo">&times;</button>
+                                        </div>
+                                        @endif
                                         <div class="lw-emoji" data-lw-emoji hidden>
                                             @foreach (['😀','😊','👍','🙏','👋','✅','🙌','😉','🤝','📞','📄','🔧','🔥','💧','⏰','🙂'] as $emo)<button type="button" data-lw-emoji-pick="{{ $emo }}">{{ $emo }}</button>@endforeach
                                         </div>

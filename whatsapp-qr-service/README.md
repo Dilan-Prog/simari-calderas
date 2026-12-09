@@ -123,6 +123,14 @@ en el webhook cuando el número no se pudo resolver).
 | Faltan `to`/`text` o `to` inválido | 400 | `{ "success": false, "error": "..." }` |
 | Sesión no conectada | 409 | `{ "success": false, "error": "La sesion no esta conectada." }` |
 
+### `POST /sessions/:sessionId/send-media`
+```json
+{ "to": "5214491234567", "data": "<base64>", "mimetype": "application/pdf", "filename": "Cotizacion.pdf", "caption": "Texto opcional" }
+```
+Imagen (jpeg/png/webp) y video van con `caption`; audio sin pie; cualquier otro tipo se
+manda como documento con su `filename`. Máximo 16 MB (el cuerpo JSON acepta hasta 24 MB).
+Respuestas iguales a `/send`, más `413` si el archivo pasa de 16 MB.
+
 ### `POST /sessions/:sessionId/logout`
 Desvincula el número, borra `sessions/<id>/` y manda el evento `status: logged_out`.
 ```json

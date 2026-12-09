@@ -126,6 +126,124 @@ class WhatsappBaileysService
         return $message;
     }
 
+    /** Tope de archivo que se puede mandar por WhatsApp QR (el servicio Node acepta hasta 16 MB). */
+    public const MAX_SEND_MEDIA_BYTES = 16 * 1024 * 1024;
+
+    /**
+     * Envía un archivo (imagen, video, audio o documento) con pie de texto opcional. Guarda una copia
+     * en UploadPath (whatsapp-media/) para que se vea en el chat; si el envío falla, la borra y deja
+     * $lastError (el mensaje se crea sin external_message_id, igual que sendTextMessage).
+     */
+    public function sendMediaMessage(WhatsappConversation $conversation, \Illuminate\Http\UploadedFile $file, ?string $caption = null): WhatsappMessage
+    {
+        $this->lastError = null;
+        $account = $conversation->account;
+        $sessionId = $account?->session_id;
+        $caption = trim((string) $caption) ?: null;
+        $mime = strtolower((string) ($file->getMimeType() ?: $file->getClientMimeType() ?: 'application/octet-stream'));
+        $original = mb_substr(preg_replace('#[\\\\/\x00-\x1f]+#u', '_', (string) ($file->getClientOriginalName() ?: 'archivo')), 0, 200);
+        $kind = match (true) {
+            in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true) => 'image',
+            str_starts_with($mime, 'video/') => 'video',
+            str_starts_with($mime, 'audio/') => 'audio',
+            default => 'document',
+        };
+
+        $mediaUrl = null;
+        $stored = null;
+        $externalId = null;
+
+        if (! $sessionId) {
+            $this->lastError = ['message' => 'La cuenta de WhatsApp QR no tiene una sesión vinculada.', 'code' => 'no_session'];
+        } elseif ($file->getSize() > self::MAX_SEND_MEDIA_BYTES) {
+            $this->lastError = ['message' => 'El archivo pasa de 16 MB.', 'code' => 'too_large'];
+        } else {
+            [$stored, $mediaUrl] = $this->storeOutgoingMedia($account, $file, $original);
+            $payload = [
+                'to'       => $this->recipientFor($conversation),
+                'data'     => base64_encode((string) file_get_contents($file->getRealPath())),
+                'mimetype' => $mime,
+                'filename' => $original,
+                'caption'  => $caption,
+            ];
+
+            try {
+                $send = fn () => $this->client(120)->post($this->baseUrl() . "/sessions/{$sessionId}/send-media", $payload);
+                $response = $send();
+                if ($response->status() === 409 && $this->resumeSession($account)['status'] === 'connected') {
+                    $response = $send();
+                }
+
+                if ($response->successful() && $response->json('success') === true && $response->json('id')) {
+                    $externalId = (string) $response->json('id');
+                } else {
+                    $this->lastError = [
+                        'message' => $response->status() === 409
+                            ? $this->notConnectedMessage($account->fresh() ?? $account)
+                            : ($response->status() === 404
+                                ? 'el servicio de WhatsApp QR todavía no sabe enviar archivos: reinicia/actualiza la app de Node en Hostinger.'
+                                : (string) ($response->json('error') ?: 'El servicio de WhatsApp QR rechazó el archivo (HTTP ' . $response->status() . ').')),
+                        'code'    => $response->status() === 409 ? 'not_connected' : ($response->json('code') ?? $response->status()),
+                    ];
+                    Log::warning('WhatsappBaileysService: envío de archivo fallido', [
+                        'conversation_id' => $conversation->id,
+                        'status'          => $response->status(),
+                        'body'            => $response->json() ?? mb_substr($response->body(), 0, 300),
+                    ]);
+                }
+            } catch (\Throwable $e) {
+                $this->lastError = ['message' => 'El servicio de WhatsApp QR no está corriendo.', 'code' => 'unreachable'];
+                Log::warning('WhatsappBaileysService: excepción al enviar archivo', ['conversation_id' => $conversation->id, 'error' => $e->getMessage()]);
+            }
+        }
+
+        if (! $externalId && $stored) {
+            @unlink($stored);
+            $mediaUrl = null;
+        }
+
+        $message = $conversation->messages()->create([
+            'sender_type'         => WhatsappMessage::SENDER_AGENT,
+            'external_message_id' => $externalId,
+            'sent_at'             => now(),
+            'message_type'        => $kind,
+            'content'             => $caption ?? ($kind === 'document' ? $original : null),
+            'media_url'           => $mediaUrl,
+            'is_template'         => false,
+        ]);
+        $conversation->update(['last_message_at' => now()]);
+
+        return $message;
+    }
+
+    /** @return array{0: ?string, 1: ?string} [ruta absoluta, URL para el chat] */
+    private function storeOutgoingMedia(WhatsappAccount $account, \Illuminate\Http\UploadedFile $file, string $original): array
+    {
+        try {
+            $ext = strtolower($file->guessExtension() ?: pathinfo($original, PATHINFO_EXTENSION) ?: 'bin');
+            $ext = preg_replace('/[^a-z0-9]/', '', $ext) ?: 'bin';
+            $dir = \App\Http\Controllers\Backend\WhatsappMediaController::DIR;
+            $sub = $account->id . '/' . now()->format('Y/m') . '/' . Str::random(40) . '.' . $ext;
+            $full = \App\Support\UploadPath::full($dir . '/' . $sub);
+            if (! is_dir(dirname($full)) && ! @mkdir(dirname($full), 0775, true) && ! is_dir(dirname($full))) {
+                return [null, null];
+            }
+            $root = \App\Support\UploadPath::full($dir);
+            if (! is_file($root . '/.htaccess')) {
+                @file_put_contents($root . '/.htaccess', "# Archivos de WhatsApp: privados (se ven solo desde el panel)\nRequire all denied\nDeny from all\n");
+            }
+            if (! @copy($file->getRealPath(), $full)) {
+                return [null, null];
+            }
+
+            return [$full, \App\Http\Controllers\Backend\WhatsappMediaController::urlFor($sub)];
+        } catch (\Throwable $e) {
+            report($e);
+
+            return [null, null];
+        }
+    }
+
     private function postSend(WhatsappConversation $conversation, string $sessionId, string $text)
     {
         // 45 s: el servicio Node confirma el número con WhatsApp (hasta 2 × 8 s) y espera el envío hasta 30 s.

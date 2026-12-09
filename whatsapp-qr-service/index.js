@@ -847,6 +847,27 @@ async function sendMessage(entry, jid, text) {
   }
 }
 
+const MAX_SEND_MEDIA_BYTES = 16 * 1024 * 1024;
+
+/** Envia un archivo: imagen/video con pie, audio, o documento (cualquier otro tipo) con nombre y pie. */
+async function sendMedia(entry, jid, { buffer, mimetype, fileName, caption }) {
+  const messageId = generateMessageIDV2(entry.sock.user?.id);
+  entry.sentIds.set(messageId, true);
+  let content;
+  if (/^image\/(jpeg|png|webp)$/.test(mimetype)) content = { image: buffer, mimetype, caption: caption || undefined };
+  else if (/^video\//.test(mimetype)) content = { video: buffer, mimetype, caption: caption || undefined };
+  else if (/^audio\//.test(mimetype)) content = { audio: buffer, mimetype };
+  else content = { document: buffer, mimetype: mimetype || 'application/octet-stream', fileName: fileName || 'archivo', caption: caption || undefined };
+  try {
+    const result = await withTimeout(entry.sock.sendMessage(jid, content, { messageId }), 90000, 'sendMedia');
+    const id = result?.key?.id || messageId;
+    entry.sentIds.set(id, true);
+    return { success: true, id };
+  } catch (err) {
+    return { success: false, error: err.message || 'No se pudo enviar el archivo.' };
+  }
+}
+
 async function logoutSession(sessionId) {
   const entry = sessions.get(sessionId);
   if (entry) {
@@ -889,7 +910,10 @@ function publicState(sessionId) {
 
 const app = express();
 app.disable('x-powered-by');
-app.use(express.json({ limit: '1mb' }));
+// /send-media trae el archivo en base64 (hasta ~16 MB → ~22 MB en JSON); el resto, 1 MB.
+const jsonSmall = express.json({ limit: '1mb' });
+const jsonMedia = express.json({ limit: '24mb' });
+app.use((req, res, next) => (req.path.endsWith('/send-media') ? jsonMedia : jsonSmall)(req, res, next));
 
 const SECRET_DIGEST = crypto.createHash('sha256').update(SHARED_SECRET).digest();
 
@@ -1019,6 +1043,32 @@ async function resolvePhoneJid(entry, jid) {
     return jid;
   }
 }
+
+app.post('/sessions/:sessionId/send-media', async (req, res) => {
+  const { sessionId } = req.params;
+  const { to, data, mimetype, filename, caption } = req.body || {};
+  if (!to || typeof data !== 'string' || !data) {
+    return res.status(400).json({ success: false, error: '"to" y "data" (base64) son obligatorios.' });
+  }
+  const buffer = Buffer.from(data.replace(/^data:[^,]*,/, ''), 'base64');
+  if (!buffer.length) return res.status(400).json({ success: false, error: 'El archivo esta vacio.' });
+  if (buffer.length > MAX_SEND_MEDIA_BYTES) return res.status(413).json({ success: false, error: 'El archivo pasa de 16 MB.' });
+  const jid = normalizeRecipient(to);
+  if (!jid) return res.status(400).json({ success: false, error: '"to" no es un numero o JID valido.' });
+
+  const entry = sessions.get(sessionId);
+  if (!entry || entry.status !== 'connected' || !entry.sock) {
+    return res.status(409).json({ success: false, error: 'La sesion no esta conectada.' });
+  }
+  const resolved = await resolvePhoneJid(entry, jid);
+  if (!resolved) return res.status(422).json({ success: false, error: 'Ese numero no tiene WhatsApp.' });
+  res.json(await sendMedia(entry, resolved, {
+    buffer,
+    mimetype: typeof mimetype === 'string' ? mimetype.toLowerCase().split(';')[0].trim() : '',
+    fileName: typeof filename === 'string' ? filename.slice(0, 200) : undefined,
+    caption: typeof caption === 'string' ? caption.slice(0, 1024) : undefined,
+  }));
+});
 
 app.post('/sessions/:sessionId/logout', async (req, res) => {
   const { sessionId } = req.params;
