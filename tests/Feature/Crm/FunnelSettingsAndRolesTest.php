@@ -259,6 +259,17 @@ class FunnelSettingsAndRolesTest extends TestCase
         $lead = Lead::create(['source' => 'correo', 'status' => 'nuevo', 'contact_email' => 'a@b.test', 'contact_name' => 'A', 'last_activity_at' => now()]);
 
         $this->actingAs($this->admin)->get(route('admin.leads-inbox.index', ['lead' => $lead->id, 'embed' => 1]))
-            ->assertOk()->assertSee('input[name="embed"]', false);
+            ->assertOk()->assertSee('input[name="embed"]', false)
+            // form.submit() (select de Etapa / Responsable) no dispara el evento submit: también se cubre.
+            ->assertSee('HTMLFormElement.prototype.submit = function', false)
+            ->assertDontSee("fe.id !== 'wfLeadFrame'", false);
+    }
+
+    public function test_la_pagina_sin_embed_se_recarga_incrustada_si_esta_dentro_de_la_ficha_del_embudo(): void
+    {
+        $lead = Lead::create(['source' => 'correo', 'status' => 'nuevo', 'contact_email' => 'a@b.test', 'contact_name' => 'A', 'last_activity_at' => now()]);
+
+        $this->actingAs($this->admin)->get(route('admin.leads-inbox.index', ['lead' => $lead->id]))
+            ->assertOk()->assertSee("fe.id !== 'wfLeadFrame'", false)->assertSee("u.searchParams.set('embed', '1')", false);
     }
 }

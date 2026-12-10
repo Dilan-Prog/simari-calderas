@@ -5,6 +5,21 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="csrf-token" content="{{ csrf_token() }}" />
     <title>@yield('title')</title>
+    @unless (request()->boolean('embed'))
+        <script>
+            /* Red de seguridad: si esta página carga dentro de la Ficha del lead del Embudo (iframe #wfLeadFrame) sin embed=1,
+               se recarga incrustada antes de pintarse. Así ninguna acción vuelve a meter el panel completo, con su menú, en el modal. */
+            (function () {
+                try {
+                    var fe = window.frameElement;
+                    if (!fe || fe.id !== 'wfLeadFrame' || /[?&]embed=1\b/.test(location.search)) return;
+                    var u = new URL(location.href);
+                    u.searchParams.set('embed', '1');
+                    location.replace(u.toString());
+                } catch (e) {}
+            })();
+        </script>
+    @endunless
     <link rel="icon" type="image/x-icon" href="/favicon.ico" />
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
@@ -33,13 +48,18 @@
         <style>#adminSidebar, .sidebar-backdrop, .admin-mobile-bar, #adminNavOverlay { display: none !important; } .admin-main { margin-left: 0 !important; }</style>
         <script>
             /* Todo formulario de la página incrustada manda embed=1: así la redirección (KeepEmbedMode) sigue incrustada. */
-            document.addEventListener('submit', function (e) {
-                var f = e.target;
-                if (!f || f.tagName !== 'FORM' || f.querySelector('input[name="embed"]')) return;
-                var i = document.createElement('input');
-                i.type = 'hidden'; i.name = 'embed'; i.value = '1';
-                f.appendChild(i);
-            }, true);
+            (function () {
+                function addEmbed(f) {
+                    if (!f || f.tagName !== 'FORM' || f.querySelector('input[name="embed"]')) return;
+                    var i = document.createElement('input');
+                    i.type = 'hidden'; i.name = 'embed'; i.value = '1';
+                    f.appendChild(i);
+                }
+                document.addEventListener('submit', function (e) { addEmbed(e.target); }, true);
+                /* form.submit() (p. ej. los select de Etapa y Responsable con onchange) no dispara el evento submit. */
+                var nativeSubmit = HTMLFormElement.prototype.submit;
+                HTMLFormElement.prototype.submit = function () { addEmbed(this); return nativeSubmit.call(this); };
+            })();
         </script>
     @endif
     <script>
