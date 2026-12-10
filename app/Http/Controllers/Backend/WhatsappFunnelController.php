@@ -259,6 +259,38 @@ class WhatsappFunnelController extends Controller
     }
 
     /**
+     * Abre la ficha del lead de una conversación. Si la conversación aún no tiene lead
+     * (p. ej. un chat que solo tiene mensajes enviados), lo crea en ese momento con la
+     * misma etapa del embudo, para que todo se trabaje desde la ficha y no desde el modal viejo.
+     */
+    public function openLead(Request $request, WhatsappConversation $conversation)
+    {
+        $lead = Lead::where('whatsapp_conversation_id', $conversation->id)->latest('id')->first();
+
+        if (! $lead) {
+            $lead = app(LeadService::class)->capture([
+                'source'                   => 'whatsapp',
+                'phone'                    => $conversation->contact_phone,
+                'customer_id'              => $conversation->customer_id,
+                'whatsapp_conversation_id' => $conversation->id,
+                'at'                       => $conversation->last_message_at ?? now(),
+                'skip_arrival_task'        => true,
+            ]);
+            if ($conversation->assigned_user_id && ! $lead->assigned_to) {
+                $lead->forceFill(['assigned_to' => $conversation->assigned_user_id])->save();
+            }
+            LeadStages::syncLeadFromConversation($conversation);
+        }
+
+        $params = ['lead' => $lead->id, 'from' => 'embudo'];
+        if ($request->boolean('embed')) {
+            $params['embed'] = 1;
+        }
+
+        return redirect()->route('admin.leads-inbox.index', $params);
+    }
+
+    /**
      * Endpoint AJAX del drag&drop del kanban — solo actualiza
      * whatsapp_conversations.pipeline_stage_id (y pipeline_id, por si la
      * columna destino pertenece a otro embudo). Jamás toca

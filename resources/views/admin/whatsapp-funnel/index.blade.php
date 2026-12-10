@@ -78,7 +78,7 @@
                 'product' => $deal?->name ?: ($customer?->company ?: ''),
                 'win' => $winLeft, 'has_window' => true,
                 'last' => $c->last_message_at, 'hot' => $linked?->reply_pending_at, 'hot_lead' => $linked?->id,
-                'url' => $linked ? route('admin.leads-inbox.index', ['lead' => $linked->id, 'from' => 'embudo']) : null,
+                'url' => $linked ? route('admin.leads-inbox.index', ['lead' => $linked->id, 'from' => 'embudo']) : route('admin.whatsapp-funnel.open-lead', $c->id),
                 'task' => $dueInfo($tasks->first()), 'prio_high' => $tasks->contains('priority', 'alta'),
             ]);
         }
@@ -229,6 +229,7 @@
                 data-send-message-url-template="{{ route('admin.whatsapp-funnel.send-message', ['conversation' => '__CONV_ID__']) }}"
                 data-create-deal-url-template="{{ route('admin.whatsapp-funnel.create-deal', ['conversation' => '__CONV_ID__']) }}"
                 data-reassign-agent-url-template="{{ route('admin.whatsapp-funnel.reassign-agent', ['conversation' => '__CONV_ID__']) }}"
+                data-open-lead-url-template="{{ route('admin.whatsapp-funnel.open-lead', ['conversation' => '__CONV_ID__']) }}"
                 data-move-lead-url-template="{{ route('admin.whatsapp-funnel.move-lead', ['lead' => '__CONV_ID__']) }}"
                 data-new-chat-url="{{ route('admin.whatsapp-funnel.new-chat') }}">
                 @foreach($columns as $col)

@@ -24,6 +24,7 @@ import Sortable from 'sortablejs';
     var createDealUrlTemplate   = board.dataset.createDealUrlTemplate || '';
     var reassignAgentUrlTemplate = board.dataset.reassignAgentUrlTemplate || '';
     var moveLeadUrlTemplate     = board.dataset.moveLeadUrlTemplate || '';
+    var openLeadUrlTemplate     = board.dataset.openLeadUrlTemplate || '';
     var newChatUrl              = board.dataset.newChatUrl || '';
 
     function buildUrl(template, id) {
@@ -747,10 +748,13 @@ import Sortable from 'sortablejs';
     (function autoOpenFromQuery() {
         var params = new URLSearchParams(window.location.search);
         var openConvId = params.get('open_conversation');
-        if (!openConvId || !chatModal) return;
+        if (!openConvId) return;
 
         var existingCard = board.querySelector('.wf2-card[data-conv-id="' + openConvId + '"]');
-        openChat(openConvId, existingCard);
+        var existingUrl = existingCard && existingCard.getAttribute('data-open-url');
+        if (existingUrl) openLeadModal(existingUrl);
+        else if (openLeadUrlTemplate) openLeadModal(buildUrl(openLeadUrlTemplate, openConvId));
+        else if (chatModal) openChat(openConvId, existingCard);
 
         // Limpiar el parámetro de la URL para que un refresh posterior no
         // vuelva a abrir el modal automáticamente.

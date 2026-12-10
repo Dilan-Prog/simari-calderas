@@ -726,6 +726,7 @@ Route::controller(WhatsappFunnelController::class)
         Route::post('/nuevo-chat', 'newChat')->name('new-chat');
         Route::post('/leads/{lead}/mover-etapa', 'moveLead')->whereNumber('lead')->name('move-lead');
         Route::post('/{conversation}/mover-etapa', 'moveStage')->name('move-stage');
+        Route::get('/{conversation}/ficha', 'openLead')->name('open-lead');
         Route::get('/{conversation}/mensajes', 'messages')->name('messages');
         Route::post('/{conversation}/mensajes', 'sendMessage')->name('send-message');
         Route::post('/{conversation}/crear-negocio', 'createDeal')->name('create-deal');
