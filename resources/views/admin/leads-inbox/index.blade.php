@@ -823,6 +823,7 @@
                                     var body = new FormData();
                                     body.append('_token', form.querySelector('input[name="_token"]').value);
                                     body.append('link_customer_id', it.id);
+                                    if (/[?&]embed=1\b/.test(location.search)) body.append('embed', '1'); // Ficha del lead del Embudo: sigue incrustada
                                     fetch(form.getAttribute('data-lw-link-url'), { method: 'POST', body: body, credentials: 'same-origin', headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
                                         .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, status: r.status, d: d }; }); })
                                         .then(function (res) {

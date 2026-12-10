@@ -154,6 +154,22 @@ class LeadCustomerTest extends TestCase
         $this->assertSame($existing->id, $lead->fresh()->customer_id);
     }
 
+    public function test_desde_la_ficha_del_embudo_la_bandeja_sigue_incrustada_al_guardar(): void
+    {
+        // Ficha del lead del Embudo de Venta: la bandeja vive en un iframe con embed=1. Al guardar el cliente,
+        // la direccion de regreso debe conservarlo o aparece el panel completo (con menu) dentro del modal.
+        $lead = $this->emailLead();
+        $this->actingAs($this->admin)->postJson(route('admin.leads-inbox.customer.store', $lead), $this->payload(['embed' => '1']))
+            ->assertOk()
+            ->assertJsonPath('redirect', route('admin.leads-inbox.index', ['lead' => $lead->id, 'embed' => 1]));
+
+        $other = $this->emailLead('otro@sigma.com');
+        $existing = $this->customer();
+        $this->actingAs($this->admin)->postJson(route('admin.leads-inbox.customer.store', $other), ['link_customer_id' => $existing->id, 'embed' => '1'])
+            ->assertOk()
+            ->assertJsonPath('redirect', route('admin.leads-inbox.index', ['lead' => $other->id, 'embed' => 1]));
+    }
+
     public function test_valida_nombre_documento_y_correo_repetido(): void
     {
         $this->customer(['email' => 'repetido@empresa.com']);

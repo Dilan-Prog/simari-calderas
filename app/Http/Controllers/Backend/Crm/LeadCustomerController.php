@@ -110,10 +110,17 @@ class LeadCustomerController extends Controller
         $this->linkLead($lead, $customer, $data);
 
         // Desde la ventana de la bandeja se envia por fetch: se responde con la direccion a la que volver.
+        // Si la bandeja estaba incrustada (Ficha del lead del Embudo), la direccion conserva embed=1: sin el,
+        // la bandeja completa con su menu lateral aparecia dentro del modal (KeepEmbedMode solo cubre redirecciones).
         if ($request->expectsJson()) {
             session()->flash('success', $message);
 
-            return response()->json(['redirect' => route('admin.leads-inbox.index', ['lead' => $lead->id])]);
+            $params = ['lead' => $lead->id];
+            if ($request->boolean('embed')) {
+                $params['embed'] = 1;
+            }
+
+            return response()->json(['redirect' => route('admin.leads-inbox.index', $params)]);
         }
 
         return $back->with('success', $message);
