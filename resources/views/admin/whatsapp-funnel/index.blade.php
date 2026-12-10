@@ -39,6 +39,23 @@
         $parts = preg_split('/\s+/', $n);
         return \Illuminate\Support\Str::upper(mb_substr($parts[0], 0, 1) . (isset($parts[1]) ? mb_substr($parts[1], 0, 1) : ''));
     };
+    // Monto de la tarjeta. Un lead puede tener varios negocios (deals.lead_id) y leads.deal_id solo apunta al más reciente:
+    // si ese es uno nuevo en $0, la venta ya cerrada no se veía. Cada columna suma los negocios del lead en su mismo estado
+    // (ganados en la etapa ganada, perdidos en la perdida, abiertos en las demás); si ninguno coincide, el principal como antes.
+    $dealState = fn ($d) => ($d->status === 'won' || $d->stage?->is_won) ? 'won' : (($d->status === 'lost' || $d->stage?->is_lost) ? 'lost' : 'open');
+    $dealFor = function ($lead, $fallback, $stage) use ($dealState): array {
+        $state = $stage->is_won ? 'won' : ($stage->is_lost ? 'lost' : 'open');
+        $deals = $lead && $lead->relationLoaded('deals') && $lead->deals->isNotEmpty() ? $lead->deals : collect([$lead?->deal ?? $fallback])->filter();
+        $picked = $deals->filter(fn ($d) => $dealState($d) === $state)->values();
+        if ($picked->isEmpty()) $picked = collect([$lead?->deal ?? $fallback])->filter()->values();
+        $withAmount = $picked->filter(fn ($d) => $d->amount !== null);
+        return [
+            'has' => $picked->isNotEmpty(),
+            'value' => $withAmount->isNotEmpty() ? (float) $withAmount->sum(fn ($d) => (float) $d->amount) : null,
+            'currency' => $picked->first()?->currency ?? 'MXN',
+            'name' => $picked->first()?->name,
+        ];
+    };
     $dueInfo = function ($task) use ($now): ?array {
         if (! $task) return null;
         $key = 'sin_fecha'; $label = 'Sin fecha';
@@ -61,7 +78,7 @@
         foreach ($conversationsByStage->get($stage->id, collect()) as $c) {
             $customer = $c->customer;
             $linked = $linkedLeads->get($c->id);
-            $deal = $c->deal ?? $linked?->deal;
+            $deal = $dealFor($linked, $c->deal, $stage);
             $lastIn = $c->messages->where('sender_type', 'contact')->last()?->sent_at;
             $winLeft = $lastIn ? max(0, 24 - (int) floor($lastIn->diffInHours($now))) : 0;
             $tasks = $linked ? $tasksByLead->get($linked->id, collect()) : collect();
@@ -73,9 +90,9 @@
                 'channel' => 'whatsapp', 'channel_label' => 'WhatsApp',
                 'preview' => \Illuminate\Support\Str::limit($c->messages->last()?->content ?? '', 80),
                 'agent' => $c->assignedUser ?? $linked?->assignee,
-                'unread' => (int) $c->unread_count, 'deal' => (bool) $deal,
-                'value' => $deal?->amount !== null ? (float) $deal->amount : null, 'currency' => $deal?->currency ?? 'MXN',
-                'product' => $deal?->name ?: ($customer?->company ?: ''),
+                'unread' => (int) $c->unread_count, 'deal' => $deal['has'],
+                'value' => $deal['value'], 'currency' => $deal['currency'],
+                'product' => $deal['name'] ?: ($customer?->company ?: ''),
                 'win' => $winLeft, 'has_window' => true,
                 'last' => $c->last_message_at, 'hot' => $linked?->reply_pending_at, 'hot_lead' => $linked?->id,
                 'url' => $linked ? route('admin.leads-inbox.index', ['lead' => $linked->id, 'from' => 'embudo']) : route('admin.whatsapp-funnel.open-lead', $c->id),
@@ -84,6 +101,7 @@
         }
         foreach ($leadsByStage->get($stage->id, collect()) as $lead) {
             $tasks = $tasksByLead->get($lead->id, collect());
+            $deal = $dealFor($lead, null, $stage);
             $list->push([
                 'kind' => 'lead', 'id' => $lead->id, 'lead_id' => $lead->id, 'open' => $open,
                 'name' => $lead->display_name,
@@ -91,9 +109,9 @@
                 'phone' => $lead->contact_phone, 'email' => $lead->contact_email,
                 'channel' => $lead->source, 'channel_label' => $channelLabels[$lead->source] ?? $lead->source_label,
                 'preview' => \Illuminate\Support\Str::limit((string) $lead->funnel_preview, 80),
-                'agent' => $lead->assignee, 'unread' => 0, 'deal' => (bool) $lead->deal,
-                'value' => $lead->deal?->amount !== null ? (float) $lead->deal->amount : null, 'currency' => $lead->deal?->currency ?? 'MXN',
-                'product' => $lead->deal?->name ?: ($lead->contact_company ?: optional($lead->customer)->company ?: ''),
+                'agent' => $lead->assignee, 'unread' => 0, 'deal' => $deal['has'],
+                'value' => $deal['value'], 'currency' => $deal['currency'],
+                'product' => $deal['name'] ?: ($lead->contact_company ?: optional($lead->customer)->company ?: ''),
                 'win' => 0, 'has_window' => false,
                 'last' => $lead->last_activity_at, 'hot' => $lead->reply_pending_at, 'hot_lead' => $lead->id,
                 'url' => route('admin.leads-inbox.index', ['lead' => $lead->id, 'from' => 'embudo']),

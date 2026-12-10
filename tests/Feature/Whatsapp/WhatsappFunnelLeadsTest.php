@@ -102,6 +102,35 @@ class WhatsappFunnelLeadsTest extends TestCase
         $this->assertStringNotContainsString('data-lead-id="' . $wa->id . '"', $html);
     }
 
+    public function test_venta_cerrada_suma_el_negocio_ganado_aunque_el_mas_reciente_este_en_cero(): void
+    {
+        // Caso real: el lead cerró una venta y después se le abrió otro negocio (mantenimiento) en $0. leads.deal_id apunta al
+        // nuevo, y la columna "Venta Cerrada" mostraba $0.
+        $dealsPipeline = Pipeline::create(['name' => 'Negocios', 'channel' => Pipeline::CHANNEL_DEALS, 'is_active' => true]);
+        $open = PipelineStage::create(['pipeline_id' => $dealsPipeline->id, 'name' => 'Prospecto', 'slug' => 'prospecto', 'order' => 0]);
+        $closed = PipelineStage::create(['pipeline_id' => $dealsPipeline->id, 'name' => 'Venta Cerrada', 'slug' => 'venta-cerrada', 'order' => 1, 'is_won' => true]);
+        $mkDeal = fn (Lead $lead, PipelineStage $stage, string $status, float $amount) => \App\Models\Deal::create([
+            'pipeline_id' => $dealsPipeline->id, 'pipeline_stage_id' => $stage->id, 'name' => 'Negocio ' . $amount,
+            'amount' => $amount, 'currency' => 'MXN', 'status' => $status, 'lead_id' => $lead->id,
+        ]);
+
+        $mail = $this->emailLead();
+        \App\Support\LeadStages::move($mail, $this->stage['ganada']);
+        $mkDeal($mail, $closed, 'won', 27074.40);
+        $mail->update(['deal_id' => $mkDeal($mail, $open, 'open', 0)->id]);
+
+        $wa = $this->whatsappLead();
+        \App\Support\LeadStages::move($wa, $this->stage['ganada']);
+        $mkDeal($wa, $closed, 'open', 1500); // ganado por su etapa aunque el status no se haya actualizado
+        $wa->update(['deal_id' => $mkDeal($wa, $open, 'open', 0)->id]);
+
+        $html = $this->board();
+
+        $this->assertMatchesRegularExpression('/data-lead-id="' . $mail->id . '"[^>]*data-value="27074.4"/s', $html);
+        $this->assertMatchesRegularExpression('/data-conv-id="' . $wa->whatsapp_conversation_id . '"[^>]*data-value="1500"/s', $html);
+        $this->assertStringContainsString('$29k', $html, 'el KPI de ventas cerradas suma ambos negocios ganados');
+    }
+
     public function test_muestra_al_responsable_en_tarjetas_de_lead_y_de_conversacion(): void
     {
         $wa = $this->whatsappLead();

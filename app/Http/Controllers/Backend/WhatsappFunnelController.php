@@ -142,7 +142,7 @@ class WhatsappFunnelController extends Controller
 
             // Lead de cada conversación: de ahí sale el responsable cuando la conversación no
             // tiene agente propio (el responsable se asigna desde la bandeja de leads).
-            $linkedLeads = Lead::with(['assignee', 'deal'])
+            $linkedLeads = Lead::with(['assignee', 'deal', 'deals.stage'])
                 ->whereIn('whatsapp_conversation_id', $conversations->pluck('id'))
                 ->get()
                 ->keyBy('whatsapp_conversation_id');
@@ -204,7 +204,7 @@ class WhatsappFunnelController extends Controller
         $isDefault = (int) optional(LeadStages::defaultPipeline())->id === (int) $pipeline->id;
         $stageIds = $stages->pluck('id')->all();
 
-        $query = Lead::with(['assignee', 'customer', 'deal'])
+        $query = Lead::with(['assignee', 'customer', 'deal', 'deals.stage'])
             ->whereNull('whatsapp_conversation_id')
             ->where(function ($q) use ($stageIds, $isDefault) {
                 $q->whereIn('pipeline_stage_id', $stageIds);
