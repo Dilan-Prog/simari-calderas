@@ -5,7 +5,7 @@
 --}}
 @php
     $customer = $lead->customer_id ? $lead->customer : null;
-    $deals = $customer ? $lead->deals->loadMissing(['quotes', 'stage']) : collect();
+    $deals = $customer ? $lead->deals->loadMissing(['quotes', 'stage', 'owner']) : collect();
     $money = fn ($amount, $currency) => '$' . number_format((float) $amount, 2) . ' ' . ($currency ?: 'MXN');
     $customerName = $customer ? trim($customer->first_name . ' ' . $customer->last_name) : '';
     $hasDeals = $deals->isNotEmpty();
@@ -84,7 +84,47 @@
                         <dt>Etapa</dt><dd>{{ $deal->stage?->name ?? '—' }}</dd>
                         <dt>Monto</dt><dd><strong>{{ $money($deal->amount, $deal->currency) }}</strong></dd>
                         <dt>Cliente</dt><dd>{{ $customerName ?: '—' }}@if ($customer->company) · {{ $customer->company }}@endif</dd>
+                        @if ($deal->expected_close_date)<dt>Cierre estimado</dt><dd>{{ $deal->expected_close_date->format('d/m/Y') }}</dd>@endif
+                        @if ($deal->owner)<dt>Responsable</dt><dd>{{ $deal->owner->first_name }} {{ $deal->owner->last_name }}</dd>@endif
+                        @if ($deal->notes)<dt>Notas</dt><dd>{{ $deal->notes }}</dd>@endif
                     </dl>
+
+                    <details class="lw-deal-new lw-deal-edit" data-sec="negocio-editar-{{ $deal->id }}">
+                        <summary class="lw-deal-new-h"><span class="lw-deal-plus" aria-hidden="true">✎</span> Editar negocio</summary>
+                        <form method="POST" action="{{ route('admin.leads-inbox.deal.update', [$lead, $deal]) }}" class="lw-deal-form">
+                            @csrf @method('PUT')
+                            <label>Nombre del negocio
+                                <input class="erp-input" type="text" name="name" maxlength="255" required value="{{ $deal->name }}">
+                            </label>
+                            <div class="lw-deal-row">
+                                <label>Monto estimado
+                                    <input class="erp-input" type="text" name="amount" inputmode="decimal" autocomplete="off" data-money value="{{ number_format((float) $deal->amount, 2) }}" placeholder="0.00">
+                                </label>
+                                <label>Moneda
+                                    <select class="erp-select" name="currency">
+                                        <option value="MXN" @selected(($deal->currency ?: 'MXN') === 'MXN')>MXN</option>
+                                        <option value="USD" @selected($deal->currency === 'USD')>USD</option>
+                                    </select>
+                                </label>
+                            </div>
+                            @if ($linked->isNotEmpty())<p class="lw-muted">Al ligar o quitar una cotización, el monto se vuelve a tomar de la más reciente.</p>@endif
+                            <label>Fecha estimada de cierre
+                                <input class="erp-input" type="date" name="expected_close_date" value="{{ $deal->expected_close_date?->format('Y-m-d') }}">
+                            </label>
+                            <label>Responsable
+                                <select class="erp-select" name="owner_id">
+                                    <option value="">Sin responsable</option>
+                                    @foreach ($users as $u)
+                                        <option value="{{ $u->id }}" @selected((string) $deal->owner_id === (string) $u->id)>{{ $u->first_name }} {{ $u->last_name }}</option>
+                                    @endforeach
+                                </select>
+                            </label>
+                            <label>Notas
+                                <textarea class="erp-input" name="notes" rows="2" maxlength="2000">{{ $deal->notes }}</textarea>
+                            </label>
+                            <button class="erp-btn erp-btn--primary erp-btn--sm lw-deal-btn" type="submit">Guardar cambios</button>
+                        </form>
+                    </details>
 
                     <h4 class="lw-deal-sub">Cotizaciones ({{ $linked->count() }})</h4>
                     @forelse ($linked as $q)

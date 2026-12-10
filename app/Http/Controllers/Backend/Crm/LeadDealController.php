@@ -6,9 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\Deal;
 use App\Models\Lead;
 use App\Models\Quote;
+use App\Services\DealService;
 use App\Services\LeadDealService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -44,6 +46,37 @@ class LeadDealController extends Controller
         }
 
         return $this->back($lead)->with('success', 'Negocio ' . $deal->folio . ' creado con los datos del cliente.');
+    }
+
+    /** Editar el negocio desde la ficha: nombre, monto, moneda, fecha de cierre, responsable y notas (la etapa se mueve en el embudo). */
+    public function update(Request $request, Lead $lead, Deal $deal): RedirectResponse
+    {
+        if (! $this->deals->belongsToLead($lead, $deal)) {
+            return $this->back($lead)->with('error', 'Ese negocio no pertenece a este lead.');
+        }
+
+        // Los errores van como aviso (no al bag de validación): así no se abre el formulario de "Nuevo negocio".
+        $validator = Validator::make($request->all(), [
+            'name'                => 'required|string|max:255',
+            'amount'              => 'nullable|numeric|min:0',
+            'currency'            => 'nullable|in:MXN,USD',
+            'expected_close_date' => 'nullable|date',
+            'owner_id'            => 'nullable|exists:users,id',
+            'notes'               => 'nullable|string|max:2000',
+        ], [
+            'name.required'  => 'Escribe el nombre del negocio.',
+            'amount.numeric' => 'El monto debe ser un número.',
+        ]);
+        if ($validator->fails()) {
+            return $this->back($lead)->with('error', $validator->errors()->first());
+        }
+
+        $data = $validator->validated();
+        $data['amount'] = $data['amount'] ?? 0;
+        $data['currency'] = $data['currency'] ?? ($deal->currency ?: 'MXN');
+        app(DealService::class)->update($deal, $data);
+
+        return $this->back($lead)->with('success', 'Negocio ' . $deal->folio . ' actualizado.');
     }
 
     public function linkQuote(Request $request, Lead $lead, Deal $deal): RedirectResponse

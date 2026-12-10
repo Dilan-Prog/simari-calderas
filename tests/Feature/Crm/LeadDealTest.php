@@ -182,6 +182,49 @@ class LeadDealTest extends TestCase
         $this->assertSame(1, $mine->quotes()->count(), 'el negocio ajeno no se modifica');
     }
 
+    public function test_el_negocio_se_puede_editar_desde_la_ficha(): void
+    {
+        $lead = $this->leadWithCustomer();
+        $this->actingAs($this->admin)->post(route('admin.leads-inbox.deal.store', $lead), []);
+        $deal = Deal::firstOrFail();
+
+        $this->page($lead->fresh())->assertSee('Editar negocio')->assertSee(route('admin.leads-inbox.deal.update', [$lead, $deal]), false);
+
+        $this->actingAs($this->admin)->put(route('admin.leads-inbox.deal.update', [$lead, $deal]), [
+            'name' => 'Control de nivel McDonnell', 'amount' => '12500.50', 'currency' => 'USD',
+            'expected_close_date' => '2026-12-31', 'owner_id' => $this->admin->id, 'notes' => 'Urge',
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $deal->refresh();
+        $this->assertSame('Control de nivel McDonnell', $deal->name);
+        $this->assertSame('12500.50', $deal->amount);
+        $this->assertSame('USD', $deal->currency);
+        $this->assertSame('2026-12-31', $deal->expected_close_date->format('Y-m-d'));
+        $this->assertSame('Urge', $deal->notes);
+        $this->page($lead->fresh())->assertSee('Control de nivel McDonnell')->assertSee('31/12/2026');
+
+        // Sin nombre o con monto invalido no guarda y avisa.
+        $this->actingAs($this->admin)->put(route('admin.leads-inbox.deal.update', [$lead, $deal]), ['name' => ''])->assertSessionHas('error');
+        $this->actingAs($this->admin)->put(route('admin.leads-inbox.deal.update', [$lead, $deal]), ['name' => 'X', 'amount' => 'abc'])->assertSessionHas('error');
+        $this->assertSame('Control de nivel McDonnell', $deal->fresh()->name);
+
+        // Un negocio de otro lead no se toca.
+        $other = $this->lead('otro-lead@sigma.com');
+        $other->update(['customer_id' => $lead->customer_id]);
+        $this->actingAs($this->admin)->put(route('admin.leads-inbox.deal.update', [$other, $deal]), ['name' => 'Ajeno'])->assertSessionHas('error');
+        $this->assertSame('Control de nivel McDonnell', $deal->fresh()->name);
+    }
+
+    public function test_desde_la_ficha_del_embudo_editar_el_negocio_sigue_incrustado(): void
+    {
+        $lead = $this->leadWithCustomer();
+        $this->actingAs($this->admin)->post(route('admin.leads-inbox.deal.store', $lead), []);
+        $deal = Deal::firstOrFail();
+
+        $this->actingAs($this->admin)->put(route('admin.leads-inbox.deal.update', [$lead, $deal]), ['name' => 'Nuevo nombre', 'embed' => '1'])
+            ->assertRedirect(route('admin.leads-inbox.index', ['lead' => $lead->id, 'embed' => 1]));
+    }
+
     public function test_se_puede_crear_un_segundo_negocio_sin_cerrar_el_primero(): void
     {
         $lead = $this->leadWithCustomer();

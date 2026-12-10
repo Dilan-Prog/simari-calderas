@@ -29,6 +29,7 @@
 .lw-deal-new-h { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 6px; padding: 7px 10px; border: 1px dashed var(--erp-line, #e6e8eb); border-radius: 8px; font-size: 12.5px; font-weight: 800; color: var(--erp-primary, #1e3a5f); }
 .lw-deal-new-h::-webkit-details-marker { display: none; }
 .lw-deal-new[open] > .lw-deal-new-h { border-style: solid; }
+.lw-deal-edit { margin: 8px 0 10px; }
 .lw-deal-plus { font-size: 16px; line-height: 1; }
 .lw-deal-item { border: 1px solid var(--erp-line, #e6e8eb); border-radius: 10px; margin-top: 8px; background: var(--erp-surface, #fff); }
 .lw-deal-item-h { cursor: pointer; list-style: none; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; padding: 8px 10px; font-size: 12.5px; }
