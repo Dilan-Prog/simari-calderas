@@ -7,6 +7,9 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
     <link rel="stylesheet" href="{{ asset('css/admin/sap/sap.css') }}?v={{ @filemtime(public_path('css/admin/sap/sap.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/admin/sap/leads-inbox.css') }}?v={{ @filemtime(public_path('css/admin/sap/leads-inbox.css')) }}">
+    @if ($audience ?? null)
+        <link rel="stylesheet" href="{{ asset('css/admin/sap/leads-inbox-audience.css') }}?v={{ @filemtime(public_path('css/admin/sap/leads-inbox-audience.css')) }}">
+    @endif
 @endpush
 
 @php
@@ -58,6 +61,9 @@
         <script src="{{ asset('js/admin/sap/sap-stb.js') }}?v={{ @filemtime(public_path('js/admin/sap/sap-stb.js')) }}"></script>
     @endunless
     <script src="{{ asset('js/admin/sap/leads-inbox.js') }}?v={{ @filemtime(public_path('js/admin/sap/leads-inbox.js')) }}"></script>
+    @if ($audience ?? null)
+        <script src="{{ asset('js/admin/sap/leads-inbox-audience.js') }}?v={{ @filemtime(public_path('js/admin/sap/leads-inbox-audience.js')) }}"></script>
+    @endif
 @endpush
 
 @section('content')
@@ -161,6 +167,68 @@
     @endunless
 
     <div data-lvi-modal></div>
+
+    @if ($audience ?? null)
+        {{--
+            «Agregar a audiencia…» (InboxEntrada-vista / InboxCorreo-vista, bloque «Agregar a audiencia»): botón del encabezado
+            de la Ficha del lead, chip «Seleccionar» + barra de selección múltiple y diálogo «¿A qué audiencia?».
+            leads-inbox-audience.js clona las plantillas en la lista y la ficha (que pinta leads-inbox.js) y llena el diálogo.
+            Solo con SapAudiencesUi::inboxAddEnabled(); apagado no se pinta nada de esto.
+        --}}
+        <div data-lvi-aud data-lvi-aud-cfg="{{ json_encode($audience, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) }}" hidden>
+            <template data-aud-tpl="head"><button type="button" class="lvi-aud-add" data-aud-open aria-haspopup="dialog" title="Agregar este lead a una audiencia personalizada">+ Agregar a audiencia…</button></template>
+            <template data-aud-tpl="chip"><button type="button" class="lw-chip lvi-aud-chip" data-aud-sel aria-pressed="false" title="Marcar varios leads para agregarlos a una audiencia">Seleccionar</button></template>
+            <template data-aud-tpl="bar"><div role="region" aria-label="Selección múltiple" class="lvi-aud-bar" data-aud-bar><b role="status" class="lvi-aud-bar__n" data-aud-n>0 leads seleccionados</b><button type="button" class="lw-mini lvi-aud-bar__all" data-aud-all>Marcar los 0</button><button type="button" class="lvi-aud-bulk" data-aud-bulk disabled aria-haspopup="dialog">Agregar a audiencia…</button></div></template>
+            <template data-aud-tpl="ck"><span role="img" aria-label="Sin seleccionar" class="lvi-aud-ck" data-aud-ck><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span></template>
+        </div>
+
+        <div class="lvi-aud-dlg" data-aud-dlg hidden>
+            <div class="lvi-aud-dlg__dim" data-aud-close></div>
+            <form role="dialog" aria-modal="true" aria-labelledby="lvi-aud-t" class="lvi-aud-dlg__card" data-aud-form novalidate>
+                <header class="lvi-aud-dlg__head">
+                    <div><span class="lvi-aud-dlg__eyebrow" data-aud-eyebrow></span><h2 id="lvi-aud-t" class="lvi-aud-dlg__h">Agregar a audiencia</h2></div>
+                    <button type="button" data-aud-close aria-label="Cerrar" class="lw-x lvi-aud-dlg__x">×</button>
+                </header>
+                <div class="lvi-aud-dlg__body">
+                    <div class="lvi-aud-leads" data-aud-leads></div>
+                    <div role="radiogroup" aria-label="¿A qué audiencia?" class="lvi-aud-modes">
+                        <button type="button" role="radio" aria-checked="true" class="lvi-aud-mode" data-aud-mode="exist"><b>Audiencia existente</b><span>Elige una personalizada (F4)</span></button>
+                        <button type="button" role="radio" aria-checked="false" class="lvi-aud-mode" data-aud-mode="new"><b>Nueva audiencia personalizada</b><span data-aud-new-sub>Se crea con este lead</span></button>
+                    </div>
+                    <div class="lvi-aud-exist" data-aud-pane="exist">
+                        <label class="lvi-aud-q"><span class="lvi-aud-q__ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M21 21l-4.3-4.3"></path></svg></span><input class="lw-f lvi-aud-q__in" type="search" data-aud-q aria-label="Buscar audiencia (F4)" placeholder="Buscar audiencia (F4)…" autocomplete="off"></label>
+                        <div class="lvi-aud-grid">
+                            <div class="lvi-aud-grid__scroll">
+                                <table role="grid" aria-label="Audiencias" class="lvi-aud-tbl">
+                                    <thead><tr>
+                                        <th scope="col" class="lvi-aud-tbl__dot"></th>
+                                        <th scope="col">Audiencia</th>
+                                        <th scope="col">Tipo</th>
+                                        <th scope="col">Origen</th>
+                                        <th scope="col" class="lvi-aud-tbl__n">Miembros</th>
+                                    </tr></thead>
+                                    <tbody data-aud-rows></tbody>
+                                </table>
+                                <div class="lvi-aud-none" data-aud-none hidden></div>
+                            </div>
+                        </div>
+                        <span class="lvi-aud-hint">Las dinámicas no aceptan miembros a mano: sus miembros salen de reglas. <a href="#" data-aud-hub>Abrir Comunicación › Audiencias</a></span>
+                    </div>
+                    <div class="lvi-aud-new" data-aud-pane="new" hidden>
+                        <label class="lvi-aud-lbl">Nombre de la audiencia <span class="lvi-aud-req">*</span><input class="lw-f lvi-aud-inp" data-aud-name maxlength="150" aria-invalid="false" placeholder="Ej. Seguimiento hoteles diciembre"></label>
+                        <label class="lvi-aud-lbl">Descripción (opcional)<input class="lw-f lvi-aud-inp" data-aud-desc maxlength="1000"></label>
+                        <p class="lvi-aud-p">Se crea como <b>Personalizada manual</b> con origen <b>{{ $audience['inbox'] }}</b>. Después puedes ligarla a una lista de correo en Comunicación › Audiencias.</p>
+                    </div>
+                    <p class="lvi-aud-note" data-aud-note hidden></p>
+                    <span role="alert" class="lvi-aud-err" data-aud-err hidden></span>
+                </div>
+                <footer class="lvi-aud-dlg__foot">
+                    <button type="button" class="lvi-aud-cancel" data-aud-close>Cancelar</button>
+                    <button type="submit" class="lvi-aud-ok" data-aud-ok>Agregar a la audiencia</button>
+                </footer>
+            </form>
+        </div>
+    @endif
 
     <script type="application/json" data-lvi-boot>@json(['payload' => $payload, 'config' => $config], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP)</script>
 </div>

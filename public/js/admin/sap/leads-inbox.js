@@ -104,6 +104,10 @@
             SAP.toast(text, { tone: TONE[tone] || 'info', action: undo ? { label: 'Deshacer', onClick: undo } : null });
         }
     }
+    // Aviso para complementos (leads-inbox-audience.js): la lista, las filas o la ficha se volvieron a pintar.
+    function emit(part) {
+        try { root.dispatchEvent(new CustomEvent('lvi:rendered', { detail: { part: part } })); } catch (e) { /* nada */ }
+    }
     function errText(res) {
         var d = res && res.data || {};
         if (res && res.status === 403) return 'No tienes permiso para esta acción.';
@@ -251,6 +255,7 @@
         }
         h += '</div>';
         top.innerHTML = h;
+        emit('listTop');
     }
 
     function chIcons(ch, size) {
@@ -268,6 +273,7 @@
         var rows = D.rows || [];
         if (!rows.length) {
             nav.innerHTML = '<div style="padding: 40px 20px; text-align: center;"><b class="d-ink" style="display: block; font-size: 14px; color: #17191c; margin-bottom: 4px;">No hay leads con estos filtros</b><span class="d-mut" style="font-size: 12.5px; color: #6b7280;">Ajusta la búsqueda o el canal para ver más conversaciones.</span></div>';
+            emit('rows');
             return;
         }
         nav.innerHTML = rows.map(function (r) {
@@ -291,6 +297,7 @@
                 + '<span title="' + esc(r.whoName) + '" class="d-chip" style="margin-left: auto; width: 20px; height: 20px; border-radius: 50%; background: #f0f1f3; color: #4b5563; font-size: 9.5px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">' + esc(r.who) + '</span>'
                 + '</span></span></button>';
         }).join('');
+        emit('rows');
     }
 
     // ── panel central ───────────────────────────────────────────────────
@@ -544,7 +551,7 @@
     function renderInfo() {
         var box = $('[data-lvi-info]');
         var L = D.selected;
-        if (!L) { box.innerHTML = ''; return; }
+        if (!L) { box.innerHTML = ''; emit('info'); return; }
         var h = '<div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;"><span class="d-mut" style="flex: 1; font-size: 12px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: #6b7280;">Ficha del lead</span></div>';
 
         // Contacto
@@ -710,6 +717,7 @@
         }
         var keep = box.scrollTop;
         box.innerHTML = h;
+        emit('info');
         box.scrollTop = keep;
     }
 
@@ -1273,6 +1281,18 @@
             });
         }, 5000);
     }
+
+    // Accesos para complementos (leads-inbox-audience.js). Solo lectura, más say() y reload().
+    window.LeadsInbox = {
+        root: root,
+        box: C.box,
+        embed: !!C.embed,
+        selected: function () { return D.selected || null; },
+        rows: function () { return (D.rows || []).slice(); },
+        say: function (tone, text) { say(tone, text); },
+        reload: function () { return load({ lead: S.sel, keepDrafts: true, silent: true }); },
+        navigate: function (url) { navigate(url); }
+    };
 
     // ── inicio ──────────────────────────────────────────────────────────
     root.classList.toggle('lw-dark', dark);

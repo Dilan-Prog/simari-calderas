@@ -10,6 +10,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Deal;
 use App\Models\Lead;
 use App\Models\Quote;
+use App\Support\SapAudiencesUi;
 use App\Support\SapFunnelUi;
 use App\Support\SapLeadsUi;
 use Illuminate\Http\JsonResponse;
@@ -53,7 +54,25 @@ class InboxController extends Controller
             'embed'   => $embed,
             'payload' => $payload,
             'config'  => $this->config($box, $embed, $user),
+            // «Agregar a audiencia…» (ui.sap_inbox_audience): null = apagado, ni botón, ni chip «Seleccionar», ni diálogo.
+            'audience' => $this->audience($box, $user),
         ]);
+    }
+
+    /** URLs de «Agregar a audiencia…» (leads-inbox-audience.js); null si el interruptor está apagado para este usuario. */
+    private function audience(string $box, $user): ?array
+    {
+        if (! SapAudiencesUi::inboxAddEnabled($user) || ! Route::has('admin.leads-v2.audiences.options')) {
+            return null;
+        }
+
+        return [
+            'box'     => $box,
+            'inbox'   => $box === Lead::INBOX_CORREO ? 'Inbox de correo' : 'Inbox de entrada',
+            'options' => route('admin.leads-v2.audiences.options'),
+            'add'     => route('admin.leads-v2.audiences.add'),
+            'create'  => (bool) $user?->hasPermission('audiences', 'create'),
+        ];
     }
 
     /** URLs y permisos que lee leads-inbox.js. «__ID__» se reemplaza por el id del lead. */

@@ -1,0 +1,97 @@
+/*
+ * «Agregar a audiencia…» del Inbox de correo / Inbox de entrada v2 — estilos en línea del diseño
+ * (InboxEntrada-vista.dc.html / InboxCorreo-vista.dc.html, bloque «Agregar a audiencia»), pasados a clases tal cual.
+ * Solo se carga con SapAudiencesUi::inboxAddEnabled().
+ */
+
+/* ---- encabezado de la Ficha del lead: «+ Agregar a audiencia…» ---- */
+.lvi .lvi-aud-add { height: 26px; padding: 0 10px; border: 1px solid #d4d7dc; border-radius: 7px; background: #ffffff; color: #374151; font: 600 12px Inter, sans-serif; cursor: pointer; white-space: nowrap; }
+.lvi .lvi-aud-add:hover { border-color: #17191c; }
+.lvi .lvi-aud-add:focus-visible { outline: 2px solid #c2410c; outline-offset: 2px; }
+
+/* ---- chip «Seleccionar» / «Cancelar selección» ---- */
+.lvi .lvi-aud-chip { height: 28px; padding: 0 10px; border: 0; border-radius: 14px; background: #f0f1f3; color: #4b5563; font: 700 12px Inter, sans-serif; cursor: pointer; }
+.lvi .lvi-aud-chip.is-on { background: #17191c; color: #ffffff; }
+.lw-dark .lvi-aud-chip:not(.is-on) { background: #272b31; color: #cfd3d9; }
+
+/* ---- barra de selección múltiple ---- */
+.lvi .lvi-aud-bar { display: flex; flex-shrink: 0; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px; background: #fff4ec; border-bottom: 1px solid #fed7aa; }
+.lvi .lvi-aud-bar__n { font-size: 12.5px; color: #9a3412; }
+.lvi .lvi-aud-bar .lvi-aud-bar__all { margin-left: 0; }
+.lvi .lvi-aud-bulk { margin-left: auto; height: 30px; padding: 0 12px; border: 0; border-radius: 8px; background: #ff6213; color: #ffffff; font: 700 12.5px Inter, sans-serif; cursor: pointer; }
+.lvi .lvi-aud-bulk[disabled] { background: #f9b98a; cursor: not-allowed; }
+
+/* ---- casilla sobre el avatar de cada fila (modo selección) ---- */
+.lvi .lvi-aud-ck { position: absolute; left: -3px; top: -3px; z-index: 1; width: 18px; height: 18px; box-sizing: border-box; border-radius: 5px; border: 2px solid #9ca3af; background: #ffffff; color: #ffffff; display: flex; align-items: center; justify-content: center; }
+.lvi .lvi-aud-ck svg { opacity: 0; }
+.lvi .lvi-aud-ck.is-on { border-color: #ff6213; background: #ff6213; }
+.lvi .lvi-aud-ck.is-on svg { opacity: 1; }
+
+/* ---- diálogo «¿A qué audiencia?» ---- */
+.lvi-aud-dlg { position: absolute; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; }
+.lvi-aud-dlg[hidden] { display: none; }
+.lvi-aud-dlg__dim { position: absolute; inset: 0; background: rgba(17, 19, 22, .45); }
+.lvi-aud-dlg__card { position: relative; width: 660px; max-width: calc(100% - 48px); max-height: calc(100% - 24px); background: #ffffff; border-radius: 16px; box-shadow: 0 24px 60px rgba(0,0,0,.22); display: flex; flex-direction: column; overflow: hidden; margin: 0; font-family: Inter, sans-serif; }
+.lvi-aud-dlg__head { padding: 16px 20px; border-bottom: 1px solid #eef0f2; display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.lvi-aud-dlg__eyebrow { display: block; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #c2410c; }
+.lvi-aud-dlg__h { margin: 2px 0 0; font-size: 18px; font-weight: 800; color: #17191c; display: flex; align-items: center; gap: 8px; }
+.lvi-aud-dlg__x { border: 0; background: transparent; width: 34px; height: 34px; border-radius: 10px; font-size: 24px; line-height: 1; color: #6b7280; cursor: pointer; }
+.lvi-aud-dlg__body { padding: 14px 20px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; min-height: 0; }
+.lvi-aud-dlg__foot { padding: 12px 20px 16px; display: flex; justify-content: flex-end; gap: 8px; border-top: 1px solid #eef0f2; }
+
+.lvi-aud-leads { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.lvi-aud-lead { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px 0 4px; border-radius: 999px; background: #f0f1f3; color: #374151; font-size: 12px; font-weight: 600; }
+.lvi-aud-lead__ini { width: 18px; height: 18px; border-radius: 50%; background: #ffedd5; color: #c2410c; font-size: 9px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
+.lvi-aud-more { font-size: 12px; font-weight: 600; color: #6b7280; }
+
+.lvi-aud-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.lvi-aud-mode { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; border: 1px solid #e6e8eb; border-radius: 10px; background: #ffffff; box-shadow: none; text-align: left; cursor: pointer; font-family: inherit; }
+.lvi-aud-mode[aria-checked="true"] { border-color: #f97316; background: #fff4ec; box-shadow: 0 0 0 3px rgba(249,115,22,.12); }
+.lvi-aud-mode[disabled] { cursor: not-allowed; opacity: .6; }
+.lvi-aud-mode b { font-size: 13.5px; color: #17191c; }
+.lvi-aud-mode span { font-size: 12px; color: #6b7280; }
+
+.lvi-aud-exist { display: flex; flex-direction: column; gap: 6px; }
+.lvi-aud-exist[hidden], .lvi-aud-new[hidden], .lvi-aud-note[hidden], .lvi-aud-err[hidden], .lvi-aud-none[hidden] { display: none; }
+.lvi-aud-q { position: relative; display: block; }
+.lvi-aud-q__ic { position: absolute; left: 10px; top: 9px; display: flex; color: #9ca3af; }
+.lvi-aud-q__in { width: 100%; box-sizing: border-box; height: 34px; border: 1px solid #d4d7dc; border-radius: 8px; padding: 0 10px 0 32px; font: 400 13px Inter, sans-serif; color: #17191c; }
+.lvi-aud-grid { border: 1px solid #c4c9cf; border-radius: 8px; overflow: hidden; }
+.lvi-aud-grid__scroll { max-height: 236px; overflow-y: auto; }
+.lvi-aud-tbl { width: 100%; border-collapse: separate; border-spacing: 0; font: 400 12.5px Inter, sans-serif; color: #1f2937; }
+.lvi-aud-tbl th { position: sticky; top: 0; height: 26px; padding: 0 8px; background: #e4e7eb; border-bottom: 1px solid #c4c9cf; text-align: left; font-weight: 600; }
+.lvi-aud-tbl th.lvi-aud-tbl__dot { width: 30px; padding: 0; }
+.lvi-aud-tbl th.lvi-aud-tbl__n { text-align: right; }
+.lvi-aud-tbl tr { background: #ffffff; cursor: pointer; }
+.lvi-aud-tbl tr[aria-selected="true"] { background: #fff4ec; }
+.lvi-aud-tbl tr[aria-disabled="true"] { cursor: not-allowed; opacity: .6; }
+.lvi-aud-tbl td { padding: 0 8px; border-bottom: 1px solid #eef0f2; }
+.lvi-aud-tbl td.lvi-aud-td-dot { height: 30px; padding: 0; text-align: center; }
+.lvi-aud-dot { display: inline-block; width: 14px; height: 14px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid #9ca3af; }
+.lvi-aud-tbl tr[aria-selected="true"] .lvi-aud-dot { border: 4px solid #ff6213; }
+.lvi-aud-tbl td b { font-weight: 600; color: #17191c; }
+.lvi-aud-tbl td .lvi-aud-sub { display: block; font-size: 11px; color: #6b7280; }
+.lvi-aud-tipo { display: inline-flex; height: 18px; align-items: center; padding: 0 7px; border-radius: 999px; background: #fef3c7; color: #a16207; font-size: 11px; font-weight: 700; }
+.lvi-aud-tipo--dyn { background: #e8effd; color: #1d4ed8; }
+.lvi-aud-td-nw { white-space: nowrap; }
+.lvi-aud-td-org { white-space: nowrap; color: #374151; }
+.lvi-aud-td-n { text-align: right; font-variant-numeric: tabular-nums; color: #17191c; }
+.lvi-aud-none { padding: 14px; text-align: center; font-size: 12.5px; color: #6b7280; }
+.lvi-aud-hint { font-size: 11.5px; color: #6b7280; }
+.lvi-aud-hint a { color: #c2410c; font-weight: 700; }
+
+.lvi-aud-new { display: grid; grid-template-columns: 1fr; gap: 10px; }
+.lvi-aud-lbl { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: #374151; }
+.lvi-aud-req { color: #b91c1c; }
+.lvi-aud-inp { height: 36px; border: 1px solid #d4d7dc; border-radius: 8px; padding: 0 10px; font: 400 13.5px Inter, sans-serif; color: #17191c; }
+.lvi-aud-inp[aria-invalid="true"] { border-color: #dc2626; }
+.lvi-aud-p { margin: 0; font-size: 12px; color: #6b7280; }
+.lvi-aud-p b { color: #374151; }
+.lvi-aud-note { margin: 0; padding: 8px 10px; border-radius: 8px; background: #fef3c7; color: #92400e; font-size: 12px; }
+.lvi-aud-err { font-size: 12px; font-weight: 600; color: #b91c1c; }
+
+.lvi-aud-cancel { height: 36px; padding: 0 14px; border: 1px solid #d4d7dc; border-radius: 8px; background: #ffffff; color: #374151; font: 600 13px Inter, sans-serif; cursor: pointer; }
+.lvi-aud-ok { height: 36px; padding: 0 16px; border: 1px solid #ff6213; border-radius: 8px; background: #ff6213; color: #ffffff; font: 700 13px Inter, sans-serif; cursor: pointer; }
+.lvi-aud-ok[disabled] { opacity: .6; cursor: progress; }
+.lvi-aud-dlg .lw-f:focus { border-color: #f97316; outline: 2px solid #c2410c; outline-offset: 2px; }
+.lvi-aud-dlg button:focus-visible, .lvi-aud-tbl tr:focus-visible { outline: 2px solid #c2410c; outline-offset: 2px; }
