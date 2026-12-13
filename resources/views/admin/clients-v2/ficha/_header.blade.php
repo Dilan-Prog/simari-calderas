@@ -69,7 +69,7 @@
     </div>
     <div class="clf-head__tabsrow">
         <div class="clf-tabs" role="tablist" aria-label="Secciones del registro" data-sap-tabs data-active="{{ $activeTab }}" data-page-key="clients-ficha"
-             data-from-url="{{ request()->filled('tab') && array_key_exists(request('tab'), $tabs) ? '1' : '0' }}">
+             data-from-url="{{ $isCreate || (request()->filled('tab') && array_key_exists(request('tab'), $tabs)) ? '1' : '0' }}">
             @foreach ($tabs as $slug => [$label, $icon])
                 @php $cnt = (int) ($counts[$slug] ?? 0); @endphp
                 <button type="button" class="clf-tab" role="tab" id="sap-tab-{{ $slug }}" data-sap-tab="{{ $slug }}"
