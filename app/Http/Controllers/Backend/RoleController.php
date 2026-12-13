@@ -39,7 +39,7 @@ class RoleController extends Controller
     {
         $groups = [
             'Ecommerce' => [
-                'dashboard', 'products', 'categories', 'brands', 'collections',
+                'dashboard', 'products', 'products-v2', 'products-costs', 'categories', 'brands', 'collections',
                 'service-pages', 'gallery', 'home-sections', 'orders', 'abandoned-carts',
                 'shipments', 'carriers', 'payment-methods', 'shipping-rules', 'menu', 'settings',
             ],

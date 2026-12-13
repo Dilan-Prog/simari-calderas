@@ -172,6 +172,7 @@ class CoreTest extends TestCase
     {
         $admin = $this->admin();
         $this->actingAs($admin);
+        $this->resetSettingCache(); // la caché estática de Setting sobrevive entre pruebas
         $this->assertFalse(SapUi::enabled());
 
         Setting::updateOrCreate(['key' => SapUi::SETTING_KEY], ['value' => '1']);

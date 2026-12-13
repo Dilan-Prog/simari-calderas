@@ -29,6 +29,6 @@ class FavoriteController extends Controller
             DB::table('user_favorites')->where($where)->delete();
         }
 
-        return response()->json(['ok' => true, 'fav' => $want]);
+        return response()->json(['ok' => true, 'fav' => $want, 'favorite' => $want]);
     }
 }
