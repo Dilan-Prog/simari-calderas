@@ -267,7 +267,65 @@
     function marginText(m) { return m == null ? '—' : m.toFixed(1) + ' %'; }
     function marginTone(m) { return m == null ? '' : (m < 15 ? 'bad' : (m < 30 ? 'warn' : 'ok')); }
 
-    // ---------- UI ----------
+    // ---------- UI (port literal de ProductoEditarLote.dc.html) ----------
+    var MODE_LABEL = { keep: 'Mantener', set: 'Cambiar', add: 'Agregar', remove: 'Quitar', replace: 'Reemplazar', blank: 'En blanco' };
+    var MONEY_LABEL = { keep: 'Mantener', set: 'Fijar', pct_up: '+%', pct_down: '−%', add: '+$' };
+    var MODE_TIP = {
+        keep: 'Mantener el valor actual de cada producto', set: 'Cambiar a un mismo valor', add: 'Agregar a las que ya tiene cada producto',
+        remove: 'Quitar a quien las tenga', replace: 'Reemplazar por exactamente estas', blank: 'Dejarlo vacío en todos'
+    };
+    var MONEY_TIP = {
+        keep: 'Mantener el valor actual de cada producto', set: 'Fijar el mismo importe en todos', pct_up: 'Subir un porcentaje sobre el importe de cada producto',
+        pct_down: 'Bajar un porcentaje sobre el importe de cada producto', add: 'Sumar un importe fijo al de cada producto'
+    };
+    var NOTES = {
+        'currency.set': 'No convierte importes: solo cambia la moneda en que están capturados.',
+        'price.set': 'El mismo importe para todos.',
+        'cost.set': 'El mismo importe para todos.',
+        'price.pct': 'Se calcula sobre el precio de cada producto, a centavos.',
+        'cost.pct': 'Se calcula sobre el costo de cada producto, a centavos.',
+        'lead_time_text.set': 'Solo se guarda en productos «Sobre pedido»; en los demás se omite.',
+        'tags.add': 'Se suman a las que ya tiene cada producto, sin duplicar aunque cambien mayúsculas.',
+        'tags.remove': 'Quita estas etiquetas a quien las tenga.',
+        'tags.replace': 'Deja exactamente estas etiquetas.',
+        'additional_categories.add': 'Se suman sin duplicar; si alguna es la categoría principal del producto, se omite.',
+        'additional_categories.remove': 'Se quitan de los productos que las tengan.',
+        'additional_categories.replace': 'Reemplaza todas las adicionales por estas.',
+        'supplier_id.set': 'Queda como proveedor principal de cada producto.'
+    };
+    var AVAIL_DOT = { available: '#16a34a', on_order: '#d97706', out_of_stock: '#dc2626' };
+    var VIS_TIP = {
+        is_active: 'Se puede vender y aparece en el sistema', publish_on_website: 'Visible en la tienda en línea',
+        show_in_merchant_center: 'Incluir en el feed de Google', is_featured: 'Aparece en destacados de la tienda',
+        is_new: 'Muestra la etiqueta «Nuevo»', is_recommended: 'Aparece en «Recomendados»', accepts_msi: 'Acepta MSI con Mercado Pago'
+    };
+    var SVG = function (d, size, sw) {
+        return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (sw || 2) +
+            '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"></path></svg>';
+    };
+    var I_X = 'M18 6 6 18M6 6l12 12';
+    var I_LUPA = 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM21 21l-4.35-4.35';
+    var I_RESET = 'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5';
+    var I_WARN = 'M12 9v4M12 17h.01M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z';
+    var I_INFO = 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM12 16v-4M12 8h.01';
+
+    function modesOf(f) { return f.kind === 'select' ? MODES.f4 : MODES[f.kind]; }
+    function modeLabel(f, m) { return f.kind === 'money' ? MONEY_LABEL[m] : MODE_LABEL[m]; }
+    function isPct(m) { return m === 'pct_up' || m === 'pct_down'; }
+    function currencySuffix() {
+        var cs = S.products.map(function (p) { return p.currency || 'MXN'; }).filter(function (c, i, a) { return a.indexOf(c) === i; });
+        return cs.length === 1 ? cs[0] : 'c/u';
+    }
+    function curTip(f) { return S.products.map(function (p) { return p.sku + ': ' + displayValue(f, p, p[f.key]); }).join(' · '); }
+    function noteOf(f, s) {
+        if (s.mode === 'keep') return '';
+        var k = f.key + '.' + (f.kind === 'money' && s.mode !== 'set' ? 'pct' : s.mode);
+        return NOTES[k] || '';
+    }
+    function isPristine() {
+        return FIELDS.every(function (f) { return S.state[f.key].mode === 'keep'; });
+    }
+
     function open() {
         var c = cfgEl();
         if (!c) return;
@@ -293,44 +351,80 @@
     }
 
     function render() {
-        var root = el('div', { class: 'sap-bulk' });
-        var head = el('div', { class: 'sap-bulk__skus' });
+        var n = S.products.length;
         var skus = S.products.map(function (p) { return p.sku; });
-        head.innerHTML = '<strong>' + S.products.length + ' productos:</strong> ' + esc(skus.slice(0, 12).join(', ')) + (skus.length > 12 ? ' y ' + (skus.length - 12) + ' más' : '') +
-            '<span class="sap-bulk__hint">Todo empieza en «Mantener». «‹ varios ›» = los productos tienen valores distintos. El SKU no se edita en lote.</span>';
-        root.appendChild(head);
-
+        var root = el('div', { class: 'sap-bulk' });
         var form = el('div', { class: 'sap-bulk__form' });
         var section = null;
+        var vis = null;
         FIELDS.forEach(function (f) {
             if (f.needs === 'material_types' && !S.hasMaterialTypes) return;
+            if (f.kind === 'tri') {
+                if (!vis) {
+                    form.appendChild(el('div', { class: 'sap-bulk__vishead' }, '<span>Visibilidad en tienda</span><span>Clic en el interruptor: Sí ↔ No · ↺ regresa a «Mantener»</span>'));
+                    vis = el('div', { class: 'sap-bulk__vis' });
+                    form.appendChild(vis);
+                }
+                vis.appendChild(renderSwitch(f));
+                return;
+            }
             if (f.section !== section) {
                 section = f.section;
-                form.appendChild(el('div', { class: 'sap-bulk__section', text: section }));
+                form.appendChild(el('div', { class: 'sap-bulk__sechead', 'aria-hidden': 'true' }, '<span>' + esc(section) + '</span><span>ACCIÓN</span><span>NUEVO VALOR</span>'));
             }
             form.appendChild(renderRow(f));
         });
         root.appendChild(form);
-
-        var preview = el('div', { class: 'sap-bulk__preview', 'data-bulk-preview': '1' });
-        root.appendChild(preview);
+        root.appendChild(el('div', { class: 'sap-bulk__preview', 'data-bulk-preview': '1' }));
 
         var buttons = [
-            { id: 'cancel', label: 'Cancelar' },
-            { id: 'apply', label: 'Aplicar a ' + S.products.length + ' productos', primary: true, disabled: true, onClick: function () { return apply(); } }
+            { id: 'cancel', label: 'Cancelar', onClick: function () { status('Edición en lote cancelada: no se cambió nada', 'info'); } },
+            { id: 'apply', label: 'Aplicar a ' + n + ' productos', primary: true, disabled: true, onClick: function () { return apply(); } }
         ];
         if (window.SAP && SAP.dialog) {
             S.handle = SAP.dialog.open({
-                title: 'Editar ' + S.products.length + ' productos en lote',
-                hint: '* Modos +%, −%, +$, Quitar y Reemplazar: cambios por producto',
-                content: root, width: 'min(1040px, calc(100vw - 48px))', buttons: buttons,
+                title: 'Editar ' + n + ' productos en lote',
+                content: root, buttons: buttons,
                 className: 'sap-dialog--bulk', closeOnBackdrop: false,
                 onClose: function () { S = null; }
             });
+            dressHead(skus);
         } else {
             S.handle = fallbackDialog(root, buttons);
         }
         refresh();
+    }
+
+    /** Cabecera del diseño: título + SKUs, descripción, «Restablecer todo» y ✕; pie con el estado. */
+    function dressHead(skus) {
+        var h = S.handle;
+        var head = h.el.querySelector('.sap-dialog__head');
+        var title = h.el.querySelector('.sap-dialog__title');
+        if (!head || !title) return;
+        h.el.setAttribute('aria-describedby', title.id + '-d');
+        var box = el('div', { class: 'sap-bulk__titles' });
+        var line = el('div', { class: 'sap-bulk__titleline' });
+        head.insertBefore(box, title);
+        line.appendChild(title);
+        line.appendChild(el('span', { class: 'sap-bulk__skus', title: S.products.map(function (p) { return p.sku + ' · ' + p.name; }).join('\n'), text: skus.join(' · ') }));
+        box.appendChild(line);
+        box.appendChild(el('span', { class: 'sap-bulk__desc', id: title.id + '-d', text: 'Cada campo arranca en «Mantener». Solo cambia lo que elijas · «‹ varios ›» = los productos tienen valores distintos · El SKU es automático y no se edita en lote.' }));
+        var reset = el('button', { type: 'button', class: 'sap-bulk__reset', 'data-bulk-reset': '1', text: 'Restablecer todo' });
+        reset.addEventListener('click', function () {
+            S.state = initialState();
+            var form = h.el.querySelector('.sap-bulk__form');
+            FIELDS.forEach(function (f) {
+                var old = form.querySelector('[data-field="' + f.key + '"]');
+                if (old) old.parentNode.replaceChild(f.kind === 'tri' ? renderSwitch(f) : renderRow(f), old);
+            });
+            status('Todos los campos regresaron a «Mantener»', 'info');
+            refresh();
+        });
+        var x = h.el.querySelector('.sap-dialog__x');
+        head.insertBefore(reset, x);
+        if (x) { x.innerHTML = SVG(I_X, 18); x.setAttribute('aria-label', 'Cerrar sin aplicar'); }
+        var left = h.el.querySelector('.sap-dialog__foot-left');
+        if (left) left.appendChild(el('span', { class: 'sap-bulk__foot', role: 'status', 'data-bulk-foot': '1' }));
     }
 
     function fallbackDialog(content, buttons) {
@@ -358,83 +452,232 @@
         return handle;
     }
 
+    function setMode(f, m) {
+        var s = S.state[f.key];
+        if (s.mode === m) return;
+        var prev = s.mode;
+        s.mode = m;
+        if (m === 'keep') { s.value = null; s.label = ''; s.values = []; s.input = ''; }
+        if (f.kind === 'money' && isPct(m) !== isPct(prev)) s.input = '';
+        if (f.kind === 'text' && m !== 'set') s.input = '';
+        status(f.label + ': ' + modeLabel(f, m), 'info');
+        rerenderRow(f);
+        var needLk = ((f.kind === 'f4' || f.kind === 'select') && m === 'set' && s.value == null) ||
+            (f.kind === 'multi' && m !== 'keep' && m !== 'replace' && !s.values.length);
+        if (needLk) pick(f, s);
+    }
+    function start(f) {
+        if (f.kind === 'multi') return setMode(f, 'add');
+        setMode(f, 'set');
+    }
+
     function renderRow(f) {
         var s = S.state[f.key];
-        var row = el('div', { class: 'sap-bulk__row', 'data-field': f.key });
-        row.appendChild(el('label', { class: 'sap-bulk__label', text: f.label }));
-        row.appendChild(el('div', { class: 'sap-bulk__current', title: 'Valor actual', text: currentSummary(f) }));
+        var keep = s.mode === 'keep';
+        var err = !keep && s.error;
+        var row = el('div', { class: 'sap-bulk__row' + (err ? ' has-error' : ''), 'data-field': f.key });
+        var grid = el('div', { class: 'sap-bulk__grid' });
+        var lid = 'bk-l-' + f.key;
 
-        var ctl = el('div', { class: 'sap-bulk__ctl' });
-        if (f.kind === 'tri') {
-            var seg = el('div', { class: 'sap-bulk__seg', role: 'radiogroup', 'aria-label': f.label });
-            [['keep', 'Mantener'], ['yes', 'Sí'], ['no', 'No']].forEach(function (m) {
-                var b = el('button', { type: 'button', role: 'radio', 'aria-checked': s.mode === m[0] ? 'true' : 'false', class: 'sap-bulk__segbtn' + (s.mode === m[0] ? ' is-on' : '') });
-                b.textContent = m[1];
-                b.addEventListener('click', function () { s.mode = m[0]; rerenderRow(f); });
-                seg.appendChild(b);
-            });
-            ctl.appendChild(seg);
-        } else {
-            var modeSel = el('select', { class: 'sap-bulk__mode', 'aria-label': 'Modo para ' + f.label });
-            MODES[f.kind].forEach(function (m) {
-                var o = el('option', { value: m[0] }); o.textContent = m[1]; if (s.mode === m[0]) o.selected = true; modeSel.appendChild(o);
-            });
-            modeSel.addEventListener('change', function () {
-                s.mode = modeSel.value;
-                if (s.mode === 'keep') { s.value = null; s.label = ''; s.values = []; s.input = ''; }
-                rerenderRow(f);
-            });
-            ctl.appendChild(modeSel);
-            if (s.mode !== 'keep') ctl.appendChild(valueControl(f, s));
-        }
-        row.appendChild(ctl);
+        var lab = el('span', { id: lid, class: 'sap-bulk__label' });
+        lab.appendChild(el('span', { class: 'sap-bulk__ltext', text: f.label }));
+        if (!keep && !err) lab.appendChild(el('span', { class: 'sap-bulk__dot', title: 'Este campo cambia' }));
+        grid.appendChild(lab);
 
-        var msg = el('div', { class: 'sap-bulk__msg' });
-        if (s.error) { msg.textContent = s.error; msg.classList.add('is-error'); row.classList.add('has-error'); }
-        else if (f.key === 'currency' && s.mode === 'set') { msg.textContent = 'Cambiar la moneda no convierte los importes.'; msg.classList.add('is-warn'); }
-        else if (f.key === 'lead_time_text' && s.mode === 'set') { msg.textContent = 'Solo se guarda en los productos «Sobre pedido».'; }
-        row.appendChild(msg);
+        var seg = el('div', { class: 'sap-bulk__seg', role: 'radiogroup', 'aria-labelledby': lid });
+        modesOf(f).forEach(function (m) {
+            var on = s.mode === m[0];
+            var b = el('button', {
+                type: 'button', class: 'sap-bulk__segbtn' + (on ? ' is-on' : ''), role: 'radio', 'aria-checked': on ? 'true' : 'false',
+                title: (f.kind === 'money' ? MONEY_TIP : MODE_TIP)[m[0]], 'aria-label': 'Modo para ' + f.label + ': ' + modeLabel(f, m[0])
+            });
+            b.textContent = modeLabel(f, m[0]);
+            b.addEventListener('click', function () { setMode(f, m[0]); });
+            seg.appendChild(b);
+        });
+        grid.appendChild(seg);
+
+        var val = el('div', { class: 'sap-bulk__val' });
+        val.appendChild(valueControl(f, s, lid));
+        grid.appendChild(val);
+        row.appendChild(grid);
+
+        var msg = err || noteOf(f, s);
+        if (msg) row.appendChild(el('div', { class: 'sap-bulk__msg' + (err ? ' is-error' : ''), role: err ? 'alert' : 'note', text: msg }));
         return row;
     }
 
-    function valueControl(f, s) {
-        var wrap = el('div', { class: 'sap-bulk__value' });
-        if (f.kind === 'f4' || f.kind === 'multi') {
-            var shown = f.kind === 'f4' ? (s.label || '') : s.values.map(function (v) { return v.label || v.id; }).join(', ');
-            var inp = el('input', { type: 'text', readonly: true, class: 'sap-bulk__f4', value: shown, placeholder: f.kind === 'multi' && s.mode === 'replace' ? 'Vacío = quitar todas' : 'Elegir con la lupa (F4)', 'aria-label': f.label });
-            var btn = el('button', { type: 'button', class: 'sap-bulk__lupa', title: 'Ayuda para búsqueda (F4)', 'aria-label': 'Buscar ' + f.label });
-            btn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
-            var openF4 = function () { pick(f, s); };
-            btn.addEventListener('click', openF4);
-            inp.addEventListener('dblclick', openF4);
-            inp.addEventListener('keydown', function (e) {
-                if (e.key === 'F4' || (e.altKey && e.key === 'ArrowDown')) { e.preventDefault(); openF4(); }
-                if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); s.value = null; s.label = ''; s.values = []; rerenderRow(f); }
+    function lupaBtn(f, s) {
+        var b = el('button', { type: 'button', class: 'sap-bulk__lupa', 'aria-label': 'Buscar ' + f.label.toLowerCase() + ' (F4)', title: 'Buscar ' + f.label.toLowerCase() + ' (F4)' });
+        b.innerHTML = SVG(I_LUPA, 14);
+        b.addEventListener('click', function () { if (s.mode === 'keep') start(f); else pick(f, s); });
+        return b;
+    }
+    function keyHandler(f, s) {
+        return function (e) {
+            if (e.key === 'F4' || (e.altKey && e.key === 'ArrowDown') || e.key === 'Enter') {
+                e.preventDefault();
+                if (s.mode === 'keep') start(f); else pick(f, s);
+            } else if ((e.key === 'Delete' || e.key === 'Backspace') && s.mode !== 'keep') {
+                e.preventDefault(); setMode(f, 'keep');
+            }
+        };
+    }
+
+    function valueControl(f, s, lid) {
+        var wrap = el('span', { class: 'sap-bulk__fld' });
+        var lk = f.kind === 'f4' || f.kind === 'select' || f.kind === 'multi';
+        if (s.mode === 'keep') {
+            var ro = el('input', { type: 'text', readonly: true, class: 'sap-bulk__keep' + (lk ? ' has-lupa' : ''), value: 'Actual: ' + currentSummary(f), title: curTip(f), 'aria-labelledby': lid });
+            ro.addEventListener('click', function () { if (!lk) start(f); });
+            ro.addEventListener('dblclick', function () { start(f); });
+            ro.addEventListener('keydown', keyHandler(f, s));
+            wrap.appendChild(ro);
+            if (lk) wrap.appendChild(lupaBtn(f, s));
+            return wrap;
+        }
+        if (f.kind === 'f4' || f.kind === 'select') {
+            var shown = f.kind === 'f4' ? (s.label || '') : (s.value ? labelOf(f.options, s.value) : '');
+            var dot = f.key === 'availability' && s.value ? AVAIL_DOT[s.value] : null;
+            var inp = el('input', {
+                type: 'text', readonly: true, class: 'sap-bulk__in sap-bulk__in--lk' + (dot ? ' has-dot' : ''), value: shown, placeholder: 'Elige con F4…',
+                title: 'Doble clic o F4 para buscar · Supr regresa a «Mantener»', 'aria-labelledby': lid, 'aria-haspopup': 'dialog', 'aria-invalid': s.error ? 'true' : 'false'
             });
+            inp.addEventListener('dblclick', function () { pick(f, s); });
+            inp.addEventListener('keydown', keyHandler(f, s));
             wrap.appendChild(inp);
-            wrap.appendChild(btn);
-        } else if (f.kind === 'select') {
-            var sel = el('select', { 'aria-label': f.label });
-            var o0 = el('option', { value: '' }); o0.textContent = 'Elige…'; sel.appendChild(o0);
-            f.options.forEach(function (o) { var op = el('option', { value: o[0] }); op.textContent = o[1]; if (s.value === o[0]) op.selected = true; sel.appendChild(op); });
-            sel.addEventListener('change', function () { s.value = sel.value || null; rerenderRow(f); });
-            wrap.appendChild(sel);
+            if (dot) { var d = el('span', { class: 'sap-bulk__adot', 'aria-hidden': 'true' }); d.style.background = dot; wrap.appendChild(d); }
+            wrap.appendChild(lupaBtn(f, s));
+        } else if (f.kind === 'multi') {
+            var box = el('div', {
+                class: 'sap-bulk__chips sap-bulk__in--lk', tabindex: '0', role: 'button', 'aria-labelledby': lid, 'aria-haspopup': 'dialog',
+                'aria-invalid': s.error ? 'true' : 'false', title: 'F4, doble clic o lupa para elegir · × quita'
+            });
+            var tone = s.mode === 'add' ? 'add' : (s.mode === 'remove' ? 'remove' : 'replace');
+            var sign = s.mode === 'add' ? '+' : (s.mode === 'remove' ? '−' : '');
+            s.values.forEach(function (v) {
+                var t = String(v.label || v.id);
+                var chip = el('span', { class: 'sap-bulk__chip sap-bulk__chip--' + tone, title: modeLabel(f, s.mode) + ': ' + t });
+                chip.innerHTML = '<span aria-hidden="true">' + sign + '</span><span class="sap-bulk__chipt">' + esc(t) + '</span>';
+                var rm = el('button', { type: 'button', class: 'sap-bulk__chipx', 'aria-label': 'Quitar «' + t + '» de la lista', title: 'Quitar «' + t + '» de la lista' });
+                rm.innerHTML = SVG(I_X, 10);
+                rm.addEventListener('click', function (e) {
+                    e.stopPropagation();
+                    s.values = s.values.filter(function (x) { return x !== v; });
+                    rerenderRow(f);
+                });
+                chip.appendChild(rm);
+                box.appendChild(chip);
+            });
+            if (!s.values.length) box.appendChild(el('span', { class: 'sap-bulk__ph', text: s.mode === 'replace' ? 'Ninguna: se quitarán todas' : 'F4 o lupa para elegir…' }));
+            box.addEventListener('dblclick', function () { pick(f, s); });
+            box.addEventListener('keydown', keyHandler(f, s));
+            wrap.className += ' is-block';
+            wrap.appendChild(box);
+            wrap.appendChild(lupaBtn(f, s));
         } else if (f.kind === 'money') {
-            var unit = s.mode === 'pct_up' || s.mode === 'pct_down' ? '%' : '$';
-            var mi = el('input', { type: 'text', inputmode: 'decimal', class: 'sap-bulk__num', value: s.input, 'aria-label': f.label, placeholder: unit === '%' ? '0.0' : '0.00' });
+            var pct = isPct(s.mode);
+            var line = el('span', { class: 'sap-bulk__numline' });
+            var nb = el('span', { class: 'sap-bulk__numbox' + (pct ? ' is-pct' : '') });
+            var pre = s.mode === 'set' || s.mode === 'add';
+            if (pre) nb.appendChild(el('span', { class: 'sap-bulk__pre', 'aria-hidden': 'true', text: '$' }));
+            var suf = pct ? '%' : currencySuffix();
+            var mi = el('input', {
+                type: 'text', inputmode: 'decimal', class: 'sap-bulk__in sap-bulk__num' + (pre ? ' has-pre' : '') + (suf === 'c/u' ? ' suf-cu' : ''), value: s.input,
+                'aria-labelledby': lid, 'aria-invalid': s.error ? 'true' : 'false', placeholder: pct ? '5' : '0.00'
+            });
             mi.addEventListener('input', function () { s.input = mi.value; validate(f); updateMsg(f); refresh(); });
-            mi.addEventListener('blur', function () { rerenderRow(f, true); });
-            wrap.appendChild(el('span', { class: 'sap-bulk__unit', text: unit }));
-            wrap.appendChild(mi);
+            mi.addEventListener('blur', function () {
+                if (!pct && s.input !== '' && !isNaN(parseNum(s.input))) s.input = parseNum(s.input).toFixed(2);
+                rerenderRow(f, true);
+            });
+            nb.appendChild(mi);
+            nb.appendChild(el('span', { class: 'sap-bulk__suf', 'aria-hidden': 'true', text: suf }));
+            line.appendChild(nb);
+            line.appendChild(el('span', { class: 'sap-bulk__sample', 'data-sample': f.key }));
+            wrap.appendChild(line);
         } else if (f.kind === 'text' && s.mode === 'set') {
-            var ti = el('input', { type: 'text', maxlength: String(f.max || 150), value: s.input, 'aria-label': f.label, placeholder: 'Ej. 2 a 3 semanas' });
-            ti.addEventListener('input', function () { s.input = ti.value; validate(f); updateMsg(f); refresh(); });
+            var ti = el('input', {
+                type: 'text', maxlength: String(f.max || 150), value: s.input, class: 'sap-bulk__in sap-bulk__text', 'aria-labelledby': lid,
+                'aria-invalid': s.error ? 'true' : 'false', placeholder: 'Ej.: 3 a 4 semanas'
+            });
+            var cnt = el('span', { class: 'sap-bulk__cnt', 'aria-hidden': 'true', text: s.input.length + '/' + (f.max || 150) });
+            ti.addEventListener('input', function () { s.input = ti.value; cnt.textContent = ti.value.length + '/' + (f.max || 150); validate(f); updateMsg(f); refresh(); });
             wrap.appendChild(ti);
+            wrap.appendChild(cnt);
+        } else if (f.kind === 'text' && s.mode === 'blank') {
+            wrap.appendChild(el('span', { class: 'sap-bulk__blank', text: 'Se borra en los ' + S.products.length + ' productos' }));
         }
         return wrap;
     }
 
+    /** Interruptor con estado «Mantener» (perilla al centro). */
+    function renderSwitch(f) {
+        var s = S.state[f.key];
+        var changed = s.mode !== 'keep';
+        var v = s.mode === 'yes';
+        var n = S.products.length;
+        var yes = S.products.filter(function (p) { return !!p[f.key]; }).length;
+        var curTxt = yes === n ? 'Sí en todos' : (yes === 0 ? 'No en todos' : 'Sí en ' + yes + ' de ' + n);
+        var card = el('div', { class: 'sap-bulk__sw' + (changed ? ' is-changed' : ''), 'data-field': f.key, title: f.label + ' · ' + (VIS_TIP[f.key] || '') + ' (' + f.key + ')' });
+        var lid = 'bk-v-' + f.key;
+        card.appendChild(el('span', { class: 'sap-bulk__swtext' },
+            '<span id="' + lid + '" class="sap-bulk__swl">' + esc(f.label) + '</span>' +
+            '<span class="sap-bulk__swd">' + esc(changed ? 'Cambia a ' + (v ? 'Sí' : 'No') + ' · hoy: ' + curTxt.toLowerCase() : 'Mantener · ' + curTxt) + '</span>'));
+        if (changed) {
+            var r = el('button', { type: 'button', class: 'sap-bulk__swreset', 'aria-label': 'Regresar «' + f.label + '» a Mantener', title: 'Regresar «' + f.label + '» a Mantener' });
+            r.innerHTML = SVG(I_RESET, 13);
+            r.addEventListener('click', function () { s.mode = 'keep'; status(f.label + ': Mantener', 'info'); swap(); });
+            card.appendChild(r);
+        }
+        var sw = el('button', {
+            type: 'button', role: 'switch', class: 'sap-bulk__switch' + (changed ? (v ? ' is-yes' : ' is-no') : ''),
+            'aria-checked': changed ? (v ? 'true' : 'false') : 'mixed', 'aria-labelledby': lid
+        });
+        sw.innerHTML = '<span>' + (changed ? '' : '–') + '</span>';
+        sw.addEventListener('click', function () {
+            var nv = changed ? !v : yes !== n;
+            s.mode = nv ? 'yes' : 'no';
+            status(f.label + ': ' + (nv ? 'Sí' : 'No') + ' en los ' + n + ' productos', 'info');
+            swap();
+        });
+        card.appendChild(sw);
+        function swap() {
+            var fresh = renderSwitch(f);
+            if (card.parentNode) card.parentNode.replaceChild(fresh, card);
+            var b = fresh.querySelector('.sap-bulk__switch'); if (b) b.focus();
+            refresh();
+        }
+        return card;
+    }
+
+    /** Lupa local para listas fijas (moneda, unidad, disponibilidad). */
+    function pickLocal(f, s) {
+        var h = null;
+        var list = el('div', { class: 'sap-bulk__lklist', role: 'listbox', 'aria-label': f.label });
+        f.options.forEach(function (o, i) {
+            var on = s.value === o[0];
+            var b = el('button', { type: 'button', role: 'option', class: 'sap-bulk__lkopt' + (on ? ' is-on' : ''), 'aria-selected': on ? 'true' : 'false' });
+            b.innerHTML = (f.key === 'availability' ? '<span class="sap-bulk__adot is-inline" style="background:' + AVAIL_DOT[o[0]] + '"></span>' : '') +
+                '<b>' + esc(o[1]) + '</b><span class="sap-mono">' + esc(o[0]) + '</span>';
+            if ((s.value == null && i === 0) || on) b.setAttribute('autofocus', '');
+            b.addEventListener('click', function () { s.value = o[0]; s.label = o[1]; if (h) h.close(); rerenderRow(f); });
+            list.appendChild(b);
+        });
+        list.addEventListener('keydown', function (e) {
+            var items = Array.prototype.slice.call(list.querySelectorAll('.sap-bulk__lkopt'));
+            var i = items.indexOf(document.activeElement);
+            if (e.key === 'ArrowDown') { e.preventDefault(); (items[i + 1] || items[0]).focus(); }
+            if (e.key === 'ArrowUp') { e.preventDefault(); (items[i - 1] || items[items.length - 1]).focus(); }
+        });
+        h = SAP.dialog.open({ title: 'Seleccionar ' + f.label.toLowerCase(), hint: '↑ ↓ mover · Enter o clic elige · Esc cierra', content: list, layer: 'f4', width: 420, className: 'sap-dialog--bulk-lk' });
+    }
+
     function pick(f, s) {
+        if (f.kind === 'select') {
+            if (window.SAP && SAP.dialog) pickLocal(f, s);
+            return;
+        }
         if (!(window.SAP && SAP.f4 && SAP.f4.open)) {
             if (f.key === 'tags') {
                 var t = window.prompt('Etiquetas separadas por coma');
@@ -446,7 +689,7 @@
         }
         var multi = f.kind === 'multi';
         SAP.f4.open({
-            title: f.label,
+            title: 'Seleccionar ' + f.label.toLowerCase() + (multi ? ' · ' + modeLabel(f, s.mode) : ''),
             entity: f.entity,
             multi: multi,
             allowCreate: !!f.allowCreate,
@@ -473,8 +716,8 @@
             var fresh = renderRow(f);
             old.parentNode.replaceChild(fresh, old);
             if (!keepFocus) {
-                var target = fresh.querySelector('.sap-bulk__value input:not([readonly]), .sap-bulk__value select, .sap-bulk__f4');
-                if (target && S.state[f.key].mode !== 'keep') { try { target.focus(); } catch (e) {} }
+                var target = fresh.querySelector('.sap-bulk__val input:not([readonly]), .sap-bulk__in--lk, .sap-bulk__keep');
+                if (target) { try { target.focus(); } catch (e) {} }
             }
         }
         refresh();
@@ -483,48 +726,99 @@
     function updateMsg(f) {
         var row = S.handle.el.querySelector('.sap-bulk__row[data-field="' + f.key + '"]');
         if (!row) return;
-        var msg = row.querySelector('.sap-bulk__msg');
         var s = S.state[f.key];
-        msg.className = 'sap-bulk__msg' + (s.error ? ' is-error' : '');
-        msg.textContent = s.error || '';
+        var msg = row.querySelector('.sap-bulk__msg');
+        var text = s.error || noteOf(f, s);
+        if (!msg && text) { msg = el('div', { class: 'sap-bulk__msg' }); row.appendChild(msg); }
+        if (msg) {
+            msg.className = 'sap-bulk__msg' + (s.error ? ' is-error' : '');
+            msg.setAttribute('role', s.error ? 'alert' : 'note');
+            msg.textContent = text;
+            msg.hidden = !text;
+        }
         row.classList.toggle('has-error', !!s.error);
+        var dot = row.querySelector('.sap-bulk__dot');
+        if (s.error && dot) dot.parentNode.removeChild(dot);
+        if (!s.error && !dot && s.mode !== 'keep') row.querySelector('.sap-bulk__label').appendChild(el('span', { class: 'sap-bulk__dot', title: 'Este campo cambia' }));
+        Array.prototype.forEach.call(row.querySelectorAll('.sap-bulk__in'), function (i) { i.setAttribute('aria-invalid', s.error ? 'true' : 'false'); });
     }
 
     function hasErrors() {
         return FIELDS.some(function (f) { return S.state[f.key].mode !== 'keep' && S.state[f.key].error; });
     }
 
+    function pwarn(tone, h, t) {
+        return '<div class="sap-bulk__pwarn sap-bulk__pwarn--' + tone + '">' + SVG(tone === 'info' ? I_INFO : I_WARN, 13) +
+            '<span>' + (h ? '<b>' + esc(h) + '</b> ' : '') + esc(t) + '</span></div>';
+    }
+
     function refresh() {
         if (!S || !S.handle) return;
         var box = S.handle.el.querySelector('[data-bulk-preview]');
         var results = S.products.map(function (p) { return { p: p, r: computeProduct(p) }; });
-        var changed = results.filter(function (x) { return x.r.changes.length; });
-        var errors = hasErrors();
+        var totalCh = results.reduce(function (a, x) { return a + x.r.changes.length; }, 0);
+        var changedN = results.filter(function (x) { return x.r.changes.length; }).length;
+        var nWarn = results.reduce(function (a, x) { return a + x.r.notes.length + x.r.warn.length; }, 0);
+        var errN = FIELDS.filter(function (f) { return S.state[f.key].mode !== 'keep' && S.state[f.key].error; }).length;
+        var n = S.products.length;
+
         var applyBtn = S.handle.buttons && S.handle.buttons.apply;
         if (applyBtn) {
-            applyBtn.disabled = errors || !changed.length;
-            applyBtn.textContent = 'Aplicar a ' + changed.length + ' producto' + (changed.length === 1 ? '' : 's');
+            applyBtn.disabled = errN > 0 || !totalCh;
+            applyBtn.textContent = 'Aplicar a ' + n + ' productos';
+            applyBtn.className = 'sap-btn sap-bulk__apply';
+        }
+        var reset = S.handle.el.querySelector('[data-bulk-reset]');
+        if (reset) reset.disabled = isPristine();
+        var foot = S.handle.el.querySelector('[data-bulk-foot]');
+        if (foot) {
+            foot.textContent = errN ? 'Corrige ' + errN + (errN === 1 ? ' campo' : ' campos') + ' para poder aplicar.'
+                : (totalCh ? 'Se aplicará a ' + n + ' productos' + (nWarn ? ' · ' + nWarn + (nWarn === 1 ? ' aviso' : ' avisos') + ' en la vista previa' : '') + '.'
+                    : 'Todo está en «Mantener»: elige al menos un cambio.');
+            foot.classList.toggle('is-error', errN > 0);
         }
 
-        var html = '<div class="sap-bulk__phead">Vista previa · ' + changed.length + ' de ' + S.products.length + ' productos cambian</div>';
-        if (errors) html += '<div class="sap-bulk__perr">Corrige los campos marcados para aplicar.</div>';
-        if (!changed.length) {
-            html += '<div class="sap-bulk__pempty">Sin cambios: elige un modo distinto de «Mantener» en algún campo.</div>';
-        } else {
-            html += '<table class="sap-bulk__ptable"><thead><tr><th>SKU</th><th>Producto</th><th>Cambios</th><th>Margen sin IVA</th></tr></thead><tbody>';
-            changed.slice(0, 60).forEach(function (x) {
-                var ch = x.r.changes.map(function (c) {
-                    return '<div><span class="sap-bulk__pfield">' + esc(c.label) + ':</span> <s>' + esc(c.before) + '</s> → <b>' + esc(c.after) + '</b></div>';
-                }).join('');
-                x.r.notes.forEach(function (n) { ch += '<div class="sap-bulk__pnote">' + esc(n) + '</div>'; });
-                x.r.warn.forEach(function (n) { ch += '<div class="sap-bulk__pwarn">' + esc(n) + '</div>'; });
-                html += '<tr><td class="sap-mono">' + esc(x.p.sku) + '</td><td>' + esc(x.p.name) + '</td><td>' + ch + '</td>' +
-                    '<td><span class="sap-bulk__m sap-bulk__m--' + marginTone(x.r.marginBefore) + '">' + marginText(x.r.marginBefore) + '</span> → ' +
-                    '<span class="sap-bulk__m sap-bulk__m--' + marginTone(x.r.marginAfter) + '">' + marginText(x.r.marginAfter) + '</span></td></tr>';
+        // Ejemplo junto al importe: «SKU: $antes → $después» del primer producto.
+        ['price', 'cost'].forEach(function (k) {
+            var sm = S.handle.el.querySelector('[data-sample="' + k + '"]');
+            if (!sm) return;
+            var s = S.state[k];
+            if (s.mode === 'keep' || s.error) { sm.textContent = ''; sm.title = ''; return; }
+            var after = function (x) { return money(x.r.after.hasOwnProperty(k) ? x.r.after[k] : x.p[k]); };
+            sm.textContent = results[0].p.sku + ': ' + money(results[0].p[k]) + ' → ' + after(results[0]);
+            sm.title = results.map(function (x) { return x.p.sku + ': ' + money(x.p[k]) + ' → ' + after(x); }).join(' · ');
+        });
+
+        var html = '<div class="sap-bulk__phead"><span>Vista previa por producto</span><span>' +
+            (totalCh ? totalCh + ' valores en ' + changedN + ' de ' + n + ' productos' : 'Sin cambios todavía') + '</span></div>';
+        results.slice(0, 80).forEach(function (x) {
+            var cnt = x.r.changes.length;
+            var rows = x.r.changes.map(function (c) {
+                return '<div role="row" class="sap-bulk__prow"><span role="cell" class="sap-bulk__pf">' + esc(c.label) + '</span>' +
+                    '<span role="cell" class="sap-bulk__pa">' + esc(c.before) + '</span><span role="cell" aria-label="cambia a" class="sap-bulk__parr">→</span>' +
+                    '<span role="cell" class="sap-bulk__pb">' + esc(c.after) + '</span></div>';
             });
-            html += '</tbody></table>';
-            if (changed.length > 60) html += '<div class="sap-bulk__pnote">… y ' + (changed.length - 60) + ' productos más.</div>';
-        }
+            if (x.r.after.hasOwnProperty('price') || x.r.after.hasOwnProperty('cost')) {
+                var at = 0;
+                x.r.changes.forEach(function (c, i) { if (c.key === 'price' || c.key === 'cost') at = i + 1; });
+                var price = x.r.after.hasOwnProperty('price') ? x.r.after.price : x.p.price;
+                var cost = x.r.after.hasOwnProperty('cost') ? x.r.after.cost : x.p.cost;
+                rows.splice(at, 0, '<div role="row" class="sap-bulk__prow is-margin"><span role="cell" class="sap-bulk__pf">Margen (sin IVA)</span>' +
+                    '<span role="cell" class="sap-bulk__pa">' + marginText(x.r.marginBefore) + '</span><span role="cell" aria-label="cambia a" class="sap-bulk__parr">→</span>' +
+                    '<span role="cell" class="sap-bulk__pb' + (price != null && cost != null && Number(price) < Number(cost) ? ' is-bad' : '') + '">' + marginText(x.r.marginAfter) + '</span></div>');
+            }
+            var warns = x.r.warn.map(function () { return pwarn('bad', 'Precio debajo del costo:', 'vendería con pérdida.'); })
+                .concat(x.r.notes.map(function (w) {
+                    var i = w.indexOf(':');
+                    return pwarn(/moneda/i.test(w) ? 'warn' : 'info', i > 0 ? w.slice(0, i + 1) : '', i > 0 ? w.slice(i + 1).trim() : w);
+                }));
+            html += '<section class="sap-bulk__pcard"><div class="sap-bulk__pcardh"><span class="sap-bulk__pname"><span>' + esc(x.p.name) + '</span><span class="sap-bulk__psku">' + esc(x.p.sku) + '</span></span>' +
+                '<span class="sap-bulk__pcount' + (cnt ? ' is-on' : '') + '">' + (cnt ? cnt + (cnt === 1 ? ' cambio' : ' cambios') : 'Sin cambios') + '</span></div>' +
+                (rows.length ? '<div role="table" aria-label="Cambios de ' + esc(x.p.name) + '" class="sap-bulk__ptable">' + rows.join('') + '</div>' : '') +
+                warns.join('') + '</section>';
+        });
+        if (results.length > 80) html += '<p class="sap-bulk__pfoot">… y ' + (results.length - 80) + ' productos más.</p>';
+        html += '<p class="sap-bulk__pfoot">Al aplicar se guarda campo por campo: si un cambio no pasa la validación, los demás sí se guardan y queda en el historial de cada producto como «Edición en lote». Puedes deshacer el lote durante 15 minutos.</p>';
         box.innerHTML = html;
     }
 

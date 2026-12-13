@@ -36,7 +36,8 @@ class ListController extends Controller
     /** «Todos» / «Otro…» nunca piden más de esto en una sola respuesta. */
     public const PER_PAGE_MAX = 5000;
 
-    public const STOCK_UNITS = ['pieza' => 'Pieza', 'juego' => 'Juego', 'kit' => 'Kit', 'metro' => 'Metro', 'kg' => 'Kg', 'litro' => 'Litro'];
+    /** Unidad de medida: valor guardado => código corto que muestra la hoja (como SAP: PZA, JGO…). */
+    public const STOCK_UNITS = ['pieza' => 'PZA', 'juego' => 'JGO', 'kit' => 'KIT', 'metro' => 'M', 'kg' => 'KG', 'litro' => 'L'];
     public const CURRENCIES = ['MXN' => 'MXN', 'USD' => 'USD'];
     public const AVAILABILITY = ['available' => 'Disponible', 'on_order' => 'Sobre pedido', 'out_of_stock' => 'Agotado'];
     /** «Borrador» es el estatus derivado de is_active = 0 (decisión D1: no es un valor de disponibilidad). */
@@ -398,34 +399,38 @@ class ListController extends Controller
 
     public function columns(bool $canSeeCosts): array
     {
+        // Orden y anchos del diseño (ProductosVistaGeneral · hoja). «title» es el nombre largo que
+        // usan el pie («Nombre (texto breve) · fila 3 de 40») y el diálogo de columnas.
         $cols = [
-            ['key' => 'sku', 'label' => 'SKU', 'type' => 'text', 'frozen' => true, 'link' => true, 'width' => 120],
-            ['key' => 'name', 'label' => 'Texto breve de producto', 'type' => 'text', 'editable' => true, 'required' => true, 'width' => 280],
-            ['key' => 'updated_at', 'label' => 'Últ. modif.', 'type' => 'date', 'width' => 96],
+            ['key' => 'sku', 'label' => 'SKU', 'type' => 'text', 'frozen' => true, 'link' => true, 'width' => 104],
+            ['key' => 'name', 'label' => 'Texto breve de producto', 'title' => 'Nombre (texto breve)', 'type' => 'text', 'editable' => true, 'required' => true, 'width' => 244],
+            ['key' => 'updated_at', 'label' => 'Últ. modif.', 'title' => 'Última modificación', 'type' => 'date', 'width' => 84],
         ];
 
         if ($this->materialTypesEnabled()) {
-            $cols[] = ['key' => 'material_type_id', 'label' => 'Tipo de material', 'type' => 'enum', 'editable' => true, 'width' => 150,
+            $cols[] = ['key' => 'material_type_id', 'label' => 'Tipo de material', 'type' => 'enum', 'editable' => true, 'width' => 124,
                 'labelKey' => 'material_type_label', 'options' => $this->materialTypeOptions()];
         }
 
-        $cols[] = ['key' => 'category_id', 'label' => 'Categoría', 'type' => 'enum', 'editable' => true, 'required' => true, 'width' => 180,
+        $cols[] = ['key' => 'category_id', 'label' => 'Categoría', 'type' => 'enum', 'editable' => true, 'required' => true, 'width' => 130,
             'labelKey' => 'category_label', 'options' => $this->categoryOptions()];
-        $cols[] = ['key' => 'brand_id', 'label' => 'Marca', 'type' => 'enum', 'editable' => true, 'width' => 130,
+        $cols[] = ['key' => 'brand_id', 'label' => 'Marca', 'type' => 'enum', 'editable' => true, 'width' => 100,
             'labelKey' => 'brand_label', 'options' => Brand::orderBy('name')->get(['id', 'name'])->map(fn ($b) => ['value' => (string) $b->id, 'label' => $b->name])->all()];
-        $cols[] = ['key' => 'stock_unit', 'label' => 'UM', 'type' => 'enum', 'editable' => true, 'width' => 70, 'options' => self::options(self::STOCK_UNITS)];
-        $cols[] = ['key' => 'stock', 'label' => 'Existencia', 'type' => 'int', 'editable' => true, 'sum' => true, 'width' => 96];
-        $cols[] = ['key' => 'price', 'label' => 'Precio', 'type' => 'money', 'editable' => true, 'required' => true, 'sum' => true, 'width' => 110];
-        $cols[] = ['key' => 'currency', 'label' => 'Mon.', 'type' => 'enum', 'editable' => true, 'width' => 60, 'options' => self::options(self::CURRENCIES)];
+        $cols[] = ['key' => 'stock_unit', 'label' => 'UM', 'title' => 'Unidad', 'type' => 'enum', 'editable' => true, 'width' => 44, 'options' => self::options(self::STOCK_UNITS)];
+        $cols[] = ['key' => 'stock', 'label' => 'Existencia', 'type' => 'int', 'editable' => true, 'sum' => true, 'width' => 76];
+        $cols[] = ['key' => 'price', 'label' => 'Precio', 'type' => 'money', 'editable' => true, 'required' => true, 'sum' => true, 'width' => 92];
+        $cols[] = ['key' => 'currency', 'label' => 'Mon.', 'title' => 'Moneda', 'type' => 'enum', 'editable' => true, 'width' => 44, 'options' => self::options(self::CURRENCIES)];
         if ($canSeeCosts) {
-            $cols[] = ['key' => 'cost', 'label' => 'Costo', 'type' => 'money', 'editable' => true, 'sum' => true, 'width' => 110];
+            $cols[] = ['key' => 'cost', 'label' => 'Costo', 'type' => 'money', 'editable' => true, 'sum' => true, 'width' => 86];
         }
-        $cols[] = ['key' => 'is_active', 'label' => 'Estatus', 'type' => 'enum', 'editable' => true, 'width' => 90, 'options' => self::options(self::STATUSES)];
-        $cols[] = ['key' => 'availability', 'label' => 'Disponibilidad', 'type' => 'enum', 'editable' => true, 'width' => 120, 'options' => self::options(self::AVAILABILITY)];
-        $cols[] = ['key' => 'inventory_value', 'label' => 'Valor inv. (MXN)', 'type' => 'money', 'sum' => true, 'width' => 120];
-        $cols[] = ['key' => 'updated_by', 'label' => 'Modificado por', 'type' => 'text', 'sortable' => false, 'filterable' => false, 'width' => 120];
+        $cols[] = ['key' => 'is_active', 'label' => 'Estatus', 'type' => 'enum', 'editable' => true, 'width' => 78, 'options' => self::options(self::STATUSES)];
+        $cols[] = ['key' => 'updated_by', 'label' => 'Modificado por', 'type' => 'text', 'sortable' => false, 'filterable' => false, 'width' => 104];
+        // Fuera del diseño: ocultas por defecto, se muestran desde «Elegir columnas y layout».
+        $cols[] = ['key' => 'availability', 'label' => 'Disponibilidad', 'type' => 'enum', 'editable' => true, 'width' => 110, 'visible' => false, 'options' => self::options(self::AVAILABILITY)];
+        $cols[] = ['key' => 'inventory_value', 'label' => 'Valor inv.', 'title' => 'Valor de inventario (MXN)', 'type' => 'money', 'sum' => true, 'width' => 110, 'visible' => false];
+        $cols[] = ['key' => 'fav', 'label' => '★', 'title' => 'Favorito', 'type' => 'fav', 'sortable' => false, 'filterable' => false, 'width' => 36, 'visible' => false];
 
-        return array_map(fn ($c) => $c + ['editable' => false, 'sortable' => true, 'filterable' => true, 'frozen' => false, 'sum' => false, 'required' => false], $cols);
+        return array_map(fn ($c) => $c + ['title' => $c['label'], 'editable' => false, 'sortable' => true, 'filterable' => true, 'frozen' => false, 'sum' => false, 'required' => false, 'visible' => true], $cols);
     }
 
     private static function options(array $map): array
@@ -484,11 +489,11 @@ class ListController extends Controller
     private function materialTypeOptions(): array
     {
         return DB::table('material_types')->orderBy('code')->get(['id', 'code', 'name', 'is_active'])
-            ->map(fn ($t) => ['value' => (string) $t->id, 'label' => $t->code . ' · ' . $t->name, 'inactive' => !$t->is_active])
+            ->map(fn ($t) => ['value' => (string) $t->id, 'label' => $t->name, 'code' => $t->code, 'inactive' => !$t->is_active])
             ->all();
     }
 
-    /** [id => «CODE · Nombre»] o null si la migración de tipos de material aún no existe. */
+    /** [id => «Nombre»] (la hoja muestra solo el nombre) o null si la migración de tipos de material aún no existe. */
     private function materialTypeLabels(): ?array
     {
         if (!$this->materialTypesEnabled()) {
@@ -496,7 +501,7 @@ class ListController extends Controller
         }
 
         return DB::table('material_types')->get(['id', 'code', 'name'])
-            ->mapWithKeys(fn ($t) => [$t->id => $t->code . ' · ' . $t->name])->all();
+            ->mapWithKeys(fn ($t) => [$t->id => $t->name])->all();
     }
 
     private function favoriteIds(array $ids): array
@@ -514,7 +519,7 @@ class ListController extends Controller
             ->all();
     }
 
-    /** [product_id => «Nombre A.»] de la última entrada de bitácora de cada producto de la página. */
+    /** [product_id => «CTORRES»] (clave de usuario: inicial + primer apellido) de la última entrada de bitácora. */
     private function lastModifiedBy(array $ids): array
     {
         if (!$ids) {
@@ -531,15 +536,21 @@ class ListController extends Controller
             ->joinSub($latest, 't', 't.mid', '=', 'l.id')
             ->leftJoin('users as u', 'u.id', '=', 'l.performed_by_user_id')
             ->get(['l.entity_id', 'u.first_name', 'u.last_name'])
-            ->mapWithKeys(function ($r) {
-                if (!$r->first_name) {
-                    return [(int) $r->entity_id => 'Sistema'];
-                }
-                $last = trim((string) $r->last_name);
-
-                return [(int) $r->entity_id => trim($r->first_name . ($last !== '' ? ' ' . mb_substr($last, 0, 1) . '.' : ''))];
-            })
+            ->mapWithKeys(fn ($r) => [(int) $r->entity_id => self::userCode($r->first_name, $r->last_name)])
             ->all();
+    }
+
+    /** «Carlos Torres Ruiz» => «CTORRES»; sin usuario => «SISTEMA». */
+    public static function userCode(?string $first, ?string $last): string
+    {
+        $first = trim((string) $first);
+        if ($first === '') {
+            return 'SISTEMA';
+        }
+        $lastWord = (string) (preg_split('/\s+/u', trim((string) $last))[0] ?? '');
+        $code = $lastWord !== '' ? mb_substr($first, 0, 1) . $lastWord : (string) (preg_split('/\s+/u', $first)[0] ?? $first);
+
+        return mb_substr((string) preg_replace('/[^A-Z0-9]/', '', strtoupper(Str::ascii($code))), 0, 12) ?: 'SISTEMA';
     }
 
     private function usdRate(): float

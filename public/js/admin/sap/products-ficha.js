@@ -51,6 +51,12 @@
         if (S.tabs && S.tabs.show) { S.tabs.show(key); return; }
         qsa('[data-sap-tab-panel]').forEach(function (p) { p.hidden = p.getAttribute('data-sap-tab-panel') !== key; });
     }
+    function currentTabKey() {
+        var S = sap();
+        if (S.tabs && S.tabs.current) { try { return S.tabs.current(); } catch (x) { /* nada */ } }
+        var on = qs('[data-sap-tab][aria-selected="true"]');
+        return on ? on.getAttribute('data-sap-tab') : null;
+    }
     function hhmm() { var d = new Date(); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
     function slugify(text) {
         return String(text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
@@ -419,9 +425,15 @@
     }
     if (typeSuggestBtn) typeSuggestBtn.addEventListener('click', function () { applySuggestedType(true); refreshAll(); });
 
+    /* Encabezado: valor con color «puesto» o «vacío» (gris), como en el diseño. */
+    function headSet(sel, txt, empty) {
+        var n = qs(sel); if (!n) return;
+        n.textContent = txt || empty;
+        n.classList.toggle('is-set', !!txt); n.classList.toggle('is-empty', !txt);
+    }
     function onF4Changed(name, rows, programmatic) {
         if (name === 'category_id') {
-            var hc = qs('#sapfHeadCat'); if (hc) hc.textContent = rows.length ? rows[0].label : 'Sin elegir';
+            headSet('#sapfHeadCat', rows.length ? rows[0].label : '', 'Sin elegir');
             applySuggestedType(false);
             if (!typeIsSuggested && typeSuggestBtn) typeSuggestBtn.hidden = false;
         }
@@ -431,10 +443,10 @@
             if (typeSuggestBtn) typeSuggestBtn.hidden = !f4Value('category_id');
         }
         if (name === 'material_type_id') {
-            var ht = qs('#sapfHeadTipo'); if (ht) ht.textContent = rows.length ? rows[0].label : 'Sin elegir';
+            headSet('#sapfHeadTipo', rows.length ? rows[0].label : '', 'Sin elegir');
         }
         if (name === 'brand_id') {
-            var hb = qs('#sapfHeadBrand'); if (hb) hb.textContent = rows.length ? rows[0].label : 'Sin elegir';
+            headSet('#sapfHeadBrand', rows.length ? rows[0].label : '', 'Sin elegir');
         }
         if (name === 'primary_supplier_id') {
             var sku = qs('#sapfSupplierSku');
@@ -451,7 +463,7 @@
         if (!hs || !IS_CREATE) return;
         var name = f4Display('primary_supplier_id');
         var sku = (qs('#sapfSupplierSku') || {}).value;
-        hs.textContent = name ? name + ' · ' + (sku || 'SKU pendiente') : 'Sin proveedor';
+        headSet('#sapfHeadSupplier', name ? name + ' · ' + (sku || 'SKU pendiente') : '', 'Sin proveedor');
     }
     var useInternal = qs('#sapfUseInternalSku');
     if (useInternal) useInternal.addEventListener('click', function () {
@@ -489,7 +501,8 @@
         var active = qs('input[name="is_active"]');
         if (!chip || !active) return;
         if (IS_CREATE) return;
-        chip.textContent = active.checked ? 'Activo' : 'Borrador · inactivo';
+        var st = qs('[data-status-text]', chip);
+        if (st) st.textContent = active.checked ? 'Activo' : 'Borrador · inactivo';
         chip.className = 'sapf-chip ' + (active.checked ? 'is-ok' : 'is-draft');
         var web = qs('input[name="publish_on_website"]');
         if (web && !IS_VIEW) {
@@ -526,6 +539,7 @@
         var p = qs('#sapfSlugPreview'); if (p && slugInput) p.textContent = slugInput.value || 'slug';
         var head = qs('#sapfHeadTitle');
         if (head && nameInput) head.textContent = nameInput.value || (IS_CREATE ? 'Nuevo producto' : C.productName);
+        if (nameInput) headSet('#sapfHeadName', nameInput.value.trim(), 'Sin nombre');
     }
 
     /* Canónica. */
@@ -580,8 +594,21 @@
         var rows = qs('[data-margin-rows]', box);
         var empty = qs('[data-margin-empty]', box);
         var light = qs('[data-margin-light]', box);
-        if (!r) { rows.hidden = true; empty.hidden = false; if (light) { light.textContent = ''; light.className = 'sapf-light'; } return; }
+        var big = qs('[data-margin-big]', box);
+        var bar = qs('[data-margin-bar]', box);
+        box.classList.remove('is-bad', 'is-warn', 'is-ok');
+        if (!r) {
+            rows.hidden = true; empty.hidden = false;
+            if (light) { light.textContent = ''; light.className = 'sapf-light'; light.hidden = true; }
+            if (big) big.textContent = '—';
+            if (bar) bar.style.width = '0';
+            return;
+        }
         rows.hidden = false; empty.hidden = true;
+        box.classList.add(lightFor(r.margin)[0]);
+        if (big) big.textContent = (r.margin * 100).toFixed(1) + ' %';
+        if (bar) bar.style.width = Math.max(0, Math.min(100, r.margin * 100 / 0.6)) + '%';
+        if (light) light.hidden = false;
         var unit = (qs('#sapfUnit') || {}).value || 'pieza';
         var lf = lightFor(r.margin);
         if (light) { light.textContent = lf[1]; light.className = 'sapf-light ' + lf[0]; }
@@ -725,6 +752,7 @@
             if (bl) bl.disabled = i === 0;
             if (br) br.disabled = i === list.length - 1;
             if (bc) bc.disabled = i === 0;
+            var pos = qs('[data-img-pos]', t); if (pos) pos.textContent = i + 1;
             t.setAttribute('aria-label', (C.productName || 'Imagen') + ', posición ' + (i + 1) + ' de ' + list.length + (i === 0 ? ', portada' : ''));
         });
         var c = qs('#sapfImgCount'); if (c) c.textContent = list.length;
@@ -733,7 +761,7 @@
         var photo = qs('#sapfHeadPhoto');
         if (photo && list[0]) {
             var img = qs('img', list[0]);
-            if (img) photo.innerHTML = '<img src="' + img.src + '" alt="">';
+            if (img) { photo.innerHTML = '<img src="' + img.src + '" alt="">'; photo.classList.add('has-img'); }
         }
     }
 
@@ -800,11 +828,8 @@
             li.setAttribute('data-new', String(++newSeq));
             li.setAttribute('draggable', 'true');
             li.tabIndex = 0;
-            li.innerHTML = '<span class="sapf-tile-cover">Portada</span><img alt=""><span class="sapf-tile-newtag">Nueva</span>' +
-                '<div class="sapf-tile-tools"><button type="button" data-img="left" title="Mover a la izquierda">←</button>' +
-                '<button type="button" data-img="cover" title="Hacer portada">★</button>' +
-                '<button type="button" data-img="right" title="Mover a la derecha">→</button>' +
-                '<button type="button" data-img="remove" class="is-danger" title="Quitar imagen">×</button></div>' +
+            li.innerHTML = '<span class="sapf-tile-media"><img alt=""><span class="sapf-tile-pos" data-img-pos></span><span class="sapf-tile-cover">Portada</span><span class="sapf-tile-newtag">Nueva</span></span>' +
+                "<div class=\"sapf-tile-tools\"><button type=\"button\" data-img=\"left\" title=\"Mover a la izquierda\" aria-label=\"Mover a la izquierda\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M19 12H5M12 19l-7-7 7-7\"/></svg></button><button type=\"button\" data-img=\"right\" title=\"Mover a la derecha\" aria-label=\"Mover a la derecha\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14M12 5l7 7-7 7\"/></svg></button><button type=\"button\" data-img=\"cover\" class=\"is-text\" title=\"Hacer portada\">Hacer portada</button><button type=\"button\" data-img=\"remove\" class=\"is-danger\" title=\"Quitar imagen\" aria-label=\"Quitar imagen\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2\"/></svg></button></div>" +
                 '<label class="sapf-tile-alt"><span>ALT</span><input type="text" maxlength="125" class="sapf-new-alt" placeholder="Describe la imagen">' +
                 '<button type="button" class="sapf-link" data-alt-use-name>Usar nombre del producto</button></label>';
             qs('img', li).src = URL.createObjectURL(f);
@@ -1155,7 +1180,18 @@
         var b = qs('#sapfBanner');
         b.innerHTML = '';
         b.setAttribute('data-kind', kind);
-        b.className = 'sapf-banner is-' + (kind === 'errors' || kind === 'conflict' ? 'bad' : (kind === 'ok' ? 'ok' : 'info'));
+        var tone = kind === 'errors' || kind === 'conflict' ? 'bad' : (kind === 'ok' ? 'ok' : 'info');
+        b.className = 'sapf-banner is-' + tone;
+        var ICO = {
+            bad: '<path d="M12 9v4M12 17h.01M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/>',
+            ok: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+            info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>'
+        };
+        var ic = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        ic.setAttribute('width', '16'); ic.setAttribute('height', '16'); ic.setAttribute('viewBox', '0 0 24 24');
+        ic.setAttribute('fill', 'none'); ic.setAttribute('stroke', 'currentColor'); ic.setAttribute('stroke-width', '2');
+        ic.setAttribute('stroke-linecap', 'round'); ic.setAttribute('stroke-linejoin', 'round'); ic.setAttribute('aria-hidden', 'true');
+        ic.innerHTML = ICO[tone]; b.appendChild(ic);
         var p = el('p'); p.innerHTML = html; b.appendChild(p);
         (buttons || []).forEach(function (btn) {
             var x = el('button', 'sapf-btn' + (btn.primary ? ' is-primary' : ''), btn.label);
@@ -1298,27 +1334,46 @@
             if (segs[i]) segs[i].className = hasErr ? 'is-bad' : (!miss.length ? 'is-ok' : '');
             if (!hasErr) tabBadge(s.tab, miss.length ? { type: 'pending', value: miss.join(', ') } : { type: 'ok' });
             if (list) {
-                var li = el('li', miss.length ? (s.soft ? 'is-soft' : 'is-pending') : 'is-ok');
-                var a = el('button', 'sapf-link', tabLabel(s.tab));
+                /* Renglón del diseño: ícono (palomita / punto), nombre de la sección, qué falta y flecha. */
+                var li = el('li', miss.length ? (hasErr ? 'is-error' : (s.soft ? 'is-soft' : 'is-pending')) : 'is-ok');
+                var a = el('button', 'sapf-check-row');
                 a.type = 'button';
+                if (s.tab === currentTabKey()) a.classList.add('is-current');
+                a.innerHTML = (miss.length
+                    ? '<span class="sapf-check-ico"><span class="sapf-check-dot"></span></span>'
+                    : '<span class="sapf-check-ico is-ok"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>')
+                    + '<span class="sapf-check-txt"><span class="sapf-check-n"></span><span class="sapf-check-d"></span></span>'
+                    + '<svg class="sapf-check-go" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
+                qs('.sapf-check-n', a).textContent = tabLabel(s.tab);
+                qs('.sapf-check-d', a).textContent = miss.length ? 'Falta: ' + miss.join(', ') + (s.soft ? ' (aviso)' : '') : 'Completa';
                 a.addEventListener('click', function () { showTab(s.tab); });
                 li.appendChild(a);
-                li.appendChild(el('span', '', miss.length ? ' · Falta: ' + miss.join(', ') + (s.soft ? ' (aviso)' : '') : ' · Completa'));
                 list.appendChild(li);
             }
         });
         if (list && IS_CREATE) {
-            var supLi = el('li', 'is-soft');
             var sName = f4Display('primary_supplier_id');
             var sSku = (qs('#sapfSupplierSku') || {}).value;
-            supLi.textContent = 'Proveedor · ' + (!sName ? 'Sin proveedor' : (!sSku ? 'Falta el SKU del proveedor' : 'Con proveedor y SKU'));
+            var supLi = el('li', 'is-optional ' + (!sName ? 'is-none' : (!sSku ? 'is-warn' : 'is-ok')));
+            var sb = el('button', 'sapf-check-row is-opt');
+            sb.type = 'button';
+            sb.innerHTML = '<span class="sapf-check-ico"><span class="sapf-check-ring"></span></span>'
+                + '<span class="sapf-check-txt"><span class="sapf-check-n">Proveedor <span class="sapf-opt">opcional</span></span><span class="sapf-check-d"></span></span>';
+            qs('.sapf-check-d', sb).textContent = !sName ? 'Sin proveedor · se puede asignar después' : (!sSku ? 'Falta el SKU del proveedor · puedes agregarlo después' : 'Con proveedor y SKU del proveedor');
+            sb.addEventListener('click', function () { var w = qs('#fld-primary_supplier_id'); if (w) focusField(w); });
+            supLi.appendChild(sb);
             list.appendChild(supLi);
         }
-        var txt = qs('#sapfProgressText');
-        if (txt) {
-            var hard = SECTIONS.filter(function (s) { return !s.soft; }).reduce(function (n, s) { return n + s.check().length; }, 0);
-            txt.textContent = done + ' de ' + SECTIONS.length + ' secciones completas · ' + (hard ? 'Faltan ' + hard + ' campos' : 'Listo para guardar');
+        var hard = SECTIONS.filter(function (s) { return !s.soft; }).reduce(function (n, s) { return n + s.check().length; }, 0);
+        var nDone = qs('#sapfProgressDone');
+        if (nDone) nDone.textContent = done + ' de ' + SECTIONS.length;
+        var right = qs('#sapfProgressRight');
+        if (right) {
+            right.textContent = !hard ? 'Listo para guardar' : (hard === 1 ? 'Falta 1 campo' : 'Faltan ' + hard + ' campos');
+            right.classList.toggle('is-ok', !hard);
         }
+        var cnt = qs('#sapfChecklistCount');
+        if (cnt) { cnt.textContent = done + ' de ' + SECTIONS.length + ' completas'; cnt.classList.toggle('is-ok', done === SECTIONS.length); }
     }
 
     /* ───────────── pestaña Borrador: cambios sin guardar ───────────── */
@@ -1334,7 +1389,7 @@
             tr.appendChild(el('td', '', fieldLabel(c.wrapper) || 'Campo'));
             tr.appendChild(el('td', 'sapf-muted', fmtV(c.before)));
             tr.appendChild(el('td', '', fmtV(c.after)));
-            var td = el('td'); var go = el('button', 'sapf-link', tabLabel(tabOf(c.wrapper)));
+            var td = el('td'); var go = el('button', 'sapf-link', tabLabel(tabOf(c.wrapper)) + ' →');
             go.type = 'button'; go.addEventListener('click', function () { focusField(c.wrapper); });
             td.appendChild(go); tr.appendChild(td);
             body.appendChild(tr);
@@ -1572,6 +1627,8 @@
         }
     }
     document.addEventListener('sap:action', function (e) { if (e.detail && e.detail.id) runAction(e.detail.id); });
+    /* «Lo obligatorio» resalta la sección de la pestaña abierta. */
+    document.addEventListener('sap:tab', function () { refreshProgress(); });
     qsa('[data-sap-run]').forEach(function (b) { b.addEventListener('click', function () { runAction(b.getAttribute('data-sap-run')); }); });
 
     // Plan B de atajos si la barra compartida no los registra (Ctrl+S, Ctrl+Z, Ctrl+Y).

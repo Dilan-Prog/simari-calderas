@@ -12,42 +12,91 @@
     ];
 @endphp
 <section class="sapf-panel" data-sap-tab-panel="organizacion" id="sapfPanelOrganizacion" hidden>
-    <div class="sapf-grid-main">
-        <div>
+    <div class="sapf-grid2">
+        <div class="sapf-stack">
             <div class="sapf-card">
                 <h2 class="sapf-card-title">Clasificación</h2>
                 <div class="sapf-field sapf-f4wrap is-wide" id="fld-additional_category_ids" data-field="additional_category_ids" data-tab="organizacion">
-                    <x-sap.f4-field id="f4-additional_category_ids" :disabled="$isView" name="additional_category_ids" label="Categorías adicionales" entity="categories" multi
+                    <x-sap.f4-field id="f4-additional_category_ids" :disabled="$isView" name="additional_category_ids" label="Categorías adicionales" entity="categories" multi placeholder="Buscar y agregar categorías… (F4)"
                         :value="$additionalCats->pluck('id')->all()" :display="$additionalCats->all()"
                         clear-label="Limpiar selección" help="La categoría principal nunca se repite como adicional." />
                 </div>
                 <div class="sapf-field sapf-f4wrap is-wide" id="fld-tags" data-field="tags" data-tab="organizacion">
-                    <x-sap.f4-field id="f4-tags_list" :disabled="$isView" name="tags_list" label="Etiquetas" entity="tags" multi
+                    <x-sap.f4-field id="f4-tags_list" :disabled="$isView" name="tags_list" label="Etiquetas" entity="tags" multi placeholder="Sin etiquetas · F4 o lupa para agregar"
                         :value="$tagsList" :display="collect($tagsList)->map(fn ($t) => ['id' => $t, 'label' => $t])->all()" clear-label="Quitar todas" />
                     <input type="hidden" name="tags" id="sapfTagsJson" value="{{ json_encode($tagsList, JSON_UNESCAPED_UNICODE) }}">
                 </div>
             </div>
 
             <div class="sapf-card">
+                <h3 class="sapf-card-title">Visibilidad en tienda</h3>
+                <div class="sapf-switches">
+                @foreach ($switches as $field => [$label, $hint, $on])
+                    <div class="sapf-switch" id="fld-{{ $field }}" data-field="{{ $field }}" data-tab="organizacion">
+                        <label>
+                            <input type="checkbox" name="{{ $field }}" value="1" data-bool data-track @checked($on)>
+                            <span class="sapf-switch-ui" aria-hidden="true"></span>
+                            <span><strong>{{ $label }}</strong><small>{{ $hint }}</small></span>
+                        </label>
+                    </div>
+                @endforeach
+                </div>
+            </div>
+
+            @unless ($isCreate)
+                <div class="sapf-card" id="sapfSuppliers" data-product-id="{{ $product->id }}">
+                    <div class="sapf-card-titlerow">
+                        <h3 class="sapf-card-title">Proveedores</h3>
+                        @if ($canEdit)
+                            <button type="button" class="sapf-btn is-sm" id="sapfSupplierAdd">+ Agregar</button>
+                        @endif
+                    </div>
+                    <p class="sapf-help">Se guarda al momento, sin esperar a «Guardar».</p>
+                    <table class="sapf-table" id="sapfSupplierTable">
+                        <thead><tr><th>Proveedor</th><th>SKU</th><th class="num">Costo</th><th class="num">Días</th><th>Principal</th><th></th></tr></thead>
+                        <tbody>
+                        @forelse ($product->suppliers as $s)
+                            <tr data-pivot-id="{{ $s->pivot->id }}">
+                                <td>{{ $s->company_name }}</td>
+                                <td><input type="text" maxlength="100" value="{{ $s->pivot->sku }}" data-sup="sku"></td>
+                                <td class="num"><input type="text" inputmode="decimal" value="{{ $s->pivot->cost }}" data-sup="cost" @unless($canSeeCosts) disabled @endunless></td>
+                                <td class="num"><input type="text" inputmode="numeric" value="{{ $s->pivot->lead_time_days }}" data-sup="lead_time_days"></td>
+                                <td><input type="radio" name="sapf_primary_supplier" data-sup="is_primary" @checked($s->pivot->is_primary)></td>
+                                <td><button type="button" class="sapf-link is-danger" data-sup-remove>Quitar</button></td>
+                            </tr>
+                        @empty
+                            <tr data-empty><td colspan="6" class="sapf-muted">Sin proveedores.</td></tr>
+                        @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            @endunless
+        </div>
+
+        <div class="sapf-stack">
+            <div class="sapf-card">
                 <h2 class="sapf-card-title">SEO</h2>
                 <div class="sapf-field is-wide" id="fld-seo_title" data-field="seo_title" data-tab="organizacion" data-required>
-                    <label for="sapfSeoTitle">Título SEO <span class="sapf-req">*</span>
-                        <span class="sapf-badge" id="sapfSeoBadge">{{ $product->seo_title ? 'Asignado' : 'Sugerido del nombre' }}</span>
-                        <button type="button" class="sapf-link" id="sapfSeoSuggest" hidden>Usar sugerido</button></label>
+                    <span class="sapf-labelrow"><label for="sapfSeoTitle">Título SEO <span class="sapf-req">*</span></label>
+                        <span class="sapf-labelrow-end"><span class="sapf-badge is-info" id="sapfSeoBadge">{{ $product->seo_title ? 'Asignado' : 'Sugerido del nombre' }}</span>
+                        <button type="button" class="sapf-link" id="sapfSeoSuggest" hidden>Usar sugerido</button>
+                        <span class="sapf-count"><span data-counter-for="sapfSeoTitle">0</span>/60</span></span></span>
                     <input type="text" id="sapfSeoTitle" name="seo_title" maxlength="60" value="{{ $product->seo_title }}" data-track
                            data-manual="{{ $product->seo_title ? '1' : '0' }}" data-counter="60">
-                    <p class="sapf-help"><span data-counter-for="sapfSeoTitle">0</span> / 60</p>
+                    <p class="sapf-help">30–60 car.</p>
                 </div>
                 <div class="sapf-field is-wide" id="fld-seo_description" data-field="seo_description" data-tab="organizacion" data-required>
-                    <label for="sapfSeoDesc">Meta descripción <span class="sapf-req">*</span></label>
+                    <span class="sapf-labelrow"><label for="sapfSeoDesc">Meta descripción <span class="sapf-req">*</span></label>
+                        <span class="sapf-count"><span data-counter-for="sapfSeoDesc">0</span>/160</span></span>
                     <textarea id="sapfSeoDesc" name="seo_description" rows="2" maxlength="160" data-track data-counter="160">{{ $product->seo_description }}</textarea>
-                    <p class="sapf-help"><span data-counter-for="sapfSeoDesc">0</span> / 160 · lo ideal es 120–160</p>
+                    <p class="sapf-help">Lo ideal es 120–160 car.</p>
                 </div>
                 <div class="sapf-field is-wide" id="fld-seo_keywords" data-field="seo_keywords" data-tab="organizacion">
-                    <label for="sapfSeoKw">Palabras clave</label>
+                    <label for="sapfSeoKw">Palabras clave <span class="sapf-opt">(opcional)</span></label>
                     <input type="text" id="sapfSeoKw" name="seo_keywords" maxlength="255" value="{{ $product->seo_keywords }}" data-track
                            placeholder="separadas por comas">
                 </div>
+                <span class="sapf-gpreview-lbl">Vista previa en Google</span>
                 <div class="sapf-gpreview" aria-label="Vista previa en Google">
                     <span class="sapf-gpreview-url">equitermindustries.com.mx › producto › <span data-gpreview-slug>{{ $product->slug }}</span></span>
                     <span class="sapf-gpreview-title" data-gpreview-title></span>
@@ -58,11 +107,11 @@
             <div class="sapf-card">
                 <h2 class="sapf-card-title">Redes sociales (Open Graph)</h2>
                 <div class="sapf-field is-wide" id="fld-og_title" data-field="og_title" data-tab="organizacion">
-                    <label for="sapfOgTitle">Título para redes</label>
+                    <label for="sapfOgTitle">Título para redes <span class="sapf-opt">(opcional)</span></label>
                     <input type="text" id="sapfOgTitle" name="og_title" maxlength="255" value="{{ $product->og_title }}" data-track>
                 </div>
                 <div class="sapf-field is-wide" id="fld-og_description" data-field="og_description" data-tab="organizacion">
-                    <label for="sapfOgDesc">Descripción para redes</label>
+                    <label for="sapfOgDesc">Descripción para redes <span class="sapf-opt">(opcional)</span></label>
                     <textarea id="sapfOgDesc" name="og_description" rows="2" data-track>{{ $product->og_description }}</textarea>
                 </div>
                 <div class="sapf-row">
@@ -105,9 +154,9 @@
             </div>
 
             <div class="sapf-card">
-                <div class="sapf-card-head">
+                <div class="sapf-card-titlerow">
                     <h2 class="sapf-card-title">Preguntas frecuentes</h2>
-                    <button type="button" class="sapf-btn" id="sapfFaqAdd">+ Agregar pregunta</button>
+                    <button type="button" class="sapf-btn is-sm" id="sapfFaqAdd">+ Agregar pregunta</button>
                 </div>
                 <div id="fld-faq_items" data-field="faq_items" data-tab="organizacion">
                     <ol class="sapf-faqs" id="sapfFaqs">
@@ -123,49 +172,5 @@
                 </div>
             </div>
         </div>
-
-        <aside class="sapf-side">
-            <div class="sapf-card">
-                <h3 class="sapf-card-title">Visibilidad en tienda</h3>
-                @foreach ($switches as $field => [$label, $hint, $on])
-                    <div class="sapf-switch" id="fld-{{ $field }}" data-field="{{ $field }}" data-tab="organizacion">
-                        <label>
-                            <input type="checkbox" name="{{ $field }}" value="1" data-bool data-track @checked($on)>
-                            <span class="sapf-switch-ui" aria-hidden="true"></span>
-                            <span><strong>{{ $label }}</strong><small>{{ $hint }}</small></span>
-                        </label>
-                    </div>
-                @endforeach
-            </div>
-
-            @unless ($isCreate)
-                <div class="sapf-card" id="sapfSuppliers" data-product-id="{{ $product->id }}">
-                    <div class="sapf-card-head">
-                        <h3 class="sapf-card-title">Proveedores</h3>
-                        @if ($canEdit)
-                            <button type="button" class="sapf-btn" id="sapfSupplierAdd">+ Agregar</button>
-                        @endif
-                    </div>
-                    <p class="sapf-help">Se guarda al momento, sin esperar a «Guardar».</p>
-                    <table class="sapf-table" id="sapfSupplierTable">
-                        <thead><tr><th>Proveedor</th><th>SKU</th><th class="num">Costo</th><th class="num">Días</th><th>Principal</th><th></th></tr></thead>
-                        <tbody>
-                        @forelse ($product->suppliers as $s)
-                            <tr data-pivot-id="{{ $s->pivot->id }}">
-                                <td>{{ $s->company_name }}</td>
-                                <td><input type="text" maxlength="100" value="{{ $s->pivot->sku }}" data-sup="sku"></td>
-                                <td class="num"><input type="text" inputmode="decimal" value="{{ $s->pivot->cost }}" data-sup="cost" @unless($canSeeCosts) disabled @endunless></td>
-                                <td class="num"><input type="text" inputmode="numeric" value="{{ $s->pivot->lead_time_days }}" data-sup="lead_time_days"></td>
-                                <td><input type="radio" name="sapf_primary_supplier" data-sup="is_primary" @checked($s->pivot->is_primary)></td>
-                                <td><button type="button" class="sapf-link is-danger" data-sup-remove>Quitar</button></td>
-                            </tr>
-                        @empty
-                            <tr data-empty><td colspan="6" class="sapf-muted">Sin proveedores.</td></tr>
-                        @endforelse
-                        </tbody>
-                    </table>
-                </div>
-            @endunless
-        </aside>
     </div>
 </section>

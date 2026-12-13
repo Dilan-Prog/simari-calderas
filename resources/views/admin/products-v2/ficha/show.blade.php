@@ -122,7 +122,7 @@
 @endpush
 
 @section('content')
-<x-sap.page :title="$title" :breadcrumb="$breadcrumb" :actions="$actions" :mode="$mode" module="Ecommerce › Productos" :back="$backUrl" :classic-url="$config['classicEditUrl']">
+<x-sap.page :title="$title" :breadcrumb="$breadcrumb" :actions="$actions" :mode="$mode" module="Ecommerce › Productos" :back="$backUrl" :classic-url="$config['classicEditUrl']" :up="$backUrl" find-scope="campos del producto">
     <x-slot:header>
         @include('admin.products-v2.ficha._header')
     </x-slot:header>
@@ -131,8 +131,7 @@
         {{-- Avisos: error de guardado, conflicto (409), éxito. Los llena products-ficha.js. --}}
         <div class="sapf-banner" id="sapfBanner" hidden role="alert"></div>
         @include('admin.products-v2.ficha._lock')
-
-        <x-sap.tabs :tabs="$tabDefs" :active="$activeTab" page-key="products-ficha" />
+        {{-- Las pestañas van en el encabezado de objeto (_header), como en el diseño. --}}
 
         <form id="sapFichaForm" class="sapf-form {{ $isView ? 'sapf-is-view' : '' }}" novalidate enctype="multipart/form-data"
               data-save-url="{{ $saveUrl }}" onsubmit="return false">

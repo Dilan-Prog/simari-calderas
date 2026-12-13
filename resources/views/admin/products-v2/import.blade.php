@@ -5,21 +5,40 @@
 @section('content')
 @php
     $listUrl = \Illuminate\Support\Facades\Route::has('admin.products-v2.index') ? route('admin.products-v2.index') : route('admin.products.index');
+    // Barra de acciones del diseño: Atrás · Cancelar importación | Crear · Guardar · Eliminar | Buscar · Actualizar | Exportar · Imprimir.
+    // Las que no aplican en el asistente van deshabilitadas, como en el diseño.
+    $off = 'No disponible durante la importación';
     $actions = [
-        ['id' => 'back', 'label' => 'Atrás', 'icon' => 'back', 'shortcut' => 'Alt+←', 'group' => 0, 'href' => $listUrl],
-        ['id' => 'import-cancel', 'label' => 'Cancelar importación', 'icon' => 'discard', 'shortcut' => 'Esc', 'group' => 1],
+        ['id' => 'back', 'label' => 'Atrás', 'icon' => 'back', 'shortcut' => 'Alt+←', 'group' => 0, 'iconOnly' => true, 'tooltip' => 'Atrás: regresa al paso anterior'],
+        ['id' => 'import-cancel', 'label' => 'Cancelar importación', 'icon' => 'discard', 'shortcut' => 'Esc', 'group' => 0, 'danger' => true, 'tooltip' => 'Cancelar importación y descartar el archivo'],
+        ['id' => 'import-off-create', 'label' => 'Crear', 'icon' => 'create', 'group' => 1, 'enabled' => false, 'tooltip' => $off],
+        ['id' => 'import-off-save', 'label' => 'Guardar', 'icon' => 'save', 'group' => 1, 'enabled' => false, 'tooltip' => $off],
+        ['id' => 'import-off-delete', 'label' => 'Eliminar', 'icon' => 'delete', 'group' => 1, 'enabled' => false, 'tooltip' => $off],
+        ['id' => 'import-off-search', 'label' => 'Buscar', 'icon' => 'search', 'group' => 2, 'enabled' => false, 'tooltip' => $off],
+        ['id' => 'import-off-refresh', 'label' => 'Actualizar', 'icon' => 'refresh', 'group' => 2, 'enabled' => false, 'iconOnly' => true, 'tooltip' => $off],
+        ['id' => 'import-off-export', 'label' => 'Exportar', 'icon' => 'export', 'group' => 3, 'enabled' => false, 'tooltip' => $off],
+        ['id' => 'import-off-print', 'label' => 'Imprimir', 'icon' => 'print', 'group' => 3, 'enabled' => false, 'tooltip' => $off],
     ];
     $breadcrumb = [
         ['label' => 'Ecommerce', 'url' => null],
         ['label' => 'Productos', 'url' => $listUrl],
         ['label' => 'Importar', 'url' => null],
     ];
+    $productCount = 0;
+    try { $productCount = \App\Models\Products::count(); } catch (\Throwable $e) { $productCount = 0; }
+    $user = auth()->user();
     $config = [
         'fields' => collect($fields)->map(fn ($f, $k) => ['id' => $k, 'label' => $f['label']])->values(),
         'required' => $required,
         'canCreate' => $canCreate,
         'canEdit' => $canEdit,
         'listUrl' => $listUrl,
+        'userName' => $user ? trim(($user->first_name ?? $user->name ?? '') . ' ' . mb_substr((string) ($user->last_name ?? ''), 0, 1) . (($user->last_name ?? '') !== '' ? '.' : '')) : '',
+        'templates' => [
+            'create' => ['t' => 'Plantilla para crear (.xlsx)', 'd' => 'Filas de ejemplo, instrucciones y listas desplegables', 'url' => route('admin.products.import.template')],
+            'update' => ['t' => 'Plantilla de actualización (.xlsx)', 'd' => 'Trae tus ' . number_format($productCount) . ' productos con sus valores actuales', 'url' => route('admin.products.import.template.update')],
+            'pdf' => ['t' => 'Instrucciones (PDF)', 'd' => 'Qué lleva cada columna, con ejemplos', 'url' => route('admin.products.import.template', ['format' => 'pdf'])],
+        ],
         'routes' => [
             'upload' => route('admin.products-v2.import.upload'),
             'validate' => route('admin.products-v2.import.validate', ['uuid' => '__UUID__']),
@@ -29,206 +48,243 @@
         ],
     ];
     $defaultMode = $canCreate && $canEdit ? 'upsert' : ($canCreate ? 'create' : 'update');
+    // Íconos del diseño (trazos de 24×24).
+    $I = [
+        'plus' => 'M5 12h14M12 5v14',
+        'pencil' => 'M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5zM15 5l4 4',
+        'merge' => 'M8 3v6a4 4 0 0 0 4 4h4M16 9l4 4-4 4M8 21v-4',
+        'upload' => 'M12 15V3M7 8l5-5 5 5M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4',
+        'file' => 'M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7ZM14 2v4a2 2 0 0 0 2 2h4',
+        'bad' => 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM15 9l-6 6M9 9l6 6',
+        'sheet' => 'M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7ZM14 2v4a2 2 0 0 0 2 2h4M8 13h8M8 17h8M10 9H8',
+        'wand' => 'M15 4V2M15 16v-2M8 9h2M20 9h2M17.8 11.8 19 13M15 9h.01M17.8 6.2 19 5M3 21l9-9M12.2 6.2 11 5',
+        'download' => 'M12 15V3M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5',
+        'info' => 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM12 16v-4M12 8h.01',
+        'flask' => 'M9 3h6M10 3v6L4.5 18.5A2 2 0 0 0 6.2 21.5h11.6a2 2 0 0 0 1.7-3L14 9V3',
+        'ok' => 'M20 6 9 17l-5-5',
+        'undo' => 'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11',
+        'back' => 'm12 19-7-7 7-7M19 12H5',
+        'arrow' => 'M5 12h14M13 6l6 6-6 6',
+    ];
+    $svg = fn (string $d, int $size = 16, $sw = 2, string $extra = '') => '<svg width="' . $size . '" height="' . $size . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' . $sw . '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"' . $extra . '><path d="' . $d . '"></path></svg>';
+    $modes = [
+        'create' => ['t' => 'Crear nuevos', 'icon' => $I['plus'], 'd' => 'Cada fila es un producto nuevo. Si el SKU ya existe, la fila se rechaza.', 'ok' => $canCreate],
+        'update' => ['t' => 'Actualizar existentes por SKU', 'icon' => $I['pencil'], 'd' => 'Busca cada SKU y cambia solo las celdas llenas. Nunca crea productos.', 'ok' => $canEdit],
+        'upsert' => ['t' => 'Crear y actualizar', 'icon' => $I['merge'], 'd' => 'SKU que ya existe se actualiza; SKU nuevo se crea. Ideal para cargar el catálogo completo.', 'ok' => $canCreate && $canEdit],
+    ];
 @endphp
 @push('styles')
-<style>
-    .sap-imp { padding: 16px 20px 72px; max-width: 1280px; }
-    .sap-imp__badge { display:inline-block; margin-left:8px; padding:2px 8px; border-radius:10px; background:#fff7ed; color:#c2410c; font-size:11px; font-weight:600; }
-    .sap-imp__stepper { display:flex; gap:0; margin:4px 0 16px; border:1px solid #e5e7eb; border-radius:6px; overflow:hidden; background:#fff; }
-    .sap-imp__step { flex:1; padding:10px 12px; font-size:13px; color:#6b7280; border-right:1px solid #e5e7eb; display:flex; gap:8px; align-items:center; }
-    .sap-imp__step:last-child { border-right:0; }
-    .sap-imp__step b { display:inline-flex; width:22px; height:22px; border-radius:50%; align-items:center; justify-content:center; background:#f3f4f6; font-size:12px; }
-    .sap-imp__step.is-active { color:#111827; font-weight:600; box-shadow: inset 0 -3px 0 #f97316; }
-    .sap-imp__step.is-active b { background:#f97316; color:#fff; }
-    .sap-imp__step.is-done b { background:#16a34a; color:#fff; }
-    .sap-imp__panel { background:#fff; border:1px solid #e5e7eb; border-radius:6px; padding:16px; margin-bottom:12px; }
-    .sap-imp__panel h3 { font-size:14px; font-weight:600; margin:0 0 10px; }
-    .sap-imp__modes { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
-    .sap-imp__mode { border:1px solid #e5e7eb; border-radius:6px; padding:10px 12px; cursor:pointer; font-size:13px; }
-    .sap-imp__mode input { margin-right:6px; }
-    .sap-imp__mode.is-checked { border-color:#f97316; background:#fff7ed; }
-    .sap-imp__mode small { display:block; color:#6b7280; margin-top:4px; }
-    .sap-imp__mode[aria-disabled="true"] { opacity:.5; cursor:not-allowed; }
-    .sap-imp__drop { border:2px dashed #d1d5db; border-radius:8px; padding:28px; text-align:center; color:#6b7280; font-size:13px; cursor:pointer; }
-    .sap-imp__drop.is-over { border-color:#f97316; background:#fff7ed; }
-    .sap-imp__file { display:flex; gap:16px; align-items:center; font-size:13px; padding:10px 12px; border:1px solid #e5e7eb; border-radius:6px; margin-top:10px; }
-    .sap-imp__err { color:#b91c1c; font-size:13px; margin-top:8px; }
-    .sap-imp__rules { font-size:12px; color:#4b5563; margin:0; padding-left:18px; }
-    .sap-imp table { width:100%; border-collapse:collapse; font-size:12.5px; }
-    .sap-imp th { text-align:left; font-size:11px; text-transform:uppercase; color:#6b7280; padding:6px 8px; border-bottom:1px solid #e5e7eb; background:#f9fafb; position:sticky; top:0; }
-    .sap-imp td { padding:5px 8px; border-bottom:1px solid #f3f4f6; vertical-align:top; }
-    .sap-imp__tag { display:inline-block; padding:1px 7px; border-radius:9px; font-size:11px; font-weight:600; white-space:nowrap; }
-    .sap-imp__tag--ok { background:#dcfce7; color:#166534; }
-    .sap-imp__tag--warn { background:#fef3c7; color:#92400e; }
-    .sap-imp__tag--err { background:#fee2e2; color:#991b1b; }
-    .sap-imp__tag--info { background:#e0e7ff; color:#3730a3; }
-    .sap-imp__tag--mute { background:#f3f4f6; color:#4b5563; }
-    .sap-imp__cell-err { background:#fef2f2; }
-    .sap-imp__cell-warn { background:#fffbeb; }
-    .sap-imp__msg { display:block; font-size:11px; color:#b91c1c; }
-    .sap-imp__msg--warn { color:#92400e; }
-    .sap-imp__cell-input { width:100%; font-size:12px; padding:2px 4px; border:1px solid #f97316; border-radius:3px; }
-    .sap-imp__tabs { display:flex; gap:6px; margin-bottom:8px; }
-    .sap-imp__tabs button { border:1px solid #e5e7eb; background:#fff; border-radius:14px; padding:3px 10px; font-size:12px; }
-    .sap-imp__tabs button.is-active { border-color:#f97316; color:#c2410c; background:#fff7ed; }
-    .sap-imp__tiles { display:grid; grid-template-columns:repeat(5,1fr); gap:10px; }
-    .sap-imp__tile { border:1px solid #e5e7eb; border-radius:6px; padding:10px 12px; }
-    .sap-imp__tile b { display:block; font-size:22px; }
-    .sap-imp__tile span { font-size:12px; color:#6b7280; }
-    .sap-imp__bar { height:8px; background:#f3f4f6; border-radius:4px; overflow:hidden; margin:8px 0; }
-    .sap-imp__bar i { display:block; height:100%; background:#f97316; width:0; transition:width .2s; }
-    .sap-imp__results { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
-    .sap-imp__results ul { list-style:none; padding:0; margin:0; max-height:280px; overflow:auto; font-size:12.5px; }
-    .sap-imp__footer { position:fixed; left:0; right:0; bottom:28px; background:#fff; border-top:1px solid #e5e7eb; padding:8px 20px; display:flex; align-items:center; gap:10px; z-index:10; }
-    .sap-imp__footer .sap-imp__spacer { flex:1; }
-    .sap-imp__btn { border:1px solid #d1d5db; background:#fff; border-radius:4px; padding:5px 14px; font-size:13px; }
-    .sap-imp__btn--primary { background:#f97316; border-color:#f97316; color:#fff; }
-    .sap-imp__btn[disabled] { opacity:.5; cursor:not-allowed; }
-    .sap-imp__undo { display:flex; gap:12px; align-items:center; margin-top:12px; padding:8px 12px; background:#fff7ed; border:1px solid #fed7aa; border-radius:6px; font-size:13px; }
-    .sap-imp__undo span { flex:1; }
-    .sap-imp__undo-done { margin-top:12px; font-size:13px; }
-    .sap-imp__undo-done ul { margin:6px 0 0 18px; font-size:12.5px; }
-    .sap-imp__scroll { max-height:460px; overflow:auto; border:1px solid #e5e7eb; border-radius:4px; }
-    @media (max-width: 900px) { .sap-imp__modes, .sap-imp__tiles, .sap-imp__results { grid-template-columns:1fr; } }
-</style>
+    <link rel="stylesheet" href="{{ asset('css/admin/sap/products-io.css') }}?v={{ @filemtime(public_path('css/admin/sap/products-io.css')) }}">
 @endpush
-<x-sap.page title="Importar productos" :breadcrumb="$breadcrumb" :actions="$actions" module="Ecommerce › Productos" :back="$listUrl">
-    <div class="sap-imp" id="sapImport" data-default-mode="{{ $defaultMode }}">
+<x-sap.page title="Importar productos" :breadcrumb="$breadcrumb" :actions="$actions" module="Ecommerce › Productos › Importar" :back="$listUrl">
+    <div class="io-main" id="sapImport" data-default-mode="{{ $defaultMode }}">
         <script type="application/json" id="sapImportConfig">@json($config)</script>
 
-        <ol class="sap-imp__stepper" aria-label="Pasos">
-            <li class="sap-imp__step is-active" data-step-tab="1"><b>1</b> Archivo</li>
-            <li class="sap-imp__step" data-step-tab="2"><b>2</b> Mapear columnas</li>
-            <li class="sap-imp__step" data-step-tab="3"><b>3</b> Validar</li>
-            <li class="sap-imp__step" data-step-tab="4"><b>4</b> Confirmar e importar</li>
-        </ol>
+        <nav aria-label="Migas" class="io-migas">Ecommerce › Productos › Importar</nav>
+        <div class="io-h1row">
+            <h1 class="io-h1">Importar productos</h1>
+            <span class="io-modebadge" data-mode-badge>{!! $svg($modes[$defaultMode]['icon'], 13) !!}<span>{{ $modes[$defaultMode]['t'] }}</span></span>
+        </div>
+        <p class="io-lead">Carga tu catálogo desde Excel o CSV en cuatro pasos. Nada se guarda hasta que confirmas en el paso 4.</p>
 
-        {{-- Paso 1 --}}
-        <section data-step="1">
-            <div class="sap-imp__panel">
-                <h3>¿Qué quieres hacer?</h3>
-                <div class="sap-imp__modes">
-                    <label class="sap-imp__mode" @unless($canCreate) aria-disabled="true" @endunless>
-                        <input type="radio" name="sapImpMode" value="create" @unless($canCreate) disabled @endunless> Crear nuevos
-                        <small>Si el SKU ya existe, la fila se rechaza.</small>
-                    </label>
-                    <label class="sap-imp__mode" @unless($canEdit) aria-disabled="true" @endunless>
-                        <input type="radio" name="sapImpMode" value="update" @unless($canEdit) disabled @endunless> Actualizar existentes por SKU
-                        <small>Celda vacía = no cambiar ese dato.</small>
-                    </label>
-                    <label class="sap-imp__mode" @unless($canCreate && $canEdit) aria-disabled="true" @endunless>
-                        <input type="radio" name="sapImpMode" value="upsert" @unless($canCreate && $canEdit) disabled @endunless> Crear y actualizar <span class="sap-imp__tag sap-imp__tag--info">Recomendado</span>
-                        <small>SKU nuevo se crea; SKU existente se actualiza.</small>
-                    </label>
-                </div>
-            </div>
-            <div class="sap-imp__panel">
-                <h3>Archivo</h3>
-                <div class="sap-imp__drop" data-drop tabindex="0" role="button">
-                    Arrastra aquí tu archivo o <u>haz clic para elegirlo</u><br>
-                    <small>.xlsx, .xls o .csv · hasta 5 MB · hoja «Productos»</small>
-                    <input type="file" accept=".xlsx,.xls,.csv" hidden data-file-input>
-                </div>
-                <div class="sap-imp__err" data-file-error hidden></div>
-                <div class="sap-imp__file" data-file-card hidden></div>
-                <p style="font-size:12px;margin:10px 0 0;">
-                    Plantillas:
-                    <a href="{{ route('admin.products.import.template') }}">Plantilla para crear (.xlsx)</a> ·
-                    <a href="{{ route('admin.products.import.template.update') }}">Plantilla para actualizar (.xlsx)</a> ·
-                    <a href="{{ route('admin.products.import.template', ['format' => 'pdf']) }}">Instrucciones (PDF)</a>
-                </p>
-            </div>
-            <div class="sap-imp__panel">
-                <h3>Reglas</h3>
-                <ul class="sap-imp__rules">
-                    <li>El SKU es la llave: una fila por SKU.</li>
-                    <li>Para crear se piden Nombre, SKU, Categoría principal, Marca y Precio.</li>
-                    <li>Categoría y marca deben existir; el tipo de material va por código (FERT, ERSA…) o nombre. Vacío al crear = FERT.</li>
-                    <li>Las imágenes por URL se descargan al final; si una falla, el producto se importa sin ella.</li>
-                    <li>Nada se guarda hasta el paso 4.</li>
-                </ul>
-            </div>
-        </section>
+        <nav aria-label="Pasos de la importación" class="io-card io-steps">
+            <ol>
+                @foreach (['Archivo', 'Mapear columnas', 'Validar', 'Confirmar e importar'] as $i => $t)
+                    <li>
+                        <button type="button" class="io-step" data-step-tab="{{ $i + 1 }}" disabled aria-label="Paso {{ $i + 1 }}: {{ $t }}">
+                            <span class="io-step__n"><span data-step-num>{{ $i + 1 }}</span>{!! $svg($I['ok'], 16, 3, ' data-step-check hidden') !!}</span>
+                            <span class="io-step__txt"><span class="io-step__k">PASO {{ $i + 1 }}</span><span class="io-step__t">{{ $t }}</span></span>
+                        </button>
+                        @if ($i < 3)<span class="io-step__line" aria-hidden="true" data-step-line="{{ $i + 1 }}"></span>@endif
+                    </li>
+                @endforeach
+            </ol>
+        </nav>
 
-        {{-- Paso 2 --}}
-        <section data-step="2" hidden>
-            <div class="sap-imp__panel">
-                <h3 style="display:flex;align-items:center;gap:10px;">Mapear columnas
-                    <button type="button" class="sap-imp__btn" data-automap style="margin-left:auto;">Repetir detección automática</button>
-                </h3>
-                <div class="sap-imp__err" data-map-error hidden></div>
-                <div class="sap-imp__scroll">
-                    <table>
-                        <thead><tr><th>Columna del archivo</th><th>Ejemplo</th><th>Campo del sistema</th><th>Estatus</th></tr></thead>
+        {{-- Paso 1 · Archivo --}}
+        <div class="io-row" data-step="1">
+            <div class="io-col-main">
+                <section aria-labelledby="s1-mode" class="io-card">
+                    <div class="io-sechead"><h2 id="s1-mode" class="io-h2">¿Qué quieres hacer?</h2></div>
+                    <div role="radiogroup" aria-labelledby="s1-mode" class="io-modes">
+                        @foreach ($modes as $k => $m)
+                            <label class="io-mode" @unless($m['ok']) aria-disabled="true" title="Tu rol no tiene permiso para este modo" @endunless>
+                                <input type="radio" name="sapImpMode" value="{{ $k }}" @unless($m['ok']) disabled @endunless>
+                                <span class="io-mode__body">
+                                    <span class="io-mode__t">{!! $svg($m['icon']) !!}{{ $m['t'] }}</span>
+                                    <span class="io-mode__d">{{ $m['d'] }}</span>
+                                    @if ($k === 'upsert')<span class="io-rec">Recomendado</span>@endif
+                                </span>
+                            </label>
+                        @endforeach
+                    </div>
+                </section>
+                <section aria-labelledby="s1-file" class="io-card">
+                    <div class="io-sechead io-sechead--split"><h2 id="s1-file" class="io-h2">Sube tu archivo</h2><span class="io-muted" style="font-size:12px">.xlsx, .xls o .csv · máximo 5 MB</span></div>
+                    <div class="io-filebox">
+                        <div class="io-drop" data-drop>
+                            <span class="io-drop__ic">{!! $svg($I['upload'], 24) !!}</span>
+                            <span class="io-drop__t" data-drop-text>Arrastra tu archivo aquí</span>
+                            <span class="io-drop__s">La hoja con los datos debe llamarse «Productos».</span>
+                            <div class="io-drop__btns">
+                                <label class="io-btn io-filepick">{!! $svg($I['file']) !!} Elegir archivo
+                                    <input type="file" accept=".xlsx,.xls,.csv" data-file-input aria-label="Elegir archivo .xlsx, .xls o .csv">
+                                </label>
+                            </div>
+                        </div>
+                        <div role="alert" class="io-alert" data-file-error hidden>{!! $svg($I['bad']) !!}<span data-file-error-text></span></div>
+                        <div class="io-filecard" data-file-card hidden>
+                            <span class="io-filecard__ic">{!! $svg($I['sheet'], 22) !!}</span>
+                            <div class="io-filecard__txt"><span class="io-filecard__n" data-file-name></span><span class="io-filecard__m" data-file-meta></span></div>
+                            <span class="io-chip io-chip--ok"><i></i>Leído</span>
+                            <button type="button" class="io-btn" data-file-remove>Quitar</button>
+                        </div>
+                    </div>
+                </section>
+            </div>
+            <aside class="io-aside">
+                <section aria-labelledby="s1-tpl" class="io-card io-pad">
+                    <h2 id="s1-tpl" class="io-h2">Plantilla de Excel</h2>
+                    <p class="io-p">Úsala para no fallar en los nombres de columna: trae hoja de instrucciones y listas desplegables para categoría, unidad, moneda y disponibilidad.</p>
+                    <div data-tpls style="display:flex;flex-direction:column;gap:10px"></div>
+                </section>
+                <section aria-labelledby="s1-rules" class="io-card io-pad">
+                    <h2 id="s1-rules" class="io-h2">Reglas de «<span data-mode-name>{{ $modes[$defaultMode]['t'] }}</span>»</h2>
+                    <ul class="io-rules" data-rules></ul>
+                </section>
+            </aside>
+        </div>
+
+        {{-- Paso 2 · Mapear columnas --}}
+        <div class="io-row" data-step="2" hidden>
+            <section aria-labelledby="s2-t" class="io-card" style="flex:999 1 720px;min-width:0;overflow:hidden">
+                <div class="io-maphead">
+                    <div><h2 id="s2-t" class="io-h2">Columna del archivo → campo del sistema</h2><span class="io-muted" data-map-summary></span></div>
+                    <button type="button" class="io-btn" data-automap style="padding:0 12px">{!! $svg($I['wand']) !!}Repetir detección automática</button>
+                </div>
+                <div class="io-scroll-x">
+                    <table class="io-table io-map">
+                        <thead><tr>
+                            <th scope="col" class="io-th">COLUMNA DEL ARCHIVO</th>
+                            <th scope="col" class="io-th" style="width:28px;padding:0"><span class="io-sr">Se asigna a</span></th>
+                            <th scope="col" class="io-th">CAMPO DEL SISTEMA</th>
+                            <th scope="col" class="io-th">DETECCIÓN</th>
+                            <th scope="col" class="io-th"><span class="io-sr">Acciones</span></th>
+                        </tr></thead>
                         <tbody data-map-body></tbody>
                     </table>
                 </div>
+            </section>
+            <aside class="io-aside io-aside--320">
+                <section aria-labelledby="s2-req" class="io-card io-pad">
+                    <h2 id="s2-req" class="io-h2">Campos obligatorios</h2>
+                    <span class="io-muted">Para «<span data-mode-name>{{ $modes[$defaultMode]['t'] }}</span>».</span>
+                    <div data-req-list style="display:flex;flex-direction:column;gap:10px"></div>
+                </section>
+                <section aria-labelledby="s2-how" class="io-card io-pad" style="gap:8px">
+                    <h2 id="s2-how" class="io-h2">Cómo se detectó</h2>
+                    <p class="io-p">Comparamos cada encabezado con los nombres de la plantilla, sin acentos ni mayúsculas. «Parecida · revisa» significa que el nombre no es idéntico: confirma que el campo es el correcto.</p>
+                    <p class="io-p" data-unmapped></p>
+                </section>
+            </aside>
+        </div>
+
+        {{-- Paso 3 · Validar --}}
+        <section aria-labelledby="s3-t" class="io-card" data-step="3" hidden style="overflow:hidden">
+            <div class="io-valhead">
+                <h2 id="s3-t" class="io-h2">Vista previa y validación</h2>
+                <span class="io-muted" data-val-summary></span>
             </div>
+            <div class="io-valbar">
+                <div role="radiogroup" aria-label="Filtrar por estatus" class="io-seg" data-val-tabs>
+                    <button type="button" role="radio" data-filter="all" aria-checked="true" style="--ic:#4b5563"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#4b5563" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"></path></svg> Todas <span class="io-seg__n" data-count="total">0</span></button>
+                    <button type="button" role="radio" data-filter="ready" aria-checked="false"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg> Listas <span class="io-seg__n" data-count="ready">0</span></button>
+                    <button type="button" role="radio" data-filter="warning" aria-checked="false"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"></path></svg> Advertencias <span class="io-seg__n" data-count="warning">0</span></button>
+                    <button type="button" role="radio" data-filter="error" aria-checked="false"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ $I['bad'] }}"></path></svg> Errores <span class="io-seg__n" data-count="error">0</span></button>
+                </div>
+                <div class="io-valbar__r">
+                    <button type="button" class="io-btn" data-inline-fix aria-pressed="false" style="padding:0 12px">{!! $svg($I['pencil']) !!}<span>Corregir en línea</span></button>
+                    <a class="io-btn" data-errors-download href="#" style="padding:0 12px">{!! $svg($I['download']) !!}Descargar errores</a>
+                </div>
+            </div>
+            <div class="io-alert io-alert--info io-valnote" data-fix-note hidden>{!! $svg($I['info']) !!}Corrige directo en las celdas con contorno rojo. Cada cambio se valida al momento; tu archivo original no se modifica.</div>
+            <div class="io-scroll-x io-val">
+                <table class="io-table">
+                    <thead><tr>
+                        <th scope="col" class="io-th">FILA</th>
+                        <th scope="col" class="io-th">ESTATUS</th>
+                        <th scope="col" class="io-th">ACCIÓN</th>
+                        <th scope="col" class="io-th">SKU</th>
+                        <th scope="col" class="io-th">NOMBRE</th>
+                        <th scope="col" class="io-th">CATEGORÍA</th>
+                        <th scope="col" class="io-th">MARCA</th>
+                        <th scope="col" class="io-th">TIPO DE MATERIAL</th>
+                        <th scope="col" class="io-th" style="text-align:right">PRECIO (MXN)</th>
+                        <th scope="col" class="io-th" style="text-align:right">STOCK</th>
+                    </tr></thead>
+                    <tbody data-val-body></tbody>
+                </table>
+            </div>
+            <div class="io-tfoot" data-val-foot></div>
         </section>
 
-        {{-- Paso 3 --}}
-        <section data-step="3" hidden>
-            <div class="sap-imp__panel">
-                <h3 style="display:flex;align-items:center;gap:10px;">Validar
-                    <span data-val-summary style="font-weight:400;font-size:13px;"></span>
-                    <span style="margin-left:auto;display:flex;gap:6px;">
-                        <button type="button" class="sap-imp__btn" data-inline-fix>Corregir en línea</button>
-                        <a class="sap-imp__btn" data-errors-download href="#">Descargar errores</a>
-                    </span>
-                </h3>
-                <div class="sap-imp__tabs" data-val-tabs>
-                    <button type="button" data-filter="all" class="is-active">Todas</button>
-                    <button type="button" data-filter="ready">Listas</button>
-                    <button type="button" data-filter="warning">Con advertencia</button>
-                    <button type="button" data-filter="error">Con error</button>
-                </div>
-                <div class="sap-imp__scroll">
-                    <table>
-                        <thead><tr><th>Fila</th><th>Estatus</th><th>Acción</th><th>SKU</th><th>Nombre</th><th>Categoría</th><th>Marca</th><th>Tipo de material</th><th>Precio</th><th>Stock</th><th>Detalle</th></tr></thead>
-                        <tbody data-val-body></tbody>
-                    </table>
-                </div>
+        {{-- Paso 4 · Confirmar e importar --}}
+        <div data-step="4" hidden style="display:flex;flex-direction:column;gap:16px">
+            <div class="io-tiles" data-tiles></div>
+            <div class="io-row io-row--stretch" data-prerun>
+                <section aria-labelledby="s4-what" class="io-card io-box io-box--what">
+                    <h2 id="s4-what" class="io-h2">Qué va a pasar</h2>
+                    <ul class="io-will" data-what></ul>
+                    <label class="io-sim" data-sim-card>
+                        <input type="checkbox" class="io-check" data-simulate>
+                        <span class="io-sim__txt"><b>Simular primero (no guarda nada)</b><span data-sim-help></span></span>
+                    </label>
+                </section>
+                <section aria-labelledby="s4-run" class="io-card io-box io-box--run">
+                    <h2 id="s4-run" class="io-h2" data-run-title>Listo para importar</h2>
+                    <div data-run-idle style="display:flex;flex-direction:column;gap:12px">
+                        <p class="io-p" style="font-size:13px" data-idle-text></p>
+                        <button type="button" class="io-pbtn io-runbtn" data-run><span data-run-icon></span><span data-run-label>Importar</span></button>
+                    </div>
+                    <div data-run-busy hidden style="display:flex;flex-direction:column;gap:10px">
+                        <div class="io-prog__top"><span class="io-prog__phase" data-progress-msg>Guardando filas (lotes de 200)…</span><span class="io-prog__pct" data-progress-pct>0%</span></div>
+                        <div role="progressbar" aria-label="Progreso de la importación" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" class="io-prog__bar" data-progress><i data-progress-bar></i></div>
+                        <span class="io-prog__rows" data-progress-rows></span>
+                        <button type="button" class="io-btn io-btn--danger" data-stop style="align-self:flex-start">Detener</button>
+                    </div>
+                </section>
             </div>
-        </section>
+            <section aria-labelledby="s4-sim" class="io-card io-banner" data-sim-done hidden>
+                <span class="io-banner__ic io-banner__ic--info">{!! $svg($I['flask'], 20) !!}</span>
+                <div class="io-banner__txt"><h2 id="s4-sim">Simulación terminada: no se guardó nada</h2><span data-sim-text></span></div>
+                <button type="button" class="io-btn" data-sim-again>Volver a simular</button>
+                <button type="button" class="io-pbtn" data-run-real>Importar de verdad</button>
+            </section>
+            <div data-results hidden style="display:flex;flex-direction:column;gap:16px">
+                <section aria-labelledby="s4-ok" class="io-card io-banner">
+                    <span class="io-banner__ic io-banner__ic--ok">{!! $svg($I['ok'], 20, 3) !!}</span>
+                    <div class="io-banner__txt"><h2 id="s4-ok">Importación completada</h2><span data-done-text></span><span class="io-res__extra" data-res-extra hidden></span></div>
+                    <div class="io-undo" data-undo hidden>
+                        <div class="io-undo__clock"><span>Puedes deshacerla durante</span><b><span data-undo-left>15:00</span> min</b><div class="io-undo__bar"><i data-undo-bar style="width:100%"></i></div></div>
+                        <button type="button" class="io-btn io-btn--danger" data-undo-run>{!! $svg($I['undo']) !!}<span>Deshacer importación</span></button>
+                    </div>
+                </section>
+                <div class="io-res" data-res-cols></div>
+            </div>
+            <section aria-labelledby="s4-undo" class="io-card io-banner" data-undone hidden>
+                <span class="io-banner__ic io-banner__ic--neu">{!! $svg($I['undo'], 20) !!}</span>
+                <div class="io-banner__txt"><h2 id="s4-undo">Importación deshecha</h2><span data-undone-text></span><ul class="io-undone-list" data-undone-list hidden></ul></div>
+                <button type="button" class="io-pbtn" data-new-import>Nueva importación</button>
+            </section>
+        </div>
 
-        {{-- Paso 4 --}}
-        <section data-step="4" hidden>
-            <div class="sap-imp__panel" data-confirm>
-                <h3>Confirmar e importar</h3>
-                <div class="sap-imp__tiles" data-tiles></div>
-                <h3 style="margin-top:14px;">Qué va a pasar</h3>
-                <ul class="sap-imp__rules" data-what></ul>
-                <label style="display:block;margin-top:12px;font-size:13px;"><input type="checkbox" data-simulate> Simular primero (no guarda nada)</label>
-                <div data-sim-result style="font-size:13px;margin-top:6px;"></div>
-            </div>
-            <div class="sap-imp__panel" data-progress hidden>
-                <h3>Importando…</h3>
-                <div data-progress-msg style="font-size:13px;"></div>
-                <div class="sap-imp__bar"><i data-progress-bar></i></div>
-                <button type="button" class="sap-imp__btn" data-stop>Detener</button>
-            </div>
-            <div class="sap-imp__panel" data-results hidden>
-                <h3>Resultado</h3>
-                <div class="sap-imp__results">
-                    <div><b data-res-created-n></b> creados<ul data-res-created></ul></div>
-                    <div><b data-res-updated-n></b> actualizados<ul data-res-updated></ul></div>
-                    <div><b data-res-skipped-n></b> omitidos<ul data-res-skipped></ul></div>
-                </div>
-                <div data-res-extra style="font-size:12px;margin-top:10px;color:#92400e;"></div>
-                <div class="sap-imp__undo" data-undo hidden>
-                    <span>Puedes deshacerla durante <b data-undo-left>15:00</b>: se eliminan los productos creados (si nadie los usa ni los modificó) y los actualizados regresan a sus valores anteriores.</span>
-                    <button type="button" class="sap-imp__btn" data-undo-run>Deshacer importación</button>
-                </div>
-                <div class="sap-imp__undo-done" data-undo-result hidden></div>
-                <p style="margin-top:12px;"><a class="sap-imp__btn sap-imp__btn--primary" href="{{ $listUrl }}">Ir a Productos</a></p>
-            </div>
-        </section>
-
-        <div class="sap-imp__footer">
-            <span data-step-label>Paso 1 de 4</span>
-            <span class="sap-imp__spacer"></span>
-            <button type="button" class="sap-imp__btn" data-prev disabled>Anterior</button>
-            <button type="button" class="sap-imp__btn sap-imp__btn--primary" data-next disabled>Siguiente</button>
+        {{-- Pie del asistente --}}
+        <div class="io-card io-wfoot">
+            <div class="io-wfoot__txt"><b data-step-label>Paso 1 de 4 · Archivo</b><span data-hint></span></div>
+            <button type="button" class="io-btn" data-prev hidden>{!! $svg($I['back']) !!}Anterior</button>
+            <button type="button" class="io-pbtn" data-next disabled><span data-next-label>Siguiente: Mapear columnas</span>{!! $svg($I['arrow']) !!}</button>
+            <a class="io-btn" href="{{ $listUrl }}" data-go-list hidden>Ir a Productos</a>
+            <button type="button" class="io-pbtn" data-new-import data-foot-new hidden>Nueva importación</button>
         </div>
     </div>
 </x-sap.page>

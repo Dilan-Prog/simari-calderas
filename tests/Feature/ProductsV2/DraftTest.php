@@ -67,7 +67,7 @@ class DraftTest extends TestCase
             ->assertOk()
             ->assertSee('Cambios en borrador · ' . count($labels) . ' campos')
             ->assertSee('Bomba 30 HP')
-            ->assertSee('Publicar borrador')
+            ->assertSee('Publicar cambios')
             ->assertSee('Descartar borrador');
 
         // Otro usuario no ve el borrador ajeno.
@@ -157,6 +157,6 @@ class DraftTest extends TestCase
     public function test_crear_sigue_guardando_como_borrador_inactivo(): void
     {
         $this->actingAs($this->editor())->get(route('admin.products-v2.create'))
-            ->assertOk()->assertSee('Guardar como borrador')->assertSee('No se muestra: se guarda inactivo.');
+            ->assertOk()->assertSee('Guardar como borrador')->assertSee('No aparece: se guarda inactivo.');
     }
 }

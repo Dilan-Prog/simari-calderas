@@ -119,25 +119,34 @@
     }
 
     var openMenu = null;
-    function closeMenu() { if (openMenu) { openMenu.remove(); openMenu = null; } }
+    var openMenuBtn = null;
+    function closeMenu() {
+        if (openMenu) { openMenu.remove(); openMenu = null; }
+        if (openMenuBtn) { openMenuBtn.setAttribute('aria-expanded', 'false'); openMenuBtn = null; }
+    }
     function showMenu(btn) {
         closeMenu();
         var items = [];
         try { items = JSON.parse(btn.getAttribute('data-sap-menu') || '[]'); } catch (e) { items = []; }
         var ul = el('ul', { class: 'sap-menu', role: 'menu' });
+        // Cada opción: [id, texto, atajo?, ícono-svg-path?, deshabilitada?] (como el menú del diseño).
         items.forEach(function (it) {
             var li = el('li');
             var mb = el('button', { type: 'button', role: 'menuitem', 'data-menu-id': it[0] });
-            mb.textContent = it[1];
+            if (it[4]) mb.disabled = true;
+            mb.innerHTML = (it[3] ? '<svg class="sap-btn__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + esc(it[3]) + '"/></svg>' : '')
+                + '<span class="sap-menu__label">' + esc(it[1]) + '</span>'
+                + (it[2] ? '<span class="sap-menu__keys">' + esc(it[2]) + '</span>' : '');
             mb.addEventListener('click', function () { closeMenu(); runAction(btn.getAttribute('data-sap-action'), it[0]); });
             li.appendChild(mb); ul.appendChild(li);
         });
         document.body.appendChild(ul);
         var r = btn.getBoundingClientRect();
         ul.style.left = (r.left + window.scrollX) + 'px';
-        ul.style.top = (r.bottom + window.scrollY + 4) + 'px';
+        ul.style.top = (r.bottom + window.scrollY + 6) + 'px';
         ul.style.position = 'absolute';
         openMenu = ul;
+        openMenuBtn = btn; btn.setAttribute('aria-expanded', 'true');
         var first = ul.querySelector('button'); if (first) first.focus();
         ul.addEventListener('keydown', function (e) {
             var bs = Array.prototype.slice.call(ul.querySelectorAll('button'));
@@ -150,10 +159,10 @@
 
     document.addEventListener('click', function (e) {
         var b = e.target.closest && e.target.closest('[data-sap-action]');
-        if (openMenu && !(e.target.closest && e.target.closest('.sap-menu'))) closeMenu();
+        if (openMenu && !(e.target.closest && e.target.closest('.sap-menu')) && !(openMenuBtn && openMenuBtn.contains(e.target))) closeMenu();
         if (!b || b.disabled) return;
         e.preventDefault();
-        if (b.hasAttribute('data-sap-menu')) { showMenu(b); return; }
+        if (b.hasAttribute('data-sap-menu')) { if (openMenuBtn === b) { closeMenu(); return; } showMenu(b); return; }
         runAction(b.getAttribute('data-sap-action'));
     });
 
@@ -163,8 +172,10 @@
         var t = e.target.closest && e.target.closest('[data-sap-tip]');
         if (!t) return;
         if (!tip) { tip = el('div', { class: 'sap-tooltip', role: 'tooltip' }); document.body.appendChild(tip); }
+        // Como en el diseño: «Texto (atajo)», debajo del botón y alineado a su izquierda.
         var sc = t.getAttribute('data-sap-shortcut');
-        tip.innerHTML = esc(t.getAttribute('data-sap-tip')) + (sc ? '<kbd class="sap-kbd">' + esc(sc) + '</kbd>' : '');
+        var keys = sc ? sc.split('/')[0].trim() : '';
+        tip.textContent = t.getAttribute('data-sap-tip') + (keys ? ' (' + keys + ')' : '');
         tip.style.display = 'block';
         var r = t.getBoundingClientRect();
         tip.style.left = Math.max(4, Math.min(window.innerWidth - tip.offsetWidth - 4, r.left)) + 'px';
@@ -174,6 +185,7 @@
         var t = e.target.closest && e.target.closest('[data-sap-tip]');
         if (t && tip) tip.style.display = 'none';
     });
+    document.addEventListener('mousedown', function () { if (tip) tip.style.display = 'none'; }, true);
 
     // ---------- atajos ----------
     function normCombo(e) {
@@ -226,14 +238,34 @@
     });
 
     // ---------- barra de estado ----------
+    // Íconos de la barra de estado del diseño (MD_I.ok / warn / bad / info).
+    var STATUS_ICONS = {
+        ok: 'M20 6 9 17l-5-5',
+        warn: 'M12 9v4M12 17h.01M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z',
+        bad: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM15 9l-6 6M9 9l6 6',
+        info: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM12 16v-4M12 8h.01'
+    };
     function statusEl() { return document.querySelector('[data-sap-statusbar]'); }
     var statusTimer = null;
+    /** Ayuda fija de la barra de estado (p. ej. «Hoja (Excel) · clic en una celda…»); se muestra cuando no hay mensaje. */
+    SAP.statusHint = function (hint) {
+        var bar = statusEl();
+        if (!bar) return;
+        if (hint) bar.setAttribute('data-hint', hint); else bar.removeAttribute('data-hint');
+        var txt = bar.querySelector('[data-sap-status-text]');
+        if (txt && !txt.textContent) SAP.status('', 'info');
+    };
     SAP.status = function (message, tone, opts) {
         opts = opts || {};
         var bar = statusEl();
         if (!bar) return;
         tone = tone || 'info';
+        // Sin mensaje: vuelve a la ayuda fija de la pantalla (SAP.statusHint), como en el diseño.
+        if (!message && bar.getAttribute('data-hint')) { message = bar.getAttribute('data-hint'); tone = 'info'; }
         bar.setAttribute('data-tone', tone);
+        if (message) bar.removeAttribute('data-empty'); else bar.setAttribute('data-empty', '');
+        var ic = bar.querySelector('[data-sap-status-icon]');
+        if (ic) ic.setAttribute('d', STATUS_ICONS[tone] || STATUS_ICONS.info);
         var txt = bar.querySelector('[data-sap-status-text]');
         var acts = bar.querySelector('[data-sap-status-actions]');
         txt.textContent = message || '';
@@ -251,27 +283,52 @@
         if (opts.timeout) statusTimer = setTimeout(function () { SAP.status('', 'info'); }, opts.timeout);
     };
 
+    /** Texto extra de la derecha de la barra de estado (p. ej. «Hoja · Variante «Estándar»»). */
+    SAP.statusMeta = function (text) {
+        var bar = statusEl();
+        var x = bar && bar.querySelector('[data-sap-status-extra]');
+        if (x) x.textContent = text ? ' · ' + text : '';
+    };
+
     // ---------- avisos ----------
     function toastHost() {
         var h = document.querySelector('.sap-toasts');
         if (!h) { h = el('div', { class: 'sap-toasts', 'aria-live': 'polite' }); document.body.appendChild(h); }
         return h;
     }
+    /**
+     * SAP.toast(mensaje, {tone, title, action:{label,onClick}, timeout}) — tarjeta blanca del diseño
+     * («Eliminado · Deshacer»): franja de color a la izquierda, título, texto y barra de tiempo.
+     */
     SAP.toast = function (message, opts) {
         opts = opts || {};
-        var t = el('div', { class: 'sap-toast', 'data-tone': opts.tone || 'info', role: 'status' });
-        t.appendChild(el('span', { class: 'sap-toast__text', text: message }));
+        var tone = opts.tone || 'info';
+        var ms = opts.timeout == null ? 8000 : opts.timeout;
+        var t = el('div', { class: 'sap-toast', 'data-tone': tone, role: tone === 'bad' ? 'alert' : 'status' });
+        t.appendChild(el('div', { class: 'sap-toast__bar', 'aria-hidden': 'true' }));
+        var body = el('div', { class: 'sap-toast__body' });
+        if (opts.title) body.appendChild(el('div', { class: 'sap-toast__title', text: opts.title }));
+        body.appendChild(el('div', { class: 'sap-toast__text', text: message }));
+        if (ms) {
+            var track = el('div', { class: 'sap-toast__track', 'aria-hidden': 'true' });
+            var fill = el('div', { class: 'sap-toast__fill' });
+            fill.style.animation = 'sap-drain ' + ms + 'ms linear forwards';
+            track.appendChild(fill); body.appendChild(track);
+        }
+        t.appendChild(body);
         if (opts.action) {
             var a = el('button', { type: 'button', class: 'sap-toast__action' });
             a.textContent = opts.action.label;
             a.addEventListener('click', function () { close(); opts.action.onClick && opts.action.onClick(); });
             t.appendChild(a);
         }
-        var x = el('button', { type: 'button', class: 'sap-toast__close', 'aria-label': 'Cerrar' }, '&times;');
-        x.addEventListener('click', close);
-        t.appendChild(x);
+        if (!ms || !opts.action) {
+            var x = el('button', { type: 'button', class: 'sap-toast__close', 'aria-label': 'Cerrar' }, '&times;');
+            x.addEventListener('click', close);
+            t.appendChild(x);
+        }
         toastHost().appendChild(t);
-        var timer = setTimeout(close, opts.timeout == null ? 8000 : opts.timeout);
+        var timer = ms ? setTimeout(close, ms) : null;
         function close() { clearTimeout(timer); if (t.parentNode) t.parentNode.removeChild(t); }
         return { close: close, el: t };
     };
@@ -401,7 +458,9 @@
             emit('sap:dirty', { dirty: dirty });
         },
         get: function () { return dirty; },
-        onSave: function (fn) { saveHandler = fn; }
+        onSave: function (fn) { saveHandler = fn; },
+        /** Corre el guardado registrado (onSave). Promise<bool>; sin manejador, true. */
+        save: function () { return saveHandler ? Promise.resolve(saveHandler()) : Promise.resolve(true); }
     };
     window.addEventListener('beforeunload', function (e) {
         if (!dirty) return;
@@ -409,18 +468,22 @@
         e.returnValue = '';
     });
 
-    /** «¿Desea guardar los cambios?» Sí / No / Cancelar → Promise<'yes'|'no'|'cancel'> */
+    /** «¿Desea guardar los cambios?» Sí / No / Cancelar → Promise<'yes'|'no'|'cancel'> (diálogo de la barra estándar del diseño) */
     SAP.confirmSave = function (title) {
         return new Promise(function (resolve) {
             var done = false;
-            var msg = el('p', { class: 'sap-confirm__msg' });
-            msg.textContent = 'Tienes cambios sin guardar' + (title ? ' en «' + title + '»' : '') + '. «Sí» los guarda y continúa, «No» los descarta y «Cancelar» te deja aquí.';
+            var box = el('div', { class: 'sap-ask' });
+            box.appendChild(el('span', { class: 'sap-ask__icon', 'aria-hidden': 'true', text: '?' }));
+            var txt = el('div', { class: 'sap-ask__txt' });
+            txt.appendChild(el('b', { text: '¿Desea guardar los cambios?' }));
+            txt.appendChild(el('span', { text: 'Tienes cambios sin guardar' + (title ? ' en «' + title + '»' : '') + '. «Sí» los guarda y continúa, «No» los descarta y continúa, «Cancelar» te deja aquí.' }));
+            box.appendChild(txt);
             SAP.dialog.open({
-                title: '¿Desea guardar los cambios?', content: msg, layer: 'confirm', className: 'sap-dialog--confirm',
+                title: '¿Desea guardar los cambios?', content: box, layer: 'confirm', className: 'sap-dialog--ask', closeOnBackdrop: false,
                 buttons: [
-                    { id: 'cancel', label: 'Cancelar', left: true, onClick: function () { done = true; resolve('cancel'); } },
+                    { id: 'yes', label: 'Sí', primary: true, onClick: function () { done = true; resolve('yes'); } },
                     { id: 'no', label: 'No', onClick: function () { done = true; resolve('no'); } },
-                    { id: 'yes', label: 'Sí', primary: true, onClick: function () { done = true; resolve('yes'); } }
+                    { id: 'cancel', label: 'Cancelar', onClick: function () { done = true; resolve('cancel'); } }
                 ],
                 onClose: function () { if (!done) resolve('cancel'); }
             });
@@ -485,6 +548,11 @@
         tick();
         var initial = document.querySelector('[data-sap-initial-status]');
         if (initial) SAP.status(initial.getAttribute('data-sap-initial-status'), initial.getAttribute('data-sap-initial-tone') || 'ok');
+        else {
+            var sb = statusEl();
+            var st = sb && sb.querySelector('[data-sap-status-text]');
+            if (sb && st && !st.textContent) sb.setAttribute('data-empty', '');
+        }
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
     else init();

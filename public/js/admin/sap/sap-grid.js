@@ -1,18 +1,23 @@
 /*
- * SAP.Grid — grid estilo ALV para la vista SAP (Productos v2 y siguientes).
+ * SAP.Grid — hoja estilo ALV (Excel) para la vista SAP (Productos v2 y siguientes).
+ * Porta la «Hoja» de ProductosVistaGeneral.dc.html: encabezado de fila «Fila» gris con el
+ * número, columna clave (SKU) fija en azul claro, fila de la celda activa en amarillo,
+ * celda activa con borde oscuro, rango en azul, Σ por columna y subtotales por categoría
+ * como filas amarillas, marca naranja en la esquina de la celda cambiada.
  *
  * Datos del servidor (paginación, orden y filtros por columna del lado del servidor),
- * selección de celda/rango con Shift, Ctrl+C como TSV para Excel, edición en celda
- * (F2, doble clic o teclear) que acumula cambios hasta Guardar, deshacer/rehacer,
- * marca de celda cambiada, Σ y subtotales, columnas configurables con ancho
- * 36–600 px, filas «Total página» y «Total» fijas abajo, y casillas de fila que
- * alimentan SAP.selection.
+ * selección de celda/rango con Shift (las filas del rango son la selección de SAP.selection;
+ * Ctrl+clic en el número de fila agrega o quita filas sueltas), Ctrl+C como TSV para Excel,
+ * edición en celda (F2, doble clic o teclear) que acumula cambios hasta Guardar,
+ * deshacer/rehacer, columnas configurables con ancho 36–600 px; ↓ en la última fila
+ * pasa a la página siguiente.
  *
  * new SAP.Grid(container, {
- *   columns:[{key,label,type:'text'|'int'|'money'|'date'|'enum', editable, required, sum, frozen,
- *             link, width, sortable, filterable, options:[{value,label,inactive}], labelKey}],
- *   dataUrl, saveUrl, favoriteUrl, query:{}, perPage, canEdit,
- *   onLink(row), onStatus(msg,tone), onChange(), onData(resp)
+ *   columns:[{key,label,title,type:'text'|'int'|'money'|'date'|'enum'|'fav', editable, required, sum, frozen,
+ *             link, width, sortable, filterable, visible, options:[{value,label,code,inactive}], labelKey}],
+ *   dataUrl, saveUrl, favoriteUrl, query:{}, perPage, canEdit, initialActiveKey,
+ *   onLink(row), onStatus(msg,tone), onChange(), onData(resp), onCheck(ids), onSelectionInfo(txt),
+ *   onFiltersChange(filters), onLayoutChange(), onContextMenu(row, x, y), emptyHtml()
  * })
  * Sin dependencias; ES2017; usa window.SAP (sap-shell.js) si existe.
  */
@@ -42,14 +47,28 @@
         return fetch(url, { method: opts.method || 'GET', headers: headers, body: body, credentials: 'same-origin' })
             .then(function (r) { return r.text().then(function (t) { var d = null; try { d = t ? JSON.parse(t) : null; } catch (e) { d = { message: t }; } return { ok: r.ok, status: r.status, data: d }; }); });
     }
+    function plural(n, one, many) { return fmtInt.format(n) + ' ' + (n === 1 ? one : many); }
     var fmtMoney = new Intl.NumberFormat('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     var fmtInt = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 0 });
+
+    // Íconos del diseño (lucide, stroke 2).
+    var SVG = function (w, d, attrs) {
+        return '<svg width="' + w + '" height="' + w + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"' + (attrs || '') + '><path d="' + d + '"></path></svg>';
+    };
+    var I_UP = 'm5 12 7-7 7 7M12 19V5';
+    var I_DOWN = 'M12 5v14M19 12l-7 7-7-7';
+    var I_FILTER = 'M10 20a1 1 0 0 0 .553.895l2 1A1 1 0 0 0 14 21v-7a2 2 0 0 1 .517-1.341L21.74 4.67A1 1 0 0 0 21 3H3a1 1 0 0 0-.742 1.67l7.225 7.989A2 2 0 0 1 10 14z';
+    var I_STAR = 'M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z';
+    var ROWHEAD_W = 34;
+    var ROW_H = 22;
 
     function Grid(container, cfg) {
         this.el = container;
         this.cfg = cfg;
-        this.allColumns = cfg.columns.map(function (c) { return Object.assign({ visible: c.visible !== false, defaultWidth: c.width || 120 }, c); });
-        this.defaultLayout = this.layoutSnapshot();
+        this.allColumns = cfg.columns.map(function (c) { return Object.assign({ defaultWidth: c.width || 120 }, c, { visible: c.visible !== false }); });
+        this.defaultVisible = {};
+        var dv = this.defaultVisible;
+        this.allColumns.forEach(function (c) { dv[c.key] = c.visible; });
         this.rows = [];
         this.total = 0;
         this.page = 1;
@@ -58,7 +77,7 @@
         this.sort = { col: '', dir: 'asc' };
         this.filters = {};
         this.query = Object.assign({}, cfg.query || {});
-        this.sums = true;
+        this.sums = [];        // claves de columna con Σ (vacío = sin filas de total)
         this.subtotals = false;
         this.serverTotals = {};
         this.edits = {};       // "id|key" -> {id,key,orig,value,error}
@@ -66,9 +85,12 @@
         this.redoStack = [];
         this.active = null;    // {r,c} índices en filas de datos y columnas visibles
         this.anchor = null;
-        this.checked = {};     // id -> true
+        this.checked = {};     // id -> true (filas seleccionadas)
         this.loading = false;
+        this.loadedOnce = false;
+        this.pendingActive = null;
         this.seq = 0;
+        this.defaultLayout = this.layoutSnapshot();
         this.build();
     }
 
@@ -81,18 +103,23 @@
         return null;
     };
 
+    Grid.prototype.width = function (c) { return c.width || c.defaultWidth; };
+    Grid.prototype.isNum = function (c) { return c.type === 'money' || c.type === 'int'; };
+
     // ── Estructura ─────────────────────────────────────────────────────────
     Grid.prototype.build = function () {
         var self = this;
         this.el.classList.add('sap-grid');
         this.el.innerHTML =
-            '<div class="sap-grid__scroll" tabindex="0" role="grid" aria-multiselectable="true">' +
-            '<table class="sap-grid__table"><colgroup></colgroup><thead></thead><tbody></tbody><tfoot></tfoot></table>' +
-            '<div class="sap-grid__empty" hidden>Ninguna fila cumple los filtros.</div>' +
+            '<div class="sap-grid__scroll sh-wrap">' +
+            '<table class="sap-grid__table" role="grid" tabindex="0" aria-multiselectable="true" aria-label="Hoja de productos: flechas para moverte, Shift para seleccionar un rango, F2 o doble clic para editar">' +
+            '<colgroup></colgroup><thead></thead><tbody></tbody><tfoot></tfoot></table>' +
+            '<div class="sap-grid__empty" hidden></div>' +
             '<div class="sap-grid__loading" hidden>Cargando…</div>' +
             '</div>';
         this.scroll = this.el.querySelector('.sap-grid__scroll');
         this.table = this.el.querySelector('table');
+        this.focusEl = this.table;
         this.thead = this.table.tHead;
         this.tbody = this.table.tBodies[0];
         this.tfoot = this.table.tFoot;
@@ -101,10 +128,10 @@
         this.scroll.addEventListener('mouseover', function (e) { if (self.dragging) self.onDragOver(e); });
         document.addEventListener('mouseup', function () { self.dragging = false; });
         this.scroll.addEventListener('dblclick', function (e) { self.onDblClick(e); });
-        this.scroll.addEventListener('keydown', function (e) { self.onKey(e); });
+        this.table.addEventListener('keydown', function (e) { self.onKey(e); });
         this.scroll.addEventListener('click', function (e) { self.onClick(e); });
-        this.scroll.addEventListener('change', function (e) { self.onCheck(e); });
-        this.scroll.addEventListener('copy', function (e) { self.onCopy(e); });
+        this.scroll.addEventListener('contextmenu', function (e) { self.onContext(e); });
+        this.table.addEventListener('copy', function (e) { self.onCopy(e); });
     };
 
     // ── Datos ──────────────────────────────────────────────────────────────
@@ -145,9 +172,10 @@
             self.page = d.page || 1;
             self.lastPage = d.last_page || 1;
             self.serverTotals = d.totals || {};
-            // Las casillas solo marcan filas que existen en la página cargada o seleccionadas antes.
-            if (self.active && self.active.r >= self.rows.length) self.active = null;
+            self.placeActiveAfterLoad();
             self.render();
+            self.syncSelectionFromRange();
+            self.reportSelection();
             if (self.cfg.onData) self.cfg.onData(d);
         }).catch(function () {
             self.loading = false;
@@ -156,25 +184,54 @@
         });
     };
 
+    /** La celda activa se queda en la hoja (como el diseño: siempre hay una celda activa). */
+    Grid.prototype.placeActiveAfterLoad = function () {
+        var nr = this.rows.length, nc = this.visibleColumns().length;
+        if (!nr || !nc) { this.active = this.anchor = null; return; }
+        var c = this.active ? Math.min(this.active.c, nc - 1) : this.initialCol();
+        var r;
+        if (this.pendingActive) {
+            r = this.pendingActive.r === 'last' ? nr - 1 : this.pendingActive.r;
+            if (this.pendingActive.c != null) c = this.pendingActive.c;
+            this.pendingActive = null;
+        } else if (this.active && this.loadedOnce) {
+            r = Math.min(this.active.r, nr - 1);
+        } else {
+            r = 0;
+        }
+        this.loadedOnce = true;
+        this.active = { r: Math.max(0, Math.min(nr - 1, r)), c: Math.max(0, Math.min(nc - 1, c)) };
+        this.anchor = { r: this.active.r, c: this.active.c };
+    };
+
+    Grid.prototype.initialCol = function () {
+        var key = this.cfg.initialActiveKey || 'name';
+        var i = this.visibleColumns().map(function (c) { return c.key; }).indexOf(key);
+        return i < 0 ? 0 : i;
+    };
+
     Grid.prototype.reload = function () { return this.load(); };
 
     Grid.prototype.setQuery = function (patch, keepPage) {
         var q = this.query;
         Object.keys(patch).forEach(function (k) { if (patch[k] === null || patch[k] === '' || patch[k] === undefined) delete q[k]; else q[k] = patch[k]; });
-        if (!keepPage) this.page = 1;
+        if (!keepPage) { this.page = 1; this.pendingActive = { r: 0 }; }
         return this.load();
     };
 
-    Grid.prototype.goPage = function (n) {
+    Grid.prototype.goPage = function (n, rowPos) {
         n = Math.max(1, Math.min(this.lastPage, n | 0));
         if (n === this.page) return Promise.resolve();
+        this.commitEditor();
         this.page = n;
+        this.pendingActive = { r: rowPos === undefined ? 0 : rowPos, c: this.active ? this.active.c : null };
         return this.load();
     };
 
     Grid.prototype.setPerPage = function (n) {
         this.perPage = n;
         this.page = 1;
+        this.pendingActive = { r: 0 };
         return this.load();
     };
 
@@ -189,6 +246,7 @@
         switch (col.type) {
             case 'money': return fmtMoney.format(+value);
             case 'int': return fmtInt.format(+value);
+            case 'fav': return value ? '★' : '';
             case 'enum':
                 var opt = this.option(col, value);
                 if (opt) return opt.label;
@@ -223,7 +281,7 @@
         if (col.type === 'enum') {
             var opts = (col.options || []).filter(function (o) { return !o.inactive; });
             var n = norm(t);
-            var exact = opts.filter(function (o) { return norm(o.label) === n || norm(o.value) === n; });
+            var exact = opts.filter(function (o) { return norm(o.label) === n || norm(o.value) === n || (o.code && norm(o.code) === n); });
             if (exact.length === 1) return { ok: true, value: exact[0].value };
             var pref = opts.filter(function (o) { return norm(o.label).indexOf(n) === 0; });
             if (pref.length === 1) return { ok: true, value: pref[0].value };
@@ -329,7 +387,7 @@
             if (bad) {
                 self.status(good + ' cambio(s) guardados · ' + bad + ' con error: pasa el mouse sobre las celdas en rojo.', 'warn');
             } else {
-                self.status('Cambios guardados · ' + good + ' celda(s) · ' + (SAP.util ? SAP.util.hhmm() : ''), 'ok');
+                self.status('Edición masiva: ' + plural(good, 'cambio guardado', 'cambios guardados') + ' · ' + (SAP.util ? SAP.util.hhmm() : ''), 'ok');
             }
             self.changed();
             return self.load().then(function () { return bad === 0; });
@@ -337,122 +395,162 @@
     };
 
     // ── Render ─────────────────────────────────────────────────────────────
+    Grid.prototype.frozenLefts = function (cols) {
+        var self = this, acc = ROWHEAD_W, out = [];
+        cols.forEach(function (c) { if (c.frozen) { out.push(acc); acc += self.width(c); } else out.push(null); });
+        return out;
+    };
+
     Grid.prototype.render = function () {
         var self = this;
         var cols = this.visibleColumns();
+        var lefts = this.frozenLefts(cols);
+        var nr = this.rows.length;
         var html;
 
-        // colgroup
-        html = '<col style="width:34px"><col style="width:30px"><col style="width:42px">';
-        cols.forEach(function (c) { html += '<col style="width:' + (c.width || c.defaultWidth) + 'px">'; });
+        // colgroup + ancho de la tabla
+        var tw = ROWHEAD_W;
+        html = '<col style="width:' + ROWHEAD_W + 'px">';
+        cols.forEach(function (c) { html += '<col style="width:' + self.width(c) + 'px">'; tw += self.width(c); });
         this.table.querySelector('colgroup').innerHTML = html;
+        this.table.style.width = tw + 'px';
+
+        var rng = this.range();
+        var multi = !!rng && (rng.r2 > rng.r1 || rng.c2 > rng.c1);
+        var fullCol = !!rng && nr > 0 && rng.r1 === 0 && rng.r2 === nr - 1;
+        var nChecked = this.checkedIds().length;
+        this.table.classList.toggle('is-multi', multi);
 
         // encabezado
-        var allChecked = this.rows.length > 0 && this.rows.every(function (r) { return self.checked[r.id]; });
-        html = '<tr>' +
-            '<th class="sap-grid__th sap-grid__th--check sap-grid__frozen" style="left:0"><input type="checkbox" data-check-all aria-label="Seleccionar todas las filas de la página"' + (allChecked ? ' checked' : '') + '></th>' +
-            '<th class="sap-grid__th sap-grid__th--fav sap-grid__frozen" style="left:34px" title="Favoritos">★</th>' +
-            '<th class="sap-grid__th sap-grid__th--num sap-grid__frozen" style="left:64px">Fila</th>';
-        var left = 106;
+        html = '<tr><th scope="col" class="sap-grid__th sap-grid__rh"><span class="sap-sr">Fila</span></th>';
         cols.forEach(function (c, ci) {
             var sorted = self.sort.col === c.key;
-            var frozen = c.frozen ? ' sap-grid__frozen' : '';
-            var style = c.frozen ? ' style="left:' + left + 'px"' : '';
-            if (c.frozen) left += (c.width || c.defaultWidth);
-            var num = (c.type === 'money' || c.type === 'int') ? ' sap-grid__num' : '';
-            html += '<th class="sap-grid__th' + frozen + num + (sorted ? ' is-sorted' : '') + (self.filters[c.key] ? ' is-filtered' : '') + '" data-ci="' + ci + '"' + style +
+            var cls = ['sap-grid__th'];
+            if (c.frozen) cls.push('is-key');
+            if (self.isNum(c)) cls.push('is-num');
+            if (rng && ci >= rng.c1 && ci <= rng.c2) cls.push(fullCol ? 'is-colfull' : 'is-colsel');
+            var style = lefts[ci] !== null ? ' style="left:' + lefts[ci] + 'px"' : '';
+            var tip = c.sortable ? 'Ordenar por ' + (c.title || c.label) + (sorted ? (self.sort.dir === 'asc' ? ' (ahora ↑)' : ' (ahora ↓)') : '') + ' · arrastra el borde derecho para cambiar el ancho' : (c.title || c.label);
+            html += '<th scope="col" class="' + cls.join(' ') + '" data-ci="' + ci + '"' + style +
                 ' aria-sort="' + (sorted ? (self.sort.dir === 'asc' ? 'ascending' : 'descending') : 'none') + '"' +
-                (c.sortable ? ' data-sort="' + c.key + '"' : '') + ' title="' + esc(c.label) + (c.sortable ? ' · clic para ordenar' : '') + '">' +
+                (c.sortable ? ' data-sort="' + c.key + '"' : '') + ' title="' + esc(tip) + '">' +
+                '<span class="sap-grid__hb">' +
+                (self.sums.indexOf(c.key) >= 0 ? '<span class="sap-grid__sigma" aria-label="con total">Σ</span>' : '') +
                 '<span class="sap-grid__thlabel">' + esc(c.label) + '</span>' +
-                (sorted ? '<span class="sap-grid__sortmark">' + (self.sort.dir === 'asc' ? '▲' : '▼') + '</span>' : '') +
-                (self.filters[c.key] ? '<span class="sap-grid__filtmark" title="Filtro: ' + esc(self.filters[c.key]) + '">⧩</span>' : '') +
-                '<span class="sap-grid__resize" data-resize="' + c.key + '" title="Arrastra para cambiar el ancho; doble clic lo restablece"></span></th>';
+                (self.filters[c.key] ? '<svg width="10" height="10" viewBox="0 0 24 24" fill="#1d4ed8" stroke="#1d4ed8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="filtrada" style="flex-shrink:0"><path d="' + I_FILTER + '"></path></svg>' : '') +
+                (sorted ? '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#c2410c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0"><path d="' + (self.sort.dir === 'asc' ? I_UP : I_DOWN) + '"></path></svg>' : '') +
+                '</span>' +
+                '<span class="sap-grid__resize" role="separator" aria-orientation="vertical" data-resize="' + c.key + '" aria-label="Cambiar ancho de ' + esc(c.title || c.label) + '" title="Arrastra para cambiar el ancho · doble clic restablece"></span></th>';
         });
         html += '</tr>';
         this.thead.innerHTML = html;
 
         // cuerpo (con subtotales por categoría si están activos)
-        var rng = this.range();
         html = '';
         var groupKey = null, groupRows = [];
+        var groupCount = {};
+        if (this.subtotals) this.rows.forEach(function (r) { var g = r.category_label || 'Sin categoría'; groupCount[g] = (groupCount[g] || 0) + 1; });
         var flush = function () {
             if (!self.subtotals || groupKey === null) return;
-            html += self.totalRow('Subtotal · ' + (groupKey || 'Sin categoría') + ' (' + groupRows.length + ')', groupRows, cols, 'sap-grid__subtotal');
+            html += self.sumRow('Subtotal', groupKey + ' · ' + plural(groupRows.length, 'producto', 'productos'), groupRows, cols, lefts, false, null);
         };
+        var offset = (this.page - 1) * (this.perPage === 'all' ? 0 : this.perPage);
         this.rows.forEach(function (row, ri) {
             if (self.subtotals) {
-                var gk = row.category_label || '';
+                var gk = row.category_label || 'Sin categoría';
                 if (groupKey !== null && gk !== groupKey) { flush(); groupRows = []; }
                 groupKey = gk;
                 groupRows.push(row);
             }
-            var checked = !!self.checked[row.id];
-            html += '<tr data-ri="' + ri + '" class="' + (checked ? 'is-checked' : '') + '">' +
-                '<td class="sap-grid__frozen sap-grid__check" style="left:0"><input type="checkbox" data-check="' + row.id + '" aria-label="Seleccionar ' + esc(row.sku) + '"' + (checked ? ' checked' : '') + '></td>' +
-                '<td class="sap-grid__frozen sap-grid__fav" style="left:34px"><button type="button" class="sap-grid__star' + (row.fav ? ' is-on' : '') + '" data-fav="' + row.id + '" aria-pressed="' + (row.fav ? 'true' : 'false') + '" title="' + (row.fav ? 'Quitar de favoritos' : 'Agregar a favoritos') + '">' + (row.fav ? '★' : '☆') + '</button></td>' +
-                '<td class="sap-grid__frozen sap-grid__num sap-grid__rownum" style="left:64px">' + ((self.page - 1) * self.perPage + ri + 1) + '</td>';
-            var leftb = 106;
+            var actR = !!self.active && self.active.r === ri;
+            var inRange = !!rng && ri >= rng.r1 && ri <= rng.r2;
+            var picked = !!self.checked[row.id];
+            var rhCls = actR ? ' is-act' : ((inRange && multi) || (picked && nChecked > 1) ? ' is-sel' : '');
+            html += '<tr data-ri="' + ri + '" aria-selected="' + (picked ? 'true' : 'false') + '"' + (actR ? ' class="is-actrow"' : '') + '>' +
+                '<th scope="row" class="sap-grid__rh' + rhCls + '" data-rh="' + ri + '"><button type="button" class="sap-grid__rn" tabindex="-1" aria-label="Seleccionar fila ' + (offset + ri + 1) + ': ' + esc(row.name) + '">' + (offset + ri + 1) + '</button></th>';
             cols.forEach(function (c, ci) {
                 var v = self.cellValue(row, c);
                 var e = self.edits[row.id + '|' + c.key];
                 var cls = ['sap-grid__td'];
-                if (c.type === 'money' || c.type === 'int') cls.push('sap-grid__num');
-                if (c.frozen) cls.push('sap-grid__frozen');
+                if (self.isNum(c)) cls.push('sap-grid__num');
+                if (c.frozen) cls.push('is-key');
                 if (c.editable && self.cfg.canEdit) cls.push('is-editable');
-                if (e) cls.push(e.error ? 'is-error' : 'is-changed');
-                if (rng && ri >= rng.r1 && ri <= rng.r2 && ci >= rng.c1 && ci <= rng.c2) cls.push('is-selected');
+                if (actR) cls.push('is-actrow');
+                if ((inRange && multi && ci >= rng.c1 && ci <= rng.c2) || (!inRange && picked && nChecked > 1)) cls.push('is-selected');
                 if (self.active && self.active.r === ri && self.active.c === ci) cls.push('is-active');
+                if (e) cls.push(e.error ? 'is-error' : 'is-changed');
                 if (c.key === 'stock') {
                     if (+v <= 0) cls.push('sap-grid__stock--out');
                     else if (row.reorder_point != null && +v <= row.reorder_point) cls.push('sap-grid__stock--low');
                 }
+                if (c.key === 'is_active') cls.push(String(v) === '1' ? 'sap-grid__st--on' : 'sap-grid__st--off');
+                if (c.key === 'sku') cls.push('sap-grid__mono');
                 var title = '';
                 if (e) title = e.error ? e.error : 'Antes: ' + self.display(row, c, e.orig) + ' · ahora: ' + self.display(row, c, e.value) + ' (sin guardar)';
-                else if (c.key === 'stock' && row.reorder_point != null) title = (+v <= 0 ? 'Sin existencia' : (+v <= row.reorder_point ? 'Bajo mínimo' : '')) + ' · reorden en ' + row.reorder_point;
-                var style = c.frozen ? ' style="left:' + leftb + 'px"' : '';
-                if (c.frozen) leftb += (c.width || c.defaultWidth);
-                var content = esc(self.display(row, c, v));
-                if (c.link) content = '<a href="' + esc(row.url) + '" data-link="' + row.id + '" class="sap-grid__link">' + content + '</a>';
-                html += '<td class="' + cls.join(' ') + '" data-ci="' + ci + '"' + style + (title ? ' title="' + esc(title) + '"' : '') + '>' + content + '</td>';
+                else if (c.key === 'stock' && row.reorder_point != null) title = (+v <= 0 ? 'Sin existencia' : (+v <= row.reorder_point ? 'Bajo mínimo' : 'Existencia')) + ' · mínimo ' + row.reorder_point;
+                else if (c.key === 'name' || c.key === 'category_id') title = self.display(row, c, v);
+                var style = lefts[ci] !== null ? ' style="left:' + lefts[ci] + 'px"' : '';
+                var content;
+                if (c.type === 'fav') {
+                    content = '<button type="button" class="sap-grid__star' + (row.fav ? ' is-on' : '') + '" data-fav="' + row.id + '" aria-pressed="' + (row.fav ? 'true' : 'false') + '" aria-label="' + (row.fav ? 'Quitar de favoritos' : 'Agregar a favoritos') + '">' +
+                        '<svg width="13" height="13" viewBox="0 0 24 24" fill="' + (row.fav ? '#f59e0b' : 'none') + '" stroke="' + (row.fav ? '#f59e0b' : '#9ca3af') + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + I_STAR + '"></path></svg></button>';
+                } else {
+                    content = esc(self.display(row, c, v));
+                    if (c.link) content = '<a href="' + esc(row.url) + '" data-link="' + row.id + '" class="sap-grid__link" tabindex="-1">' + content + '</a>';
+                    else content = '<span>' + content + '</span>';
+                }
+                if (e && !e.error) content += '<span class="sap-grid__chg" aria-label="cambio sin guardar"></span>';
+                html += '<td role="gridcell" class="' + cls.join(' ') + '" data-ci="' + ci + '"' + style + (title ? ' title="' + esc(title) + '"' : '') +
+                    ' aria-readonly="' + (c.editable ? 'false' : 'true') + '">' + content + '</td>';
             });
             html += '</tr>';
         });
         flush();
         this.tbody.innerHTML = html;
-        this.el.querySelector('.sap-grid__empty').hidden = this.rows.length > 0 || this.loading;
+        var empty = this.el.querySelector('.sap-grid__empty');
+        empty.hidden = nr > 0 || this.loading;
+        if (!empty.hidden) empty.innerHTML = this.cfg.emptyHtml ? this.cfg.emptyHtml() : 'Ninguna fila cumple los filtros.';
 
-        // pie: Total página y Total
+        // Σ: «Total página» + «Total» (del total filtrado) fijas abajo; con una sola página, solo «Total».
         html = '';
-        if (this.sums && this.rows.length) {
-            html += this.totalRow('Total página', this.rows, cols, 'sap-grid__total');
-            html += this.serverTotalRow(cols);
+        if (this.sums.length && nr) {
+            if (this.lastPage > 1) {
+                html += this.sumRow('Total página', 'De la página ' + this.page + ' · ' + plural(nr, 'fila', 'filas'), this.rows, cols, lefts, true, ROW_H);
+                html += this.sumRow('Total', 'Del total · ' + plural(this.serverTotals.count || this.total, 'fila', 'filas'), null, cols, lefts, true, 0);
+            } else {
+                html += this.sumRow('Total', plural(nr, 'fila', 'filas'), this.rows, cols, lefts, true, 0);
+            }
         }
         this.tfoot.innerHTML = html;
     };
 
-    Grid.prototype.totalRow = function (label, rows, cols, cls) {
-        var self = this;
-        var html = '<tr class="' + cls + '"><td class="sap-grid__frozen" style="left:0" colspan="3">' + esc(label) + '</td>';
-        cols.forEach(function (c) {
-            if (c.sum) {
-                var s = 0;
-                rows.forEach(function (r) { var v = self.cellValue(r, c); if (v != null && v !== '') s += +v; });
-                html += '<td class="sap-grid__num">' + esc(self.display(null, c, c.type === 'int' ? s : Math.round(s * 100) / 100)) + '</td>';
-            } else html += '<td></td>';
-        });
-        return html + '</tr>';
-    };
-
-    Grid.prototype.serverTotalRow = function (cols) {
+    /** Fila Σ (subtotal o total). rows=null usa los totales del servidor (todo lo filtrado). */
+    Grid.prototype.sumRow = function (label, label2, rows, cols, lefts, isTotal, bottom) {
         var self = this, t = this.serverTotals;
-        var html = '<tr class="sap-grid__total sap-grid__total--all"><td class="sap-grid__frozen" style="left:0" colspan="3">Total (' + fmtInt.format(t.count || 0) + ')</td>';
-        cols.forEach(function (c) {
-            html += c.sum && t[c.key] !== undefined ? '<td class="sap-grid__num">' + esc(self.display(null, c, t[c.key])) + '</td>' : '<td></td>';
+        var labelCol = cols.map(function (c) { return c.key; }).indexOf('sku');
+        if (labelCol < 0) labelCol = 0;
+        var label2Col = cols.map(function (c) { return c.key; }).indexOf('name');
+        var pos = isTotal ? ' style="bottom:' + bottom + 'px"' : '';
+        var html = '<tr class="sap-grid__sum' + (isTotal ? ' sap-grid__sum--total' : '') + '"><th scope="row" class="sap-grid__rh"' + pos + '>Σ</th>';
+        cols.forEach(function (c, ci) {
+            var v = '';
+            if (ci === labelCol) v = label;
+            else if (ci === label2Col) v = label2;
+            else if (self.sums.indexOf(c.key) >= 0) {
+                var s;
+                if (rows) { s = 0; rows.forEach(function (r) { var x = self.cellValue(r, c); if (x != null && x !== '') s += +x; }); }
+                else s = t[c.key];
+                if (s !== undefined && s !== null) v = self.display(null, c, c.type === 'int' ? s : Math.round(s * 100) / 100);
+            }
+            var st = [];
+            if (lefts[ci] !== null) st.push('left:' + lefts[ci] + 'px');
+            if (isTotal) st.push('bottom:' + bottom + 'px');
+            html += '<td class="' + (self.isNum(c) ? 'sap-grid__num' : '') + (lefts[ci] !== null ? ' is-key' : '') + '"' + (st.length ? ' style="' + st.join(';') + '"' : '') + '>' + esc(v) + '</td>';
         });
         return html + '</tr>';
     };
 
-    // ── Selección de celdas ────────────────────────────────────────────────
+    // ── Selección de celdas y filas ────────────────────────────────────────
     Grid.prototype.range = function () {
         if (!this.active) return null;
         var a = this.anchor || this.active;
@@ -473,12 +571,40 @@
     Grid.prototype.setActive = function (cell, extend) {
         if (!cell) return;
         var nr = this.rows.length, nc = this.visibleColumns().length;
+        if (!nr || !nc) return;
         cell = { r: Math.max(0, Math.min(nr - 1, cell.r)), c: Math.max(0, Math.min(nc - 1, cell.c)) };
-        if (!extend) this.anchor = cell;
+        if (!extend || !this.anchor) this.anchor = cell;
         this.active = cell;
+        this.syncSelectionFromRange();
         this.render();
         this.ensureVisible();
         this.reportSelection();
+    };
+
+    /** Selecciona filas completas (clic en el número de fila; Shift extiende). */
+    Grid.prototype.selectRows = function (r, extend) {
+        var nc = this.visibleColumns().length;
+        if (!nc) return;
+        var from = extend && this.anchor ? this.anchor.r : r;
+        this.anchor = { r: from, c: 0 };
+        this.active = { r: r, c: nc - 1 };
+        this.syncSelectionFromRange();
+        this.render();
+        this.reportSelection();
+    };
+
+    /** Las filas del rango son la selección (Ver, Editar, Copiar, Eliminar, lote…). */
+    Grid.prototype.syncSelectionFromRange = function (keepExtras) {
+        var rng = this.range();
+        var next = {};
+        if (keepExtras) {
+            var self = this;
+            this.rows.forEach(function (r) { if (self.checked[r.id]) next[r.id] = true; });
+        }
+        if (rng) for (var r = rng.r1; r <= rng.r2; r++) if (this.rows[r]) next[this.rows[r].id] = true;
+        var before = this.checkedIds().sort().join(',');
+        this.checked = next;
+        if (this.checkedIds().sort().join(',') !== before) this.emitSelection();
     };
 
     Grid.prototype.ensureVisible = function () {
@@ -488,36 +614,67 @@
         if (td && td.scrollIntoView) td.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     };
 
+    /** Pie: «Nombre (texto breve) · fila 3 de 40 (SKU) · F2 para editar» o la suma del rango. */
     Grid.prototype.reportSelection = function () {
         if (!this.cfg.onSelectionInfo) return;
         var rng = this.range();
-        if (!rng) { this.cfg.onSelectionInfo(''); return; }
         var cols = this.visibleColumns();
-        var cells = (rng.r2 - rng.r1 + 1) * (rng.c2 - rng.c1 + 1);
-        var numeric = true, sum = 0, any = false;
-        for (var c = rng.c1; c <= rng.c2; c++) if (['int', 'money'].indexOf(cols[c].type) < 0) numeric = false;
-        if (numeric && cells > 1) {
-            for (var r = rng.r1; r <= rng.r2; r++) for (var c2 = rng.c1; c2 <= rng.c2; c2++) {
-                var v = this.cellValue(this.rows[r], cols[c2]);
-                if (v != null && v !== '') { sum += +v; any = true; }
+        if (!rng || !this.rows.length || !cols.length) { this.cfg.onSelectionInfo(''); return; }
+        var self = this;
+        var multi = rng.r2 > rng.r1 || rng.c2 > rng.c1;
+        if (multi) {
+            var cs = cols.slice(rng.c1, rng.c2 + 1);
+            var nRows = rng.r2 - rng.r1 + 1;
+            var same = cs.every(function (c) { return self.isNum(c) && c.type === cs[0].type; });
+            var txt = 'Selección ' + nRows + ' × ' + cs.length + ' · ';
+            if (same) {
+                var sum = 0;
+                for (var r = rng.r1; r <= rng.r2; r++) cs.forEach(function (c) { var v = self.cellValue(self.rows[r], c); if (v != null && v !== '') sum += +v; });
+                txt += 'Suma: ' + self.display(null, cs[0], cs[0].type === 'int' ? sum : Math.round(sum * 100) / 100);
+            } else {
+                txt += 'Recuento: ' + fmtInt.format(nRows * cs.length);
             }
-            this.cfg.onSelectionInfo('Σ selección: ' + (any ? fmtMoney.format(Math.round(sum * 100) / 100) : '0') + ' · ' + cells + ' celdas');
-        } else {
-            this.cfg.onSelectionInfo(cells > 1 ? cells + ' celdas seleccionadas' : '');
+            this.cfg.onSelectionInfo(txt);
+            return;
         }
+        var col = cols[this.active.c], row = this.rows[this.active.r];
+        var n = (this.page - 1) * (this.perPage === 'all' ? 0 : this.perPage) + this.active.r + 1;
+        var ro = !(col.editable && this.cfg.canEdit);
+        this.cfg.onSelectionInfo((col.title || col.label) + ' · fila ' + fmtInt.format(n) + ' de ' + fmtInt.format(this.total) + ' (' + row.sku + ')' + (ro ? ' · solo lectura' : ' · F2 para editar'));
     };
 
     Grid.prototype.onMouseDown = function (e) {
         var rz = e.target.closest('[data-resize]');
         if (rz) { this.startResize(e, rz.getAttribute('data-resize')); return; }
+        if (e.button !== 0) return;
+        var rh = e.target.closest('th[data-rh]');
+        if (rh) {
+            e.preventDefault();
+            this.focusEl.focus({ preventScroll: true });
+            if (!this.commitEditor()) return;
+            var ri = +rh.getAttribute('data-rh');
+            if (e.ctrlKey || e.metaKey) { this.toggleRow(ri); return; }
+            this.selectRows(ri, e.shiftKey);
+            return;
+        }
         if (e.target.closest('input,button,a,.sap-grid__editor')) return;
         var cell = this.cellFromEvent(e);
         if (!cell) return;
         e.preventDefault();
-        this.scroll.focus({ preventScroll: true });
-        this.commitEditor();
+        this.focusEl.focus({ preventScroll: true });
+        if (this.editor && this.editor.cell.r === cell.r && this.editor.cell.c === cell.c) return;
+        if (!this.commitEditor()) return;
         this.setActive(cell, e.shiftKey);
         this.dragging = true;
+    };
+
+    /** Ctrl+clic en el número de fila: agrega o quita una fila suelta de la selección. */
+    Grid.prototype.toggleRow = function (ri) {
+        var row = this.rows[ri];
+        if (!row) return;
+        if (this.checked[row.id]) delete this.checked[row.id]; else this.checked[row.id] = true;
+        this.render();
+        this.emitSelection();
     };
 
     Grid.prototype.onDragOver = function (e) {
@@ -531,6 +688,7 @@
         if (th && !e.target.closest('[data-resize]')) {
             var key = th.getAttribute('data-sort');
             this.sortBy(key, this.sort.col === key && this.sort.dir === 'asc' ? 'desc' : 'asc');
+            this.layoutChanged();
             return;
         }
         var star = e.target.closest('[data-fav]');
@@ -543,28 +701,32 @@
         }
     };
 
-    Grid.prototype.onCheck = function (e) {
-        var t = e.target;
-        var self = this;
-        if (t.hasAttribute('data-check-all')) {
-            this.rows.forEach(function (r) { if (t.checked) self.checked[r.id] = true; else delete self.checked[r.id]; });
-        } else if (t.hasAttribute('data-check')) {
-            var id = +t.getAttribute('data-check');
-            if (t.checked) this.checked[id] = true; else delete this.checked[id];
-        } else return;
-        this.render();
-        this.emitSelection();
+    Grid.prototype.onContext = function (e) {
+        if (!this.cfg.onContextMenu) return;
+        var cell = this.cellFromEvent(e);
+        var rh = e.target.closest('th[data-rh]');
+        var r = cell ? cell.r : (rh ? +rh.getAttribute('data-rh') : -1);
+        var row = this.rows[r];
+        if (!row) return;
+        e.preventDefault();
+        if (!this.checked[row.id]) {
+            if (cell) this.setActive(cell); else this.selectRows(r, false);
+        }
+        this.cfg.onContextMenu(row, e.clientX, e.clientY);
     };
 
     Grid.prototype.checkedIds = function () {
         return Object.keys(this.checked).map(function (k) { return +k; });
     };
 
+    /** Fija la selección desde fuera (p. ej. «Quitar selección»): la hoja conserva la celda activa. */
     Grid.prototype.setChecked = function (ids) {
         var self = this;
         this.checked = {};
         (ids || []).forEach(function (id) { self.checked[id] = true; });
+        if (!ids || !ids.length) { if (this.active) this.anchor = { r: this.active.r, c: this.active.c }; }
         this.render();
+        this.reportSelection();
         this.emitSelection();
     };
 
@@ -589,6 +751,9 @@
     Grid.prototype.sortBy = function (key, dir) {
         this.sort = { col: key || '', dir: dir === 'desc' ? 'desc' : 'asc' };
         this.page = 1;
+        this.pendingActive = { r: 0 };
+        var c = this.col(key);
+        if (c) this.status('Hoja ordenada por ' + (c.title || c.label) + (this.sort.dir === 'asc' ? ' ↑ ascendente' : ' ↓ descendente'), 'info');
         return this.load();
     };
 
@@ -596,6 +761,7 @@
         if (expr === null || expr === undefined || String(expr).trim() === '') delete this.filters[key];
         else this.filters[key] = String(expr).trim();
         this.page = 1;
+        this.pendingActive = { r: 0 };
         if (this.cfg.onFiltersChange) this.cfg.onFiltersChange(this.filters);
         return this.load();
     };
@@ -603,6 +769,7 @@
     Grid.prototype.clearFilters = function () {
         this.filters = {};
         this.page = 1;
+        this.pendingActive = { r: 0 };
         if (this.cfg.onFiltersChange) this.cfg.onFiltersChange(this.filters);
         return this.load();
     };
@@ -610,7 +777,7 @@
     // ── Teclado ────────────────────────────────────────────────────────────
     Grid.prototype.onKey = function (e) {
         if (e.target.closest('.sap-grid__editor')) return; // el editor maneja sus teclas
-        if (e.target.tagName === 'INPUT' || e.target.tagName === 'BUTTON' || e.target.tagName === 'A') return;
+        if (e.target !== this.table && (e.target.tagName === 'INPUT' || e.target.tagName === 'BUTTON' || e.target.tagName === 'A')) return;
         var a = this.active;
         var nr = this.rows.length, nc = this.visibleColumns().length;
         var ctrl = e.ctrlKey || e.metaKey;
@@ -619,27 +786,40 @@
             if (!nr) return;
             this.anchor = { r: 0, c: 0 };
             this.active = { r: nr - 1, c: nc - 1 };
+            this.syncSelectionFromRange();
             this.render(); this.reportSelection();
             return;
         }
         if (ctrl && (e.key === 'c' || e.key === 'C')) return; // lo atiende onCopy
         if (!a) {
-            if (nr && ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Enter', 'Tab'].indexOf(e.key) >= 0) { e.preventDefault(); this.setActive({ r: 0, c: 0 }); }
+            if (nr && ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Enter', 'Tab'].indexOf(e.key) >= 0) { e.preventDefault(); this.setActive({ r: 0, c: this.initialCol() }); }
             return;
         }
         var move = null;
         switch (e.key) {
-            case 'ArrowDown': move = { r: ctrl ? nr - 1 : a.r + 1, c: a.c }; break;
-            case 'ArrowUp': move = { r: ctrl ? 0 : a.r - 1, c: a.c }; break;
+            case 'ArrowDown':
+                if (!ctrl && !e.shiftKey && a.r === nr - 1 && this.page < this.lastPage) { e.preventDefault(); this.goPage(this.page + 1, 0); return; }
+                move = { r: ctrl ? nr - 1 : a.r + 1, c: a.c }; break;
+            case 'ArrowUp':
+                if (!ctrl && !e.shiftKey && a.r === 0 && this.page > 1) { e.preventDefault(); this.goPage(this.page - 1, 'last'); return; }
+                move = { r: ctrl ? 0 : a.r - 1, c: a.c }; break;
             case 'ArrowRight': move = { r: a.r, c: ctrl ? nc - 1 : a.c + 1 }; break;
             case 'ArrowLeft': move = { r: a.r, c: ctrl ? 0 : a.c - 1 }; break;
             case 'Home': move = { r: ctrl ? 0 : a.r, c: 0 }; break;
             case 'End': move = { r: ctrl ? nr - 1 : a.r, c: nc - 1 }; break;
-            case 'PageDown': move = { r: a.r + 10, c: a.c }; break;
-            case 'PageUp': move = { r: a.r - 10, c: a.c }; break;
+            case 'PageDown':
+                e.preventDefault();
+                if (this.page < this.lastPage) this.goPage(ctrl ? this.lastPage : this.page + 1, 0);
+                else this.setActive({ r: nr - 1, c: a.c });
+                return;
+            case 'PageUp':
+                e.preventDefault();
+                if (this.page > 1) this.goPage(ctrl ? 1 : this.page - 1, 0);
+                else this.setActive({ r: 0, c: a.c });
+                return;
             case 'Enter': e.preventDefault(); this.setActive({ r: a.r + (e.shiftKey ? -1 : 1), c: a.c }); return;
             case 'Tab': e.preventDefault(); this.setActive({ r: a.r, c: a.c + (e.shiftKey ? -1 : 1) }); return;
-            case 'Escape': this.anchor = this.active; this.render(); this.reportSelection(); return;
+            case 'Escape': this.anchor = { r: a.r, c: a.c }; this.syncSelectionFromRange(); this.render(); this.reportSelection(); return;
             case 'F2': e.preventDefault(); this.openEditor(a, null); return;
             case 'Delete': case 'Backspace':
                 if (!ctrl && this.clearRange()) e.preventDefault();
@@ -681,14 +861,14 @@
             var cells = [];
             for (var c = rng.c1; c <= rng.c2; c++) {
                 var col = cols[c], v = this.cellValue(this.rows[r], col);
-                cells.push(col.type === 'money' || col.type === 'int' ? (v == null ? '' : String(v)) : this.display(this.rows[r], col, v).replace(/[\t\n]/g, ' '));
+                cells.push(this.isNum(col) ? (v == null ? '' : String(v)) : this.display(this.rows[r], col, v).replace(/[\t\n]/g, ' '));
             }
             lines.push(cells.join('\t'));
         }
         e.clipboardData.setData('text/plain', lines.join('\n'));
         e.preventDefault();
         var n = (rng.r2 - rng.r1 + 1) * (rng.c2 - rng.c1 + 1);
-        this.status('Copiado: ' + n + ' celda(s). Pégalas en Excel.', 'ok');
+        this.status('Copiado: ' + plural(n, 'celda', 'celdas') + ' · pégalas en Excel', 'ok');
     };
 
     // ── Editor en celda ────────────────────────────────────────────────────
@@ -703,8 +883,9 @@
         var col = this.visibleColumns()[cell.c], row = this.rows[cell.r];
         if (!col || !row) return;
         if (!this.cfg.canEdit) { this.status('Tu rol no puede editar productos.', 'warn'); return; }
-        if (!col.editable) { this.status('«' + col.label + '» no se edita en la hoja.', 'warn'); return; }
+        if (!col.editable) { this.status('«' + (col.title || col.label) + '» no se edita en la hoja.', 'warn'); return; }
         this.commitEditor();
+        if (!this.active || this.active.r !== cell.r || this.active.c !== cell.c) this.setActive(cell);
         var tr = this.tbody.querySelector('tr[data-ri="' + cell.r + '"]');
         var td = tr && tr.querySelector('td[data-ci="' + cell.c + '"]');
         if (!td) return;
@@ -713,7 +894,7 @@
         var input = document.createElement('input');
         input.className = 'sap-grid__editor';
         input.type = 'text';
-        input.setAttribute('aria-label', col.label);
+        input.setAttribute('aria-label', 'Editar ' + (col.title || col.label));
         if (col.type === 'enum') {
             var listId = 'sapdl-' + col.key;
             if (!document.getElementById(listId)) {
@@ -729,7 +910,8 @@
         } else {
             input.value = initial != null ? initial : (current == null ? '' : String(current));
         }
-        td.textContent = '';
+        var chg = td.querySelector('.sap-grid__chg');
+        if (chg) chg.remove();
         td.appendChild(input);
         td.classList.add('is-editing');
         input.focus();
@@ -737,12 +919,12 @@
         this.editor = { input: input, cell: cell, row: row, col: col };
 
         input.addEventListener('keydown', function (ev) {
-            if (ev.key === 'Escape') { ev.preventDefault(); self.editor = null; self.render(); self.scroll.focus(); return; }
+            if (ev.key === 'Escape') { ev.preventDefault(); self.editor = null; self.render(); self.focusEl.focus(); return; }
             if (ev.key === 'Enter' || ev.key === 'Tab') {
                 ev.preventDefault();
                 if (!self.commitEditor()) return;
                 var next = ev.key === 'Enter' ? { r: cell.r + (ev.shiftKey ? -1 : 1), c: cell.c } : { r: cell.r, c: cell.c + (ev.shiftKey ? -1 : 1) };
-                self.scroll.focus();
+                self.focusEl.focus();
                 self.setActive(next);
             }
         });
@@ -761,18 +943,23 @@
             return false;
         }
         this.editor = null;
-        if (!this.setEdit(ed.row, ed.col, res.value)) this.render();
+        var before = this.cellValue(ed.row, ed.col);
+        if (this.setEdit(ed.row, ed.col, res.value)) {
+            this.status(ed.row.sku + ' · ' + (ed.col.title || ed.col.label) + ': ' + (this.display(ed.row, ed.col, before) || '(vacío)') + ' → ' + (this.display(ed.row, ed.col, res.value) || '(vacío)') + ' (sin guardar)', 'ok');
+        } else {
+            this.render();
+        }
         return true;
     };
 
     // ── Columnas ───────────────────────────────────────────────────────────
     Grid.prototype.startResize = function (e, key) {
         e.preventDefault();
-        var self = this, col = this.col(key), x0 = e.clientX, w0 = col.width || col.defaultWidth;
+        var self = this, col = this.col(key), x0 = e.clientX, w0 = this.width(col);
         var move = function (ev) {
             col.width = Math.max(36, Math.min(600, Math.round(w0 + ev.clientX - x0)));
             var idx = self.visibleColumns().indexOf(col);
-            var colEl = self.table.querySelectorAll('colgroup col')[idx + 3];
+            var colEl = self.table.querySelectorAll('colgroup col')[idx + 1];
             if (colEl) colEl.style.width = col.width + 'px';
         };
         var up = function () {
@@ -780,6 +967,7 @@
             document.removeEventListener('mouseup', up);
             self.render();
             self.layoutChanged();
+            self.status('Ancho de «' + (col.title || col.label) + '»: ' + col.width + ' px · guárdalo con «Guardar layout como variante»', 'info');
         };
         document.addEventListener('mousemove', move);
         document.addEventListener('mouseup', up);
@@ -788,11 +976,12 @@
     Grid.prototype.layoutChanged = function () { if (this.cfg.onLayoutChange) this.cfg.onLayoutChange(); };
 
     Grid.prototype.layoutSnapshot = function () {
+        var self = this;
         return {
-            columns: this.allColumns.map(function (c) { return { key: c.key, visible: !!c.visible, width: c.width || c.defaultWidth }; }),
+            columns: this.allColumns.map(function (c) { return { key: c.key, visible: !!c.visible, width: self.width(c) }; }),
             sort: this.sort ? { col: this.sort.col, dir: this.sort.dir } : { col: '', dir: 'asc' },
             filters: Object.assign({}, this.filters || {}),
-            sums: this.sums !== false,
+            sums: (this.sums || []).slice(),
             subtotals: !!this.subtotals,
             perPage: this.perPage || 20
         };
@@ -809,12 +998,12 @@
                 var c = byKey[lc.key];
                 if (!c) return;
                 c.visible = c.frozen ? true : lc.visible !== false;
-                if (lc.width) c.width = Math.max(36, Math.min(600, +lc.width));
+                c.width = lc.width ? Math.max(36, Math.min(600, +lc.width)) : c.defaultWidth;
                 ordered.push(c);
                 delete byKey[lc.key];
             });
-            // columnas nuevas que el layout no conocía: al final, visibles
-            Object.keys(byKey).forEach(function (k) { ordered.push(byKey[k]); });
+            // columnas nuevas que el layout no conocía: al final, con su visibilidad por defecto
+            Object.keys(byKey).forEach(function (k) { byKey[k].visible = self.defaultVisible[k] !== false; ordered.push(byKey[k]); });
             // las claves fijas siempre primero
             ordered.sort(function (a, b) { return (b.frozen ? 1 : 0) - (a.frozen ? 1 : 0); });
             this.allColumns = ordered;
@@ -823,12 +1012,17 @@
         var filters = {};
         Object.keys(cfg.filters || {}).forEach(function (k) { if (self.col(k)) filters[k] = cfg.filters[k]; });
         this.filters = filters;
-        this.sums = cfg.sums !== false;
+        // Σ: lista de columnas; las variantes viejas guardaban true/false.
+        if (Array.isArray(cfg.sums)) this.sums = cfg.sums.filter(function (k) { var c = self.col(k); return c && c.sum; });
+        else if (cfg.sums === true) this.sums = this.allColumns.filter(function (c) { return c.sum && c.key !== 'inventory_value'; }).map(function (c) { return c.key; });
+        else this.sums = [];
         this.subtotals = !!cfg.subtotals;
         if (cfg.perPage) this.perPage = cfg.perPage;
         this.page = 1;
+        this.pendingActive = { r: 0 };
         if (this.cfg.onFiltersChange) this.cfg.onFiltersChange(this.filters);
         if (!noLoad) return this.load();
+        this.render();
         return Promise.resolve();
     };
 
@@ -843,8 +1037,29 @@
         this.layoutChanged();
     };
 
-    Grid.prototype.toggleSums = function () { this.sums = !this.sums; this.render(); this.layoutChanged(); };
-    Grid.prototype.toggleSubtotals = function () { this.subtotals = !this.subtotals; this.page = 1; this.layoutChanged(); return this.load(); };
+    /** Σ Total de la columna activa (Existencia, Precio, Costo, Valor inv.): clic de nuevo lo quita. */
+    Grid.prototype.toggleSum = function () {
+        var c = this.activeColumn();
+        if (!c || !c.sum) { this.status('Σ Total: primero elige una celda de Existencia, Precio o Costo', 'warn'); return false; }
+        var i = this.sums.indexOf(c.key);
+        if (i >= 0) { this.sums.splice(i, 1); this.status('Se quitó el total de ' + (c.title || c.label), 'info'); }
+        else {
+            this.sums.push(c.key);
+            var t = this.serverTotals[c.key];
+            this.status('Total de ' + (c.title || c.label) + (this.lastPage > 1 ? ' (del total)' : '') + (t !== undefined ? ': ' + this.display(null, c, t) : ''), 'info');
+        }
+        this.render(); this.layoutChanged();
+        return true;
+    };
+    Grid.prototype.toggleSubtotals = function () {
+        this.subtotals = !this.subtotals;
+        if (this.subtotals && !this.sums.length && this.col('stock')) this.sums = ['stock'];
+        this.status(this.subtotals ? 'Subtotales por categoría' : 'Sin subtotales', 'info');
+        this.page = 1;
+        this.pendingActive = { r: 0 };
+        this.layoutChanged();
+        return this.load();
+    };
 
     /** Columna activa (para Ordenar/Filtrar desde la barra del ALV). */
     Grid.prototype.activeColumn = function () {
@@ -858,13 +1073,13 @@
 
     /** CSV (UTF-8 con BOM, separado por comas) de las filas cargadas y columnas visibles. */
     Grid.prototype.toCsv = function () {
-        var self = this, cols = this.visibleColumns();
+        var self = this, cols = this.visibleColumns().filter(function (c) { return c.type !== 'fav'; });
         var q = function (s) { s = String(s == null ? '' : s); return /[",\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-        var lines = [cols.map(function (c) { return q(c.label); }).join(',')];
+        var lines = [cols.map(function (c) { return q(c.title || c.label); }).join(',')];
         this.rows.forEach(function (r) {
             lines.push(cols.map(function (c) {
                 var v = self.cellValue(r, c);
-                return q(c.type === 'money' || c.type === 'int' ? (v == null ? '' : v) : self.display(r, c, v));
+                return q(self.isNum(c) ? (v == null ? '' : v) : self.display(r, c, v));
             }).join(','));
         });
         return '﻿' + lines.join('\r\n');

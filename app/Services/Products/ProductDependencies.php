@@ -35,6 +35,7 @@ class ProductDependencies
         $products = Products::query()
             ->when($withTrashed, fn ($q) => $q->withTrashed())
             ->withCount(['images', 'documents'])
+            ->with('category:id,name')
             ->whereIn('id', $ids)
             ->get()
             ->keyBy('id');
@@ -80,6 +81,8 @@ class ProductDependencies
             'status'    => $p->is_active ? 'Activo' : 'Inactivo',
             'price'     => (float) $p->price,
             'stock'     => (int) $p->stock,
+            'category'  => optional($p->category)->name,
+            'created'   => $p->created_at ? $p->created_at->format('Y') : null,
             'files'     => [
                 'images'    => (int) ($p->images_count ?? $p->images()->count()),
                 'documents' => (int) ($p->documents_count ?? $p->documents()->count()),

@@ -5,39 +5,123 @@
     'mode' => null,
     'module' => 'Ecommerce › Productos',
     'back' => null,
+    'up' => null,
+    'exit' => null,
     'classicUrl' => null,
     'status' => null,
     'statusTone' => 'ok',
+    'statusMeta' => null,
+    'findScope' => 'en esta pantalla',
 ])
 @php
     /*
-     * Página estilo SAP: header compacto, barra de acciones (44 px) con ruta
-     * clicable, contenido y barra de estado (28 px). Contrato en
-     * side-session-notes/contratos-sap-productos.md.
+     * Página estilo SAP, copiada del diseño aprobado (Modulo.dc.html y
+     * ProductosVistaGeneral.dc.html): barra estándar (32 px) bajo el header,
+     * barra de acciones (44 px) con la ruta a la derecha, contenido y barra de
+     * estado (28 px). Sin fila de título oscura. Contratos en
+     * side-session-notes/contratos-sap-productos.md y contratos-fidelidad-diseno.md.
+     *
+     * Acciones (props del arreglo): id, label, icon, group, primary, danger,
+     * enabled (true|false|'one'|'many'|'any'), shortcut, tooltip, href, menu,
+     * badge, permission y, nuevas y opcionales:
+     *   iconOnly  → solo ícono (por omisión: back, undo, redo, refresh);
+     *   segment   → las acciones contiguas con el mismo valor forman un
+     *               control segmentado (por omisión view + edit = «Ver | Editar»).
+     * Como en el diseño, el botón naranja relleno es solo Guardar habilitado:
+     * «primary» en Crear/Ver/Editar se ignora.
      */
+    $headerOn = \App\Http\Controllers\Backend\Nav\NavPagesController::headerOn();
     $user = auth()->user();
     $userName = $user ? trim(($user->first_name ?? '') . ' ' . ($user->last_name ?? '')) : '';
     if ($userName === '' && $user) $userName = $user->name ?? $user->email ?? '';
-    $initials = collect(preg_split('/\s+/', trim($userName)))->filter()->take(2)->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->implode('');
     $roleName = optional(optional($user)->role)->name_role_es ?: optional(optional($user)->role)->name_role;
 
-    // Acciones: sin permiso no se pintan; se agrupan para poner separadores.
+    $R = \Illuminate\Support\Facades\Route::class;
+    $homeUrl = $R::has('admin.nav.home') && $headerOn ? route('admin.nav.home') : ($R::has('admin.dashboard') ? route('admin.dashboard') : url('/admin'));
+
+    // Acciones: sin permiso no se pintan.
     $visible = collect($actions)->filter(function ($a) use ($user) {
         if (empty($a['permission'])) return true;
         if (! $user) return false;
         [$m, $act] = array_pad((array) $a['permission'], 2, 'view');
         return $user->hasPermission($m, $act);
     })->values();
+
+    // El diseño empieza siempre con «←» (Atrás, solo ícono).
+    if (! $visible->contains(fn ($a) => ($a['id'] ?? null) === 'back')) {
+        $visible->prepend(['id' => 'back', 'label' => 'Atrás', 'icon' => 'back', 'group' => -1000, 'shortcut' => 'Alt+←',
+            'tooltip' => 'Atrás: regresa a la pantalla anterior', 'href' => $back ?: $homeUrl]);
+    }
+
+    // Ver | Editar: si la pantalla trae solo uno, el otro se pinta como el modo actual.
+    $hasView = $visible->contains(fn ($a) => ($a['id'] ?? null) === 'view');
+    $hasEdit = $visible->contains(fn ($a) => ($a['id'] ?? null) === 'edit');
+    if ($hasEdit && ! $hasView && $mode === 'ver') {
+        $i = $visible->search(fn ($a) => ($a['id'] ?? null) === 'edit');
+        $e = $visible[$i];
+        $visible->splice($i, 0, [['id' => 'view', 'label' => 'Ver', 'icon' => 'view', 'group' => $e['group'] ?? 0, 'current' => true]]);
+    } elseif ($hasView && ! $hasEdit && $mode === 'editar') {
+        $i = $visible->search(fn ($a) => ($a['id'] ?? null) === 'view');
+        $v = $visible[$i];
+        $visible->splice($i + 1, 0, [['id' => 'edit', 'label' => 'Editar', 'icon' => 'edit', 'group' => $v['group'] ?? 0, 'current' => true]]);
+    }
+    // Ver y Editar quedan juntos en el segmentado aunque la pantalla los separe.
+    $vi = $visible->search(fn ($a) => ($a['id'] ?? null) === 'view');
+    $ei = $visible->search(fn ($a) => ($a['id'] ?? null) === 'edit');
+    if ($vi !== false && $ei !== false && abs($vi - $ei) > 1) {
+        $editItem = $visible[$ei];
+        $visible->forget($ei);
+        $visible = $visible->values();
+        $vi = $visible->search(fn ($a) => ($a['id'] ?? null) === 'view');
+        $visible->splice($vi + 1, 0, [$editItem]);
+    }
+
+    $iconOnlyIds = ['back', 'undo', 'redo', 'refresh'];
+    $standardIds = ['create', 'view', 'edit', 'copy', 'discard', 'undo', 'redo', 'delete', 'search', 'refresh', 'export', 'import', 'print', 'preview', 'back'];
+    $segLabels = ['view' => 'Ver', 'edit' => 'Editar'];
+
     $groups = $visible->groupBy(fn ($a) => (int) ($a['group'] ?? 0))->sortKeys();
+
+    // Arma la lista final con separadores y segmentos.
+    $items = [];
+    foreach ($groups as $group) {
+        if ($items) $items[] = ['type' => 'sep'];
+        $seg = null;
+        foreach ($group as $a) {
+            $segName = $a['segment'] ?? (in_array($a['id'], ['view', 'edit'], true) ? 'modo' : null);
+            if ($segName) {
+                if ($seg && $seg['name'] === $segName) { $items[$seg['at']]['opts'][] = $a; continue; }
+                $items[] = ['type' => 'segment', 'name' => $segName, 'opts' => [$a]];
+                $seg = ['name' => $segName, 'at' => count($items) - 1];
+                continue;
+            }
+            $seg = null;
+            $items[] = ['type' => 'btn', 'a' => $a];
+        }
+    }
 
     // Ruta: más de 3 niveles → se recortan los intermedios con «…».
     $crumbs = array_values($breadcrumb);
-    $hidden = [];
+    $crumbPath = implode(' › ', array_column($crumbs, 'label'));
     if (count($crumbs) > 3) {
         $hidden = array_slice($crumbs, 1, count($crumbs) - 2);
         $crumbs = [$crumbs[0], ['label' => '…', 'url' => null, 'more' => implode(' › ', array_column($hidden, 'label'))], $crumbs[count($crumbs) - 1]];
     }
-    $modeLabel = ['ver' => 'ver', 'editar' => 'editar', 'crear' => 'crear'][$mode] ?? null;
+
+    // Barra estándar: Atrás → back o Inicio; Finalizar → vista general del módulo; Cancelar → Inicio.
+    $current = url()->current();
+    $upUrl = $up;
+    if (! $upUrl) {
+        foreach (array_reverse(array_slice(array_values($breadcrumb), 0, -1)) as $c) {
+            if (! empty($c['url']) && rtrim($c['url'], '/') !== rtrim($current, '/')) { $upUrl = $c['url']; break; }
+        }
+    }
+    $stbBack = $back ?: $homeUrl;
+    $stbUp = $upUrl ?: $stbBack;
+    $stbExit = $exit ?: $homeUrl;
+
+    $modeLabel = ['ver' => 'Ver', 'editar' => 'Editar', 'crear' => 'Crear'][$mode] ?? null;
+    $segChecked = ['view' => $mode === 'ver', 'edit' => $mode === 'editar'];
 @endphp
 @once
     @push('styles')
@@ -45,44 +129,55 @@
     @endpush
     @push('scripts')
         <script src="{{ asset('js/admin/sap/sap-shell.js') }}?v={{ @filemtime(public_path('js/admin/sap/sap-shell.js')) }}"></script>
+        <script src="{{ asset('js/admin/sap/sap-stb.js') }}?v={{ @filemtime(public_path('js/admin/sap/sap-stb.js')) }}"></script>
         <script src="{{ asset('js/admin/sap/sap-f4.js') }}?v={{ @filemtime(public_path('js/admin/sap/sap-f4.js')) }}"></script>
         <script src="{{ asset('js/admin/sap/sap-tabs.js') }}?v={{ @filemtime(public_path('js/admin/sap/sap-tabs.js')) }}"></script>
     @endpush
 @endonce
-<div class="sap-page" data-sap-page @if($back) data-sap-back="{{ $back }}" @endif @if($mode) data-sap-mode="{{ $mode }}" @endif
+<div class="sap-page" data-sap-page data-stb-scope @if($back) data-sap-back="{{ $back }}" @endif @if($mode) data-sap-mode="{{ $mode }}" @endif
      @if($status) data-sap-initial-status="{{ $status }}" data-sap-initial-tone="{{ $statusTone }}" @endif>
-    <header class="sap-header">
-        <span class="sap-header__title" data-sap-title>{{ $title }}</span>
-        @if ($module)<span class="sap-header__module">{{ $module }}</span>@endif
-        <span class="sap-header__spacer"></span>
-        {{-- Con el header único (ui.sap_nav) el buscador ya está arriba: aquí no se repite. --}}
-        @unless (\App\Http\Controllers\Backend\Nav\NavPagesController::headerOn())
-            <button type="button" class="sap-header__search" data-sap-search title="Buscar módulo o documento">
-                <x-sap.icon name="search" /><span>Buscar módulo o acción…</span><kbd>Ctrl K</kbd>
-            </button>
-        @endunless
-        @if ($classicUrl)
-            <a class="sap-header__switch" href="{{ $classicUrl }}{{ str_contains($classicUrl, '?') ? '&' : '?' }}clasica=1" data-sap-nav>Volver a la vista clásica</a>
-        @endif
-        {{-- Con el header único el usuario ya está arriba, en el menú del perfil. --}}
-        @if ($user && ! \App\Http\Controllers\Backend\Nav\NavPagesController::headerOn())
-            <span class="sap-header__user">
-                <span class="sap-header__avatar" aria-hidden="true">{{ $initials }}</span>
-                <span>{{ $userName }}</span>
-                @if ($roleName)<span class="sap-header__role">· {{ $roleName }}</span>@endif
-            </span>
-        @endif
-    </header>
+    {{-- El título no se pinta (el diseño no tiene fila de título); lo leen los avisos y «¿Desea guardar los cambios?». --}}
+    <span class="sap-sr-only" data-sap-title>{{ $title }}</span>
+
+    <x-sap.standard-bar :title="$title" :back="$stbBack" :up="$stbUp" :exit="$stbExit" :find-scope="$findScope" :search="! $headerOn" />
 
     <nav class="sap-actionbar" aria-label="Acciones">
-        <div class="sap-actionbar__buttons" role="toolbar">
-            @foreach ($groups as $gi => $group)
-                @if (! $loop->first)<span class="sap-actionbar__sep" aria-hidden="true"></span>@endif
-                @foreach ($group as $a)
+        <div class="sap-actionbar__buttons" role="toolbar" aria-label="Acciones de {{ $title ?: 'la pantalla' }}">
+            @foreach ($items as $it)
+                @if ($it['type'] === 'sep')
+                    <span class="sap-actionbar__sep" aria-hidden="true"></span>
+                @elseif ($it['type'] === 'segment')
+                    <div class="sap-seg" role="radiogroup" aria-label="{{ $it['name'] === 'modo' ? 'Abrir ficha en modo' : $it['name'] }}">
+                        @foreach ($it['opts'] as $a)
+                            @php
+                                $enabled = $a['enabled'] ?? true;
+                                $enabledAttr = is_bool($enabled) ? ($enabled ? 'true' : 'false') : $enabled;
+                                $checked = ! empty($a['current']) || ($segChecked[$a['id']] ?? false);
+                                $label = $segLabels[$a['id']] ?? $a['label'];
+                                $tip = $a['tooltip'] ?? $a['label'];
+                            @endphp
+                            <button type="button" class="sap-seg__opt" role="radio" aria-checked="{{ $checked ? 'true' : 'false' }}"
+                                    @unless ($checked)
+                                        data-sap-action="{{ $a['id'] }}" data-sap-enabled="{{ $enabledAttr }}"
+                                        @if (! empty($a['shortcut'])) data-sap-shortcut="{{ $a['shortcut'] }}" @endif
+                                        @if (! empty($a['href'])) data-sap-href="{{ $a['href'] }}" @endif
+                                        @if ($enabled === false || in_array($enabled, ['one', 'many', 'any'], true)) disabled aria-disabled="true" @endif
+                                    @endunless
+                                    data-sap-tip="{{ $checked ? 'Modo actual: ' . mb_strtolower($label) : $tip }}"
+                                    aria-label="{{ $label }}">
+                                <x-sap.icon :name="$a['icon'] ?? $a['id']" class="sap-btn__icon sap-seg__icon" />
+                                <span class="sap-btn__label">{{ $label }}</span>
+                            </button>
+                        @endforeach
+                    </div>
+                @else
                     @php
+                        $a = $it['a'];
                         $enabled = $a['enabled'] ?? true;
                         $enabledAttr = is_bool($enabled) ? ($enabled ? 'true' : 'false') : $enabled;
-                        $cls = 'sap-btn' . (! empty($a['primary']) ? ' sap-btn--primary' : '') . (! empty($a['danger']) ? ' sap-btn--danger' : '');
+                        $isPrimary = $a['id'] === 'save' || (! empty($a['primary']) && ! in_array($a['id'], $standardIds, true));
+                        $iconOnly = array_key_exists('iconOnly', $a) ? (bool) $a['iconOnly'] : in_array($a['id'], $iconOnlyIds, true);
+                        $cls = 'sap-btn' . ($isPrimary ? ' sap-btn--primary' : '') . (! empty($a['danger']) || $a['id'] === 'delete' ? ' sap-btn--danger' : '') . ($iconOnly ? ' sap-btn--icon' : '');
                         $tip = $a['tooltip'] ?? $a['label'];
                     @endphp
                     <button type="button" class="{{ $cls }}"
@@ -91,19 +186,19 @@
                             data-sap-tip="{{ $tip }}"
                             @if (! empty($a['shortcut'])) data-sap-shortcut="{{ $a['shortcut'] }}" @endif
                             @if (! empty($a['href'])) data-sap-href="{{ $a['href'] }}" @endif
-                            @if (! empty($a['menu'])) data-sap-menu="{{ json_encode(array_values($a['menu'])) }}" aria-haspopup="menu" @endif
+                            @if (! empty($a['menu'])) data-sap-menu="{{ json_encode(array_values($a['menu'])) }}" aria-haspopup="menu" aria-expanded="false" @endif
                             @if ($enabled === false || in_array($enabled, ['one', 'many', 'any'], true)) disabled aria-disabled="true" @endif
                             aria-label="{{ $a['label'] }}">
                         <x-sap.icon :name="$a['icon'] ?? $a['id']" />
                         <span class="sap-btn__label">{{ $a['label'] }}</span>
-                        @if (! empty($a['menu']))<span class="sap-btn__caret" aria-hidden="true">▾</span>@endif
+                        @if (! empty($a['menu']))<x-sap.icon name="chevron-down" class="sap-btn__caret" />@endif
                         @if (! empty($a['badge']))<span class="sap-btn__badge">{{ $a['badge'] }}</span>@endif
                     </button>
-                @endforeach
+                @endif
             @endforeach
         </div>
         <div class="sap-actionbar__crumbs">
-            <ol class="sap-crumbs" aria-label="Ruta">
+            <ol class="sap-crumbs" aria-label="Ruta" title="{{ $crumbPath }}">
                 @foreach ($crumbs as $c)
                     @if (! $loop->first)<li class="sap-crumbs__sep" aria-hidden="true">›</li>@endif
                     @if ($loop->last)
@@ -111,7 +206,7 @@
                     @elseif (! empty($c['more']))
                         <li class="sap-crumbs__more" title="{{ $c['more'] }}">…</li>
                     @elseif (! empty($c['url']))
-                        <li><a href="{{ $c['url'] }}" data-sap-nav>{{ $c['label'] }}</a></li>
+                        <li><a class="sap-crumbs__link" href="{{ $c['url'] }}" data-sap-nav>{{ $c['label'] }}</a></li>
                     @else
                         <li>{{ $c['label'] }}</li>
                     @endif
@@ -128,14 +223,17 @@
         {{ $slot }}
     </main>
 
-    <footer class="sap-statusbar" data-sap-statusbar data-tone="info" role="status" aria-live="polite">
+    <footer class="sap-statusbar" data-sap-statusbar data-tone="info" role="status" aria-label="Barra de estado" aria-live="polite">
         <div class="sap-statusbar__msg">
-            <span class="sap-statusbar__dot" aria-hidden="true"></span>
+            <svg class="sap-statusbar__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path data-sap-status-icon d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM12 16v-4M12 8h.01"/></svg>
             <span class="sap-statusbar__text" data-sap-status-text></span>
-            <span data-sap-status-actions style="display:flex;gap:10px"></span>
+            <span class="sap-statusbar__acts" data-sap-status-actions></span>
         </div>
         <span class="sap-statusbar__meta">
-            {{ $userName }}@if ($roleName) · {{ $roleName }}@endif · {{ $module }}@if ($modeLabel) · {{ $modeLabel }}@endif · Sincronizado <span data-sap-status-time></span>
+            {{ $userName }}@if ($roleName) · {{ $roleName }}@endif · {{ $crumbPath ?: $module }}@if ($modeLabel) · {{ $modeLabel }}@endif<span data-sap-status-extra>@if ($statusMeta) · {{ $statusMeta }}@endif</span> · Sincronizado <span data-sap-status-time></span>
+            @if ($classicUrl)
+                · <a class="sap-statusbar__classic" href="{{ $classicUrl }}{{ str_contains($classicUrl, '?') ? '&' : '?' }}clasica=1" data-sap-nav>Volver a la vista clásica</a>
+            @endif
         </span>
     </footer>
 </div>

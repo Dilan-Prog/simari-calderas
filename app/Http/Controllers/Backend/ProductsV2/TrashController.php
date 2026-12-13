@@ -40,6 +40,7 @@ class TrashController extends Controller
 
         $products = Products::onlyTrashed()
             ->withCount(['images', 'documents'])
+            ->with('category:id,name')
             ->when($q !== '', function ($query) use ($q) {
                 $like = '%' . str_replace(['%', '_'], ['\%', '\_'], $q) . '%';
                 $query->where(fn ($w) => $w->where('sku', 'like', $like)->orWhere('name', 'like', $like));
@@ -47,7 +48,7 @@ class TrashController extends Controller
             ->orderByDesc('deleted_at')
             ->orderByDesc('id')
             ->limit(1000)
-            ->get(['id', 'sku', 'name', 'price', 'deleted_at', 'deleted_by']);
+            ->get(['id', 'sku', 'name', 'price', 'is_active', 'category_id', 'deleted_at', 'deleted_by']);
 
         $users = DB::table('users')
             ->whereIn('id', $products->pluck('deleted_by')->filter()->unique()->values())
@@ -68,6 +69,9 @@ class TrashController extends Controller
                 'days_left'  => $left,
                 'purge_label'=> $left <= 0 ? 'Hoy' : ($left === 1 ? 'En 1 día' : "En {$left} días"),
                 'files'      => ['images' => (int) $p->images_count, 'documents' => (int) $p->documents_count],
+                'category'   => optional($p->category)->name,
+                'status'     => $p->is_active ? 'Activo' : 'Inactivo',
+                'purge_at'   => $p->deleted_at ? $p->deleted_at->copy()->addDays(ProductTrash::DAYS)->toIso8601String() : null,
             ];
         })->values();
 

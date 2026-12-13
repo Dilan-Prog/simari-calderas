@@ -63,7 +63,11 @@ BLADE;
 
         $this->assertStringContainsString('data-sap-action="create"', $html);
         $this->assertStringContainsString('data-sap-shortcut="Ctrl+N"', $html);
-        $this->assertStringContainsString('sap-btn--primary', $html);
+        // Diseño aprobado: el botón naranja relleno es solo Guardar; Crear va sin relleno aunque traiga «primary».
+        $this->assertMatchesRegularExpression('/class="sap-btn"\s+data-sap-action="create"/', $html);
+        // Barra estándar y Ver | Editar segmentado (la ficha está en modo ver: «Ver» marcado).
+        $this->assertStringContainsString('data-stb-bar', $html);
+        $this->assertMatchesRegularExpression('/role="radiogroup"[^>]*>\s*<button[^>]*aria-checked="true"/s', $html);
         $this->assertStringContainsString('data-sap-action="delete"', $html);
         $this->assertMatchesRegularExpression('/data-sap-action="edit"[^>]*data-sap-enabled="one"[^>]*disabled/s', $html);
         $this->assertStringContainsString('data-sap-menu="[[&quot;xlsx&quot;,&quot;Excel&quot;]', $html);

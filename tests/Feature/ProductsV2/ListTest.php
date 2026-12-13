@@ -251,7 +251,7 @@ class ListTest extends TestCase
 
         $res = $this->data($this->admin())->assertOk();
         $this->assertSame($roh->id, $res->json('rows.0.material_type_id'));
-        $this->assertStringStartsWith('ROH', $res->json('rows.0.material_type_label'));
+        $this->assertSame($roh->name, $res->json('rows.0.material_type_label')); // la hoja muestra solo el nombre (diseño)
         $this->data($this->admin(), ['cf' => ['material_type_id' => (string) $roh->id]])->assertJsonPath('total', 1);
         $this->data($this->admin(), ['sort_col' => 'material_type_id'])->assertOk();
     }
