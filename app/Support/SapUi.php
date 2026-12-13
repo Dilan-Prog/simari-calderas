@@ -16,9 +16,19 @@ class SapUi
 {
     public const SETTING_KEY = 'ui.sap_products';
 
+    /** Fase 7: la vista nueva es la predeterminada (las rutas clásicas redirigen). */
+    public const DEFAULT_KEY = 'ui.sap_products_default';
+
     public static function settingOn(): bool
     {
         $value = Setting::get(self::SETTING_KEY, '0');
+
+        return $value === true || $value === 1 || $value === '1' || $value === 'true';
+    }
+
+    public static function defaultOn(): bool
+    {
+        $value = Setting::get(self::DEFAULT_KEY, '0');
 
         return $value === true || $value === 1 || $value === '1' || $value === 'true';
     }

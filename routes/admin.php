@@ -208,10 +208,10 @@ Route::controller(SupplierProductImportExportController::class)
 Route::controller(ProductController::class)
     ->middleware('permission:products')
     ->group(function () {
-        Route::get('/productos', 'index')->name('products.index');
-        Route::get('/productos/nuevo', 'create')->name('products.create')->middleware('permission:products,create');
+        Route::get('/productos', 'index')->name('products.index')->middleware('sap.prefer');
+        Route::get('/productos/nuevo', 'create')->name('products.create')->middleware(['permission:products,create', 'sap.prefer']);
         Route::post('/productos/nuevo', 'store')->name('products.store')->middleware('permission:products,create');
-        Route::get('/productos/editar/{id}', 'edit')->name('products.edit')->middleware('permission:products,edit');
+        Route::get('/productos/editar/{id}', 'edit')->name('products.edit')->middleware(['permission:products,edit', 'sap.prefer']);
         Route::put('/productos/editar/{id}', 'update')->name('products.update')->middleware('permission:products,edit');
         Route::delete('/productos/eliminar/{id}', 'destroy')->name('products.destroy')->middleware('permission:products,delete');
         Route::post('/productos/{id}/imagenes/reordenar', 'reorderImages')->name('products.images.reorder')->middleware('permission:products,edit');

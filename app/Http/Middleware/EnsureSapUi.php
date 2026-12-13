@@ -13,6 +13,11 @@ class EnsureSapUi
     {
         abort_unless(SapUi::enabled(), 404);
 
+        // Abrir la vista nueva deja de fijar la clásica para el resto de la sesión (fase 7).
+        if ($request->isMethod('GET') && $request->hasSession()) {
+            $request->session()->forget(PreferSapProducts::SESSION_KEY);
+        }
+
         return $next($request);
     }
 }
