@@ -19,6 +19,14 @@ class SalesOrder extends Model
     protected $fillable = [
         'order_number', 'quote_id', 'project_id', 'customer_id', 'created_by_user_id',
         'status', 'notes',
+        // Pedidos v2 (migración 2026_12_13_800000).
+        'is_draft', 'cancel_reason', 'internal_note', 'warehouse_id', 'contact_id', 'customer_purchase_order_id',
+        'delivery_date', 'currency',
+    ];
+
+    protected $casts = [
+        'is_draft' => 'boolean',
+        'delivery_date' => 'date',
     ];
 
     public function quote(): BelongsTo
@@ -39,6 +47,27 @@ class SalesOrder extends Model
     public function createdBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by_user_id');
+    }
+
+    public function contact(): BelongsTo
+    {
+        return $this->belongsTo(CustomerContact::class, 'contact_id');
+    }
+
+    public function warehouse(): BelongsTo
+    {
+        return $this->belongsTo(Warehouse::class);
+    }
+
+    public function customerPurchaseOrder(): BelongsTo
+    {
+        return $this->belongsTo(CustomerPurchaseOrder::class);
+    }
+
+    /** Entregas registradas (sales_order_deliveries) de todas las líneas del pedido. */
+    public function deliveries(): \Illuminate\Database\Eloquent\Relations\HasManyThrough
+    {
+        return $this->hasManyThrough(SalesOrderDelivery::class, SalesOrderItem::class);
     }
 
     public function items(): HasMany

@@ -106,7 +106,14 @@ return [
                         ],
                     ]],
                 ['key' => 'sales-orders', 'label' => 'Pedidos', 'icon' => 'shopping-bag', 'permission' => 'sales-orders', 'route' => 'admin.sales-orders.index',
-                    'summary' => 'Pedidos de clientes que salen de una cotización aceptada.'],
+                    'summary' => 'Pedidos de clientes que salen de una cotización aceptada.',
+                    'sap' => [
+                        'switch' => \App\Support\SapOrdersUi::class,
+                        'route' => 'admin.orders-v2.index',
+                        'actions' => [
+                            ['key' => 'create', 'route' => 'admin.orders-v2.create', 'permission' => ['sales-orders', 'create'], 'optional' => true],
+                        ],
+                    ]],
                 ['key' => 'pipelines', 'label' => 'Pipelines', 'icon' => 'git-branch', 'permission' => 'pipeline', 'route' => 'admin.pipelines.index',
                     'summary' => 'Etapas por las que pasa cada negocio, de prospecto a venta cerrada.',
                     'sap' => [
