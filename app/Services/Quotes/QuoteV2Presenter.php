@@ -27,6 +27,72 @@ class QuoteV2Presenter
         return $n !== '' ? $n : (string) ($u->name ?? $u->email ?? ('#' . $u->id));
     }
 
+    /** Clave corta del almacén: warehouses.code, o las primeras 3 letras ASCII del nombre en mayúsculas (QRO, MTY…). */
+    public static function warehouseCode($w): string
+    {
+        $code = trim((string) ($w->code ?? ''));
+        if ($code !== '') {
+            return $code;
+        }
+        $ascii = \Illuminate\Support\Str::ascii((string) ($w->name ?? ''));
+        $letters = preg_replace('/[^A-Za-z]/', '', $ascii);
+
+        return strtoupper(substr($letters, 0, 3)) ?: (string) ($w->id ?? '');
+    }
+
+    /** {id, code, name} del almacén, o null. */
+    public static function warehouseChip($id): ?array
+    {
+        if (! $id || ! Schema::hasTable('warehouses')) {
+            return null;
+        }
+        $w = DB::table('warehouses')->where('id', $id)->first();
+
+        return $w ? ['id' => (int) $w->id, 'code' => self::warehouseCode($w), 'name' => $w->name] : null;
+    }
+
+    /**
+     * SKU del proveedor por producto: products.supplier_sku; si es null, suppliers_products.sku del proveedor
+     * principal (is_primary); si no, null.
+     * @param  iterable<int>  $productIds
+     * @return array<int, ?string>
+     */
+    public static function supplierSkus($productIds): array
+    {
+        $ids = collect($productIds)->filter()->map(fn ($v) => (int) $v)->unique()->values()->all();
+        if (! $ids) {
+            return [];
+        }
+        $out = array_fill_keys($ids, null);
+        if (Schema::hasColumn('products', 'supplier_sku')) {
+            foreach (DB::table('products')->whereIn('id', $ids)->whereNotNull('supplier_sku')->where('supplier_sku', '<>', '')->pluck('supplier_sku', 'id') as $id => $sku) {
+                $out[(int) $id] = $sku;
+            }
+        }
+        $missing = array_keys(array_filter($out, fn ($v) => $v === null));
+        if ($missing && Schema::hasTable('suppliers_products') && Schema::hasColumn('suppliers_products', 'sku')) {
+            foreach (DB::table('suppliers_products')->whereIn('product_id', $missing)->where('is_primary', true)
+                ->whereNotNull('sku')->where('sku', '<>', '')->orderBy('id')->get(['product_id', 'sku']) as $r) {
+                $out[(int) $r->product_id] ??= $r->sku;
+            }
+        }
+
+        return $out;
+    }
+
+    /** Técnicos de la cotización: [{id, name, code}] en el orden guardado. */
+    public static function technicianChips(array $ids): array
+    {
+        if (! $ids) {
+            return [];
+        }
+        $users = User::whereIn('id', $ids)->get()->keyBy('id');
+
+        return collect($ids)->filter(fn ($id) => isset($users[$id]))->map(fn ($id) => [
+            'id' => (int) $id, 'name' => self::userName($users[$id]), 'code' => sprintf('U-%04d', $id),
+        ])->values()->all();
+    }
+
     /** Seguimiento de la fila: pending (enviada sin seguimiento o tarea vencida), today, ok, none. */
     public static function followUp(Quote $q, array $taskDue = []): string
     {
@@ -212,6 +278,7 @@ class QuoteV2Presenter
             'id' => null, 'quote_number' => null, 'status' => null, 'items' => [], 'term_ids' => null, 'terms_custom' => '',
             'customer' => null, 'contact' => null, 'deal' => null, 'project' => null, 'service_page' => null,
             'flow' => [], 'sales_orders' => [], 'editable' => true,
+            'warehouse_id' => null, 'warehouse' => null, 'service_technician_ids' => [], 'service_technicians' => [],
         ], $prefill);
     }
 
@@ -225,6 +292,11 @@ class QuoteV2Presenter
         $productIds = $q->items->pluck('product_id')->filter()->unique()->values();
         $products = $productIds->isEmpty() ? collect() : Products::with('category:id,name')->whereIn('id', $productIds)->get(['id', 'stock_unit', 'category_id', 'stock', 'cost'])->keyBy('id');
         $canCosts = $user && $user->hasPermission('products-costs', 'view');
+        $supplierSkus = self::supplierSkus($productIds);
+        $techIds = is_array($q->service_technician_ids) ? array_values(array_map('intval', $q->service_technician_ids)) : [];
+        if (! $techIds && $q->technician_user_id) {
+            $techIds = [(int) $q->technician_user_id]; // cotizaciones anteriores: un solo técnico
+        }
 
         $contact = null;
         if (Schema::hasColumn('quotes', 'contact_id') && $q->contact_id && class_exists(\App\Models\CustomerContact::class)) {
@@ -292,6 +364,10 @@ class QuoteV2Presenter
             'technician_user_id' => $q->technician_user_id,
             'technician' => $q->technician_user_id ? ['id' => $q->technician_user_id, 'name' => self::userName(User::find($q->technician_user_id))] : null,
             'service_address_id' => $q->service_address_id,
+            'service_technician_ids' => $techIds,
+            'service_technicians' => self::technicianChips($techIds),
+            'warehouse_id' => $q->warehouse_id ? (int) $q->warehouse_id : null,
+            'warehouse' => self::warehouseChip($q->warehouse_id),
             'service_page' => $q->servicePage ? ['id' => $q->servicePage->id, 'label' => $q->servicePage->name] : null,
             'project' => $q->project ? ['id' => $q->project->id, 'label' => trim(($q->project->project_number ?? '') . ' · ' . ($q->project->name ?? ''), ' ·')] : null,
             'deal' => $deal ? [
@@ -302,7 +378,7 @@ class QuoteV2Presenter
             'lead_id' => $q->lead_id,
             'term_ids' => $sel ? array_values(array_map('intval', $sel['term_ids'] ?? [])) : null,
             'terms_custom' => $sel ? (string) ($sel['custom'] ?? '') : (string) $q->terms_conditions,
-            'items' => $q->items->map(function ($it) use ($products, $canCosts) {
+            'items' => $q->items->map(function ($it) use ($products, $canCosts, $supplierSkus) {
                 $p = $it->product_id ? ($products[$it->product_id] ?? null) : null;
 
                 return [
@@ -317,6 +393,10 @@ class QuoteV2Presenter
                     'line_total' => (float) $it->line_total,
                     'notes' => $it->notes,
                     'delivery_time' => $it->delivery_time,
+                    'delivery_date' => $it->delivery_date?->format('Y-m-d'),
+                    'warehouse_id' => $it->warehouse_id ? (int) $it->warehouse_id : null,
+                    'supplier_sku' => $it->product_id ? ($supplierSkus[(int) $it->product_id] ?? null) : null,
+                    'from_catalog' => $it->product_id !== null,
                     'type' => $it->service_page_id ? 'servicio' : ($it->product_id ? 'producto' : 'libre'),
                     'unit' => $p?->stock_unit ?: ($it->service_page_id ? 'servicio' : 'pieza'),
                     'category' => $p?->category?->name,

@@ -21,10 +21,10 @@
             <b class="qi-ztitle">Partidas</b>
             <span class="qi-zinfo" data-qi-info>{{ count($qiQuote['items'] ?? []) }} posiciones · {{ $qiQuote['currency'] ?? 'MXN' }}</span>
             <span class="qi-chips" data-qi-chips></span>
-            <span class="qi-zhelp" data-qi-help>Material: lupa, F4 o doble clic busca el producto · fila vacía al final agrega · F2 edita · Esc cancela</span>
+            <span class="qi-zhelp" data-qi-help>Material: lupa, F4 o doble clic busca el producto · Fecha: F4 calendario, Ctrl+V pega de Excel · F2 edita · Esc cancela</span>
         </div>
         <div class="qi-grid" data-qi-grid role="grid" tabindex="0"
-             aria-label="Rejilla de partidas. Flechas para moverte, F2 para editar; en Material, F4 o doble clic abre la búsqueda de productos.">
+             aria-label="Rejilla de partidas. Flechas para moverte, F2 para editar; en Material, F4 o doble clic abre la búsqueda de productos; en Fecha de entrega, F4 abre el calendario y Ctrl+C / Ctrl+V copian y pegan fechas.">
             <noscript><div class="qi-empty">Las partidas necesitan JavaScript.</div></noscript>
         </div>
         <div class="qi-gbar" role="toolbar" aria-label="Acciones de la rejilla" data-qi-bar></div>

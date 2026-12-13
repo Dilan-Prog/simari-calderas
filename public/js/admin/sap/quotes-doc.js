@@ -34,7 +34,8 @@
         isr_retention_rate: 'Ret. ISR', advance_percent: 'Anticipo', credit_days: 'Días de crédito', shipping_method: 'Envío',
         shipping_carrier: 'Paquetería', shipping_address_id: 'Dirección de entrega', shipping_cost: 'Costo de envío', service_type_id: 'Tipo de servicio',
         service_date: 'Fecha del servicio', service_time: 'Hora del servicio', service_duration: 'Duración', technician_user_id: 'Técnico',
-        service_address_id: 'Dirección del servicio', service_page_id: 'Servicio ID', project_id: 'Proyecto', deal_id: 'Negocio', items_json: 'Partidas'
+        service_address_id: 'Dirección del servicio', service_page_id: 'Servicio ID', project_id: 'Proyecto', deal_id: 'Negocio', items_json: 'Partidas',
+        warehouse_id: 'Almacén', service_technician_ids: 'Técnicos'
     };
     // Campo del servidor (422) → campo de la pantalla
     var SERVER_FIELD = { items_json: 'items', guest_name: 'customer_id', guest_email: 'contact_id', term_ids: 'terms', terms_present: 'terms' };
@@ -93,7 +94,8 @@
         var lines = function () {
             return list.map(function (l, i) {
                 return { uid: 'S' + i, pos: (i + 1) * 10, product_id: l.product_id, service_page_id: l.service_page_id, sku: l.product_sku || '', name: l.product_name,
-                    qty: l.quantity, price: l.unit_price, disc: l.discount_percent, lead: l.delivery_time || '', kind: l.type, unit: l.unit, category: l.category, line_total: l.line_total };
+                    qty: l.quantity, price: l.unit_price, disc: l.discount_percent, lead: l.delivery_time || '', kind: l.type, unit: l.unit, category: l.category, line_total: l.line_total,
+                    delivery_date: l.delivery_date || '', warehouse_id: l.warehouse_id || null };
             });
         };
         return {
@@ -102,7 +104,7 @@
                 return list.map(function (l) {
                     return { product_id: l.product_id, service_page_id: l.service_page_id, product_name: l.product_name, product_sku: l.product_sku,
                         quantity: l.quantity, unit_price: l.unit_price, discount_percent: l.discount_percent, tax_percent: l.tax_percent,
-                        line_total: l.line_total, notes: l.notes, delivery_time: l.delivery_time };
+                        line_total: l.line_total, notes: l.notes, delivery_time: l.delivery_time, delivery_date: l.delivery_date || '', warehouse_id: l.warehouse_id || '' };
                 });
             },
             getTotals: function () { return T; },
@@ -120,9 +122,19 @@
         return { subtotal: Number(t.subtotal) || 0, discount_total: Number(t.discount_total) || 0, tax_total: Number(t.tax_total) || 0,
             isr_retention_total: Number(t.isr_retention_total) || 0, total: Number(t.total) || 0 };
     }
+    /** Almacén de la cabecera: {id, code} o null. La clave (QRO, MTY…) viene en la fila del F4 o al inicio de su etiqueta. */
+    function headerWarehouse() {
+        var r = f4Row('warehouse_id');
+        if (!r) return null;
+        var w = Q.warehouse && String(Q.warehouse.id) === String(r.id) ? Q.warehouse : null;
+        var code = r.code || (w && w.code) || String(r.label || '').split(' · ')[0];
+        return { id: parseInt(r.id, 10) || null, code: code || '' };
+    }
+    function techIds() { return window.QuoteTechs ? window.QuoteTechs.ids() : (Q.service_technician_ids || []).map(Number); }
     function pushHeader(force) {
+        var wh = headerWarehouse();
         var h = { currency: get('currency') || 'MXN', exchangeRate: get('exchange_rate'), taxRate: get('tax_rate'), isrRate: get('isr_retention_rate') || 0,
-            discountPercent: get('discount_percent') || 0, generalLead: get('delivery_time') };
+            discountPercent: get('discount_percent') || 0, generalLead: get('delivery_time'), warehouse_id: wh ? wh.id : null, warehouse_code: wh ? wh.code : '' };
         var k = JSON.stringify(h);
         if (!force && k === headerKey) return;
         headerKey = k;
@@ -165,6 +177,9 @@
         if (isCreate) { if (get('_deal_mode') !== 'link') o.deal_id = ''; } else delete o.deal_id;
         if (get('_proj_mode') !== 'link') o.project_id = '';
         if (o.shipping_method !== 'paqueteria') o.shipping_carrier = '';
+        o.warehouse_id = parseInt(o.warehouse_id, 10) || '';
+        o.service_technician_ids = techIds();
+        o.technician_user_id = o.service_technician_ids.length ? o.service_technician_ids[0] : '';
         if (!isCreate && expected) o.expected_updated_at = expected;
         return o;
     }
@@ -321,6 +336,7 @@
         });
         $$('[data-qd-panel]', form).forEach(function (p) { p.hidden = p.getAttribute('data-qd-panel') !== key; });
         try { var u = new URL(window.location.href); u.searchParams.set('cab', key); history.replaceState(history.state, '', u.toString()); } catch (e) {}
+        if (window.QuoteTechs) window.QuoteTechs.onTab(key);
         if (key === 'pedido') loadAvailability(true);
         if (key === 'documentos') { var fr = $('#qdPdfThumb'); if (fr && !fr.getAttribute('src')) fr.setAttribute('src', fr.getAttribute('data-src')); }
     }
@@ -505,6 +521,45 @@
     }
 
     // ---------- Pedido: disponibilidad ----------
+    // Columnas y textos de Cotizacion-crear.dc.html (ORD_H). Cada encabezado lleva su globo de ayuda.
+    var AVAIL_H = [
+        ['SKU', '', 'Clave del material en el catálogo'],
+        ['Producto', '', 'Descripción del material de la posición'],
+        ['Cant.', 'r', 'Cantidad cotizada de la posición'],
+        ['Dispon.', 'r', 'Libre utilización: existencia que se puede surtir hoy en el almacén de la posición'],
+        ['Reserva', 'r', 'Piezas que se apartan para esta cotización al aceptarla: lo menor entre necesidad y libre utilización'],
+        ['Calidad', 'r', 'Existencia en inspección de calidad: está en almacén pero todavía no se puede surtir'],
+        ['Bloqueado', 'r', 'Existencia bloqueada (dañada, en reclamo o apartada para otro pedido): no se puede surtir'],
+        ['Necesidad', 'r', 'Piezas que faltan por entregar de la posición: cantidad menos lo ya entregado'],
+        ['Situación', '', 'Libre utilización: la libre alcanza · Revisar con almacén: calidad + bloqueado + necesidad superan la libre · Sin inventario: la libre no alcanza y el MRP genera la compra'],
+        ['Fecha entrega', '', 'Fecha de entrega de la posición; vacía toma el tiempo de entrega general de Condiciones']
+    ];
+    var SIT_TONE = { bad: ['#b91c1c', '#fde8e8'], warn: ['#a16207', '#fef3c7'], ok: ['#15803d', '#e6f4ea'] };
+    function availHead() {
+        return '<tr>' + AVAIL_H.map(function (h, i) {
+            var side = i < AVAIL_H.length / 2 ? 'tl' : 'tr';
+            return '<th class="' + (h[1] === 'r' ? 'qd-r' : '') + '"><span class="qd-ghw" tabindex="0" aria-description="' + esc(h[2]) + '"><span class="qd-ghw__l">' + esc(h[0]) +
+                '</span><span class="qd-ghtip ' + side + '" role="tooltip">' + esc(h[2]) + '</span></span></th>';
+        }).join('') + '</tr>';
+    }
+    /** by_warehouse[wid]: número (formato anterior = libre) u objeto {free, reserved, quality, blocked}. */
+    function whStock(s, wid) {
+        var v = s && s.by_warehouse ? s.by_warehouse[wid] : null;
+        if (v == null) return { free: 0, reserved: 0, quality: 0, blocked: 0, none: true };
+        if (typeof v === 'object') return { free: Number(v.free) || 0, reserved: Number(v.reserved) || 0, quality: Number(v.quality) || 0, blocked: Number(v.blocked) || 0 };
+        return { free: Number(v) || 0, reserved: 0, quality: 0, blocked: 0 };
+    }
+    function whTag(w) { return w ? (w.code || String(w.name || '').replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase() || ('#' + w.id)) : ''; }
+    /** Situación de la línea (contrato): 1) libre < necesidad → Sin inventario; 2) calidad + bloqueado + necesidad > libre → Revisar; 3) Libre utilización. */
+    function situation(av, qc, qb, need, W, catalog) {
+        if (av < need) return ['Sin inventario', 'bad', 'Libre ' + av + ' < necesidad ' + need + ' en ' + W + (catalog ? ' · MRP generará orden de compra al aceptar' : ' · línea libre: compra directa')];
+        if (qc + qb + need > av) return ['Revisar con almacén', 'warn', 'Calidad ' + qc + ' + bloqueado ' + qb + ' + necesidad ' + need + ' > libre ' + av + ' en ' + W + ' · confirma con almacén antes de reservar'];
+        return ['Libre utilización', 'ok', 'Libre ' + av + ' ≥ necesidad ' + need + ' en ' + W + ' · se surte de almacén'];
+    }
+    function lineWarehouseId(l) {
+        var hw = headerWarehouse();
+        return l.warehouse_id || l.warehouseId || (hw && hw.id) || null;
+    }
     function loadAvailability(now) {
         clearTimeout(availTimer);
         if (currentTab !== 'pedido') return;
@@ -525,28 +580,50 @@
                 availKey = '';
                 return;
             }
-            var key = ids.join(',') + '|' + ls.map(function (l) { return l.product_id + ':' + l.qty; }).join(',');
+            var key = ids.join(',') + '|' + ls.map(function (l) { return l.product_id + ':' + l.qty + ':' + (lineWarehouseId(l) || '') + ':' + (l.delivery_date || l.lead || ''); }).join(',') + '|' + get('delivery_time');
             if (key === availKey && !now) return;
             availKey = key;
             var qs = ids.map(function (id) { return 'product_ids[]=' + encodeURIComponent(id); }).join('&');
             SAP.fetchJson(U.availability + (U.availability.indexOf('?') > -1 ? '&' : '?') + qs).then(function (r) {
                 if (!r.ok || !r.data) return;
                 var W = r.data.warehouses || [], S = r.data.stock || {};
-                var head = '<tr><th>SKU</th><th>Producto</th><th class="qd-r">Cant.</th>' + W.map(function (w) { return '<th class="qd-r">' + esc(w.name) + '</th>'; }).join('') + '<th class="qd-r">Total</th><th class="qd-r">Falta</th></tr>';
-                var short = 0;
+                var byId = {};
+                W.forEach(function (w) { byId[w.id] = w; });
+                var general = get('delivery_time');
+                var short = 0, review = 0;
                 var body = ls.filter(function (l) { return l.product_id; }).map(function (l) {
                     var s = S[l.product_id] || { total: 0, by_warehouse: {} };
-                    var falta = Math.max(0, (Number(l.qty) || 0) - (Number(s.total) || 0));
-                    if (falta) short++;
-                    return '<tr' + (falta ? ' class="is-short"' : '') + '><td class="qd-mono">' + esc(l.sku || '—') + '</td><td>' + esc(l.name) + '</td><td class="qd-r">' + esc(l.qty) + '</td>' +
-                        W.map(function (w) { var q = (s.by_warehouse || {})[w.id]; return '<td class="qd-r">' + (q == null ? '—' : esc(q)) + '</td>'; }).join('') +
-                        '<td class="qd-r"><b>' + esc(s.total) + '</b></td><td class="qd-r">' + (falta ? '<b class="qd-bad">' + falta + '</b>' : '—') + '</td></tr>';
+                    var wid = lineWarehouseId(l);
+                    var w = (wid && byId[wid]) || W[0] || null;
+                    var tag = whTag(w) || '—';
+                    var st = w ? whStock(s, w.id) : { free: 0, reserved: 0, quality: 0, blocked: 0, none: true };
+                    var qty = Number(l.qty) || 0;
+                    var dl = Number(l.delivered) || 0; // entregado: 0 mientras no haya dato por posición
+                    var need = Math.max(0, qty - dl);
+                    var av = st.free, qc = st.quality, qb = st.blocked;
+                    var res = Math.min(need, av);
+                    var sit = situation(av, qc, qb, need, tag, true);
+                    if (sit[1] === 'bad') short++; else if (sit[1] === 'warn') review++;
+                    var others = W.filter(function (x) { return !w || x.id !== w.id; }).map(function (x) { return whTag(x) + ' ' + whStock(s, x.id).free; }).join(' · ');
+                    var avTip = 'Libre en ' + tag + ': ' + av + (st.reserved ? ' · reservado ' + st.reserved : '') + (others ? ' · otros: ' + others : '') + ' · total ' + (Number(s.total) || 0);
+                    var lead = l.delivery_date ? dtxt(l.delivery_date) : (l.lead ? l.lead : (general ? general + ' (gral.)' : '—'));
+                    var tone = SIT_TONE[sit[1]];
+                    return '<tr' + (sit[1] === 'bad' ? ' class="is-short"' : '') + '><td class="qd-mono">' + esc(l.sku || '—') + '</td><td title="' + esc(l.name) + '">' + esc(l.name) + '</td>' +
+                        '<td class="qd-r">' + esc(qty) + '</td>' +
+                        '<td class="qd-r" title="' + esc(avTip) + '">' + esc(av) + ' <span class="qd-whtag">' + esc(tag) + '</span></td>' +
+                        '<td class="qd-r">' + esc(res) + '</td>' +
+                        '<td class="qd-r" style="color:' + (qc ? '#a16207' : '#9ca3af') + '">' + (qc ? esc(qc) : '0') + '</td>' +
+                        '<td class="qd-r" style="color:' + (qb ? '#b91c1c' : '#9ca3af') + '">' + (qb ? esc(qb) : '0') + '</td>' +
+                        '<td class="qd-r"><b style="color:' + (need > av ? '#b91c1c' : '#17191c') + '">' + esc(need) + '</b></td>' +
+                        '<td><span class="qd-sit" title="' + esc(sit[2]) + '" style="color:' + tone[0] + ';background:' + tone[1] + '">' + esc(sit[0]) + '</span></td>' +
+                        '<td title="' + esc(lead) + '">' + esc(lead) + '</td></tr>';
                 }).join('');
-                tbl.querySelector('thead').innerHTML = head;
+                tbl.querySelector('thead').innerHTML = availHead();
                 tbl.querySelector('tbody').innerHTML = body;
-                chip.setAttribute('data-tone', short ? 'warn' : 'ok');
-                chip.querySelector('[data-text]').textContent = short ? short + (short === 1 ? ' partida con faltante' : ' partidas con faltante') : 'Sin faltantes';
-                chip.title = 'Existencia total contra la cantidad cotizada; el faltante se pide al aceptar (MRP / compras).';
+                chip.setAttribute('data-tone', short ? 'bad' : (review ? 'warn' : 'ok'));
+                chip.querySelector('[data-text]').textContent = short ? short + (short === 1 ? ' partida sin inventario' : ' partidas sin inventario') + (review ? ' · ' + review + ' por revisar' : '')
+                    : (review ? review + (review === 1 ? ' partida por revisar con almacén' : ' partidas por revisar con almacén') : 'Sin faltantes');
+                chip.title = 'Libre utilización contra la necesidad de cada posición en su almacén (o el de la cabecera); el faltante se pide al aceptar (MRP / compras).';
             });
         }, now ? 0 : 400);
     }
@@ -557,7 +634,7 @@
         if (!ul) return;
         var svc = lines().filter(function (l) { return l.kind === 'servicio' || l.service_page_id; });
         ul.innerHTML = svc.length ? svc.map(function (l) {
-            return '<li><b>' + esc(l.name || 'Servicio') + '</b><span>cant. ' + esc(l.qty) + (l.lead ? ' · ' + esc(l.lead) : '') + '</span><span class="qd-chip" data-tone="warn"><span class="qd-chip__dot"></span>Por programar</span></li>';
+            return '<li><b>' + esc(l.name || 'Servicio') + '</b><span>cant. ' + esc(l.qty) + (l.delivery_date ? ' · ' + esc(dtxt(l.delivery_date)) : (l.lead ? ' · ' + esc(l.lead) : '')) + '</span><span class="qd-chip" data-tone="warn"><span class="qd-chip__dot"></span>Por programar</span></li>';
         }).join('') : '<li class="qd-muted">Esta cotización no incluye instalación, arranque ni mantenimiento. Si agregas una partida de servicio, aquí programas el servicio técnico.</li>';
         var c = form.querySelector('[data-qd-tab="servicio"] [data-count]');
         if (c) { c.textContent = svc.length; c.hidden = !svc.length; }
@@ -810,6 +887,7 @@
         $$('[data-sap-f4]', form).forEach(function (w) { SAP.f4.field.setDisabled(w, true); });
         $$('[data-sap-dp]', form).forEach(function (w) { SAP.datepicker.setDisabled(w, true); });
         items.setEditable(false);
+        if (window.QuoteTechs) window.QuoteTechs.setReadonly(true);
         ['save', 'save-draft', 'save-send', 'discard'].forEach(function (id) { SAP.actions.setEnabled(id, false); });
         if (SAP.dirty) SAP.dirty.set(false);
     }
@@ -1052,6 +1130,13 @@
             else if (id === 'followup') followUp();
         });
         if (SAP.dirty) SAP.dirty.onSave(function () { return save('draft', { stay: true }); });
+        // Salir con cambios (Directorios, logo, barra…): modal propio «Tienes cambios sin guardar», no el del navegador.
+        if (SAP.dirty && SAP.dirty.onLeave) SAP.dirty.onLeave(function () {
+            if (isCreate) return { title: 'Tienes cambios sin guardar', message: 'Si sales ahora se pierde lo que capturaste en la cotización. Guárdala antes con «Guardar borrador» o sigue editando.' };
+            var n = changedFields().length;
+            n = Math.max(n, 1);
+            return { title: 'Tienes cambios sin guardar', message: 'Si sales de ' + (Q.quote_number || 'la cotización') + ' se pierden ' + n + (n === 1 ? ' cambio' : ' cambios') + '. Guárdalos antes con «Guardar» o sigue editando.' };
+        });
     }
 
     // ---------- inicio ----------
@@ -1061,20 +1146,22 @@
         if (!root || !form) return;
         readonly = root.getAttribute('data-readonly') === '1';
         var itemsEl = document.querySelector('[data-qv2-items]');
+        var wh0 = headerWarehouse();
         var head = { currency: get('currency') || 'MXN', exchangeRate: get('exchange_rate'), taxRate: get('tax_rate'), isrRate: get('isr_retention_rate') || 0,
-            discountPercent: get('discount_percent') || 0, generalLead: get('delivery_time') };
+            discountPercent: get('discount_percent') || 0, generalLead: get('delivery_time'), warehouse_id: wh0 ? wh0.id : null, warehouse_code: wh0 ? wh0.code : '' };
         if (window.QuotesItems && itemsEl) {
             try {
                 items = window.QuotesItems.mount(itemsEl, {
                     items: Q.items || [], editable: !readonly, currency: head.currency, exchangeRate: head.exchangeRate, taxRate: head.taxRate,
-                    isrRate: head.isrRate, discountPercent: head.discountPercent, generalLead: head.generalLead, perms: P, f4Url: U.f4,
+                    isrRate: head.isrRate, discountPercent: head.discountPercent, generalLead: head.generalLead, warehouse_id: head.warehouse_id, warehouse_code: head.warehouse_code, perms: P, f4Url: U.f4,
                     availabilityUrl: U.availability, serviceNewMode: DOC.service_new_mode, catalogs: DOC.catalogs
                 });
             } catch (err) { if (window.console) console.error(err); items = null; }
         }
         if (!items) items = stubItems();
-        headerKey = JSON.stringify(head);
+        pushHeader(true); // incluye el almacén de cabecera (warehouse_id / warehouse_code) para la rejilla
         items.onChange(function () { refresh(); });
+        if (window.QuoteTechs) window.QuoteTechs.onChange(function () { refresh(); });
         wire();
         showTab(form.querySelector('[data-qd-tab][aria-selected="true"]') ? form.querySelector('[data-qd-tab][aria-selected="true"]').getAttribute('data-qd-tab') : 'condiciones');
         var cust = f4Row('customer_id');

@@ -72,6 +72,9 @@ class Quote extends Model
         'service_duration',
         'technician_user_id',
         'service_address_id',
+        // Cambios de diseño 13 dic (2026_12_13_700000): almacén de cabecera y varios técnicos.
+        'warehouse_id',
+        'service_technician_ids',
     ];
 
     protected $casts = [
@@ -93,6 +96,7 @@ class Quote extends Model
         'advance_percent'      => 'decimal:2',
         'shipping_cost'        => 'decimal:2',
         'service_date'         => 'date',
+        'service_technician_ids' => 'array',
     ];
 
     public function createdBy(): BelongsTo

@@ -124,6 +124,10 @@ class QuoteCatalogs
             'technician_user_id' => ['nullable', 'integer', 'exists:users,id'],
             'service_address_id' => ['nullable', 'integer', 'exists:customer_addresses,id'],
             'project_id' => ['nullable', 'integer', 'exists:projects,id'],
+            // Cambios de diseño 13 dic: almacén de cabecera y varios técnicos (technician_user_id = el primero).
+            'warehouse_id' => ['nullable', 'integer', 'exists:warehouses,id'],
+            'service_technician_ids' => ['nullable', 'array'],
+            'service_technician_ids.*' => ['integer', 'distinct', 'exists:users,id'],
             'expected_updated_at' => ['nullable', 'string'],
         ];
     }
@@ -135,6 +139,7 @@ class QuoteCatalogs
         'credit_days', 'advance_percent',
         'shipping_method', 'shipping_carrier', 'shipping_address_id', 'shipping_cost',
         'service_type_id', 'service_date', 'service_time', 'service_duration', 'technician_user_id', 'service_address_id',
+        'warehouse_id', 'service_technician_ids',
     ];
 
     /** Toma del request solo los campos nuevos presentes; '' → null. */
@@ -146,6 +151,13 @@ class QuoteCatalogs
                 $v = $request->input($f);
                 $out[$f] = ($v === '' || $v === null) ? null : $v;
             }
+        }
+        // Varios técnicos: lista de ids enteros sin repetir; technician_user_id (compatibilidad con la vista
+        // clásica y «Generar servicio») queda con el primero, o null si la lista viene vacía.
+        if (array_key_exists('service_technician_ids', $out)) {
+            $ids = array_values(array_unique(array_filter(array_map('intval', (array) ($out['service_technician_ids'] ?? [])))));
+            $out['service_technician_ids'] = $ids;
+            $out['technician_user_id'] = $ids[0] ?? null;
         }
 
         return $out;

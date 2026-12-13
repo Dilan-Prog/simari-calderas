@@ -1,9 +1,14 @@
-{{-- Pestaña 6 · Servicio técnico: service_type_id, service_date, service_time, service_duration, technician_user_id,
-     service_address_id y Servicio ID (service_page_id). --}}
+{{-- Pestaña 6 · Servicio técnico: service_type_id, service_date, service_time, service_duration, service_technician_ids
+     (chips; la lista de técnicos sustituye a las partidas mientras esta pestaña está activa), service_address_id y Servicio ID (service_page_id). --}}
 @php
     $st = $q['service_type'] ?? null;
     $sp = $q['service_page'] ?? null;
     $tech = $q['technician'] ?? null;
+    // Técnicos asignados (service_technician_ids); respaldo: el técnico único de antes (technician_user_id).
+    $techList = array_values(array_filter((array) ($q['service_technicians'] ?? []), fn ($t) => ! empty($t['id'])));
+    if (! $techList && $tech && ! empty($tech['id'])) {
+        $techList = [['id' => $tech['id'], 'name' => $tech['name'] ?? ('Usuario #' . $tech['id']), 'code' => sprintf('U-%04d', $tech['id'])]];
+    }
 @endphp
 <section class="qd-panel" data-qd-panel="servicio" id="qd-panel-servicio" role="tabpanel" aria-labelledby="qd-tab-servicio" @if ($activeTab !== 'servicio') hidden @endif>
     <div class="qd-grid" style="grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);">
@@ -38,9 +43,16 @@
                             <input id="qd-svcdur" class="qd-in" name="service_duration" maxlength="20" value="{{ $q['service_duration'] ?? ($isCreate ? '6 h' : '') }}" placeholder="Duración estimada" title="Duración estimada" @disabled($ro)>
                         </span>
                     </div>
-                    <div class="qd-fw" id="fld-technician_user_id" data-field="technician_user_id" data-tab="servicio">
-                        <x-sap.f4-field class="qd-f" id="f4-technician_user_id" name="technician_user_id" label="Técnico" entity="technicians" :url="$f4('technicians')"
-                            :value="$tech['id'] ?? null" :display="$tech['name'] ?? null" :disabled="$ro" placeholder="Elegir… (F4)" title="Seleccionar técnico" clear-label="Limpiar técnico" />
+                    {{-- Técnicos: solo lectura (chips); se asignan en la lista de técnicos (partials/techs, quotes-techs.js). --}}
+                    <div class="qd-f" id="fld-service_technician_ids" data-field="service_technician_ids" data-tab="servicio">
+                        <span class="qd-f__l" id="qdTechChipsL">Técnicos</span>
+                        <div class="qd-techchips" id="qdTechChips" role="list" aria-labelledby="qdTechChipsL" title="Técnicos encargados · se asignan en la lista de técnicos de abajo">
+                            @forelse ($techList as $t)
+                                <span class="qd-techchip" role="listitem">{{ $t['name'] }}</span>
+                            @empty
+                                <span class="qd-techchips__none">Sin técnicos · márcalos en la lista de abajo</span>
+                            @endforelse
+                        </div>
                     </div>
                     <div class="qd-fw" id="fld-service_address_id" data-field="service_address_id" data-tab="servicio">
                         <x-sap.f4-field class="qd-f" id="f4-service_address_id" name="service_address_id" label="Dirección" entity="addresses" :url="$f4('addresses')"

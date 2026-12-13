@@ -16,7 +16,7 @@
      */
     $perms = $config['perms'];
     $actions = [
-        ['id' => 'create', 'label' => 'Crear', 'icon' => 'create', 'group' => 0, 'shortcut' => 'Ctrl+Shift+N', 'permission' => ['quotes', 'create'], 'href' => $config['urls']['create'], 'tooltip' => 'Nueva cotización (asistente: cliente › receptor › tipo › productos)'],
+        ['id' => 'create', 'label' => 'Crear', 'icon' => 'create', 'group' => 0, 'shortcut' => 'Ctrl+N/Ctrl+Shift+N', 'permission' => ['quotes', 'create'], 'href' => $config['urls']['create'], 'tooltip' => 'Nueva cotización (abre Cotizaciones · Crear)'],
         ['id' => 'view', 'label' => 'Ver', 'icon' => 'view', 'group' => 1, 'enabled' => 'one', 'tooltip' => 'Ver la cotización (elige una fila)'],
         ['id' => 'edit', 'label' => 'Editar', 'icon' => 'edit', 'group' => 1, 'enabled' => 'one', 'permission' => ['quotes', 'edit'], 'tooltip' => 'Editar la cotización (elige una fila)'],
         ['id' => 'copy', 'label' => 'Copiar', 'icon' => 'copy', 'group' => 1, 'enabled' => 'one', 'shortcut' => 'Ctrl+D', 'permission' => ['quotes', 'create'], 'tooltip' => 'Copiar / duplicar: la copia queda como Borrador con la vigencia vacía'],

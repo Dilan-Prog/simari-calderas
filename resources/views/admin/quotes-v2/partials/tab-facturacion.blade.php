@@ -63,11 +63,13 @@
             </div>
         </section>
 
-        <section class="qd-card">
-            <div class="qd-card__h"><span>Previsualización del CFDI</span><span class="qd-badge">Próximamente</span></div>
-            <div class="qd-card__b qd-soon">
-                <b>Próximamente</b>
-                <span>Próximamente podremos timbrar las facturas.</span>
+        <section class="qd-card" aria-label="Previsualización del CFDI · próximamente">
+            <div class="qd-card__h"><span class="qd-card__ht">Previsualización del CFDI <span class="qd-pill">Próximamente</span></span></div>
+            <div class="qd-notice">
+                <span class="qd-notice__ic" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 15l2 2 4-4"/></svg>
+                </span>
+                <span class="qd-notice__t">Próximamente podremos timbrar las facturas.</span>
             </div>
         </section>
     </div>
