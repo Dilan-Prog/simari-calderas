@@ -142,6 +142,8 @@
                 state.editFields = r.data.editFields || null;
                 state.meta = r.data.meta || {};
                 var m = state.meta;
+                // Se escribió antes de que llegara la primera carga: se vuelve a pedir ya con ?q=.
+                if (m.server_search && (state.q || '') !== (params.q || '')) { load(keepId); return; }
                 if (m.title && !/^Seleccionar/i.test(o.title || '')) { var t = handle.el.querySelector('.sap-dialog__title'); if (t) t.textContent = m.title; }
                 if (m.placeholder) { qInput.placeholder = m.placeholder; qInput.setAttribute('aria-label', m.placeholder); }
                 if (m.width && !o.width) handle.el.style.width = m.width;
