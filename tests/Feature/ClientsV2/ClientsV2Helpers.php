@@ -27,6 +27,27 @@ trait ClientsV2Helpers
         ]);
     }
 
+    /** Da al rol las acciones del módulo (crea la fila de permiso si falta). */
+    protected function grant(Role $role, string $module, array $actions): void
+    {
+        foreach ($actions as $action) {
+            $perm = \App\Models\Permission::firstOrCreate(['module' => $module, 'action' => $action], ['name' => "$module $action", 'code' => "$module.$action"]);
+            $role->permissions()->syncWithoutDetaching([$perm->id]);
+        }
+        \Illuminate\Support\Facades\Cache::flush();
+    }
+
+    /** Usuario con un rol no administrador y los permisos dados: [['clients','view'], …]. */
+    protected function userWith(array $permissions, string $roleName = 'Vendedor'): User
+    {
+        $role = Role::firstOrCreate(['name_role' => $roleName], ['name_role_es' => $roleName]);
+        foreach ($permissions as [$module, $action]) {
+            $this->grant($role, $module, [$action]);
+        }
+
+        return $this->makeUser($role);
+    }
+
     protected function makeCustomer(array $attrs = []): Customer
     {
         $c = new Customer();
