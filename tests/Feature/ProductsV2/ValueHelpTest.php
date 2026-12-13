@@ -88,7 +88,7 @@ class ValueHelpTest extends TestCase
         Setting::set('ecommerce.usd_to_mxn_rate', '18.25');
         $this->actingAs($this->admin);
         $cur = collect($this->getJson(route('admin.products-v2.f4', 'currencies'))->assertOk()->json('rows'))->keyBy('id');
-        $this->assertSame('18.25', $cur['USD']['rate']);
+        $this->assertSame('18.25 MXN', $cur['USD']['rate']);
         $this->assertSame(['pieza', 'juego', 'kit', 'metro', 'kg', 'litro'], collect($this->getJson(route('admin.products-v2.f4', 'units'))->json('rows'))->pluck('id')->all());
         $this->assertSame(['draft', 'available', 'on_order', 'out_of_stock'], collect($this->getJson(route('admin.products-v2.f4', 'availability'))->json('rows'))->pluck('id')->all());
         $av = $this->getJson(route('admin.products-v2.f4', 'availability'))->json();
