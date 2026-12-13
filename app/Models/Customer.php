@@ -136,4 +136,73 @@ class Customer extends Authenticatable
     {
         return $this->belongsToMany(\App\Models\Tag::class, 'customer_tag')->withTimestamps()->orderBy('name');
     }
+
+    /** Personas de contacto (Clientes v2). El principal es espejo de nombre, correo y teléfono del cliente. */
+    public function contacts(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(CustomerContact::class)->orderByDesc('is_primary')->orderBy('sort_order')->orderBy('id');
+    }
+
+    public function primaryContact(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(CustomerContact::class)->where('is_primary', true);
+    }
+
+    public function salesOrders(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(SalesOrder::class);
+    }
+
+    public function receivables(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(Receivable::class);
+    }
+
+    public function payments(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(Payment::class);
+    }
+
+    public function fullName(): string
+    {
+        return trim(($this->first_name ?? '') . ' ' . ($this->last_name ?? ''));
+    }
+
+    /**
+     * Mantiene el contacto principal igual a los datos de persona del cliente, venga el cambio de
+     * donde venga (panel clásico, app móvil, API, tienda, leads). Decisión D1 de Clientes v2.
+     */
+    protected static function booted(): void
+    {
+        static::saved(function (Customer $customer) {
+            if (!$customer->wasRecentlyCreated && !$customer->wasChanged(['first_name', 'last_name', 'email', 'phone'])) {
+                return;
+            }
+            if (!self::contactsTableExists()) {
+                return;
+            }
+            $name = $customer->fullName();
+            $data = ['name' => $name !== '' ? $name : 'Contacto principal', 'email' => $customer->email, 'phone' => $customer->phone];
+            $primary = CustomerContact::where('customer_id', $customer->id)->where('is_primary', true)->first();
+            if ($primary) {
+                $primary->fill($data);
+                if ($primary->isDirty()) {
+                    $primary->save();
+                }
+            } else {
+                CustomerContact::create($data + ['customer_id' => $customer->id, 'is_primary' => true, 'sort_order' => 0]);
+            }
+        });
+    }
+
+    private static ?bool $contactsTable = null;
+
+    private static function contactsTableExists(): bool
+    {
+        if (self::$contactsTable !== true) {
+            self::$contactsTable = \Illuminate\Support\Facades\Schema::hasTable('customer_contacts');
+        }
+
+        return self::$contactsTable;
+    }
 }

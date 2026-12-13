@@ -110,13 +110,13 @@ Route::controller(UserManageController::class)
 Route::controller(ClientManageController::class)
     ->middleware('permission:clients')
     ->group(function () {
-        Route::get('/clientes', 'index')->name('clients.index');
+        Route::get('/clientes', 'index')->name('clients.index')->middleware('sap.clients.prefer');
         Route::post('/clientes/crear-usuario/', 'store')->name('clients.store')->middleware('permission:clients,create');
         Route::post('/clientes/parse-cfdi', 'parseCfdi')->name('clients.parse-cfdi');
         Route::get('/clientes/editar-cliente/{id}', 'edit')->name('clients.edit')->middleware('permission:clients,edit');
         Route::put('/clientes/editar-cliente/{id}', 'update')->name('clients.update')->middleware('permission:clients,edit');
         Route::delete('/clientes/eliminar-cliente/{id}', 'destroy')->name('clients.destroy')->middleware('permission:clients,delete');
-        Route::get('/clientes/informacion/{id}', 'information')->name('clients.information');
+        Route::get('/clientes/informacion/{id}', 'information')->name('clients.information')->middleware('sap.clients.prefer');
         Route::post('/clientes/{id}/acceso', 'grantAccess')->name('clients.grant-access')->middleware('permission:clients,edit');
         Route::patch('/clientes/{id}/estado', 'updateStatus')->name('clients.update-status')->middleware('permission:clients,edit');
         Route::patch('/clientes/{id}/portal', 'updatePortalAccess')->name('clients.update-portal-access')->middleware('permission:clients,edit');

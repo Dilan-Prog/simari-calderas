@@ -105,27 +105,18 @@ class ClientAdapter extends ServicioAdapter
         });
     }
 
-    /** ClientManageController::destroy: bloqueado si tiene servicios o reportes. */
+    /** ClientManageController::destroy: mismas reglas (CustomerDeletionGuard). */
     public function delete(Model $record, WriteContext $ctx): void
     {
         /** @var Customer $customer */
-        $customer = Customer::withCount(['services', 'serviceReports'])->findOrFail($record->getKey());
+        $customer = Customer::findOrFail($record->getKey());
+        $guard = app(\App\Services\Customers\CustomerDeletionGuard::class);
 
-        $blocking = [];
-        if (($customer->services_count ?? 0) > 0) {
-            $blocking[] = $customer->services_count . ' orden(es) de servicio';
-        }
-        if (($customer->service_reports_count ?? 0) > 0) {
-            $blocking[] = $customer->service_reports_count . ' reporte(s) de servicio';
-        }
-        if ($blocking) {
-            throw new DomainException("El cliente {$customer->first_name} {$customer->last_name} no puede ser eliminado porque tiene " . implode(', ', $blocking) . ' asignados.');
+        if ($blocking = $guard->blockers($customer)) {
+            throw new DomainException($guard->blockingMessage($customer, $blocking));
         }
 
-        DB::transaction(function () use ($customer) {
-            $customer->customer_addresses()->delete();
-            $customer->delete();
-        });
+        $guard->delete($customer);
     }
 
     /** Activar / desactivar (ClientManageController::updateStatus). */
