@@ -1,0 +1,134 @@
+/*
+ * Inbox de correo / Inbox de entrada v2 — estilos copiados de InboxCorreo-vista.dc.html / InboxEntrada-vista.dc.html
+ * (bloque <style> del diseño + estilos en línea del marco). Las piezas dinámicas que pinta leads-inbox.js llevan
+ * los estilos en línea del diseño, tal cual.
+ */
+.lvi { position: relative; height: calc(100vh - var(--admin-topbar-h, 64px)); min-height: 640px; background: #f4f5f7; font-family: Inter, sans-serif; color: #374151; display: flex; flex-direction: column; overflow: hidden; }
+.lvi--embed { height: 100vh; min-height: 480px; }
+
+/* ---- reglas del diseño (bloque <style>) ---- */
+.lvi .tb-btn { position: relative; height: 32px; display: flex; align-items: center; gap: 6px; padding: 0 9px; border-radius: 7px; border: 1px solid transparent; background: transparent; color: #374151; font: 600 12.5px Inter, sans-serif; cursor: pointer; white-space: nowrap; }
+.lvi .tb-btn.tb-icon { padding: 0 8px; }
+.lvi .tb-btn.pri { background: #ff6213; border-color: #ff6213; color: #ffffff; }
+.lvi .tb-btn.on { background: #fff4ec; border-color: #fed7aa; color: #c2410c; }
+.lvi .tb-btn.tb-danger:not([disabled]) { color: #b91c1c; }
+.lvi .tb-btn[disabled] { color: #9ca3af; cursor: not-allowed; }
+.lvi .tb-btn:not([disabled]):hover { background: #f4f5f7; border-color: #e6e8eb; }
+.lvi .tb-btn.pri:not([disabled]):hover { background: #de4a00; }
+.lvi .tb-btn.on:not([disabled]):hover { background: #ffedd5; }
+.lvi .tb-tip { display: none; position: absolute; top: 38px; left: 0; white-space: nowrap; background: #17191c; color: #ffffff; border-radius: 6px; padding: 5px 8px; font: 500 12px Inter, sans-serif; z-index: 9; pointer-events: none; }
+.lvi .tb-btn:hover .tb-tip, .lvi .tb-btn:focus-visible .tb-tip { display: block; }
+.lvi .tb-btn:focus-visible, .lvi .lw-row:focus-visible, .lvi .lw-f:focus, .lvi .lw-b:focus-visible, .lvi .crumb:focus-visible { outline: 2px solid #c2410c; outline-offset: 2px; }
+.lvi .crumb { color: #4b5563; text-decoration: none; }
+.lvi .crumb:hover { color: #c2410c; text-decoration: underline; }
+.lvi .lw-f:focus { border-color: #f97316; }
+.lvi .lw-f::placeholder { color: #9ca3af; }
+.lvi .lw-row:not(.is-on):hover { background: #fffaf5 !important; }
+.lvi .lw-tile:not(.is-on):hover { border-color: #f97316 !important; }
+.lvi .lw-chip:not(.is-on):hover { color: #17191c !important; }
+.lvi .lw-btn:hover { border-color: #17191c !important; }
+.lvi .lw-chev:hover { background: #ffedd5 !important; color: #c2410c !important; }
+.lvi .lw-quick-b:hover { background: #ffedd5 !important; border-color: #f97316 !important; }
+.lvi .lw-tab:not(.is-on):hover { background: #f0f1f3 !important; color: #17191c !important; }
+.lvi .lw-mini { font-size: 11px; font-weight: 700; color: #c2410c; margin-left: 6px; text-decoration: none; background: none; border: 0; padding: 0; cursor: pointer; font-family: inherit; }
+.lvi .lw-mini:hover { text-decoration: underline; }
+.lvi .lw-sec > summary { list-style: none; cursor: pointer; }
+.lvi .lw-sec > summary::-webkit-details-marker { display: none; }
+.lvi .lw-sec > summary .chev { transition: transform .15s ease; }
+.lvi .lw-sec[open] > summary .chev { transform: rotate(180deg); }
+.lvi .lw-sec > summary:hover h3 { color: #6b7280 !important; }
+.lvi .lw-more > summary { cursor: pointer; font-size: 12px; font-weight: 700; color: #6b7280; list-style: none; }
+.lvi .lw-more > summary::-webkit-details-marker { display: none; }
+.lvi .lw-more > summary::before { content: '▸ '; }
+.lvi .lw-more[open] > summary::before { content: '▾ '; }
+.lvi .lwa-btn { text-decoration: none; }
+.lvi .lwa-btn:hover { background: #f3f4f6 !important; }
+.lvi .lw-file { text-decoration: none; }
+.lvi .lw-file:hover { border-color: #ff6213 !important; color: #c2410c !important; }
+.lvi .lw-emo:hover { background: #fff4ec !important; }
+.lvi .lw-chipm { text-decoration: none; }
+.lvi .lw-chipm:hover { border-color: #ff6213 !important; color: #c4480a !important; }
+.lvi .lw-task { text-decoration: none; }
+.lvi .lw-task:hover b { color: #c2410c; }
+.lvi .lw-x:hover { background: #f0f1f3 !important; color: #17191c !important; }
+.lvi .lw-log-d { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.lvi .lw-sum > summary { list-style: none; cursor: pointer; }
+.lvi .lw-sum > summary::-webkit-details-marker { display: none; }
+.lvi .lw-msgb a { color: inherit; text-decoration: underline; word-break: break-all; }
+.lvi .lw-media img { display: block; max-width: 260px; max-height: 260px; border-radius: 8px; }
+.lvi .lw-media audio, .lvi .lw-media video { max-width: 280px; }
+
+/* Modo oscuro de la bandeja (solo el espacio de trabajo, como hoy). */
+.lw-dark .d-surf { background: #181b20 !important; border-color: #2b3038 !important; }
+.lw-dark .d-bg { background: #101215 !important; }
+.lw-dark .d-thread { background-color: #101215 !important; background-image: radial-gradient(rgba(255,255,255,.035) 1px, transparent 1px) !important; }
+.lw-dark .d-ink { color: #eef0f3 !important; }
+.lw-dark .d-txt { color: #cfd3d9 !important; }
+.lw-dark .d-mut { color: #9aa1ab !important; }
+.lw-dark .d-line { border-color: #2b3038 !important; }
+.lw-dark .d-bin { background: #22262c !important; color: #e5e7eb !important; }
+.lw-dark .d-bout { background: #5b2f12 !important; color: #f6e7dc !important; }
+.lw-dark .d-note { background: rgba(250,204,21,.08) !important; border-color: rgba(250,204,21,.35) !important; }
+.lw-dark .d-field { background: #14161a !important; border-color: #343a44 !important; color: #eef0f3 !important; }
+.lw-dark .d-chip { background: #272b31 !important; color: #cfd3d9 !important; }
+.lw-dark .d-day { background: #22262c !important; color: #9aa1ab !important; }
+.lw-dark .d-card { background: #1e2126 !important; border-color: #2b3038 !important; }
+.lw-dark .d-act { background: #3a2412 !important; }
+.lw-dark .lw-row:not(.is-on):hover { background: #22262c !important; }
+
+/* ---- barra de acciones (44 px) ---- */
+.lvi-bar { flex-shrink: 0; position: relative; z-index: 6; height: 44px; background: #ffffff; border-bottom: 1px solid #e6e8eb; display: flex; align-items: center; gap: 2px; padding: 0 12px; box-sizing: border-box; }
+.lvi-bar__sep { width: 1px; height: 22px; background: #e6e8eb; margin: 0 5px; }
+.lvi-bar__right { margin-left: auto; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.lvi-crumbs { display: flex; align-items: center; gap: 5px; font-size: 12.5px; white-space: nowrap; min-width: 0; }
+.lvi-crumbs__sep { color: #9ca3af; }
+.lvi-crumbs__cur { color: #17191c; font-weight: 700; }
+
+/* ---- registrar lead manual ---- */
+.lvi-new { position: absolute; z-index: 20; top: 104px; left: 12px; width: 300px; background: #ffffff; border: 1px solid #e6e8eb; border-radius: 12px; box-shadow: 0 18px 50px rgba(16, 24, 40, .18); padding: 14px; display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; }
+.lvi-new[hidden] { display: none; }
+.lvi--embed .lvi-new { top: 60px; }
+.lvi-new__h { margin: 0; font-size: 14px; font-weight: 800; color: #17191c; }
+.lvi-lbl { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: #374151; }
+.lvi-inp { height: 34px; border: 1px solid #d4d7dc; border-radius: 8px; padding: 0 10px; font: 400 13.5px Inter, sans-serif; color: #17191c; }
+.lvi-inp--sel { padding: 0 8px; background: #ffffff; }
+.lvi-inp--ta { height: auto; padding: 8px 10px; resize: vertical; }
+.lvi-err { font-size: 12px; font-weight: 600; color: #b91c1c; }
+.lvi-err[hidden] { display: none; }
+.lvi-new__foot { display: flex; justify-content: flex-end; gap: 8px; }
+.lvi-btn { height: 34px; padding: 0 12px; border: 1px solid #d4d7dc; border-radius: 8px; background: #ffffff; color: #374151; font: 600 13px Inter, sans-serif; cursor: pointer; }
+.lvi-btn--pri { padding: 0 14px; border-color: #ff6213; background: #ff6213; color: #ffffff; font-weight: 700; }
+
+/* ---- encabezado de la bandeja ---- */
+.lvi-head { flex-shrink: 0; min-height: 56px; background: #ffffff; border-bottom: 1px solid #e6e8eb; display: flex; align-items: center; gap: 14px; padding: 0 18px; box-sizing: border-box; }
+.lvi-head__h { margin: 0; font-size: 18px; font-weight: 800; color: #17191c; letter-spacing: -0.01em; white-space: nowrap; }
+.lvi-seg { display: inline-flex; background: #f0f1f3; border-radius: 8px; padding: 3px; gap: 2px; }
+.lvi-seg__on { height: 30px; padding: 0 14px; border: 0; border-radius: 6px; font: 700 13px Inter, sans-serif; color: #ffffff; background: #f97316; cursor: default; }
+.lvi-seg__off { height: 30px; padding: 0 14px; border: 0; border-radius: 6px; font: 700 13px Inter, sans-serif; color: #374151; background: transparent; cursor: pointer; }
+.lvi-seg__off[disabled] { cursor: not-allowed; opacity: .5; }
+.lvi-kpis { margin-left: auto; display: flex; gap: 18px; align-items: center; font-size: 12.5px; color: #6b7280; white-space: nowrap; }
+.lvi-kpis strong { font-size: 15px; font-weight: 800; color: #17191c; }
+
+/* ---- 3 paneles ---- */
+.lvi-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: 340px minmax(0, 1fr) 320px; background: #f4f5f7; }
+.lvi-list { min-height: 0; min-width: 0; background: #ffffff; border-right: 1px solid #e6e8eb; display: flex; flex-direction: column; overflow: hidden; }
+.lvi-rows { flex: 1; min-height: 0; overflow-y: auto; }
+.lvi-empty { padding: 40px 20px; text-align: center; }
+.lvi-empty b { display: block; font-size: 14px; color: #17191c; margin-bottom: 4px; }
+.lvi-empty span { font-size: 12.5px; color: #6b7280; }
+.lvi-conv { min-height: 0; min-width: 0; display: flex; flex-direction: column; background: #ffffff; overflow: hidden; }
+.lvi-nosel { margin: auto; padding: 24px; text-align: center; }
+.lvi-nosel b { display: block; font-size: 15px; color: #17191c; margin-bottom: 4px; }
+.lvi-nosel span { font-size: 13px; color: #6b7280; }
+.lvi-info { min-height: 0; min-width: 0; overflow-y: auto; background: #f8f9fa; border-left: 1px solid #e6e8eb; padding: 12px; display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; }
+
+/* ---- barra de estado (28 px, como el diseño) ---- */
+.lvi .lvi-status { flex-shrink: 0; height: 28px; }
+
+/* ---- modal (iframe de cotización) ---- */
+.lvi-frame { width: 100%; height: 100%; border: 0; display: block; }
+
+@media (max-width: 1100px) {
+    .lvi-grid { grid-template-columns: 300px minmax(0, 1fr); }
+    .lvi-info { display: none; }
+}
