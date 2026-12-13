@@ -3,7 +3,10 @@
 namespace App\Http\Controllers\Backend\ProductsV2;
 
 use App\Http\Controllers\Controller;
+use App\Models\CategorySpecTemplate;
 use App\Models\PaymentMethod;
+use App\Models\ProductDraft;
+use App\Models\ProductLock;
 use App\Models\Products;
 use App\Models\Setting;
 use App\Models\WarehouseProductStock;
@@ -58,7 +61,23 @@ class FichaController extends Controller
             $mode = 'ver';
         }
 
-        return view('admin.products-v2.ficha.show', $this->viewData($product, $mode, $request));
+        // Bloqueo completo (fase 6): Editar lo toma; si otro usuario lo tiene, se abre en Solo ver con el aviso.
+        $lock = null;
+        $requestedEdit = $mode === 'editar';
+        if (ProductLock::available() && auth()->id()) {
+            $lock = $mode === 'editar'
+                ? ProductLock::acquire($product->id, (int) auth()->id(), array_key_exists((string) $request->query('tab'), self::TABS) ? (string) $request->query('tab') : 'informacion')
+                : ProductLock::heldByOther($product->id, (int) auth()->id());
+            if ($lock) {
+                $mode = 'ver';
+            }
+        }
+
+        $data = $this->viewData($product, $mode, $request);
+        $data['lock'] = $lock ? $lock->describe() : null;
+        $data['lockRequestedEdit'] = $lock !== null && $requestedEdit;
+
+        return view('admin.products-v2.ficha.show', $data);
     }
 
     public function create(Request $request)
@@ -104,7 +123,7 @@ class FichaController extends Controller
             return response()->json(['slug' => '', 'available' => false, 'used_by' => null]);
         }
 
-        $query = Products::where('slug', $slug);
+        $query = Products::withTrashed()->where('slug', $slug); // un slug en la papelera sigue ocupado
         if ($request->filled('ignore')) {
             $query->where('id', '!=', (int) $request->query('ignore'));
         }
@@ -206,7 +225,24 @@ class FichaController extends Controller
             'canSeeCosts'      => class_exists(SapUi::class) && method_exists(SapUi::class, 'canSeeCosts') ? SapUi::canSeeCosts() : true,
             'hasMaterialTypes' => Schema::hasTable('material_types') && Schema::hasColumn('products', 'material_type_id'),
             'fromProduct'      => null,
+            'lock'             => null,
+            'lockRequestedEdit' => false,
+            'isAdmin'          => (bool) optional(auth()->user())->isAdmin(),
+            'draft'            => $this->ownDraft($product),
+            'specTemplates'    => CategorySpecTemplate::available() ? CategorySpecTemplate::forCategory($product->category_id ? (int) $product->category_id : null) : [],
+            'hasSpecTemplates' => CategorySpecTemplate::available(),
         ];
+    }
+
+    /** Borrador propio (versión aparte) del producto, con su tabla de cambios y el estado para retomarlo. */
+    private function ownDraft(Products $product): ?array
+    {
+        if (!$product->exists || !auth()->id() || !Schema::hasTable('product_drafts')) {
+            return null;
+        }
+        $draft = ProductDraft::with('user')->where('product_id', $product->id)->where('user_id', auth()->id())->first();
+
+        return $draft ? DraftController::summary($draft, $product) + ['state' => $draft->payload['state'] ?? null] : null;
     }
 
     /** Tipos de material (tabla de CORE). Si aún no existe la migración, lista vacía. */

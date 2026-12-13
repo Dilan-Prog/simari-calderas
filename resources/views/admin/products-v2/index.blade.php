@@ -20,7 +20,12 @@
         ['id' => 'discard', 'label' => 'Descartar', 'icon' => 'discard', 'group' => 1, 'enabled' => false, 'permission' => ['products', 'edit']],
         ['id' => 'undo', 'label' => 'Deshacer', 'icon' => 'undo', 'group' => 1, 'enabled' => false, 'shortcut' => 'Ctrl+Z', 'permission' => ['products', 'edit']],
         ['id' => 'redo', 'label' => 'Rehacer', 'icon' => 'redo', 'group' => 1, 'enabled' => false, 'shortcut' => 'Ctrl+Y', 'permission' => ['products', 'edit']],
-        ['id' => 'delete', 'label' => 'Eliminar', 'icon' => 'delete', 'danger' => true, 'group' => 2, 'enabled' => 'any', 'shortcut' => 'Supr', 'permission' => ['products', 'delete'], 'tooltip' => 'Eliminar (elige una o varias filas)'],
+        ['id' => 'delete', 'label' => 'Eliminar', 'icon' => 'delete', 'danger' => true, 'group' => 2, 'enabled' => 'any', 'shortcut' => 'Supr', 'permission' => ['products', 'delete'], 'tooltip' => 'Eliminar: va a la papelera 30 días (elige una o varias filas)'],
+        ...(Route::has('admin.products-v2.trash') ? [[
+            'id' => 'trash', 'label' => 'Papelera', 'icon' => 'trash', 'group' => 2,
+            'href' => route('admin.products-v2.trash'), 'tooltip' => 'Productos eliminados: se restauran o se borran solos a los 30 días',
+            'badge' => (\Illuminate\Support\Facades\Schema::hasColumn('products', 'deleted_at') && ($trashCount = \App\Models\Products::onlyTrashed()->count())) ? $trashCount : null,
+        ]] : []),
         ['id' => 'search', 'label' => 'Buscar', 'icon' => 'search', 'group' => 3, 'shortcut' => 'Ctrl+F'],
         ['id' => 'refresh', 'label' => 'Actualizar', 'icon' => 'refresh', 'group' => 3, 'shortcut' => 'F5'],
         ['id' => 'export', 'label' => 'Exportar', 'icon' => 'export', 'group' => 4],

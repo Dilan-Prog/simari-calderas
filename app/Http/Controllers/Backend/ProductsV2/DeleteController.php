@@ -3,39 +3,29 @@
 namespace App\Http\Controllers\Backend\ProductsV2;
 
 use App\Http\Controllers\Controller;
-use App\Models\HomeSection;
-use App\Models\ProductImage;
 use App\Models\Products;
-use App\Models\ProductSectionAssignment;
 use App\Services\Products\ProductDependencies;
+use App\Services\Products\ProductTrash;
 use App\Support\ActivityContext;
-use App\Traits\ImageUploadTrait;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 /**
  * Eliminar de la vista SAP de Productos (v2): «Dónde se usa», «Desactivar en su lugar» (con
- * Deshacer) y el borrado definitivo de los que no tienen bloqueos. Sin papelera: eso es fase 6
- * (ver nota de la bóveda 66-Productos-SAP-Plan-de-Integracion), así que eliminar no se deshace.
- *
- * El borrado replica ProductController::deleteProductAndFiles() (imágenes sin otra referencia,
- * documentos, proveedores y secciones propias de bloques) sin tocar ese controlador.
+ * Deshacer) y mandar a la papelera los que no tienen bloqueos (fase 6: 30 días, se restauran desde
+ * la Papelera, que es donde vive el borrado definitivo). Ver ProductTrash.
  */
 class DeleteController extends Controller
 {
-    use ImageUploadTrait;
-
     /** Máximo de productos por petición (la selección del listado es acotada). */
     private const MAX_IDS = 200;
 
     /** Minutos que dura el «Deshacer» de una desactivación. */
     private const UNDO_MINUTES = 10;
 
-    public function __construct(private ProductDependencies $dependencies)
+    public function __construct(private ProductDependencies $dependencies, private ProductTrash $trash)
     {
     }
 
@@ -137,13 +127,16 @@ class DeleteController extends Controller
         ]);
     }
 
-    /** POST ids[] → elimina en definitivo los que no tienen bloqueos; los demás se reportan como omitidos. */
+    /**
+     * POST ids[] → manda a la papelera los que no tienen bloqueos (30 días, se pueden restaurar);
+     * los demás se reportan como omitidos. El borrado definitivo vive en la Papelera (TrashController).
+     */
     public function destroy(Request $request): JsonResponse
     {
         $ids = $this->ids($request);
         $report = $this->dependencies->forIds($ids);
 
-        $deleted = [];
+        $movable = [];
         $skipped = [];
         foreach ($report as $entry) {
             if (! $entry['deletable']) {
@@ -155,42 +148,33 @@ class DeleteController extends Controller
                 ];
                 continue;
             }
-
-            $product = Products::with(['images', 'documents'])->find($entry['id']);
-            if (! $product) {
-                continue;
-            }
-
-            try {
-                $this->deleteProductAndFiles($product);
-                $deleted[] = ['id' => $entry['id'], 'sku' => $entry['sku'], 'name' => $entry['name']];
-            } catch (\Illuminate\Database\QueryException $e) {
-                // Una referencia que el análisis no conoce (llave restrictiva nueva): no se borra.
-                report($e);
-                $skipped[] = [
-                    'id'     => $entry['id'],
-                    'sku'    => $entry['sku'],
-                    'name'   => $entry['name'],
-                    'reason' => 'otros registros lo usan',
-                ];
-            }
+            $movable[$entry['id']] = ['id' => $entry['id'], 'sku' => $entry['sku'], 'name' => $entry['name']];
         }
+
+        $trashedIds = $movable ? $this->trash->trash(Products::whereIn('id', array_keys($movable))->get()) : [];
+        $deleted = array_values(array_intersect_key($movable, array_flip($trashedIds)));
 
         $nd = count($deleted);
         $ns = count($skipped);
-        $message = $nd === 1 ? 'Se eliminó «' . $deleted[0]['name'] . '».' : "Se eliminaron {$nd} productos.";
+        $message = $nd === 1
+            ? '«' . $deleted[0]['name'] . '» se movió a la papelera.'
+            : "{$nd} productos se movieron a la papelera.";
         if ($nd === 0) {
             $message = 'No se eliminó ningún producto.';
         }
         if ($ns) {
             $message .= ' ' . ($ns === 1 ? '1 no se pudo eliminar' : "{$ns} no se pudieron eliminar") . ' porque se usan en otros documentos.';
         }
+        if ($nd) {
+            $message .= ' Están en la papelera ' . ProductTrash::DAYS . ' días.';
+        }
 
         return response()->json([
-            'ok'      => $nd > 0,
-            'deleted' => $deleted,
-            'skipped' => $skipped,
-            'message' => $message,
+            'ok'       => $nd > 0,
+            'deleted'  => $deleted,
+            'skipped'  => $skipped,
+            'in_trash' => true,
+            'message'  => $message,
         ], $nd === 0 && $ns > 0 ? 422 : 200);
     }
 
@@ -213,48 +197,5 @@ class DeleteController extends Controller
     private function undoKey(string $token): string
     {
         return 'sap-products:deactivate-undo:' . $token;
-    }
-
-    /** Copia de ProductController::deleteProductAndFiles() más la limpieza de lo que no bloquea. */
-    private function deleteProductAndFiles(Products $product): void
-    {
-        $customSectionIds = ProductSectionAssignment::where('product_id', $product->id)
-            ->whereIn('home_section_id', HomeSection::where('page', HomeSection::PAGE_PRODUCT_CUSTOM)->select('id'))
-            ->pluck('home_section_id');
-
-        $imageUrls = [];
-        foreach ($product->images as $img) {
-            $stillReferenced = ProductImage::where('image_url', $img->image_url)
-                ->where('id', '!=', $img->id)
-                ->exists();
-            if (! $stillReferenced) {
-                $imageUrls[] = $img->image_url;
-            }
-        }
-        $docPaths = $product->documents->pluck('path')->all();
-
-        DB::transaction(function () use ($product) {
-            // Llaves restrictivas que no son bloqueos: renglones de existencia en cero y carritos sin comprar.
-            if (Schema::hasTable('warehouse_product_stock')) {
-                DB::table('warehouse_product_stock')->where('product_id', $product->id)->where('quantity', 0)->delete();
-            }
-            if (Schema::hasTable('cart_items')) {
-                DB::table('cart_items')->where('product_id', $product->id)->delete();
-            }
-            $product->suppliers()->detach();
-            $product->delete();
-        });
-
-        if ($customSectionIds->isNotEmpty()) {
-            HomeSection::whereIn('id', $customSectionIds)->get()->each->delete();
-        }
-
-        // Los archivos se borran después de confirmar en BD: si algo falla antes, no se pierden.
-        foreach ($imageUrls as $url) {
-            $this->deleteImage($url);
-        }
-        foreach ($docPaths as $path) {
-            $this->deleteImage($path);
-        }
     }
 }

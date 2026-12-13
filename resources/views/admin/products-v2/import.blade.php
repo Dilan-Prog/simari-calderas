@@ -84,6 +84,10 @@
     .sap-imp__btn { border:1px solid #d1d5db; background:#fff; border-radius:4px; padding:5px 14px; font-size:13px; }
     .sap-imp__btn--primary { background:#f97316; border-color:#f97316; color:#fff; }
     .sap-imp__btn[disabled] { opacity:.5; cursor:not-allowed; }
+    .sap-imp__undo { display:flex; gap:12px; align-items:center; margin-top:12px; padding:8px 12px; background:#fff7ed; border:1px solid #fed7aa; border-radius:6px; font-size:13px; }
+    .sap-imp__undo span { flex:1; }
+    .sap-imp__undo-done { margin-top:12px; font-size:13px; }
+    .sap-imp__undo-done ul { margin:6px 0 0 18px; font-size:12.5px; }
     .sap-imp__scroll { max-height:460px; overflow:auto; border:1px solid #e5e7eb; border-radius:4px; }
     @media (max-width: 900px) { .sap-imp__modes, .sap-imp__tiles, .sap-imp__results { grid-template-columns:1fr; } }
 </style>
@@ -211,6 +215,11 @@
                     <div><b data-res-skipped-n></b> omitidos<ul data-res-skipped></ul></div>
                 </div>
                 <div data-res-extra style="font-size:12px;margin-top:10px;color:#92400e;"></div>
+                <div class="sap-imp__undo" data-undo hidden>
+                    <span>Puedes deshacerla durante <b data-undo-left>15:00</b>: se eliminan los productos creados (si nadie los usa ni los modificó) y los actualizados regresan a sus valores anteriores.</span>
+                    <button type="button" class="sap-imp__btn" data-undo-run>Deshacer importación</button>
+                </div>
+                <div class="sap-imp__undo-done" data-undo-result hidden></div>
                 <p style="margin-top:12px;"><a class="sap-imp__btn sap-imp__btn--primary" href="{{ $listUrl }}">Ir a Productos</a></p>
             </div>
         </section>

@@ -185,6 +185,8 @@ class ImportController extends Controller
         if ($offset === 0) {
             $state['results'] = ['created' => [], 'updated' => [], 'skipped' => [], 'image_failures' => [], 'warnings' => []];
             $state['processed'] = 0;
+            $state['undo'] = ['created' => [], 'updated' => []];
+            $state['run_started_at'] = now()->toDateTimeString();
         } elseif ($offset !== (int) ($state['processed'] ?? 0)) {
             return response()->json(['message' => 'Ese lote ya se procesó o falta uno anterior. Vuelve a empezar la importación.'], 409);
         }
@@ -201,10 +203,13 @@ class ImportController extends Controller
             ], 500);
         }
         ProductImportWizard::saveState($uuid, $state);
+        // Cada lote deja al día la fila de «Deshacer importación» (los anteriores ya quedaron guardados).
+        ProductImportWizard::persistBatch($state);
 
         $payload = $progress;
         if ($progress['done']) {
             $payload['results'] = $this->resultsWithLinks($state['results']);
+            $payload['undo'] = $this->undoInfo($uuid);
             ProductImportWizard::discard($uuid);
         }
 
@@ -229,6 +234,69 @@ class ImportController extends Controller
         abort_if((int) $state['user_id'] !== (int) auth()->id(), 403);
 
         return $state;
+    }
+
+    /**
+     * «Deshacer importación»: solo durante 15 minutos y solo quien importó o
+     * un administrador. Ver ProductImportUndo para las reglas por producto.
+     */
+    public function undo(string $uuid, \App\Services\Products\ProductImportUndo $undoer): JsonResponse
+    {
+        abort_unless(ProductImportWizard::validUuid($uuid) && \Illuminate\Support\Facades\Schema::hasTable('import_batches'), 404);
+        $batch = \App\Models\ImportBatch::find($uuid);
+        abort_unless($batch, 404);
+
+        $user = auth()->user();
+        if ((int) $batch->user_id !== (int) $user->id && !$user->isAdmin()) {
+            return response()->json(['message' => 'Solo quien hizo la importación o un administrador puede deshacerla.'], 403);
+        }
+        if ($batch->undone_at) {
+            return response()->json(['message' => 'Esta importación ya se deshizo.'], 409);
+        }
+        if (!$batch->canBeUndone()) {
+            return response()->json(['message' => 'Ya pasaron los ' . \App\Models\ImportBatch::UNDO_MINUTES . ' minutos para deshacer esta importación.'], 410);
+        }
+        if ($batch->rows_created && !$this->can('delete') && !$this->can('create')) {
+            return response()->json(['message' => 'Tu rol no tiene permiso para eliminar productos.'], 403);
+        }
+
+        @set_time_limit(300);
+        $r = $undoer->undo($batch);
+
+        $parts = [];
+        if ($r['deleted']) {
+            $parts[] = $r['deleted'] === 1 ? 'se eliminó 1 producto creado' : "se eliminaron {$r['deleted']} productos creados";
+        }
+        if ($r['restored']) {
+            $parts[] = $r['restored'] === 1 ? '1 producto regresó a sus valores anteriores' : "{$r['restored']} productos regresaron a sus valores anteriores";
+        }
+        $message = $parts ? 'Importación deshecha: ' . implode(' y ', $parts) . '.' : 'No se revirtió ningún producto.';
+        if ($n = count($r['skipped'])) {
+            $message .= ' ' . ($n === 1 ? '1 se dejó como estaba' : "{$n} se dejaron como estaban") . ' (ver detalle).';
+        }
+        if ($r['restored']) {
+            $message .= ' Las imágenes y categorías adicionales de los productos actualizados no se revierten.';
+        }
+
+        return response()->json(['ok' => true, 'message' => $message] + $r);
+    }
+
+    /** Datos para el botón «Deshacer importación» del resultado (null si no aplica). */
+    private function undoInfo(string $uuid): ?array
+    {
+        if (!\Illuminate\Support\Facades\Schema::hasTable('import_batches')) {
+            return null;
+        }
+        $batch = \App\Models\ImportBatch::find($uuid);
+        if (!$batch || !$batch->canBeUndone()) {
+            return null;
+        }
+
+        return [
+            'uuid' => $batch->id,
+            'until' => $batch->undoUntil()->toIso8601String(),
+            'url' => route('admin.products-v2.import.undo', $batch->id),
+        ];
     }
 
     private function can(string $action): bool

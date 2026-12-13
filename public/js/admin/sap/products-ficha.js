@@ -183,7 +183,7 @@
             if (S.dirty && S.dirty.set) S.dirty.set(d);
             var pill = qs('#sapfDirtyPill');
             if (pill) pill.hidden = !d;
-            if (!IS_CREATE) { setAction('save', d); setAction('discard', d); }
+            if (!IS_CREATE) { setAction('save', d && !lockLost); setAction('discard', d); setAction('save-version', d); }
             else { setAction('discard', d); }
         }
         renderDiff();
@@ -1281,7 +1281,10 @@
             if (seoDesc && !seoDesc.value.trim()) miss.push('Meta descripción');
             return miss;
         } },
-        { tab: 'especificaciones', soft: true, check: function () { return currentTypeCode() === 'DIEN' || qsa('.sapf-spec', specBody).length ? [] : ['Especificaciones']; } },
+        { tab: 'especificaciones', soft: true, check: function () {
+            var miss = (currentTypeCode() === 'DIEN' || qsa('.sapf-spec', specBody).length) ? [] : ['Especificaciones'];
+            return miss.concat(typeof requiredSpecMissing === 'function' ? requiredSpecMissing() : []);
+        } },
     ];
     function refreshProgress() {
         var done = 0;
@@ -1349,7 +1352,8 @@
         var n = list.length + extra.length;
         var c2 = qs('#sapfDiffCount'); if (c2) c2.textContent = n;
         var e = qs('#sapfDiffEmpty'); if (e) e.hidden = n > 0;
-        tabBadge('borrador', n ? { type: 'count', value: n } : null);
+        var dn = (C.draft && C.draft.rows) ? C.draft.rows.length : 0;
+        tabBadge('borrador', n ? { type: 'count', value: n } : (dn ? { type: 'pending', value: 'Borrador · ' + dn } : null));
     }
 
     function refreshAll() {
@@ -1479,6 +1483,7 @@
                 status('Otro usuario guardó antes: recarga para ver su versión.', 'bad');
                 return false;
             }
+            if (res.status === 423) { onLockLost((res.data && res.data.lock) || res.data); return false; }
             if (res.status === 403) { status('No tienes permiso para guardar productos.', 'bad'); return false; }
             if (res.status < 200 || res.status >= 400) {
                 status('No se pudo guardar (error ' + res.status + '). Intenta de nuevo.', 'bad');
@@ -1595,6 +1600,341 @@
             status(on ? 'Agregado a favoritos' : 'Quitado de favoritos', 'ok');
         }).catch(function () { status('No se pudo cambiar el favorito.', 'bad'); });
     });
+
+    /* ═════════════ Fase 6: plantilla de specs, borrador como versión y bloqueo de edición ═════════════ */
+
+    /* ── Plantilla de especificaciones de la categoría (solo avisa, nunca bloquea) ── */
+    var specTpl = Array.isArray(C.specTemplates) ? C.specTemplates : [];
+    var specTplBtn = qs('#sapfSpecTemplate');
+    var specTplInfo = qs('#sapfSpecTplInfo');
+    function specKeys() {
+        return qsa('.sapf-spec', specBody).map(function (tr) {
+            return { key: qs('input[name="spec_key[]"]', tr).value.trim().toLowerCase(), value: qs('.sapf-spec-value', tr).value.trim(), tr: tr };
+        });
+    }
+    function requiredSpecMissing() {
+        var have = specKeys();
+        return (specTpl || []).filter(function (t) { return t.required; }).filter(function (t) {
+            var row = have.filter(function (h) { return h.key === String(t.name).toLowerCase(); })[0];
+            return !row || !row.value;
+        }).map(function (t) { return t.name; });
+    }
+    function renderSpecTplInfo() {
+        if (specTplBtn) specTplBtn.hidden = IS_VIEW || !specTpl.length;
+        if (!specTplInfo) return;
+        if (!specTpl.length) { specTplInfo.textContent = 'La categoría no tiene plantilla de especificaciones.'; return; }
+        var req = specTpl.filter(function (t) { return t.required; }).map(function (t) { return t.name; });
+        specTplInfo.textContent = 'La categoría tiene plantilla: ' + specTpl.length + (specTpl.length === 1 ? ' campo' : ' campos') +
+            (req.length ? ', obligatorios: ' + req.join(', ') + ' (solo aviso)' : '') + '.';
+    }
+    function applySpecTemplate() {
+        if (IS_VIEW || !specTpl.length) return;
+        var have = specKeys().map(function (h) { return h.key; });
+        var added = [];
+        specTpl.forEach(function (t) {
+            if (have.indexOf(String(t.name).toLowerCase()) >= 0) return;
+            var tr = specRow(t.name, '', t.unit || '');
+            specBody.appendChild(tr);
+            added.push(tr);
+        });
+        if (!added.length) { status('Ya tienes todos los campos de la plantilla.', 'info'); return; }
+        specsDirty = true;
+        pushHistory({ custom: true, label: 'Aplicar plantilla', undo: function () { added.forEach(function (tr) { tr.remove(); }); syncSpecCount(); },
+            redo: function () { added.forEach(function (tr) { specBody.appendChild(tr); }); syncSpecCount(); } });
+        syncSpecCount(); refreshAll();
+        status('Se agregaron ' + added.length + (added.length === 1 ? ' campo' : ' campos') + ' de la plantilla: llena sus valores.', 'ok');
+        var first = qs('.sapf-spec-value', added[0]); if (first) first.focus();
+    }
+    if (specTplBtn) specTplBtn.addEventListener('click', applySpecTemplate);
+    form.addEventListener('sap:f4-change', function (e) {
+        var host = e.target.closest && e.target.closest('[data-sap-f4]');
+        if (!host || host.getAttribute('data-name') !== 'category_id' || !C.specTemplateUrl) return;
+        var id = f4Value('category_id');
+        if (!id) { specTpl = []; renderSpecTplInfo(); refreshProgress(); return; }
+        fetch(C.specTemplateUrl + '/' + encodeURIComponent(id), { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (d) { specTpl = (d && Array.isArray(d.effective)) ? d.effective : []; renderSpecTplInfo(); refreshProgress(); })
+            .catch(function () { /* sin plantilla */ });
+    });
+    renderSpecTplInfo();
+
+    /* ── Borrador como versión aparte (productos existentes) ── */
+    var draftCard = qs('#sapfDraftCard');
+    function jsonFetch(url, method, body) {
+        return fetch(url, {
+            method: method, credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': C.csrf, 'X-Requested-With': 'XMLHttpRequest' },
+            body: body ? JSON.stringify(body) : undefined,
+        }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { status: r.status, data: d || {} }; }); })
+            .catch(function () { return { status: 0, data: {} }; });
+    }
+    function captureState() {
+        var fields = [];
+        var seen = {};
+        qsa('[data-track][name]', form).forEach(function (i) {
+            if (i.type === 'file' || i.closest('.sapf-spec') || i.closest('.sapf-faq')) return;
+            var n = i.name; seen[n] = (seen[n] || 0);
+            fields.push([n, readEl(i), seen[n]]);
+            seen[n]++;
+        });
+        var f4 = {};
+        Object.keys(f4Initial).forEach(function (n) { f4[n] = f4Rows(n); });
+        var specs = qsa('.sapf-spec', specBody).map(function (tr) {
+            return [qs('input[name="spec_key[]"]', tr).value, qs('.sapf-spec-value', tr).value, qs('.sapf-spec-unit', tr).value];
+        });
+        var faqs = faqList ? qsa('.sapf-faq', faqList).map(function (li) { return [qs('.sapf-faq-q', li).value, qs('.sapf-faq-a', li).value]; }) : [];
+        return { fields: fields, f4: f4, specs: specs, faqs: faqs };
+    }
+    function restoreState(st) {
+        if (!st) return;
+        var byName = {};
+        qsa('[data-track][name]', form).forEach(function (i) {
+            if (i.type === 'file' || i.closest('.sapf-spec') || i.closest('.sapf-faq')) return;
+            (byName[i.name] = byName[i.name] || []).push(i);
+        });
+        (st.fields || []).forEach(function (f) {
+            var list = byName[f[0]]; var i = list && list[f[2] || 0];
+            if (i) writeEl(i, f[1]);
+        });
+        Object.keys(st.f4 || {}).forEach(function (n) { if (n in f4Initial) f4Set(n, st.f4[n] || []); });
+        if (Array.isArray(st.specs) && specBody) {
+            qsa('.sapf-spec', specBody).forEach(function (tr) { tr.remove(); });
+            st.specs.forEach(function (s) {
+                var tr = specRow(s[0], '', '');
+                qs('.sapf-spec-value', tr).value = s[1] || '';
+                qs('.sapf-spec-unit', tr).value = s[2] || '';
+                specBody.appendChild(tr);
+            });
+            specsDirty = true; syncSpecCount();
+        }
+        if (Array.isArray(st.faqs) && faqList) {
+            qsa('.sapf-faq', faqList).forEach(function (li) { li.remove(); });
+            st.faqs.forEach(function (q) {
+                var li = el('li', 'sapf-faq');
+                li.innerHTML = '<input type="text" class="sapf-faq-q" placeholder="Pregunta" data-track>' +
+                    '<textarea class="sapf-faq-a" rows="2" placeholder="Respuesta" data-track></textarea>' +
+                    '<button type="button" class="sapf-link is-danger" data-faq-remove>Quitar</button>';
+                qs('.sapf-faq-q', li).value = q[0] || ''; qs('.sapf-faq-a', li).value = q[1] || '';
+                faqList.appendChild(li);
+                qsa('[data-track]', li).forEach(function (i) { tracked.push(i); initial.set(i, ''); lastValue.set(i, readEl(i)); });
+            });
+            faqsDirty = true; syncFaqEmpty();
+        }
+        tracked.forEach(function (i) { lastValue.set(i, readEl(i)); });
+        refreshAll();
+    }
+    function draftEntries() {
+        var fd = buildFormData({});
+        var out = [];
+        fd.forEach(function (v, k) { if (typeof v === 'string' && k !== '_token' && k !== '_method' && k !== 'expected_updated_at') out.push([k, v]); });
+        return out;
+    }
+    function renderDraftCard(d) {
+        if (!draftCard) return;
+        C.draft = d;
+        draftCard.setAttribute('data-has-draft', d ? '1' : '0');
+        var t = qs('#sapfDraftTitle'), sub = qs('#sapfDraftSub'), acts = qs('#sapfDraftActions'), table = qs('#sapfDraftTable'), stale = qs('#sapfDraftStale');
+        var n = d ? (d.rows || []).length : 0;
+        if (t) t.textContent = d ? 'Cambios en borrador · ' + n + (n === 1 ? ' campo' : ' campos') : 'Sin cambios en borrador';
+        if (sub) sub.textContent = d ? 'Guardado por ' + (d.by || 'ti') + ' el ' + d.at + '. Lo publicado no cambia hasta que lo publiques.'
+            : '«Guardar borrador» guarda tus cambios aparte, sin tocar lo publicado, para publicarlos todos juntos después.';
+        if (acts) acts.hidden = !d;
+        if (stale) stale.hidden = !(d && d.stale);
+        if (table) {
+            var body = qs('tbody', table); body.innerHTML = '';
+            (d ? d.rows : []).forEach(function (r) {
+                var tr = el('tr');
+                tr.appendChild(el('td', '', r.label));
+                var a = el('td', 'sapf-muted', r.published); a.title = r.published; tr.appendChild(a);
+                var b = el('td', '', r.draft); b.title = r.draft; tr.appendChild(b);
+                var td = el('td'); var go = el('button', 'sapf-link', tabLabel(r.tab) + ' →'); go.type = 'button'; go.setAttribute('data-go-tab', r.tab); td.appendChild(go); tr.appendChild(td);
+                tr.appendChild(el('td', '', (d.by || '') + ' · ' + d.at_time));
+                body.appendChild(tr);
+            });
+            table.hidden = !n;
+        }
+        tabBadge('borrador', d && n ? { type: 'pending', value: 'Borrador · ' + n } : null);
+    }
+    if (draftCard) draftCard.addEventListener('click', function (e) {
+        var go = e.target.closest('[data-go-tab]');
+        if (go) showTab(go.getAttribute('data-go-tab'));
+    });
+    function saveVersion() {
+        if (IS_CREATE || IS_VIEW || !C.draftUrls) return;
+        if (!isDirty()) { status('Sin cambios para guardar en el borrador.', 'info'); return; }
+        status('Guardando borrador…', 'info');
+        jsonFetch(C.draftUrls.store, 'POST', { entries: draftEntries(), state: captureState(), base_updated_at: (C.draft && C.draft.base) || C.updatedAt }).then(function (res) {
+            if (res.status !== 200) { status((res.data && res.data.message) || 'No se pudo guardar el borrador.', 'bad'); return; }
+            // Lo capturado queda en el borrador: la pantalla ya no tiene cambios «sin guardar».
+            tracked.forEach(function (i) { initial.set(i, readEl(i)); lastValue.set(i, readEl(i)); });
+            Object.keys(f4Initial).forEach(function (n) { f4Initial[n] = f4State(n); f4Last[n] = f4Rows(n); });
+            var lostFiles = extraDirty.images || extraDirty.docs;
+            specsDirty = false; faqsDirty = false; lastDirty = null;
+            renderDraftCard(res.data.draft);
+            refreshAll();
+            status(res.data.message + (lostFiles ? ' · las imágenes y documentos nuevos no van en el borrador' : ''), 'ok');
+        });
+    }
+    function publishDraft() {
+        if (!C.draftUrls || !C.draft) return;
+        var n = (C.draft.rows || []).length;
+        confirmBox({ title: '¿Publicar el borrador?', message: 'Se aplican a lo publicado los cambios del borrador' + (n ? ' (' + n + (n === 1 ? ' campo' : ' campos') + ')' : '') + '.' +
+            (isDirty() ? ' Los cambios en pantalla que no guardaste en el borrador se pierden.' : ''), confirmLabel: 'Publicar' }).then(function (ok) {
+            if (!ok) return;
+            status('Publicando borrador…', 'info');
+            jsonFetch(C.draftUrls.publish, 'POST', {}).then(function (res) {
+                var d = res.data || {};
+                if (res.status === 200) {
+                    var S = sap(); if (S.dirty && S.dirty.set) S.dirty.set(false);
+                    lastDirty = false; releaseLock(true);
+                    try { sessionStorage.setItem('sapf-flash', JSON.stringify({ msg: d.message || 'Borrador publicado', tone: 'ok' })); } catch (x) { /* privado */ }
+                    window.location.href = d.redirect || window.location.href;
+                    return;
+                }
+                if (res.status === 422 && d.errors) {
+                    var first = Object.keys(d.errors).slice(0, 3).map(function (k) { return escapeHtml(d.errors[k][0]); }).join(' · ');
+                    showBanner('errors', '<strong>No se publicó:</strong> ' + escapeHtml(d.message || '') + (first ? ' ' + first : ''), []);
+                } else if (res.status === 409 || res.status === 423) {
+                    showBanner('conflict', '<strong>No se publicó:</strong> ' + escapeHtml(d.message || 'Lo publicado cambió.'), [
+                        { label: 'Recargar la ficha', primary: true, onClick: function () { var S = sap(); if (S.dirty && S.dirty.set) S.dirty.set(false); window.location.reload(); } },
+                    ]);
+                }
+                status(d.message || ('No se pudo publicar el borrador (error ' + res.status + ').'), 'bad');
+            });
+        });
+    }
+    function discardDraft() {
+        if (!C.draftUrls || !C.draft) return;
+        confirmBox({ title: '¿Descartar el borrador?', message: 'Se borra el borrador guardado y queda lo publicado.', confirmLabel: 'Descartar borrador', danger: true }).then(function (ok) {
+            if (!ok) return;
+            jsonFetch(C.draftUrls.destroy, 'DELETE').then(function (res) {
+                if (res.status !== 200) { status('No se pudo descartar el borrador.', 'bad'); return; }
+                renderDraftCard(null); hideBanner();
+                status(res.data.message || 'Borrador descartado', 'ok');
+            });
+        });
+    }
+    qsa('[data-draft-publish]').forEach(function (b) { b.addEventListener('click', publishDraft); });
+    qsa('[data-draft-discard]').forEach(function (b) { b.addEventListener('click', discardDraft); });
+    document.addEventListener('sap:action', function (e) { if (e.detail && e.detail.id === 'save-version') saveVersion(); });
+    if (C.draft) renderDraftCard(C.draft);
+    // Al entrar a Editar con un borrador abierto: «Continuar» lo carga en la ficha, «Descartar» lo borra.
+    if (MODE === 'editar' && C.draft && C.draft.state) {
+        setTimeout(function () {
+            showBanner('info', '<strong>Tienes un borrador de ' + escapeHtml(C.draft.at) + '.</strong> ¿Lo cargas para seguir editando?' +
+                (C.draft.stale ? ' Lo publicado cambió después: revisa antes de publicar.' : ''), [
+                { label: 'Continuar', primary: true, onClick: function () { hideBanner(); restoreState(C.draft.state); status('Borrador cargado: revisa y publica, o guarda de nuevo el borrador.', 'info'); } },
+                { label: 'Descartar', onClick: function () { hideBanner(); jsonFetch(C.draftUrls.destroy, 'DELETE').then(function () { renderDraftCard(null); status('Borrador descartado: queda lo publicado', 'ok'); }); } },
+            ]);
+        }, 0);
+    }
+
+    /* ── Bloqueo de edición ── */
+    var lockLost = false;
+    var hadActivity = true;
+    function currentTab() {
+        var p = qsa('[data-sap-tab-panel]').filter(function (x) { return !x.hidden; })[0];
+        return p ? p.getAttribute('data-sap-tab-panel') : '';
+    }
+    function releaseLock(sync) {
+        if (!C.lockUrls || MODE !== 'editar' || lockLost) return;
+        var fd = new FormData(); fd.append('_token', C.csrf);
+        if (navigator.sendBeacon && !sync) { navigator.sendBeacon(C.lockUrls.release, fd); return; }
+        try { fetch(C.lockUrls.release, { method: 'POST', credentials: 'same-origin', body: fd, keepalive: true }); } catch (x) { /* nada */ }
+    }
+    function onLockLost(d) {
+        lockLost = true;
+        setAction('save', false);
+        var idle = d && d.idle;
+        var msg = idle
+            ? '<strong>El bloqueo se liberó por inactividad.</strong> Vuelve a tomarlo para seguir editando; tus cambios siguen en pantalla.'
+            : '<strong>' + escapeHtml((d && d.by) || 'Otro usuario') + ' tomó el control a las ' + escapeHtml((d && d.since) || hhmm()) + '.</strong> Ya no puedes guardar sobre lo publicado; tus cambios siguen en pantalla: guárdalos como borrador para no perderlos.';
+        var buttons = [];
+        if (C.draftUrls) buttons.push({ label: 'Guardar borrador', primary: true, onClick: saveVersion });
+        if (idle) buttons.push({ label: 'Seguir editando', primary: !C.draftUrls, onClick: function () {
+            jsonFetch(C.lockUrls.heartbeat, 'POST', { tab: currentTab(), active: true }).then(function (r) {
+                if (r.status === 200) { lockLost = false; hideBanner(); refreshDirty(); lastDirty = null; refreshAll(); status('Edición retomada: el producto quedó bloqueado a tu nombre', 'info'); }
+                else onLockLost(r.data);
+            });
+        } });
+        showBanner('conflict', msg, buttons);
+        status(idle ? 'Bloqueo liberado por inactividad' : 'Otro usuario tomó el control de este producto', 'bad');
+    }
+    if (MODE === 'editar' && C.lockUrls) {
+        ['input', 'keydown', 'click', 'scroll'].forEach(function (ev) { document.addEventListener(ev, function () { hadActivity = true; }, { passive: true, capture: true }); });
+        setInterval(function () {
+            if (lockLost) return;
+            var active = hadActivity; hadActivity = false;
+            jsonFetch(C.lockUrls.heartbeat, 'POST', { tab: currentTab(), active: active }).then(function (r) {
+                if (r.status === 423) onLockLost(r.data);
+            });
+        }, 30000);
+        window.addEventListener('pagehide', function () { releaseLock(false); });
+    }
+
+    // Solo ver porque otro usuario edita: aviso con «Avisarme cuando termine», «Editar ahora» y «Tomar el control».
+    var lockBanner = qs('#sapfLockBanner');
+    var lockDialog = qs('#sapfLockDialog');
+    var lockPoll = null;
+    function setLockFree(st) {
+        if (!lockBanner) return;
+        lockBanner.classList.add('is-free');
+        lockBanner.hidden = false;
+        var who = (C.lock && C.lock.by) || 'El otro usuario';
+        var last = st && st.last;
+        qs('[data-lock-title]', lockBanner).textContent = who + ' guardó y liberó el producto' + (last && last.at ? ' a las ' + last.at : '') + '.';
+        qs('[data-lock-sub]', lockBanner).textContent = 'Ya puedes editarlo; verás sus cambios en el historial.';
+        qsa('[data-lock-notify],[data-lock-waiting],[data-lock-takeover]', lockBanner).forEach(function (x) { x.hidden = true; });
+        var now = qs('[data-lock-edit-now]', lockBanner); if (now) now.hidden = false;
+        var icon = qs('[data-lock-icon]', lockBanner); if (icon) icon.setAttribute('d', 'M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2ZM7 11V7a5 5 0 0 1 9.9-1');
+        if (lockPoll) { clearInterval(lockPoll); lockPoll = null; }
+    }
+    function pollLock(fast) {
+        if (!C.lockUrls) return;
+        if (lockPoll) clearInterval(lockPoll);
+        var tick = function () {
+            jsonFetch(C.lockUrls.status, 'GET').then(function (r) {
+                if (r.status !== 200) return;
+                if (!r.data.locked) {
+                    setLockFree(r.data);
+                    if (fast) { toast(((C.lock && C.lock.by) || 'El otro usuario') + ' liberó «' + (C.productName || 'el producto') + '»: ya puedes editar', { tone: 'ok' }); status('Producto liberado · ya puedes editar', 'ok'); }
+                }
+            });
+        };
+        lockPoll = setInterval(tick, fast ? 15000 : 60000);
+    }
+    function closeLockDialog() { if (lockDialog) lockDialog.remove(); lockDialog = null; }
+    function notifyMe() {
+        closeLockDialog();
+        if (lockBanner) {
+            qsa('[data-lock-notify]', lockBanner).forEach(function (x) { x.hidden = true; });
+            var w = qs('[data-lock-waiting]', lockBanner); if (w) w.hidden = false;
+        }
+        status('Te avisaremos cuando ' + ((C.lock && C.lock.by) || 'el otro usuario') + ' termine de editar «' + (C.productName || '') + '»', 'info');
+        pollLock(true);
+    }
+    function takeOver() {
+        if (!C.lockUrls) return;
+        confirmBox({ title: '¿Tomar el control?', message: ((C.lock && C.lock.by) || 'El otro usuario') + ' ya no podrá guardar sobre lo publicado; sus cambios en pantalla no se pierden si los guarda como borrador. Queda en la bitácora.', confirmLabel: 'Tomar el control', danger: true })
+            .then(function (ok) {
+                if (!ok) return;
+                jsonFetch(C.lockUrls.takeover, 'POST', { tab: currentTab() || 'informacion' }).then(function (r) {
+                    if (r.status === 200 && r.data.redirect) window.location.href = r.data.redirect;
+                    else status((r.data && r.data.message) || 'No se pudo tomar el control.', 'bad');
+                });
+            });
+    }
+    qsa('[data-lock-notify]').forEach(function (b) { b.addEventListener('click', notifyMe); });
+    qsa('[data-lock-takeover]').forEach(function (b) { b.addEventListener('click', takeOver); });
+    qsa('[data-lock-view]').forEach(function (b) { b.addEventListener('click', function () {
+        closeLockDialog();
+        status('Solo ver: ' + ((C.lock && C.lock.by) || 'otro usuario') + ' está editando este producto desde las ' + ((C.lock && C.lock.since) || ''), 'info');
+    }); });
+    if (lockDialog) document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && lockDialog) { closeLockDialog(); } });
+    if (C.lock && IS_VIEW) {
+        setAction('edit', false);
+        pollLock(false);
+    }
 
     /* ───────────── arranque ───────────── */
     if (C.productId) {

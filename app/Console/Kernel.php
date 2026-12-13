@@ -166,6 +166,16 @@ class Kernel extends ConsoleKernel
         $schedule->command('sanctum:prune-expired --hours=24')
             ->dailyAt('03:45')
             ->withoutOverlapping();
+
+        // Productos v2: archivos del historial de exportaciones (7 días) y lotes de importación viejos.
+        $schedule->command('exports:purge')
+            ->dailyAt('04:10')
+            ->withoutOverlapping();
+
+        // Productos v2: purga la papelera (más de 30 días); omite los que ahora tienen bloqueos.
+        $schedule->command('products:purge-trash')
+            ->dailyAt('04:20')
+            ->withoutOverlapping();
     }
 
     /**

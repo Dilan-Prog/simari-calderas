@@ -142,12 +142,12 @@ class DeleteTest extends TestCase
         $this->assertSame('COT-0001', $entry['warnings'][0]['links'][0]['text']);
     }
 
-    public function test_eliminar_borra_los_libres_y_omite_los_bloqueados(): void
+    public function test_eliminar_manda_a_la_papelera_los_libres_y_omite_los_bloqueados(): void
     {
         $libre = $this->makeProduct();
         $bloqueado = $this->makeProduct();
         $wh = $this->warehouse();
-        // Renglón de existencia en cero (llave restrictiva, pero no bloquea): se limpia al borrar.
+        // Renglón de existencia en cero (no bloquea): se conserva en la papelera y se limpia al purgar.
         DB::table('warehouse_product_stock')->insert([
             'warehouse_id' => $wh, 'product_id' => $libre->id, 'quantity' => 0,
             'created_at' => now(), 'updated_at' => now(),
@@ -164,9 +164,11 @@ class DeleteTest extends TestCase
 
         $this->assertSame([$libre->id], array_column($json['deleted'], 'id'));
         $this->assertSame([$bloqueado->id], array_column($json['skipped'], 'id'));
+        // Fase 6: va a la papelera (borrado suave), no se borra en duro.
         $this->assertNull(Products::find($libre->id));
+        $this->assertNotNull(Products::onlyTrashed()->find($libre->id));
         $this->assertNotNull(Products::find($bloqueado->id));
-        $this->assertSame(0, DB::table('warehouse_product_stock')->where('product_id', $libre->id)->count());
+        $this->assertTrue($json['in_trash']);
     }
 
     public function test_eliminar_solo_bloqueados_responde_422(): void

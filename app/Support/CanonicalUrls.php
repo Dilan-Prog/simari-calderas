@@ -103,15 +103,21 @@ class CanonicalUrls
      */
     public static function repairAll(bool $dryRun = false): array
     {
-        $slugById = Products::query()->pluck('slug', 'id');
-        $pathExists = Products::query()->pluck('id', 'slug')->mapWithKeys(fn ($id, $slug) => ['/producto/' . $slug => true]);
+        // Migraciones viejas (2026_10_10_180000) llaman esto antes de que exista products.deleted_at:
+        // sin la columna, el alcance de SoftDeletes rompería la consulta. Con la columna, igual que siempre.
+        $q = fn () => \Illuminate\Support\Facades\Schema::hasColumn('products', 'deleted_at')
+            ? Products::query()
+            : Products::withoutGlobalScopes();
+
+        $slugById = $q()->pluck('slug', 'id');
+        $pathExists = $q()->pluck('id', 'slug')->mapWithKeys(fn ($id, $slug) => ['/producto/' . $slug => true]);
         $redirects = Redirect::query()->where('old_path', 'like', '/producto/%')->pluck('new_path', 'old_path');
 
         $linked = 0;
         $redirected = 0;
         $rows = [];
 
-        Products::query()
+        $q()
             ->whereNotNull('canonical_url')
             ->where('canonical_url', '!=', '')
             ->get(['id', 'canonical_url', 'canonical_product_id'])

@@ -28,6 +28,6 @@ class ChemicalProjection extends Model
 
     public function product(): BelongsTo
     {
-        return $this->belongsTo(Products::class, 'product_id');
+        return $this->belongsTo(Products::class, 'product_id')->withTrashed(); // papelera: el documento sigue mostrando el producto
     }
 }

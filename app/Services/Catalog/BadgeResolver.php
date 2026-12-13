@@ -181,6 +181,7 @@ class BadgeResolver
         }
 
         $published = fn () => DB::table('products')
+            ->whereNull('products.deleted_at')
             ->where('products.is_active', true)
             ->where('products.publish_on_website', true)
             ->whereNotNull('products.category_id');

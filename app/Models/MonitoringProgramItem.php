@@ -31,7 +31,7 @@ class MonitoringProgramItem extends Model
 
     public function product(): BelongsTo
     {
-        return $this->belongsTo(Products::class, 'product_id');
+        return $this->belongsTo(Products::class, 'product_id')->withTrashed(); // papelera: el documento sigue mostrando el producto
     }
 
     public function entries(): HasMany

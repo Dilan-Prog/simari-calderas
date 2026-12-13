@@ -222,13 +222,42 @@
                 same.forEach(function (x) { html += '<button type="button" class="sap-hist__samebtn" data-goto="' + esc(x.id) + '">' + esc(x.label) + ': <s>' + esc(x.old_display) + '</s> → <b>' + esc(x.new_display) + '</b></button>'; });
                 html += '</div>';
             }
-            html += '<div class="sap-hist__dactions"><button type="button" class="sap-btn sap-btn--ghost" disabled title="' + esc(e.restore_reason || 'Disponible en una fase posterior.') + '">Restaurar valor anterior</button>';
+            var canR = e.restorable && st.data.restore && st.data.restore.available && st.data.restore.url;
+            html += '<div class="sap-hist__dactions"><button type="button" class="sap-btn sap-btn--ghost" data-h-restore' + (canR ? '' : ' disabled') + ' title="' + esc(canR ? 'Regresa «' + e.label + '» a ' + e.old_display : (e.restore_reason || 'Este cambio no se restaura desde aquí.')) + '">Restaurar este valor</button>';
             if (opts.fichaUrl) html += '<a class="sap-hist__open" href="' + esc(opts.fichaUrl + (opts.fichaUrl.indexOf('?') === -1 ? '?' : '&') + 'tab=' + e.tab) + '">Abrir en ' + esc(e.tab_label) + ' →</a>';
             html += '</div>';
             detail.innerHTML = html;
             Array.prototype.forEach.call(detail.querySelectorAll('[data-goto]'), function (b) {
                 b.addEventListener('click', function () { st.selected = b.getAttribute('data-goto'); renderList(); });
             });
+            var rb = detail.querySelector('[data-h-restore]');
+            if (rb && !rb.disabled) rb.addEventListener('click', function () { restoreEntry(e, rb); });
+        }
+
+        function restoreEntry(e, btn) {
+            var go = function () {
+                btn.disabled = true;
+                var token = document.querySelector('meta[name="csrf-token"]');
+                fetch(st.data.restore.url, {
+                    method: 'POST', credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': token ? token.getAttribute('content') : '' },
+                    body: JSON.stringify({ log_id: e.log_id, field: e.field })
+                }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }, function () { return { ok: false, data: null }; }); })
+                    .then(function (r) {
+                        var msg = (r.data && r.data.message) || (r.ok ? 'Valor restaurado.' : 'No se pudo restaurar.');
+                        if (window.SAP && SAP.status) SAP.status(msg, r.ok ? 'ok' : 'bad'); else if (!r.ok) window.alert(msg);
+                        if (window.SAP && SAP.toast && r.ok) SAP.toast(msg, { tone: 'ok', timeout: 5000 });
+                        if (r.ok) {
+                            st.selected = null;
+                            if (window.SAP_FICHA && typeof window.SAP_FICHA.reload === 'function') window.SAP_FICHA.reload();
+                            if (window.SAP_LIST && typeof window.SAP_LIST.reload === 'function') window.SAP_LIST.reload();
+                        }
+                        load();
+                    });
+            };
+            var q = { title: '¿Restaurar «' + e.label + '»?', message: 'Pasa de «' + e.new_display + '» a «' + e.old_display + '». El cambio queda en el historial.', confirmLabel: 'Restaurar' };
+            if (window.SAP && SAP.confirm) SAP.confirm(q).then(function (yes) { if (yes) go(); });
+            else if (window.confirm(q.title)) go();
         }
 
         load();

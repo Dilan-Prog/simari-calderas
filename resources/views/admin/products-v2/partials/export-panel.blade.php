@@ -8,6 +8,9 @@
         'routes' => [
             'columns' => route('admin.products-v2.export.columns'),
             'export' => route('admin.products-v2.export'),
+            'templates' => \Illuminate\Support\Facades\Route::has('admin.products-v2.export.templates') ? route('admin.products-v2.export.templates') : null,
+            'templateItem' => \Illuminate\Support\Facades\Route::has('admin.products-v2.export.templates.update') ? route('admin.products-v2.export.templates.update', ['id' => '__ID__']) : null,
+            'history' => \Illuminate\Support\Facades\Route::has('admin.products-v2.export.history') ? route('admin.products-v2.export.history') : null,
         ],
         // Columna del listado → columna de exportación («Usar columnas visibles»).
         'gridMap' => [
@@ -57,13 +60,55 @@
     .sap-exp__btn { border:1px solid #d1d5db; background:#fff; border-radius:4px; padding:5px 14px; }
     .sap-exp__btn--primary { background:#f97316; border-color:#f97316; color:#fff; }
     .sap-exp__btn[disabled] { opacity:.5; cursor:not-allowed; }
+    .sap-exp__tabs { display:flex; border-bottom:1px solid #e5e7eb; padding:0 16px; gap:4px; }
+    .sap-exp__tabs button { border:0; background:none; padding:7px 10px; font-size:12.5px; color:#374151; border-bottom:2px solid transparent; margin-bottom:-1px; }
+    .sap-exp__tabs button[aria-selected="true"] { color:#c2410c; border-bottom-color:#f97316; font-weight:600; }
+    .sap-exp__tabs b { font-weight:600; background:#f3f4f6; border-radius:8px; padding:0 6px; margin-left:4px; font-size:11px; }
+    .sap-exp__tpls { display:flex; flex-wrap:wrap; gap:4px; margin-bottom:6px; }
+    .sap-exp__tpl { border:1px solid #e5e7eb; background:#fff; border-radius:12px; padding:2px 10px; font-size:12px; }
+    .sap-exp__tpl.is-on { background:#fff4ec; color:#c2410c; border-color:#fdba74; }
+    .sap-exp__tpl small { color:#6b7280; margin-left:4px; }
+    .sap-exp__tplrow { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+    .sap-exp__hist { list-style:none; margin:0; padding:0; }
+    .sap-exp__hist li { border:1px solid #f3f4f6; border-radius:4px; padding:6px 8px; margin-bottom:6px; display:flex; gap:8px; align-items:center; }
+    .sap-exp__hist li div { flex:1; min-width:0; }
+    .sap-exp__hist b { display:block; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .sap-exp__hist small { color:#6b7280; }
+    .sap-exp__note { font-size:11.5px; color:#6b7280; margin-top:8px; }
 </style>
 @endpush
 @endonce
 <aside class="sap-exp" id="sapExportPanel" hidden aria-labelledby="sapExpTitle" role="dialog">
     <script type="application/json" id="sapExportConfig">@json($sapExportConfig)</script>
     <div class="sap-exp__head"><h2 id="sapExpTitle">Exportar productos</h2><button type="button" class="sap-exp__x" data-exp-close aria-label="Cerrar">&times;</button></div>
-    <div class="sap-exp__body">
+    @if ($sapExportConfig['routes']['history'])
+    <div class="sap-exp__tabs" role="tablist">
+        <button type="button" role="tab" aria-selected="true" data-exp-tab="config">Configurar exportación</button>
+        <button type="button" role="tab" aria-selected="false" data-exp-tab="hist">Historial de exportaciones<b data-exp-histcount hidden></b></button>
+    </div>
+    @endif
+    <div class="sap-exp__body" data-exp-pane="hist" hidden>
+        <ul class="sap-exp__hist" data-exp-hist></ul>
+        <p class="sap-exp__note" data-exp-histnote>Los archivos se guardan 7 días. Después hay que exportar de nuevo (la configuración se conserva).</p>
+    </div>
+    <div class="sap-exp__body" data-exp-pane="config">
+        @if ($sapExportConfig['routes']['templates'])
+        <div class="sap-exp__sec" data-exp-tplsec>
+            <h3>Plantilla de exportación</h3>
+            <div class="sap-exp__tpls" data-exp-tpls></div>
+            <div class="sap-exp__tplrow">
+                <button type="button" class="sap-exp__mini" data-exp-tpl-update hidden>Actualizar plantilla</button>
+                <button type="button" class="sap-exp__mini" data-exp-tpl-delete hidden>Eliminar plantilla</button>
+                <button type="button" class="sap-exp__mini" data-exp-tpl-new>Guardar esta configuración como plantilla</button>
+            </div>
+            <div class="sap-exp__tplrow" data-exp-tpl-form hidden style="margin-top:6px">
+                <input class="sap-exp__input" data-exp-tpl-name maxlength="80" placeholder="Nombre de la plantilla" style="flex:1;width:auto">
+                <label style="font-size:12px"><input type="checkbox" data-exp-tpl-shared> Compartir con todos</label>
+                <button type="button" class="sap-exp__mini" data-exp-tpl-save>Guardar</button>
+                <button type="button" class="sap-exp__mini" data-exp-tpl-cancel>Cancelar</button>
+            </div>
+        </div>
+        @endif
         <div class="sap-exp__sec">
             <h3>Qué exportar</h3>
             <label class="sap-exp__opt"><input type="radio" name="sapExpScope" value="all"> <span>Todos <small data-exp-count-all></small></span></label>
@@ -101,7 +146,7 @@
             <ul class="sap-exp__order" data-exp-order></ul>
         </div>
     </div>
-    <div class="sap-exp__foot">
+    <div class="sap-exp__foot" data-exp-foot>
         <small data-exp-summary></small>
         <button type="button" class="sap-exp__btn" data-exp-close>Cancelar</button>
         <button type="button" class="sap-exp__btn sap-exp__btn--primary" data-exp-run>Exportar</button>

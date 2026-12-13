@@ -554,7 +554,7 @@ class ListController extends Controller
         $base = Str::limit(trim($base, '-'), 190, '');
         $slug = $base;
         $n = 2;
-        while (Products::where('slug', $slug)->exists()) {
+        while (Products::withTrashed()->where('slug', $slug)->exists()) {
             $slug = $base . '-' . $n++;
         }
 

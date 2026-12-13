@@ -251,6 +251,7 @@
         if (c.error) what.push('Se omitirán ' + c.error + ' filas con error.');
         what.push('Se guarda en lotes de 200 filas; las imágenes por URL se descargan al final de cada lote.');
         what.push('Los cambios quedan en el historial de cada producto con origen «Importación».');
+        what.push('Podrás deshacer la importación completa durante 15 minutos.');
         $('[data-what]').innerHTML = what.map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('');
     }
     $('[data-simulate]').addEventListener('change', updateNav);
@@ -276,6 +277,7 @@
                 $('[data-progress-bar]').style.width = Math.round(d.processed * 100 / Math.max(1, d.total)) + '%';
                 if (d.done) {
                     $('[data-progress-msg]').textContent = 'Actualizando la tienda…';
+                    state.undo = d.undo || null;
                     return finish(d.results, null);
                 }
                 return step(d.next_offset);
@@ -310,9 +312,48 @@
         if (results.warnings.length) extra.push(results.warnings.length + ' categorías adicionales no reconocidas.');
         $('[data-res-extra]').textContent = extra.join(' ');
         state.uuid = null;
+        startUndo();
         status('Importación terminada: ' + results.created.length + ' creados, ' + results.updated.length + ' actualizados, ' + results.skipped.length + ' omitidos.', 'ok');
         updateNav();
     }
+
+    // ── deshacer (15 min) ───────────────────────────────────────
+    var undoTimer = null;
+    function startUndo() {
+        var box = $('[data-undo]');
+        if (!state.undo || !state.undo.url) { box.hidden = true; return; }
+        var until = new Date(state.undo.until).getTime();
+        var tick = function () {
+            var left = Math.max(0, Math.floor((until - Date.now()) / 1000));
+            $('[data-undo-left]').textContent = Math.floor(left / 60) + ':' + ('0' + (left % 60)).slice(-2);
+            if (left <= 0) { clearInterval(undoTimer); box.hidden = true; state.undo = null; }
+        };
+        box.hidden = false;
+        tick();
+        clearInterval(undoTimer);
+        undoTimer = setInterval(tick, 1000);
+    }
+    $('[data-undo-run]').addEventListener('click', function () {
+        if (!state.undo) return;
+        confirmBox({ title: '¿Deshacer la importación?', message: 'Se eliminan los productos que creó (si nadie los usa ni los modificó) y los que actualizó regresan a sus valores anteriores. Las imágenes y categorías adicionales de los actualizados no se revierten.', confirmLabel: 'Deshacer importación', cancelLabel: 'Conservar', danger: true })
+            .then(function (ok) {
+                if (!ok) return;
+                var btn = $('[data-undo-run]');
+                btn.disabled = true; btn.textContent = 'Deshaciendo…';
+                http(state.undo.url, { method: 'POST', body: {} }).then(function (res) {
+                    btn.disabled = false; btn.textContent = 'Deshacer importación';
+                    if (!res.ok) { status(firstError(res), 'error'); return; }
+                    clearInterval(undoTimer);
+                    state.undo = null;
+                    $('[data-undo]').hidden = true;
+                    var d = res.data, out = $('[data-undo-result]');
+                    out.hidden = false;
+                    out.innerHTML = '<b>' + esc(d.message) + '</b>' + (d.skipped && d.skipped.length
+                        ? '<ul>' + d.skipped.map(function (s) { return '<li>' + esc(s.sku || ('#' + s.id)) + (s.name ? ' · ' + esc(s.name) : '') + ': ' + esc(s.reason) + '</li>'; }).join('') + '</ul>' : '');
+                    status(d.message, 'ok', { timeout: 10000 });
+                });
+            });
+    });
 
     // ── cancelar ────────────────────────────────────────────────
     function discardServer() {

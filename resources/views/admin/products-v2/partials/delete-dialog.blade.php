@@ -3,7 +3,8 @@
     public/js/admin/sap/products-delete.js al recibir la acción `delete` de la barra de acciones.
     En la Ficha (ruta admin.products-v2.show) se usa $product, o el que se pase como $deleteProduct;
     en el listado se usa la selección (SAP.selection).
-    Sin papelera (fase 6): eliminar es definitivo; la alternativa recomendada es «Desactivar en su lugar».
+    Fase 6: eliminar manda a la papelera (30 días, con Deshacer); la alternativa recomendada sigue siendo
+    «Desactivar en su lugar». El borrado definitivo vive en la Papelera (admin.products-v2.trash).
 --}}
 @php
     $sapDelUser = auth()->user();
@@ -15,6 +16,9 @@
      data-deactivate-url="{{ route('admin.products-v2.deactivate') }}"
      data-reactivate-url="{{ route('admin.products-v2.reactivate') }}"
      data-destroy-url="{{ route('admin.products-v2.destroy') }}"
+     data-trash-restore-url="{{ Route::has('admin.products-v2.trash.restore') ? route('admin.products-v2.trash.restore') : '' }}"
+     data-trash-url="{{ Route::has('admin.products-v2.trash') ? route('admin.products-v2.trash') : '' }}"
+     data-trash-days="{{ \App\Services\Products\ProductTrash::DAYS }}"
      data-index-url="{{ Route::has('admin.products-v2.index') ? route('admin.products-v2.index') : url('/admin/productos-v2') }}"
      data-product-id="{{ $sapDelProductId }}"
      data-can-delete="{{ $sapDelUser && $sapDelUser->hasPermission('products', 'delete') ? '1' : '0' }}"

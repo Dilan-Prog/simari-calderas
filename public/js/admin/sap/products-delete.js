@@ -1,7 +1,8 @@
 /*
  * Eliminar — vista SAP de Productos (v2). Escucha la acción `delete` de la barra de acciones
  * (listado y Ficha), consulta «Dónde se usa» y ofrece «Desactivar en su lugar» (recomendado, con
- * Deshacer 8 s) o eliminar en definitivo los que no tienen bloqueos. Sin papelera (fase 6).
+ * Deshacer 8 s) o mandar a la papelera los que no tienen bloqueos (fase 6: 30 días, con Deshacer y
+ * «Ver papelera»). El borrado definitivo vive en la Papelera (products-trash.js).
  * Depende de sap-shell.js (window.SAP). Configuración: #sapDeleteConfig (partial delete-dialog).
  */
 (function () {
@@ -16,6 +17,9 @@
         deactivate: cfgEl.getAttribute('data-deactivate-url'),
         reactivate: cfgEl.getAttribute('data-reactivate-url'),
         destroy: cfgEl.getAttribute('data-destroy-url'),
+        trashRestore: cfgEl.getAttribute('data-trash-restore-url'),
+        trashUrl: cfgEl.getAttribute('data-trash-url'),
+        days: parseInt(cfgEl.getAttribute('data-trash-days') || '30', 10),
         index: cfgEl.getAttribute('data-index-url'),
         productId: parseInt(cfgEl.getAttribute('data-product-id') || '0', 10) || null,
         canDelete: cfgEl.getAttribute('data-can-delete') === '1',
@@ -97,13 +101,13 @@
             option('deactivate', 'Desactivar en su lugar', true,
                 p.is_active ? 'Se oculta de la tienda y de las cotizaciones nuevas. Todo lo demás se conserva y se puede deshacer.' : 'El producto ya está inactivo.',
                 !canDeactivate) +
-            option('delete', 'Eliminar definitivamente', false,
+            option('delete', 'Eliminar (a la papelera)', false,
                 p.deletable
-                    ? 'Se borra el producto con ' + (files.length ? esc(files.join(' y ')) : 'sus datos') + '. No se puede deshacer.'
+                    ? 'Va a la papelera ' + cfg.days + ' días' + (files.length ? ' con ' + esc(files.join(' y ')) : '') + '; se puede restaurar.'
                     : 'No disponible: ' + esc(p.blockers.map(function (b) { return b.label.toLowerCase(); }).join(', ')) + '.',
                 !canDel) +
             '</div>' +
-            '<div class="sap-del__irrev" data-irrev hidden>Eliminar no se puede deshacer: el producto, sus imágenes y sus documentos se borran para siempre.</div>';
+            '<div class="sap-del__irrev" data-irrev hidden>Deja de verse en la tienda y en el catálogo. Pasados ' + cfg.days + ' días se borra solo.</div>';
 
         handle.body.innerHTML = '';
         handle.body.appendChild(body);
@@ -120,7 +124,7 @@
                 okBtn.textContent = 'Nada que hacer';
             } else if (choice === 'delete') {
                 okBtn.disabled = false;
-                okBtn.textContent = 'Eliminar definitivamente';
+                okBtn.textContent = 'Eliminar (a la papelera)';
                 okBtn.className = 'sap-btn sap-btn--primary sap-btn--danger sap-btn--filled';
             } else {
                 okBtn.disabled = false;
@@ -136,18 +140,7 @@
 
         handle.run = function () {
             if (choice === 'deactivate') return doDeactivate([p.id], handle);
-            if (choice === 'delete') {
-                return SAP.confirm({
-                    title: '¿Eliminar «' + p.name + '»?',
-                    message: 'Se borra para siempre con sus imágenes y documentos. No se puede deshacer.',
-                    confirmLabel: 'Eliminar definitivamente',
-                    danger: true,
-                    requireText: p.sku
-                }).then(function (yes) {
-                    if (!yes) return false;
-                    return doDestroy([p.id], handle);
-                });
-            }
+            if (choice === 'delete') return doDestroy([p.id], handle);
             return false;
         };
     }
@@ -191,7 +184,7 @@
                         }).join('<br>') + '</div></li>';
                 }).join('') + '</ul>';
         }
-        html += '<div class="sap-del__irrev" data-irrev hidden>Eliminar no se puede deshacer: los productos, sus imágenes y sus documentos se borran para siempre.</div>';
+        html += '<div class="sap-del__irrev" data-irrev hidden>Van a la papelera ' + cfg.days + ' días; puedes restaurarlos.</div>';
         body.innerHTML = html;
         handle.body.innerHTML = '';
         handle.body.appendChild(body);
@@ -218,15 +211,7 @@
 
         handle.run = function () {
             var s = picked();
-            var step = s.del.length
-                ? SAP.confirm({
-                    title: '¿Eliminar ' + plural(s.del.length, 'producto', 'productos') + '?',
-                    message: 'Se borran para siempre con sus imágenes y documentos. No se puede deshacer.',
-                    confirmLabel: 'Eliminar definitivamente',
-                    danger: true,
-                    requireText: 'ELIMINAR'
-                })
-                : Promise.resolve(true);
+            var step = Promise.resolve(true);
             return step.then(function (yes) {
                 if (!yes) return false;
                 var chain = s.del.length ? doDestroy(s.del, handle, true) : Promise.resolve({ deleted: [], skipped: [] });
@@ -291,7 +276,7 @@
             reportDestroy(r.data);
             var deletedIds = (r.data.deleted || []).map(function (d) { return d.id; });
             if (cfg.productId && deletedIds.indexOf(cfg.productId) !== -1) {
-                try { sessionStorage.setItem('sap:flash', JSON.stringify({ message: r.data.message, tone: 'ok' })); } catch (e) {}
+                try { sessionStorage.setItem('sap:flash', JSON.stringify({ message: r.data.message, tone: 'ok', trashed: deletedIds })); } catch (e) {}
                 SAP.dirty && SAP.dirty.set(false);
                 window.location.href = cfg.index;
                 return true;
@@ -303,8 +288,24 @@
 
     function reportDestroy(data) {
         var tone = data.skipped && data.skipped.length ? (data.deleted && data.deleted.length ? 'warn' : 'bad') : 'ok';
-        SAP.status(data.message, tone);
-        SAP.toast(data.message, { tone: tone, timeout: 6000 });
+        var ids = (data.deleted || []).map(function (d) { return d.id; });
+        var actions = [];
+        if (ids.length && cfg.canEdit && cfg.trashRestore) {
+            actions.push({ label: 'Deshacer', onClick: function () { undoTrash(ids); } });
+        }
+        if (ids.length && cfg.trashUrl) {
+            actions.push({ label: 'Ver papelera', onClick: function () { window.location.href = cfg.trashUrl; } });
+        }
+        SAP.status(data.message, tone, actions.length ? { actions: actions } : {});
+        SAP.toast(data.message, { tone: tone, timeout: 8000, action: actions[0] });
+    }
+
+    function undoTrash(ids) {
+        SAP.fetchJson(cfg.trashRestore, { method: 'POST', body: { ids: ids } }).then(function (r) {
+            var msg = (r.data && r.data.message) || (r.ok ? 'Se deshizo.' : 'No se pudo deshacer.');
+            SAP.status(r.ok ? 'Se deshizo: ' + msg.charAt(0).toLowerCase() + msg.slice(1) : msg, r.ok ? 'ok' : 'warn');
+            if (r.ok) notifyChanged('restored', ids);
+        });
     }
 
     // ── Entrada ───────────────────────────────────────────────────────────
@@ -366,7 +367,10 @@
         if (flash && !cfg.productId) {
             sessionStorage.removeItem('sap:flash');
             var f = JSON.parse(flash);
-            setTimeout(function () { SAP.status(f.message, f.tone || 'ok'); }, 0);
+            setTimeout(function () {
+                if (f.trashed && f.trashed.length) reportDestroy({ message: f.message, deleted: f.trashed.map(function (id) { return { id: id }; }), skipped: [] });
+                else SAP.status(f.message, f.tone || 'ok');
+            }, 0);
         }
     } catch (e) {}
 

@@ -19,7 +19,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * Lee `system_logs` (entity_type 'product', escrito por el trait LogsActivity y por la
  * bitácora de pivotes/imágenes/documentos/bloques) y lo convierte en una lista de cambios
  * por campo: pestaña de la Ficha, etiqueta, antes → después, usuario, origen y guardado.
- * Solo lectura: «Restaurar» queda para una fase posterior.
+ * «Restaurar este valor» (fase 6) regresa un campo simple a su valor anterior si nadie lo cambió
+ * después; ver restore() y RESTORABLE.
  */
 class HistoryController extends Controller
 {
@@ -105,9 +106,21 @@ class HistoryController extends Controller
         'importacion' => 'Importación',
         'inventario'  => 'Inventario',
         'restaurado'  => 'Restaurado',
+        'papelera'    => 'Papelera',
+        'lote-deshacer' => 'Deshacer lote',
         'app'         => 'App móvil',
         'api'         => 'API',
         'sistema'     => 'Sistema',
+    ];
+
+    /** Campos simples que se pueden regresar a un valor anterior desde el historial. */
+    public const RESTORABLE = [
+        'name', 'model', 'short_description', 'description', 'availability',
+        'price', 'compare_price', 'cost', 'stock', 'reorder_point', 'warranty_text',
+        'brand_id', 'category_id', 'material_type_id',
+        'is_active', 'publish_on_website', 'show_in_merchant_center', 'is_featured', 'is_new',
+        'is_recommended', 'accepts_msi', 'price_includes_tax',
+        'seo_title', 'seo_description', 'seo_keywords', 'og_title', 'og_description', 'og_image_alt',
     ];
 
     private const AVAILABILITY = [
@@ -118,7 +131,7 @@ class HistoryController extends Controller
 
     public function page(int $id)
     {
-        $product = Products::with(['brand:id,name', 'category:id,name'])->findOrFail($id);
+        $product = Products::withTrashed()->with(['brand:id,name', 'category:id,name'])->findOrFail($id);
 
         return view('admin.products-v2.history', [
             'product' => $product,
@@ -129,7 +142,7 @@ class HistoryController extends Controller
 
     public function data(Request $request, int $id): JsonResponse
     {
-        $product = Products::findOrFail($id);
+        $product = Products::withTrashed()->findOrFail($id);
         $entries = $this->entriesFor($product, $request);
         $all = $entries['all'];
         $filtered = $entries['filtered'];
@@ -166,13 +179,13 @@ class HistoryController extends Controller
             'sources'   => $sources,
             'entries'   => array_values($filtered),
             'audit_url' => $this->auditUrl(),
-            'restore'   => ['available' => false, 'reason' => 'Disponible en una fase posterior.'],
+            'restore'   => ['available' => $this->canRestore() && ! $product->trashed(), 'reason' => $product->trashed() ? 'El producto está en la papelera: restáuralo primero.' : ($this->canRestore() ? null : 'Tu rol no puede modificar productos.'), 'url' => route('admin.products-v2.history.restore')],
         ]);
     }
 
     public function csv(Request $request, int $id): StreamedResponse
     {
-        $product = Products::findOrFail($id);
+        $product = Products::withTrashed()->findOrFail($id);
         $entries = $this->entriesFor($product, $request)['filtered'];
         $showIp = $this->canSeeIp();
         $filename = 'historial_' . Str::slug($product->sku ?: ('producto-' . $product->id)) . '_' . now()->format('Y-m-d') . '.csv';
@@ -227,6 +240,7 @@ class HistoryController extends Controller
         $logs = $logs->take(self::MAX_LOG_ROWS);
         $lookups = $this->lookups($logs);
         $showIp = $this->canSeeIp();
+        $canRestore = $this->canRestore();
 
         $all = [];
         foreach ($logs as $log) {
@@ -248,7 +262,7 @@ class HistoryController extends Controller
                 'ip'           => $showIp ? $log->ip_address : null,
                 'note'         => $log->description,
                 'restorable'   => false,
-                'restore_reason' => 'Disponible en una fase posterior.',
+                'restore_reason' => 'Este cambio no se restaura desde aquí.',
             ];
 
             if ($log->action === 'created') {
@@ -272,6 +286,25 @@ class HistoryController extends Controller
             if ($log->action === 'deleted') {
                 continue;
             }
+            if ($log->action === 'trashed' || $log->action === 'restored') {
+                $trashed = $log->action === 'trashed';
+                $all[] = $base + [
+                    'id'          => $log->id . ':' . $log->action,
+                    'column'      => 'products.deleted_at',
+                    'field'       => '__' . $log->action,
+                    'label'       => $trashed ? 'Movido a la papelera' : 'Restaurado de la papelera',
+                    'tab'         => 'organizacion',
+                    'tab_label'   => self::TABS['organizacion'],
+                    'type'        => 'event',
+                    'old_display' => '',
+                    'new_display' => $trashed ? 'En la papelera' : 'De vuelta en el catálogo',
+                    'old_raw'     => null,
+                    'new_raw'     => null,
+                    'delta'       => null,
+                    'restore_reason' => $trashed ? 'Se restaura desde la Papelera.' : 'Este cambio no se restaura desde aquí.',
+                ];
+                continue;
+            }
 
             $old = is_array($log->old_value) ? $log->old_value : [];
             $new = is_array($log->new_value) ? $log->new_value : [];
@@ -284,7 +317,11 @@ class HistoryController extends Controller
                 [$tab, $label, $type] = self::FIELDS[$field] ?? ['otros', Str::headline($field), 'text'];
                 $oldRaw = $old[$field] ?? null;
                 $newRaw = $new[$field] ?? null;
-                $all[] = $base + [
+                [$restorable, $reason] = $this->restoreCheck($product, $log, $field, $old, $newRaw, $canRestore);
+                $all[] = array_merge($base, [
+                    'restorable'     => $restorable,
+                    'restore_reason' => $reason,
+                ]) + [
                     'id'          => $log->id . ':' . $field,
                     'column'      => $this->columnLabel($field),
                     'field'       => $field,
@@ -470,6 +507,149 @@ class HistoryController extends Controller
         };
     }
 
+    /**
+     * POST {log_id, field} → regresa ese campo al valor que tenía antes de ese cambio. Pasa por la
+     * misma bitácora (origen «Restaurado»). 409 si el campo cambió después de ese registro.
+     */
+    public function restore(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'log_id' => ['required', 'integer', 'min:1'],
+            'field'  => ['required', 'string', 'max:60'],
+        ]);
+        $field = $data['field'];
+
+        $log = SystemLog::query()->where('entity_type', 'product')->find($data['log_id']);
+        if (! $log || $log->action !== 'updated' || ! in_array($field, self::RESTORABLE, true)) {
+            return response()->json(['ok' => false, 'message' => 'Ese cambio no se puede restaurar.'], 422);
+        }
+        $old = is_array($log->old_value) ? $log->old_value : [];
+        $new = is_array($log->new_value) ? $log->new_value : [];
+        if (! array_key_exists($field, $old) || ! array_key_exists($field, $new)) {
+            return response()->json(['ok' => false, 'message' => 'Ese cambio no se puede restaurar.'], 422);
+        }
+
+        $product = Products::find($log->entity_id);
+        if (! $product) {
+            return response()->json(['ok' => false, 'message' => 'El producto está en la papelera o ya no existe.'], 404);
+        }
+        if (! self::sameValue($product->getAttribute($field), $new[$field])) {
+            return response()->json([
+                'ok'      => false,
+                'message' => 'No se restauró: «' . (self::FIELDS[$field][1] ?? $field) . '» cambió después de ese registro. Recarga el historial.',
+            ], 409);
+        }
+
+        $value = $old[$field];
+        $error = $this->validateRestoreValue($field, $value);
+        if ($error) {
+            return response()->json(['ok' => false, 'message' => $error], 422);
+        }
+
+        \App\Support\ActivityContext::run('restaurado', function () use ($product, $field, $value) {
+            $product->setAttribute($field, $value);
+            $product->save();
+        });
+
+        $label = self::FIELDS[$field][1] ?? $field;
+        [$type] = [self::FIELDS[$field][2] ?? 'text'];
+
+        return response()->json([
+            'ok'         => true,
+            'field'      => $field,
+            'message'    => 'Se restauró «' . $label . '»: ' . $this->display($type, $value, $this->lookups(collect([$log]))) . '.',
+            'updated_at' => optional($product->updated_at)->toIso8601String(),
+        ]);
+    }
+
+    /**
+     * Compara un valor actual del modelo (ya con casts) con uno guardado en la bitácora (crudo o con
+     * casts): números por valor, booleanos por verdad, JSON por contenido, '' igual a null.
+     */
+    public static function sameValue($a, $b): bool
+    {
+        $norm = function ($v) {
+            if ($v instanceof \DateTimeInterface) {
+                return $v->format('Y-m-d H:i:s');
+            }
+            if (is_string($v)) {
+                $t = trim($v);
+                if ($t === '') {
+                    return null;
+                }
+                if (($t[0] === '[' || $t[0] === '{') && is_array($d = json_decode($t, true))) {
+                    return json_encode($d);
+                }
+                if (is_numeric($t)) {
+                    return round((float) $t, 4);
+                }
+
+                return $t;
+            }
+            if (is_bool($v)) {
+                return $v ? 1.0 : 0.0;
+            }
+            if (is_int($v) || is_float($v)) {
+                return round((float) $v, 4);
+            }
+            if (is_array($v)) {
+                return $v === [] ? null : json_encode($v);
+            }
+
+            return $v;
+        };
+
+        return $norm($a) === $norm($b);
+    }
+
+    /** @return array{0: bool, 1: ?string} */
+    private function restoreCheck(Products $product, SystemLog $log, string $field, array $old, $newRaw, bool $canRestore): array
+    {
+        if ($log->action !== 'updated' || ! in_array($field, self::RESTORABLE, true) || ! array_key_exists($field, $old)) {
+            return [false, 'Este campo no se restaura desde aquí.'];
+        }
+        if ($product->trashed()) {
+            return [false, 'El producto está en la papelera: restáuralo primero.'];
+        }
+        if (! $canRestore) {
+            return [false, 'Tu rol no puede modificar productos.'];
+        }
+        if (! self::sameValue($product->getAttribute($field), $newRaw)) {
+            return [false, 'Ese campo cambió después: ya no tiene este valor.'];
+        }
+        if (self::sameValue($product->getAttribute($field), $old[$field])) {
+            return [false, 'Ya tiene ese valor.'];
+        }
+
+        return [true, null];
+    }
+
+    private function validateRestoreValue(string $field, $value): ?string
+    {
+        $label = self::FIELDS[$field][1] ?? $field;
+        $type = self::FIELDS[$field][2] ?? 'text';
+        if ($value === null || $value === '') {
+            return in_array($field, ['name', 'price', 'category_id'], true) ? '«' . $label . '» no puede quedar vacío.' : null;
+        }
+
+        return match (true) {
+            $type === 'money', $type === 'number' => is_numeric($value) && (float) $value >= 0 ? null : '«' . $label . '» debe ser un número igual o mayor que 0.',
+            $field === 'brand_id' => DB::table('brands')->where('id', $value)->exists() ? null : 'Esa marca ya no existe.',
+            $field === 'category_id' => DB::table('product_categories')->where('id', $value)->exists() ? null : 'Esa categoría ya no existe.',
+            $field === 'material_type_id' => Schema::hasTable('material_types') && DB::table('material_types')->where('id', $value)->exists() ? null : 'Ese tipo de material ya no existe.',
+            $field === 'availability' => array_key_exists((string) $value, self::AVAILABILITY) ? null : 'Disponibilidad inválida.',
+            $field === 'name' => mb_strlen((string) $value) <= 255 ? null : 'El nombre es demasiado largo.',
+            default => null,
+        };
+    }
+
+    private function canRestore(): bool
+    {
+        $u = auth()->user();
+
+        return $u ? $u->hasPermission('products', 'edit') : false;
+    }
+
     private function sourceLabel(?string $source): string
     {
         if ($source === null || $source === 'sin_registrar') {
@@ -486,6 +666,12 @@ class HistoryController extends Controller
         }
         if ($source === 'restaurado') {
             return 'Actualización · restauración';
+        }
+        if ($action === 'trashed') {
+            return 'A la papelera';
+        }
+        if ($action === 'restored') {
+            return 'Restaurado de la papelera';
         }
 
         return $action === 'updated' ? 'Actualización' : Str::headline($action);

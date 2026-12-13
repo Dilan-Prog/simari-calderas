@@ -6,10 +6,13 @@ use App\Support\UploadPath;
 use App\Traits\LogsActivity;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Products extends Model
 {
-    use HasFactory, LogsActivity;
+    // SoftDeletes: papelera de la vista SAP (fase 6). El borrado del panel clásico y de la app
+    // móvil sigue siendo definitivo (forceDelete en ProductController::deleteProductAndFiles).
+    use HasFactory, LogsActivity, SoftDeletes;
 
     protected static function logEntityType(): string
     {

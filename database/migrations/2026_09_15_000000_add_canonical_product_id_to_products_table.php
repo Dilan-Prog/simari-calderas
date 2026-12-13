@@ -40,7 +40,7 @@ return new class extends Migration
         // del chunk) para que el emparejamiento sea O(n) y no dispare miles
         // de queries en catálogos grandes.
         $urlToProductId = [];
-        Products::query()->select('id', 'slug')->chunk(200, function ($products) use (&$urlToProductId) {
+        Products::withoutGlobalScopes()->select('id', 'slug')->chunk(200, function ($products) use (&$urlToProductId) {
             foreach ($products as $product) {
                 if ($product->slug) {
                     $urlToProductId[route('product.show', $product->slug)] = $product->id;
@@ -48,7 +48,7 @@ return new class extends Migration
             }
         });
 
-        Products::query()
+        Products::withoutGlobalScopes()
             ->whereNotNull('canonical_url')
             ->select('id', 'canonical_url')
             ->chunk(200, function ($products) use ($urlToProductId) {
@@ -58,7 +58,7 @@ return new class extends Migration
                     // Nunca emparejar un producto consigo mismo (no debería
                     // ocurrir en datos reales, pero es una guarda barata).
                     if ($matchedId !== null && $matchedId !== $product->id) {
-                        $product->newQuery()->where('id', $product->id)->update([
+                        Products::withoutGlobalScopes()->where('id', $product->id)->update([
                             'canonical_product_id' => $matchedId,
                         ]);
                     }

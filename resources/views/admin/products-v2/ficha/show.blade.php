@@ -51,6 +51,7 @@
                 ['id' => 'save', 'label' => 'Guardar', 'icon' => 'save', 'shortcut' => 'Ctrl+S', 'group' => 2, 'primary' => true, 'enabled' => false, 'tooltip' => 'Sin cambios por guardar'],
                 ['id' => 'view', 'label' => 'Ver', 'icon' => 'eye', 'shortcut' => 'Ctrl+E', 'group' => 2,
                     'href' => route('admin.products-v2.show', ['id' => $pid, 'modo' => 'ver'])],
+                ['id' => 'save-version', 'label' => 'Guardar borrador', 'icon' => 'file', 'group' => 2, 'enabled' => false, 'tooltip' => 'Guarda tus cambios aparte, sin tocar lo publicado'],
                 ['id' => 'discard', 'label' => 'Descartar cambios', 'icon' => 'x', 'group' => 2, 'enabled' => false],
                 ['id' => 'undo', 'label' => 'Deshacer', 'icon' => 'undo', 'shortcut' => 'Ctrl+Z', 'group' => 3, 'enabled' => false],
                 ['id' => 'redo', 'label' => 'Rehacer', 'icon' => 'redo', 'shortcut' => 'Ctrl+Y', 'group' => 3, 'enabled' => false],
@@ -92,6 +93,25 @@
         'isActive'      => (bool) ($product->is_active ?? true),
         'imageMaxBytes' => 2 * 1024 * 1024,
         'docMaxBytes'   => 5 * 1024 * 1024,
+        // Fase 6: bloqueo de edición, borrador como versión aparte y plantillas de specs.
+        'lock'          => $lock ?? null,
+        'lockRequestedEdit' => $lockRequestedEdit ?? false,
+        'isAdmin'       => $isAdmin ?? false,
+        'lockUrls'      => ($pid && R::has('admin.products-v2.lock.status')) ? [
+            'status'    => route('admin.products-v2.lock.status', $pid),
+            'heartbeat' => route('admin.products-v2.lock.heartbeat', $pid),
+            'release'   => route('admin.products-v2.lock.release', $pid),
+            'takeover'  => route('admin.products-v2.lock.takeover', $pid),
+        ] : null,
+        'editUrl'       => $pid ? route('admin.products-v2.show', ['id' => $pid, 'modo' => 'editar']) : null,
+        'draft'         => $draft ?? null,
+        'draftUrls'     => ($pid && R::has('admin.products-v2.draft.store')) ? [
+            'store'   => route('admin.products-v2.draft.store', $pid),
+            'destroy' => route('admin.products-v2.draft.destroy', $pid),
+            'publish' => route('admin.products-v2.draft.publish', $pid),
+        ] : null,
+        'specTemplates'   => $specTemplates ?? [],
+        'specTemplateUrl' => R::has('admin.products-v2.spec-templates.category') ? url('/admin/productos-v2/plantillas-specs/categoria') : null,
     ];
 @endphp
 
@@ -107,9 +127,10 @@
         @include('admin.products-v2.ficha._header')
     </x-slot:header>
 
-    <div class="sapf" id="sapFichaRoot" data-mode="{{ $mode }}">
+    <div class="sapf" id="sapFichaRoot" data-mode="{{ $mode }}" @if($pid) data-sap-product-id="{{ $pid }}" @endif>
         {{-- Avisos: error de guardado, conflicto (409), éxito. Los llena products-ficha.js. --}}
         <div class="sapf-banner" id="sapfBanner" hidden role="alert"></div>
+        @include('admin.products-v2.ficha._lock')
 
         <x-sap.tabs :tabs="$tabDefs" :active="$activeTab" page-key="products-ficha" />
 
@@ -148,4 +169,8 @@
 
 @push('scripts')
     <script src="{{ asset('js/admin/sap/products-ficha.js') }}?v={{ @filemtime(public_path('js/admin/sap/products-ficha.js')) }}"></script>
+    {{-- Eliminar (a la papelera) usa el diálogo incluido arriba; sin este script la acción no abría nada. --}}
+    @if ($product ?? null)
+        <script src="{{ asset('js/admin/sap/products-delete.js') }}?v={{ @filemtime(public_path('js/admin/sap/products-delete.js')) }}"></script>
+    @endif
 @endpush

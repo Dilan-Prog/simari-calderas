@@ -678,7 +678,7 @@ class ProductController extends Controller
                 if ($v === '') {
                     return [false, null, 'El slug no puede quedar vacío.'];
                 }
-                if (Products::where('slug', $v)->where('id', '!=', $productId)->exists()) {
+                if (Products::withTrashed()->where('slug', $v)->where('id', '!=', $productId)->exists()) {
                     return [false, null, 'Ese slug ya lo usa otro producto.'];
                 }
 
@@ -1138,7 +1138,7 @@ class ProductController extends Controller
 
         $request->validate([
             'name'              => 'required|string|max:255',
-            'sku'               => 'required|string|max:100|unique:products,sku',
+            'sku'               => ['bail', 'required', 'string', 'max:100', $this->trashedSkuRule(), 'unique:products,sku'],
             // FIX BUG 1: category_id is NOT NULL in the DB with an FK
             // (onDelete restrict) to product_categories, but had no
             // validation rule — a request bypassing the JS guard passed
@@ -1437,6 +1437,12 @@ class ProductController extends Controller
             return $conflict;
         }
 
+        // Bloqueo completo de la ficha v2 (fase 6): 423 si otro usuario la tiene abierta en Editar.
+        // Nunca aplica a la app móvil, la API, importación, lote ni sistema (ver ProductLock::conflictResponse).
+        if (class_exists(\App\Models\ProductLock::class) && ($locked = \App\Models\ProductLock::conflictResponse($product, $request))) {
+            return $locked;
+        }
+
         // Bitácora de lo que no son columnas: estado antes de guardar.
         $auditBefore = $this->relatedAuditSnapshot($product);
 
@@ -1447,7 +1453,7 @@ class ProductController extends Controller
 
         $request->validate([
             'name'              => 'required|string|max:255',
-            'sku'               => 'required|string|max:100|unique:products,sku,' . $id,
+            'sku'               => ['bail', 'required', 'string', 'max:100', $this->trashedSkuRule((int) $id), 'unique:products,sku,' . $id],
             // FIX BUG 1: category_id is NOT NULL in the DB with an FK
             // (onDelete restrict) to product_categories, but had no
             // validation rule here either — same 500 QueryException risk
@@ -2160,6 +2166,26 @@ class ProductController extends Controller
         return $blockers;
     }
 
+    /**
+     * Papelera (vista SAP, fase 6): el SKU de un producto en la papelera sigue reservado. Sin esta
+     * regla `unique:products,sku` respondería «ya está en uso» sin decir dónde; así se explica qué hacer.
+     */
+    private function trashedSkuRule(?int $ignoreId = null): \Closure
+    {
+        return function (string $attribute, $value, \Closure $fail) use ($ignoreId) {
+            if (! Schema::hasColumn('products', 'deleted_at') || ! is_string($value) || trim($value) === '') {
+                return;
+            }
+            $inTrash = Products::onlyTrashed()
+                ->where('sku', trim($value))
+                ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
+                ->exists();
+            if ($inTrash) {
+                $fail('Ese SKU está en la papelera: restáuralo o elimínalo definitivamente.');
+            }
+        };
+    }
+
     private function deleteProductAndFiles(Products $product): void
     {
         foreach ($product->images as $img) {
@@ -2188,7 +2214,9 @@ class ProductController extends Controller
             DB::table('warehouse_product_stock')->where('product_id', $product->id)->where('quantity', 0)->delete();
         }
 
-        $product->delete();
+        // Definitivo aunque el modelo use SoftDeletes: la papelera es solo de la vista SAP (v2);
+        // el panel clásico y la app móvil siguen borrando en duro, como siempre.
+        $product->forceDelete();
 
         if ($customSectionIds->isNotEmpty()) {
             HomeSection::whereIn('id', $customSectionIds)->get()->each->delete();

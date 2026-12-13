@@ -3,9 +3,28 @@
     <div class="sapf-card" id="fld-spec_key" data-field="spec_key" data-tab="especificaciones">
         <div class="sapf-card-head">
             <h2 class="sapf-card-title">Especificaciones técnicas · <span id="sapfSpecCount">{{ count($specs) }}</span> campos</h2>
-            <button type="button" class="sapf-btn" id="sapfSpecAdd">+ Agregar campo</button>
+            <span class="sapf-spec-tools">
+                @if (!empty($hasSpecTemplates))
+                    <button type="button" class="sapf-btn" id="sapfSpecTemplate" @if(empty($specTemplates)) hidden @endif>Aplicar plantilla de la categoría</button>
+                @endif
+                <button type="button" class="sapf-btn" id="sapfSpecAdd">+ Agregar campo</button>
+            </span>
         </div>
-        <p class="sapf-help">La unidad se guarda junto al valor (ej. «20 HP»). Las plantillas por categoría llegan después.</p>
+        <p class="sapf-help">La unidad se guarda junto al valor (ej. «20 HP»).
+            @if (!empty($hasSpecTemplates))
+                @php
+                    $tplCount = count($specTemplates ?? []);
+                    $tplReq = collect($specTemplates ?? [])->where('required', true)->pluck('name');
+                    $tplText = $tplCount
+                        ? 'La categoría tiene plantilla: ' . $tplCount . ($tplCount === 1 ? ' campo' : ' campos') . ($tplReq->count() ? ', obligatorios: ' . $tplReq->implode(', ') . ' (solo aviso)' : '') . '.'
+                        : 'La categoría no tiene plantilla de especificaciones.';
+                @endphp
+                <span id="sapfSpecTplInfo">{{ $tplText }}</span>
+                @if (\Illuminate\Support\Facades\Route::has('admin.products-v2.spec-templates') && auth()->user()?->hasPermission('categories', 'edit'))
+                    <a class="sapf-link" href="{{ route('admin.products-v2.spec-templates', $product->category_id ? ['categoria' => $product->category_id] : []) }}" target="_blank" rel="noopener">Administrar plantillas</a>
+                @endif
+            @endif
+        </p>
         <table class="sapf-table sapf-specs">
             <thead><tr><th>Campo</th><th>Valor</th><th>Unidad</th><th></th></tr></thead>
             <tbody id="sapfSpecs">

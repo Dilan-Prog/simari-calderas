@@ -13,6 +13,7 @@ use App\Traits\NormalizesProductFields;
 use App\Traits\ResolvesAdditionalCategories;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -411,6 +412,21 @@ class ProductImportWizard
         return ['rows' => $out, 'counts' => $counts];
     }
 
+    /** @var array<string,bool>|null SKUs (en minúsculas) de productos en la papelera. */
+    private ?array $trashedSkuCache = null;
+
+    /** Un SKU en la papelera sigue reservado: ni se crea otro con él ni se actualiza el borrado. */
+    private function trashedSkus(): array
+    {
+        if ($this->trashedSkuCache === null) {
+            $this->trashedSkuCache = method_exists(Products::class, 'onlyTrashed')
+                ? Products::onlyTrashed()->pluck('sku')->mapWithKeys(fn ($sku) => [strtolower(trim((string) $sku)) => true])->toArray()
+                : [];
+        }
+
+        return $this->trashedSkuCache;
+    }
+
     private function validateRow(array $state, array $row, string $mode, array $existing, array $skuCount): array
     {
         $this->currentRowNumber = (int) $row['row'];
@@ -444,6 +460,9 @@ class ProductImportWizard
         }
 
         if ($skuKey !== '') {
+            if (isset($this->trashedSkus()[$skuKey])) {
+                $errors['sku'] ??= 'Ese SKU está en la papelera: restáuralo o elimínalo definitivamente.';
+            }
             if (($skuCount[$skuKey] ?? 0) > 1) {
                 $errors['sku'] ??= 'Este SKU se repite en el archivo; deja una sola fila por SKU.';
             }
@@ -516,6 +535,56 @@ class ProductImportWizard
      * archivo). Las filas con error se omiten. Cada lote va en su propia
      * transacción y deja la bitácora con origen «importacion».
      */
+    /** Columnas que «Deshacer importación» nunca regresa (llaves y marcas de tiempo). */
+    private const UNDO_IGNORE = ['id', 'created_at', 'updated_at', 'deleted_at', 'deleted_by'];
+
+    /** Guarda en $state['undo'] los valores anteriores de las columnas que cambió la importación. */
+    private function rememberUpdate(array &$state, int $id, array $priorAttrs): void
+    {
+        $after = Products::find($id);
+        if (!$after) {
+            return;
+        }
+        $old = [];
+        foreach ($after->getAttributes() as $col => $value) {
+            if (in_array($col, self::UNDO_IGNORE, true) || !array_key_exists($col, $priorAttrs)) {
+                continue;
+            }
+            if ((string) $priorAttrs[$col] !== (string) $value) {
+                $old[$col] = $priorAttrs[$col];
+            }
+        }
+        // Si el mismo producto ya estaba (no debería: SKU repetido es error), se conserva el primer «antes».
+        $prev = $state['undo']['updated'][$id]['old'] ?? [];
+        $state['undo']['updated'][$id] = [
+            'old' => $prev + $old,
+            'after' => (string) $after->updated_at,
+        ];
+    }
+
+    /**
+     * Registra (o actualiza) la fila de import_batches de esta importación real,
+     * para «Deshacer importación». Sin la tabla no hace nada.
+     */
+    public static function persistBatch(array $state): void
+    {
+        if (!Schema::hasTable('import_batches')) {
+            return;
+        }
+        $created = $state['undo']['created'] ?? [];
+        $updated = $state['undo']['updated'] ?? [];
+        \App\Models\ImportBatch::updateOrCreate(['id' => $state['uuid']], [
+            'user_id' => $state['user_id'] ?? null,
+            'mode' => $state['mode'],
+            'file_name' => $state['original_name'] ?? null,
+            'created_ids' => $created ?: null,
+            'updated_snapshot' => $updated ?: null,
+            'rows_created' => count($created),
+            'rows_updated' => count($updated),
+            'created_at' => $state['run_started_at'] ?? now(),
+        ]);
+    }
+
     public function runChunk(array &$state, int $offset): array
     {
         $rows = array_slice($state['rows'], $offset, self::CHUNK);
@@ -555,15 +624,22 @@ class ProductImportWizard
                         if ($product instanceof Products) {
                             $product->save();
                             $createdSkus[] = $product->sku;
+                            // «Deshacer importación»: se recuerda el id y su updated_at de recién creado.
+                            $state['undo']['created'][$product->id] = (string) $product->fresh()?->updated_at;
                         } else {
                             $state['results']['skipped'][] = ['row' => $check['row'], 'sku' => $check['values']['sku'], 'reason' => 'El SKU ya existe o la fila no se pudo crear.'];
                         }
                     } else {
                         $before = $updater->updatedCount;
+                        $prior = Products::where('sku', $data['sku'])->first();
+                        $priorAttrs = $prior ? $prior->getAttributes() : null;
                         $updater->rememberRowNumber($check['row']);
                         $updater->model($data);
                         if ($updater->updatedCount > $before) {
                             $updatedSkus[] = (string) $data['sku'];
+                            if ($prior) {
+                                $this->rememberUpdate($state, $prior->id, $priorAttrs);
+                            }
                         } else {
                             $state['results']['skipped'][] = ['row' => $check['row'], 'sku' => $check['values']['sku'], 'reason' => 'El SKU no existe en el sistema.'];
                         }

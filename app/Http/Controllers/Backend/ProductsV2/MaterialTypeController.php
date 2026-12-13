@@ -18,7 +18,7 @@ class MaterialTypeController extends Controller
 {
     public function index(): JsonResponse
     {
-        $counts = DB::table('products')->whereNotNull('material_type_id')
+        $counts = DB::table('products')->whereNull('deleted_at')->whereNotNull('material_type_id')
             ->groupBy('material_type_id')->selectRaw('material_type_id, COUNT(*) as n')
             ->pluck('n', 'material_type_id');
 

@@ -12,6 +12,7 @@
      data-values-url="{{ route('admin.products-v2.bulk-values') }}"
      data-save-url="{{ route('admin.products.bulk.save') }}"
      data-categories-url="{{ route('admin.products-v2.bulk-categories') }}"
+     data-undo-url="{{ Route::has('admin.products-v2.bulk.undo') ? route('admin.products-v2.bulk.undo') : '' }}"
      data-csrf="{{ csrf_token() }}"
      data-can-edit="{{ auth()->user()?->hasPermission('products', 'edit') ? '1' : '0' }}"></div>
 

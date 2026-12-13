@@ -30,9 +30,10 @@ class ProductDependencies
      * @param  int[]  $ids
      * @return array<int, array> una entrada por producto encontrado, en el orden de $ids
      */
-    public function forIds(array $ids): array
+    public function forIds(array $ids, bool $withTrashed = false): array
     {
         $products = Products::query()
+            ->when($withTrashed, fn ($q) => $q->withTrashed())
             ->withCount(['images', 'documents'])
             ->whereIn('id', $ids)
             ->get()

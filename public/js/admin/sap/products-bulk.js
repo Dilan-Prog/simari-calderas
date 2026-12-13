@@ -598,7 +598,15 @@
                     msg = 'Edición en lote aplicada a ' + n + ' producto' + (n === 1 ? '' : 's') + ' · ' + okFields + ' cambios' + (catChanged ? ' · categorías en ' + catChanged : '') + '.';
                     tone = 'ok';
                 }
-                status(msg, tone);
+                var batchId = r1.data && r1.data.batch_id;
+                var undoUrl = c.dataset.undoUrl;
+                if (batchId && undoUrl && okFields > 0) {
+                    var undo = function () { undoBatch(undoUrl, batchId); };
+                    status(msg + ' Puedes deshacerlo durante 15 minutos.', tone, { actions: [{ label: 'Deshacer', onClick: undo }] });
+                    if (window.SAP && SAP.toast) SAP.toast(msg, { tone: tone, timeout: 10000, action: { label: 'Deshacer', onClick: undo } });
+                } else {
+                    status(msg, tone);
+                }
                 if (window.SAP_LIST && typeof SAP_LIST.reload === 'function') SAP_LIST.reload();
                 document.dispatchEvent(new CustomEvent('sap:bulk-applied', { detail: { ids: Object.keys(touched).map(Number), batch_id: r1.data && r1.data.batch_id } }));
                 return true;
@@ -606,9 +614,18 @@
         });
     }
 
+    /** «Deshacer» el lote (15 min): regresa los campos que nadie cambió después. */
+    function undoBatch(url, batchId) {
+        request(url, { method: 'POST', body: { batch_id: batchId } }).then(function (r) {
+            var msg = (r.data && r.data.message) || (r.ok ? 'Se deshizo el lote.' : 'No se pudo deshacer el lote.');
+            status(msg, r.ok ? (r.data && r.data.skipped && r.data.skipped.length ? 'warn' : 'ok') : 'bad');
+            if (r.ok && window.SAP_LIST && typeof SAP_LIST.reload === 'function') SAP_LIST.reload();
+        });
+    }
+
     document.addEventListener('sap:action', function (e) {
         if (e.detail && e.detail.id === 'bulk-edit') open();
     });
 
-    window.SAP_BULK = { open: open, _compute: function () { return S ? S.products.map(computeProduct) : []; } };
+    window.SAP_BULK = { open: open, undo: undoBatch, _compute: function () { return S ? S.products.map(computeProduct) : []; } };
 })();

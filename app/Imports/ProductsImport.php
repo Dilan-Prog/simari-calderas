@@ -76,11 +76,11 @@ class ProductsImport implements ToModel, WithHeadingRow, WithValidation, WithBat
             ->mapWithKeys(fn ($id, $name) => [strtolower(trim($name)) => $id])
             ->toArray();
 
-        $this->existingSkus = Products::pluck('sku')
+        $this->existingSkus = Products::withTrashed()->pluck('sku')
             ->mapWithKeys(fn ($sku) => [strtolower(trim($sku)) => true])
             ->toArray();
 
-        $this->existingSlugs = Products::pluck('slug')
+        $this->existingSlugs = Products::withTrashed()->pluck('slug')
             ->mapWithKeys(fn ($slug) => [$slug => true])
             ->toArray();
     }
