@@ -1,0 +1,41 @@
+/*
+ * Clientes v2 — Vista general «Índice de clientes». La tarjeta, la barra ALV, la hoja (SAP.Grid), el pie
+ * y los diálogos de la hoja usan products-list.css (mismo motor del diseño). Aquí solo lo propio de
+ * VentasCRM-clients.dc.html: botón de módulo como liga, barra de lote, celdas por columna y menú de fila.
+ */
+
+/* Acción de módulo «Leer constancia SAT» (a.gbtn del diseño) */
+.cl-gbtn--link { box-sizing: border-box; text-decoration: none; }
+.cl-gbtn--link:hover { text-decoration: none; color: #374151; }
+
+/* Acciones en lote: padding 6px 14px; botones de texto 28 px con borde naranja claro (rojo en Eliminar) */
+.cl-batch { padding: 6px 14px; }
+.cl-bbtn { height: 28px; display: flex; align-items: center; gap: 6px; padding: 0 10px; border: 1px solid #fed7aa; border-radius: 7px; background: #ffffff;
+    font: 600 12.5px Inter, sans-serif; color: #374151; cursor: pointer; white-space: nowrap; }
+.cl-bbtn:hover { background: #f4f5f7; border-color: #d4d7dc; }
+.cl-bbtn:focus-visible { outline: 2px solid #c2410c; outline-offset: 2px; }
+.cl-bbtn--danger { color: #b91c1c; border-color: #f5c2c2; }
+.cl .pl-menu--status { top: 32px; min-width: 180px; }
+
+/* Celdas: empresa en 600 (columna clave), RFC monoespaciado sin negrita, estado con el color del tono en 600 */
+.cl .sap-grid__td.cl-c-company { font-weight: 600; }
+.cl .sap-grid__td.cl-c-rfc { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.cl .sap-grid__td.cl-tone { font-weight: 600; }
+.cl .sap-grid__td.cl-tone--ok { color: #15803d; }
+.cl .sap-grid__td.cl-tone--bad { color: #b91c1c; }
+.cl .sap-grid__td.cl-tone--warn { color: #a16207; }
+.cl .sap-grid__td.cl-tone--info { color: #1d4ed8; }
+.cl .sap-grid__td.cl-tone--neu { color: #4b5563; }
+.cl .sap-grid__td.cl-tone--brand { color: #c2410c; }
+
+/* Menú «Acciones de la fila» (barra ALV) y menú contextual: min-width 230, ítems 34 px, 13 px */
+.cl-rowmenu { min-width: 230px; top: 34px; }
+.cl-rowmenu .pl-mi, .pl-menu--row.cl-rowmenu .pl-mi { height: 34px; gap: 8px; font: 500 13px Inter, sans-serif; color: #374151; white-space: nowrap; }
+.cl-rowmenu .pl-mi--danger { color: #b91c1c !important; }
+
+/* Filtro por columna o por campo */
+.cl .pl-pop { width: 320px; }
+
+@media print {
+    .cl-batch { display: none !important; }
+}

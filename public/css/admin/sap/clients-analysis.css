@@ -1,0 +1,102 @@
+/*
+ * Clientes v2 › Análisis químico. Estilos literales del diseño (VentasCRM-clients.dc.html, sección «chart»
+ * y reglas .ch-pt / .ch-tip / .sh-hb), pasados de estilos en línea a clases.
+ */
+.cl-aq { display: flex; flex-direction: column; gap: 10px; font-family: Inter, sans-serif; }
+
+/* Tarjeta de sección (encabezado «plainHead» del diseño) */
+.cl-aq-sec { min-width: 0; background: #ffffff; border: 1px solid #e6e8eb; border-radius: 8px; overflow: hidden; }
+.cl-aq-head { padding: 5px 12px; border-bottom: 1px solid #e6e8eb; display: flex; align-items: center; gap: 8px; min-height: 32px; box-sizing: border-box; }
+.cl-aq-head__t { font-size: 13px; font-weight: 800; color: #17191c; }
+.cl-aq-head__m { margin-left: auto; font-size: 12px; color: #4b5563; }
+
+/* Barra: vistas + periodo */
+.cl-aq-bar { height: 34px; padding: 0 10px 0 6px; background: #f3f4f6; border-bottom: 1px solid #d4d7dc; display: flex; align-items: stretch; gap: 2px; box-sizing: border-box; }
+.cl-aq-views { display: flex; align-items: stretch; gap: 2px; }
+.cl-aq-view { border: 0; border-bottom: 2px solid transparent; background: transparent; padding: 0 10px; font: 500 12px Inter, sans-serif; color: #374151; cursor: pointer; white-space: nowrap; }
+.cl-aq-view[aria-selected="true"] { border-bottom-color: #f97316; font-weight: 700; color: #c2410c; }
+.cl-aq-view:hover { background: #d5dbe2; }
+.cl-aq-view:focus-visible { outline: 2px solid #c2410c; outline-offset: -2px; }
+.cl-aq-pers { margin-left: auto; align-self: center; display: flex; align-items: center; gap: 2px; padding: 2px; background: #e4e7eb; border-radius: 6px; }
+.cl-aq-pers__l { font: 600 11.5px Inter, sans-serif; color: #4b5563; padding: 0 6px 0 4px; }
+.cl-aq-per { height: 22px; border: 0; border-radius: 4px; padding: 0 9px; background: transparent; box-shadow: none; font: 600 11.5px Inter, sans-serif; color: #374151; cursor: pointer; white-space: nowrap; }
+.cl-aq-per[aria-pressed="true"] { background: #ffffff; box-shadow: 0 0 0 1px #f97316; font-weight: 700; color: #c2410c; }
+.cl-aq-per:focus-visible { outline: 2px solid #c2410c; outline-offset: 1px; }
+
+/* Cuerpo */
+.cl-aq-body { padding: 8px 14px 10px; display: flex; flex-direction: column; gap: 6px; }
+.cl-aq-body > [data-aq-view-body] { display: flex; flex-direction: column; gap: 6px; }
+.cl-aq-range { font-size: 11.5px; color: #4b5563; font-variant-numeric: tabular-nums; }
+.cl-aq-note { font-size: 11.5px; color: #4b5563; }
+
+/* Chips de variables (tendencia) */
+.cl-aq-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.cl-aq-chip { height: 24px; display: inline-flex; align-items: center; gap: 6px; padding: 0 9px; border: 1px solid #d4d7dc; border-radius: 999px; background: #f3f4f6; font: 600 11.5px Inter, sans-serif; color: #6b7280; text-decoration: line-through; cursor: pointer; }
+.cl-aq-chip[aria-pressed="true"] { background: #ffffff; color: #17191c; text-decoration: none; }
+.cl-aq-chip:focus-visible { outline: 2px solid #c2410c; outline-offset: 1px; }
+.cl-aq-chip__dot { width: 10px; height: 3px; border-radius: 2px; background: #c4c9cf; }
+
+/* Área de la gráfica */
+.cl-aq-plot { display: flex; gap: 6px; margin-top: 4px; }
+.cl-aq-yax { position: relative; width: 40px; height: 190px; flex-shrink: 0; }
+.cl-aq-ytick { position: absolute; right: 0; transform: translateY(-50%); font: 500 10.5px Inter, sans-serif; color: #6b7280; font-variant-numeric: tabular-nums; }
+.cl-aq-main { flex: 1; min-width: 0; }
+.cl-aq-area { position: relative; height: 190px; border-left: 1px solid #c4c9cf; border-bottom: 1px solid #c4c9cf; background: #ffffff; }
+.cl-aq-band { position: absolute; left: 0; right: 0; background: rgba(21, 128, 61, 0.09); border-top: 1px dashed #15803d; border-bottom: 1px dashed #15803d; }
+.cl-aq-grid { position: absolute; left: 0; right: 0; border-top: 1px solid #eef0f2; }
+.cl-aq-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.cl-aq-xax { position: relative; height: 18px; }
+.cl-aq-xtick { position: absolute; top: 3px; transform: translateX(-50%); font: 500 10.5px Inter, sans-serif; color: #6b7280; white-space: nowrap; }
+.cl-aq-plot--var .cl-aq-yax { width: 44px; height: 180px; }
+.cl-aq-plot--var .cl-aq-area { height: 180px; }
+.cl-aq-plot--var .cl-aq-band { background: rgba(21, 128, 61, 0.11); }
+
+/* Puntos y tooltip (.ch-pt / .ch-tip del diseño) */
+.cl-aq-pt { position: absolute; width: 9px; height: 9px; transform: translate(-50%, -50%); padding: 0; border-radius: 50%; border: 2px solid #ffffff; box-sizing: content-box; cursor: pointer; z-index: 2; }
+.cl-aq-pt--big { width: 11px; height: 11px; }
+.cl-aq-pt__lbl { position: absolute; left: 50%; bottom: 13px; transform: translateX(-50%); font: 700 10px Inter, sans-serif; color: #374151; white-space: nowrap; pointer-events: none; }
+.cl-aq-tip { display: none; position: absolute; width: 210px; text-align: left; background: #17191c; color: #ffffff; border-radius: 8px; padding: 7px 9px; font: 500 11.5px/1.45 Inter, sans-serif; box-shadow: 0 10px 28px rgba(15, 23, 42, 0.28); z-index: 30; pointer-events: none; }
+.cl-aq-tip b { display: block; font-weight: 700; font-size: 12px; }
+.cl-aq-tip span { display: block; color: #cbd2db; }
+.cl-aq-tip em { display: block; font-style: normal; font-weight: 700; }
+.cl-aq-pt:hover .cl-aq-tip, .cl-aq-pt:focus-visible .cl-aq-tip { display: block; animation: clAqTipIn .12s ease-out both; }
+.cl-aq-pt:hover, .cl-aq-pt:focus-visible { z-index: 40 !important; filter: brightness(1.08); }
+.cl-aq-pt:focus-visible { outline: 2px solid #c2410c; outline-offset: 2px; }
+@keyframes clAqTipIn { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+
+/* Vista Variable */
+.cl-aq-vrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.cl-aq-vlabel { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #4b5563; }
+.cl-aq-select { height: 26px; box-sizing: border-box; border: 1px solid #c4c9cf; border-radius: 5px; padding: 0 4px; font: 600 12px Inter, sans-serif; color: #17191c; background: #ffffff; cursor: pointer; }
+.cl-aq-select:focus-visible { outline: 2px solid #c2410c; outline-offset: 1px; }
+.cl-aq-leg { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: #4b5563; }
+.cl-aq-leg__band { width: 14px; height: 10px; background: rgba(21, 128, 61, 0.14); border: 1px dashed #15803d; }
+.cl-aq-leg__dot { width: 9px; height: 9px; border-radius: 50%; background: #15803d; }
+.cl-aq-leg__dot--bad { background: #b91c1c; }
+.cl-aq-stats { display: flex; flex-wrap: wrap; border: 1px solid #e3e6ea; border-radius: 6px; background: #f8f9fa; }
+.cl-aq-stat { flex: 1 1 120px; padding: 5px 10px; border-right: 1px solid #e3e6ea; display: flex; flex-direction: column; gap: 1px; }
+.cl-aq-stat__l { font-size: 11px; font-weight: 600; color: #4b5563; }
+.cl-aq-stat__v { font: 700 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; color: #17191c; }
+
+/* Vista Distribución (donas) */
+.cl-aq-pies { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.cl-aq-pie { margin: 0; padding: 8px 10px; border: 1px solid #e3e6ea; border-radius: 8px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.cl-aq-pie__cap { font-size: 12.5px; font-weight: 800; color: #17191c; }
+.cl-aq-pie__sub { display: block; font-size: 11px; font-weight: 500; color: #6b7280; }
+.cl-aq-pie__row { display: flex; align-items: center; gap: 12px; }
+.cl-aq-donut { position: relative; width: 104px; height: 104px; flex-shrink: 0; }
+.cl-aq-donut svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cl-aq-donut__c { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.cl-aq-donut__n { font: 800 18px Inter, sans-serif; color: #17191c; font-variant-numeric: tabular-nums; }
+.cl-aq-donut__l { font-size: 10px; color: #6b7280; }
+.cl-aq-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+.cl-aq-legend li { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #374151; min-width: 0; }
+.cl-aq-legend__sw { width: 9px; height: 9px; border-radius: 2px; flex-shrink: 0; }
+.cl-aq-legend__n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cl-aq-legend b { color: #17191c; font-variant-numeric: tabular-nums; }
+.cl-aq-legend__p { width: 34px; text-align: right; color: #6b7280; font-variant-numeric: tabular-nums; }
+@media (max-width: 900px) { .cl-aq-pies { grid-template-columns: minmax(0, 1fr); } }
+
+/* Tabla «Últimos registros» + nota al pie de la sección (s.note del diseño) */
+.cl-aq-tbl .sap-mt { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.cl-aq-tnote { padding: 5px 12px; font-size: 12px; line-height: 1.4; color: #4b5563; background: #f8f9fa; border: 1px solid #e6e8eb; border-top: 1px solid #eef0f2; margin-top: -1px; border-radius: 0 0 7px 7px; }

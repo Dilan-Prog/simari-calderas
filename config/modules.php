@@ -13,6 +13,14 @@ return [
         'route' => 'admin.clients.index',
         'order' => 2,
     ],
+    // Rediseño SAP de Clientes (13 dic 2026): interruptor por rol de la vista nueva (/admin/clientes-v2),
+    // que además exige el setting ui.sap_clients = 1. Ver App\Support\SapClientsUi.
+    'clients-v2' => [
+        'name'  => 'Clientes (vista SAP)',
+        'icon'  => 'users',
+        'route' => 'admin.clients-v2.index',
+        'order' => 2,
+    ],
     'suppliers' => [
         'name'  => 'Proveedores',
         'icon'  => 'building',
