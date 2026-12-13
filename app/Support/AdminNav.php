@@ -215,7 +215,10 @@ class AdminNav
         $params = $def['params'] ?? [];
         $actionsDef = $def['actions'] ?? [];
 
-        if (!empty($def['sap']) && SapUi::enabled($user)) {
+        // 'sap' => ['switch' => Clase::class, ...]: cada módulo v2 trae su propio interruptor
+        // (clase con enabled(User)); sin 'switch' se usa el de Productos (SapUi), como antes.
+        $sapSwitch = $def['sap']['switch'] ?? SapUi::class;
+        if (!empty($def['sap']) && $sapSwitch::enabled($user)) {
             $route = $def['sap']['route'] ?? $route;
             $params = $def['sap']['params'] ?? $params;
             $actionsDef = $def['sap']['actions'] ?? $actionsDef;
