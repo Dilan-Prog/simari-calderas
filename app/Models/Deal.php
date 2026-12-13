@@ -28,6 +28,7 @@ class Deal extends Model
         'owner_id',
         'customer_id',
         'lead_id',
+        'contact_id',
         'company_snapshot',
         'contact_snapshot_name',
         'contact_snapshot_email',
@@ -36,6 +37,7 @@ class Deal extends Model
         'status',
         'lost_reason',
         'notes',
+        'deleted_by',
     ];
 
     protected $casts = [
@@ -52,6 +54,25 @@ class Deal extends Model
             }
         });
 
+        // Negocios v2 (fase 0): quién mandó el negocio a la papelera; al borrarlo para siempre, sus
+        // tareas se desligan (quedan sin registro relacionado en vez de apuntar a un negocio que ya no existe).
+        static::deleting(function (Deal $deal) {
+            if (! $deal->isForceDeleting() && auth()->user() instanceof User) {
+                $deal->deleted_by = auth()->id();
+                $deal->saveQuietly();
+            }
+        });
+        static::restored(function (Deal $deal) {
+            if ($deal->deleted_by !== null) {
+                $deal->deleted_by = null;
+                $deal->saveQuietly();
+            }
+        });
+        static::forceDeleted(function (Deal $deal) {
+            Task::where('taskable_type', Deal::class)->where('taskable_id', $deal->id)
+                ->update(['taskable_type' => null, 'taskable_id' => null]);
+        });
+
         // Fase 7: cambio de monto/moneda de una venta ya subida a Google -> RESTATEMENT.
         static::updated(function (Deal $deal) {
             if ($deal->wasChanged(['amount', 'currency'])) {
@@ -63,6 +84,30 @@ class Deal extends Model
     public function pipeline()
     {
         return $this->belongsTo(Pipeline::class);
+    }
+
+    /** Persona de contacto del cliente (customer_contacts, columna agregada por Clientes v2). */
+    public function contact()
+    {
+        return $this->belongsTo(CustomerContact::class, 'contact_id');
+    }
+
+    public function deletedBy()
+    {
+        return $this->belongsTo(User::class, 'deleted_by');
+    }
+
+    /** Tareas abiertas, la más próxima primero (vencimiento nulo al final): «Próxima tarea» de la vista SAP. */
+    public function openTasksForRow()
+    {
+        return $this->morphMany(Task::class, 'taskable')->where('status', 'open')
+            ->orderByRaw('due_at is null')->orderBy('due_at');
+    }
+
+    /** Tareas ligadas al negocio (módulo Tareas, relación polimórfica). */
+    public function tasks()
+    {
+        return $this->morphMany(Task::class, 'taskable');
     }
 
     public function stage()

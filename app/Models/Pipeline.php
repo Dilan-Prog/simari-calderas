@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Traits\LogsActivity;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -13,7 +14,14 @@ use Illuminate\Database\Eloquent\Relations\HasManyThrough;
  */
 class Pipeline extends Model
 {
-    use HasFactory;
+    use HasFactory, LogsActivity;
+
+    /** Bitácora (system_logs) para el Historial de Pipelines v2. */
+    protected static function logEntityType(): string
+    {
+        return 'pipeline';
+    }
+
 
     /** Pipeline "clásico" de Negocios (Deals) — comportamiento por default. */
     public const CHANNEL_DEALS = 'deals';

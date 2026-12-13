@@ -409,7 +409,7 @@ Route::controller(PipelineController::class)
     ->prefix('pipelines')
     ->name('pipelines.')
     ->group(function () {
-        Route::get('/', 'index')->name('index');
+        Route::get('/', 'index')->name('index')->middleware('sap.deals.prefer');
         Route::post('/', 'store')->name('store')->middleware('permission:pipeline,create');
         Route::put('/{pipeline}', 'update')->name('update')->middleware('permission:pipeline,edit');
         Route::delete('/{pipeline}', 'destroy')->name('destroy')->middleware('permission:pipeline,delete');
@@ -461,13 +461,14 @@ Route::controller(DealController::class)
     ->prefix('negocios')
     ->name('deals.')
     ->group(function () {
-        Route::get('/', 'index')->name('index');
-        Route::get('/tabla', 'table')->name('table');
-        Route::get('/crear', 'create')->name('create')->middleware('permission:deals,create');
+        // sap.deals.prefer: con ui.sap_deals_default encendido llevan a Negocios v2 (?clasica=1 se queda aquí).
+        Route::get('/', 'index')->name('index')->middleware('sap.deals.prefer');
+        Route::get('/tabla', 'table')->name('table')->middleware('sap.deals.prefer');
+        Route::get('/crear', 'create')->name('create')->middleware(['permission:deals,create', 'sap.deals.prefer']);
         Route::post('/', 'store')->name('store')->middleware('permission:deals,create');
-        Route::get('/{deal}/editar', 'edit')->name('edit')->middleware('permission:deals,edit');
+        Route::get('/{deal}/editar', 'edit')->name('edit')->middleware(['permission:deals,edit', 'sap.deals.prefer']);
         Route::put('/{deal}', 'update')->name('update')->middleware('permission:deals,edit');
-        Route::get('/{deal}', 'show')->name('show');
+        Route::get('/{deal}', 'show')->name('show')->middleware('sap.deals.prefer');
         Route::post('/{deal}/mover-etapa', 'moveStage')->name('move-stage')->middleware('permission:deals,edit');
         Route::delete('/{deal}', 'destroy')->name('destroy')->middleware('permission:deals,delete');
     });

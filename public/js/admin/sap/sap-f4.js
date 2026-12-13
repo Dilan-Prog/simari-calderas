@@ -129,7 +129,10 @@
         function canCreate() { return !!(o.allowCreate && state.createFields && state.createFields.length); }
 
         function load(keepId) {
-            SAP.fetchJson(url + qs(o.params || {})).then(function (r) {
+            // meta.server_search: la lista es grande y la busca el servidor (?q=), no solo las filas cargadas.
+            var params = Object.assign({}, o.params || {});
+            if (state.meta && state.meta.server_search && state.q) params.q = state.q;
+            SAP.fetchJson(url + qs(params)).then(function (r) {
                 if (!r.ok) { body.innerHTML = '<div class="sap-vh__empty">No se pudo cargar la lista (' + r.status + ').</div>'; return; }
                 state.columns = r.data.columns || [];
                 state.rows = (r.data.rows || []).map(function (row) { row.id = String(row.id); return row; });
@@ -139,6 +142,8 @@
                 state.editFields = r.data.editFields || null;
                 state.meta = r.data.meta || {};
                 var m = state.meta;
+                // Se escribió antes de que llegara la primera carga: se vuelve a pedir ya con ?q=.
+                if (m.server_search && (state.q || '') !== (params.q || '')) { load(keepId); return; }
                 if (m.title && !/^Seleccionar/i.test(o.title || '')) { var t = handle.el.querySelector('.sap-dialog__title'); if (t) t.textContent = m.title; }
                 if (m.placeholder) { qInput.placeholder = m.placeholder; qInput.setAttribute('aria-label', m.placeholder); }
                 if (m.width && !o.width) handle.el.style.width = m.width;
@@ -176,7 +181,7 @@
         }
 
         function applyView() {
-            var q = norm(state.q);
+            var q = (state.meta && state.meta.server_search) ? "" : norm(state.q);
             var rows = state.rows.filter(function (row) {
                 if (!q) return true;
                 var hay = [row.label].concat(state.columns.map(function (c) { return row[c.key]; })).map(norm).join(' ');
@@ -313,7 +318,13 @@
         });
 
         qInput.addEventListener('input', function () {
-            state.q = qInput.value; state.active = 0; applyView(); render();
+            state.q = qInput.value; state.active = 0;
+            if (state.meta && state.meta.server_search) {
+                clearTimeout(state.qTimer);
+                state.qTimer = setTimeout(function () { load(); }, 250);
+                return;
+            }
+            applyView(); render();
         });
 
         handle.el.addEventListener('keydown', function (e) {

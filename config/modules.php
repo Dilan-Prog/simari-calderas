@@ -268,6 +268,15 @@ return [
         'route' => 'admin.deals.index',
         'order' => 28,
     ],
+    // Rediseño SAP de Negocios y Pipelines (13 dic 2026): interruptor por rol de la vista nueva
+    // (/admin/negocios-v2 y /admin/pipelines-v2), que además exige el setting ui.sap_deals = 1.
+    // Ver App\Support\SapDealsUi.
+    'deals-v2' => [
+        'name'  => 'Negocios y Pipelines (vista SAP)',
+        'icon'  => 'briefcase',
+        'route' => 'admin.deals-v2.index',
+        'order' => 28,
+    ],
     'automations' => [
         'name'  => 'Automatizaciones',
         'icon'  => 'zap',
