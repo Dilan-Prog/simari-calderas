@@ -240,10 +240,10 @@
     }
 
     // ── Entrada ───────────────────────────────────────────────────────────
-    function open() {
+    function open(forceIds) {
         if (busy) return;
         if (!canDelete) { SAP.status('Tu rol no puede eliminar cotizaciones.', 'warn'); return; }
-        var ids = (SAP.selection && SAP.selection.get()) || [];
+        var ids = (forceIds && forceIds.length) ? forceIds : ((SAP.selection && SAP.selection.get()) || []);
         if (!ids.length && window.SAP_LIST) ids = window.SAP_LIST.selectedIds();
         if (!ids.length) { SAP.status('Elige al menos una cotización para eliminar.', 'warn'); return; }
         busy = true;
@@ -289,4 +289,14 @@
     });
 
     window.QUOTES_DELETE = { open: open };
+
+    // «Eliminar» desde la ficha (Ver / Editar) llega como ?eliminar={id}: abre el diálogo de esa cotización.
+    (function () {
+        var id = parseInt(new URLSearchParams(window.location.search).get('eliminar'), 10);
+        if (!id) return;
+        if (window.history && history.replaceState) {
+            var u = new URL(window.location.href); u.searchParams.delete('eliminar'); history.replaceState(null, '', u.toString());
+        }
+        setTimeout(function () { open([id]); }, 0);
+    })();
 })();

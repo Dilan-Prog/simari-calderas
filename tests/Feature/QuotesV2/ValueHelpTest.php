@@ -98,6 +98,22 @@ class ValueHelpTest extends TestCase
         $this->actingAs($admin)->getJson(route('admin.quotes-v2.availability', ['product_ids' => [999]]))->assertOk()->assertJsonStructure(['warehouses']);
     }
 
+    public function test_la_ficha_muestra_direcciones_tareas_e_historial(): void
+    {
+        $admin = $this->makeAdmin();
+        $c = $this->makeCustomer();
+        $addr = \App\Models\CustomerAddress::create(['customer_id' => $c->id, 'label' => 'planta', 'address_line1' => 'Blvd. Torres Landa 1200', 'city' => 'León', 'state' => 'Gto', 'postal_code' => '37500', 'country' => 'MX']);
+        $lead = \App\Models\Lead::create(['source' => 'correo', 'status' => 'nuevo', 'contact_email' => 'x@b.test', 'contact_name' => 'A', 'last_activity_at' => now()]);
+        \App\Models\Task::create(['taskable_type' => \App\Models\Lead::class, 'taskable_id' => $lead->id, 'title' => 'Llamar a compras', 'due_at' => now()->addDay(), 'status' => 'open']);
+        $q = $this->makeQuote(['lead_id' => $lead->id, 'shipping_address_id' => $addr->id], $admin, $c);
+        \App\Models\SystemLog::create(['entity_type' => 'quote', 'entity_id' => $q->id, 'action' => 'sent', 'description' => 'Enviada por correo a compras', 'performed_by_user_id' => $admin->id, 'performed_at' => now()]);
+
+        $html = $this->actingAs($admin)->get(route('admin.quotes-v2.show', $q))->assertOk()->getContent();
+        $this->assertStringContainsString('Planta · Blvd. Torres Landa 1200, León', html_entity_decode($html));
+        $this->assertStringContainsString('Llamar a compras', $html);
+        $this->assertStringContainsString('Enviada por correo a compras', $html);
+    }
+
     public function test_el_permiso_de_costos_controla_el_margen(): void
     {
         $u = $this->userWith([['quotes', 'view'], ['quotes-v2', 'view'], ['quotes', 'edit']]);

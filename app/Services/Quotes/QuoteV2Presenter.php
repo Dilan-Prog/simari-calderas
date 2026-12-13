@@ -66,6 +66,62 @@ class QuoteV2Presenter
             ->all();
     }
 
+    /** Texto de una dirección del cliente, igual que la ayuda F4 «addresses». */
+    public static function addressLabel($id): ?string
+    {
+        $a = $id ? \App\Models\CustomerAddress::find($id) : null;
+
+        return $a ? trim(($a->label ? ucfirst($a->label) . ' · ' : '') . $a->address_line1 . ($a->city ? ', ' . $a->city : '')) : null;
+    }
+
+    /** Pestaña Seguimiento (solo lectura): tareas del lead de seguimiento y del negocio ligado, abiertas primero. */
+    public static function tasks(Quote $q, $deal = null): array
+    {
+        if (! Schema::hasTable('tasks')) {
+            return [];
+        }
+        $owners = array_filter([
+            $q->lead_id ? [\App\Models\Lead::class, $q->lead_id] : null,
+            $deal ? [\App\Models\Deal::class, $deal->id] : null,
+        ]);
+        if (! $owners) {
+            return [];
+        }
+
+        return DB::table('tasks')
+            ->where(function ($w) use ($owners) {
+                foreach ($owners as [$type, $id]) {
+                    $w->orWhere(fn ($x) => $x->where('taskable_type', $type)->where('taskable_id', $id));
+                }
+            })
+            ->orderByRaw("CASE WHEN status = 'open' THEN 0 ELSE 1 END")->orderBy('due_at')->limit(20)
+            ->get(['id', 'title', 'due_at', 'status', 'assigned_to'])
+            ->map(fn ($t) => [
+                'id' => $t->id, 'title' => $t->title, 'status' => $t->status,
+                'due_at' => $t->due_at ? \Carbon\Carbon::parse($t->due_at)->toIso8601String() : null,
+                'overdue' => $t->status === 'open' && $t->due_at && \Carbon\Carbon::parse($t->due_at)->isPast(),
+                'assigned_to' => $t->assigned_to ? self::userName(User::find($t->assigned_to)) : null,
+            ])->values()->all();
+    }
+
+    /** Pestaña Historial: bitácora del sistema (system_logs) de la cotización, lo más reciente primero. */
+    public static function history(Quote $q): array
+    {
+        if (! Schema::hasTable('system_logs')) {
+            return [];
+        }
+
+        return \App\Models\SystemLog::query()
+            ->where('entity_type', 'quote')->where('entity_id', $q->id)
+            ->orderByDesc('id')->limit(30)->get()
+            ->map(fn ($l) => [
+                'at' => ($l->performed_at ?: $l->created_at)?->toIso8601String(),
+                'action' => $l->action,
+                'description' => $l->description ?: ucfirst((string) $l->action),
+                'by' => $l->performed_by_user_id ? self::userName(User::find($l->performed_by_user_id)) : null,
+            ])->values()->all();
+    }
+
     public static function row(Quote $q, array $taskDue = []): array
     {
         [$label, $tone] = QuoteCatalogs::statusChip($q->status);
@@ -224,6 +280,10 @@ class QuoteV2Presenter
             'sat_payment_method' => $q->sat_payment_method, 'sat_payment_form' => $q->sat_payment_form,
             'credit_days' => $q->credit_days, 'advance_percent' => $q->advance_percent !== null ? (float) $q->advance_percent : null,
             'shipping_method' => $q->shipping_method, 'shipping_carrier' => $q->shipping_carrier,
+            'shipping_address' => self::addressLabel($q->shipping_address_id),
+            'service_address' => self::addressLabel($q->service_address_id),
+            'tasks' => self::tasks($q, $deal),
+            'history' => self::history($q),
             'shipping_address_id' => $q->shipping_address_id, 'shipping_cost' => $q->shipping_cost !== null ? (float) $q->shipping_cost : null,
             'service_type_id' => $q->service_type_id, 'service_type' => $q->service_type_id ? optional(\App\Models\ServiceType::find($q->service_type_id))->only(['id', 'code', 'name']) : null,
             'service_date' => $q->service_date ? \Carbon\Carbon::parse($q->service_date)->toDateString() : null,
