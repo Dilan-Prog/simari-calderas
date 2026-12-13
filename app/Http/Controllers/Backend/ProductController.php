@@ -23,6 +23,7 @@ use App\Models\Supplier;
 use App\Models\SupplierProduct;
 use App\Models\SystemLog;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 
 class ProductController extends Controller
@@ -1936,6 +1937,32 @@ class ProductController extends Controller
             $blockers[] = 'movimientos de inventario';
         }
 
+        // P-01 (12 dic 2026): mismas tablas que revisa la app móvil
+        // (ProductAdapter::extraDeleteBlockers). Casi todas tienen FK restrict
+        // (el borrado reventaba con un 500) y `boms` va en cascada: sin este
+        // bloqueo se perdían en silencio las listas de materiales del producto.
+        // Las existencias por almacén solo bloquean si hay cantidad; los
+        // renglones en 0 se limpian en deleteProductAndFiles().
+        $checks = [
+            ['boms', 'product_id', 'listas de materiales'],
+            ['bom_lines', 'component_product_id', 'renglones de listas de materiales'],
+            ['production_orders', 'product_id', 'órdenes de producción'],
+            ['production_order_components', 'component_product_id', 'componentes de órdenes de producción'],
+            ['warehouse_transfer_lines', 'product_id', 'traspasos de almacén'],
+            ['stock_count_lines', 'product_id', 'conteos físicos'],
+            ['store_order_items', 'product_id', 'pedidos de la tienda'],
+            ['cart_items', 'product_id', 'carritos de la tienda'],
+        ];
+        foreach ($checks as [$table, $column, $label]) {
+            if (Schema::hasTable($table) && DB::table($table)->where($column, $product->id)->exists()) {
+                $blockers[] = $label;
+            }
+        }
+        if (Schema::hasTable('warehouse_product_stock')
+            && DB::table('warehouse_product_stock')->where('product_id', $product->id)->where('quantity', '!=', 0)->exists()) {
+            $blockers[] = 'existencias en almacén';
+        }
+
         return $blockers;
     }
 
@@ -1961,6 +1988,11 @@ class ProductController extends Controller
         $customSectionIds = ProductSectionAssignment::where('product_id', $product->id)
             ->whereIn('home_section_id', HomeSection::where('page', HomeSection::PAGE_PRODUCT_CUSTOM)->select('id'))
             ->pluck('home_section_id');
+
+        // P-01: renglones de existencia en 0 (FK restrict) se borran antes.
+        if (Schema::hasTable('warehouse_product_stock')) {
+            DB::table('warehouse_product_stock')->where('product_id', $product->id)->where('quantity', 0)->delete();
+        }
 
         $product->delete();
 
