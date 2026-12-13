@@ -45,6 +45,9 @@
     ];
     $kpiLabels = ['VALOR EN EMBUDO', 'PRONÓSTICO PONDERADO', 'VENTAS CERRADAS', 'REQUIEREN ATENCIÓN', 'VENTANAS 24 H ABIERTAS'];
     $total = count($config['items']);
+    // «Configuración» (Embudo-vista.dc.html): la v2 si su interruptor está encendido para el usuario; si no, la clásica. Exige sales-funnel,edit.
+    $cfgV2 = \App\Support\SapFunnelUi::settingsEnabled() && \Illuminate\Support\Facades\Route::has('admin.funnel-v2.settings.edit');
+    $cfgUrl = auth()->user()?->hasPermission('sales-funnel', 'edit') ? ($cfgV2 ? route('admin.funnel-v2.settings.edit') : $u['settingsClassic']) : null;
 @endphp
 
 @section('content')
@@ -90,6 +93,9 @@
                     @empty
                         <span class="fv2-acct" title="No hay cuentas de WhatsApp activas"><span class="fv2-acct__dot" style="background: #9ca3af;"></span><b>WhatsApp</b> · sin configurar</span>
                     @endforelse
+                    @if ($cfgUrl)
+                        <a class="fv2-lnk" href="{{ $cfgUrl }}" title="Embudo de Venta › Configuración: WhatsApp, correo para responder y visibilidad" style="height: 30px; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; border: 1px solid #e6e8eb; border-radius: 999px; background: #ffffff; font: 600 12px Inter, sans-serif;">{!! $svg('M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4', 14) !!}Configuración</a>
+                    @endif
                 </div>
             </div>
             <div class="fv2-kpis" data-kpis aria-label="Indicadores">
@@ -278,7 +284,7 @@
                     <span class="fv2-cfg__mail">Hoy las respuestas salen de <b>{{ $config['mail']['address'] ?: '—' }}</b>
                         @if ($config['mail']['configured'])<span class="fv2-cfg__ok">Buzón configurado</span>@else<span class="fv2-cfg__off">Remitente general</span>@endif
                     </span>
-                    <a class="fv2-lnk" href="{{ $u['settingsClassic'] }}">Cambiar buzón y probar el correo →</a>
+                    <a class="fv2-lnk" href="{{ $cfgUrl ?: $u['settingsClassic'] }}">{{ $cfgV2 ? 'Cambiar buzón, probar el correo y más ajustes →' : 'Cambiar buzón y probar el correo →' }}</a>
                 </div>
                 <div class="fv2-cfg__sec">
                     <span class="fv2-cfg__st">Etapas y probabilidad</span>
