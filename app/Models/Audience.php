@@ -96,6 +96,18 @@ class Audience extends Model
     /** Definición que consume AudienceBuilder (también sirve para la vista previa sin guardar). */
     public function spec(): array
     {
+        if ($this->isManual()) {
+            // Personalizada: solo sus miembros manuales (leads); AudienceBuilder no aplica reglas.
+            return [
+                'type'        => self::TYPE_MANUAL,
+                'audience_id' => (int) $this->id,
+                'entity'      => 'leads',
+                'match'       => 'all',
+                'rules'       => [],
+            ];
+        }
+
+        // Dinámica: igual que siempre (sin llave type para no cambiar la huella del caché).
         return [
             'entity' => $this->entity ?: 'leads',
             'match'  => $this->match ?: 'all',
