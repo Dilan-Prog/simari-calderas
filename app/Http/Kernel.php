@@ -77,6 +77,7 @@ class Kernel extends HttpKernel
         'sap.quotes.prefer' => \App\Http\Middleware\PreferSapQuotes::class,
         'sap.leads' => \App\Http\Middleware\EnsureSapLeadsUi::class,
         'sap.funnel' => \App\Http\Middleware\EnsureSapFunnelUi::class,
+        'sap.audiences' => \App\Http\Middleware\EnsureSapAudiencesUi::class,
         'auth.basic' => \Illuminate\Auth\Middleware\AuthenticateWithBasicAuth::class,
         'auth.session' => \Illuminate\Session\Middleware\AuthenticateSession::class,
         'cache.headers' => \Illuminate\Http\Middleware\SetCacheHeaders::class,
