@@ -22,6 +22,7 @@ class Customer extends Authenticatable
         'last_name',
         'email',
         'phone',
+        'whatsapp',
         'password_hash',
         'document_type',
         'status',
