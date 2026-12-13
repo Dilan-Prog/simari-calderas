@@ -293,6 +293,14 @@ return [
         'route' => 'admin.deals-v2.index',
         'order' => 28,
     ],
+    // Rediseño SAP de Tareas (13 dic 2026): interruptor por rol de la vista nueva (/admin/tareas-v2),
+    // que además exige el setting ui.sap_tasks = 1. Tareas clásico no tiene permiso propio. Ver App\Support\SapTasksUi.
+    'tasks-v2' => [
+        'name'  => 'Tareas (vista SAP)',
+        'icon'  => 'list-todo',
+        'route' => 'admin.tasks-v2.index',
+        'order' => 28,
+    ],
     'automations' => [
         'name'  => 'Automatizaciones',
         'icon'  => 'zap',
