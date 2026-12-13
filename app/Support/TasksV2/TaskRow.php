@@ -93,7 +93,7 @@ class TaskRow
         }
 
         [$label, $sub, $url] = match ($key) {
-            'lead' => [$m->display_name, $m->company ?? null,
+            'lead' => [$m->display_name, $m->contact_company ?: null,
                 SapLeadsUi::enabled() ? route('admin.leads-v2.show', $m->id) : route('admin.leads-inbox.show', $m->id)],
             'cliente' => [self::customerName($m), $m->company ? trim($m->first_name . ' ' . $m->last_name) : null,
                 SapClientsUi::enabled() ? route('admin.clients-v2.show', $m->id) : route('admin.clients.information', $m->id)],

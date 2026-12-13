@@ -90,7 +90,14 @@ return [
             'key' => 'ventas', 'label' => 'Ventas y CRM', 'icon' => 'trending-up',
             'modules' => [
                 ['key' => 'tasks', 'label' => 'Tareas', 'icon' => 'list-todo', 'permission' => null, 'route' => 'admin.tasks.index',
-                    'summary' => 'Tus pendientes del día: llamadas, seguimientos y recordatorios.'],
+                    'summary' => 'Tus pendientes del día: llamadas, seguimientos y recordatorios.',
+                    'sap' => [
+                        'switch' => \App\Support\SapTasksUi::class,
+                        'route' => 'admin.tasks-v2.index',
+                        'actions' => [
+                            ['key' => 'create', 'route' => 'admin.tasks-v2.create'],
+                        ],
+                    ]],
                 ['key' => 'sales-products', 'label' => 'Listado de Productos', 'icon' => 'clipboard-list', 'permission' => 'sales-products', 'route' => 'admin.sales-products.index',
                     'summary' => 'Lista de precios interna para vender y cotizar: equipos, refacciones y servicios con su precio de lista y descuentos.'],
                 ['key' => 'quotes', 'label' => 'Cotizaciones', 'icon' => 'file-signature', 'permission' => 'quotes', 'route' => 'admin.quotes.index',
