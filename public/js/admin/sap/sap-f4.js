@@ -222,6 +222,9 @@
                     (on ? svg(state.sortDir > 0 ? IC.up : IC.down, 11, 2.6, '#c2410c') : '') + '</button></th>';
             });
             h += '</tr></thead><tbody>';
+            // «Actual» va en la columna del nombre (la primera que no es código), como el diseño.
+            var curCol = 0;
+            for (var cc = 0; cc < cols.length; cc++) { if (!cols[cc].mono && !cols[cc].status && cols[cc].type !== 'number') { curCol = cc; break; } }
             state.view.forEach(function (row, i) {
                 var on = i === state.active, cur = selected.indexOf(row.id) !== -1;
                 var cls = (on ? ' is-active' : '') + (cur ? ' is-current' : '') + (row.inactive ? ' is-inactive' : '');
@@ -237,7 +240,7 @@
                         inner = '<span class="sap-vh__pill' + (isActiveStatus(row) ? '' : ' is-off') + '">' + esc(txt) + '</span>';
                     } else {
                         inner = (c.dot && row.dot ? '<span class="sap-vh__dot" style="background:' + esc(row.dot) + '"></span>' : '') + esc(txt) +
-                            (ci === 0 && cur && !multi ? '<span class="sap-vh__cur">Actual</span>' : '');
+                            (ci === curCol && cur && !multi ? '<span class="sap-vh__cur">Actual</span>' : '');
                     }
                     h += '<td role="gridcell" class="' + tdc.trim() + '" title="' + esc(txt) + '">' + inner + '</td>';
                 });

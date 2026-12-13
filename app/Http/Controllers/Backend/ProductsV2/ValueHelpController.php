@@ -27,6 +27,9 @@ class ValueHelpController extends Controller
 {
     private const ENTITIES = ['brands', 'categories', 'suppliers', 'tags', 'material-types', 'currencies', 'units', 'availability', 'products'];
 
+    /** Tipo de cada unidad (columna «Tipo» del diseño). */
+    private const UNIT_KINDS = ['pieza' => 'Conteo', 'juego' => 'Conteo', 'kit' => 'Conteo', 'metro' => 'Longitud', 'kg' => 'Peso', 'litro' => 'Volumen'];
+
     private const UNITS = [
         'pieza' => 'Pieza', 'juego' => 'Juego', 'kit' => 'Kit',
         'metro' => 'Metro', 'kg' => 'Kilogramo', 'litro' => 'Litro',
@@ -283,7 +286,7 @@ class ValueHelpController extends Controller
             ],
             'rows' => [
                 ['id' => 'MXN', 'label' => 'MXN · Peso mexicano', 'code' => 'MXN', 'name' => 'Peso mexicano', 'symbol' => '$', 'rate' => '1.00 (base)'],
-                ['id' => 'USD', 'label' => 'USD · Dólar estadounidense', 'code' => 'USD', 'name' => 'Dólar estadounidense', 'symbol' => 'US$', 'rate' => number_format($rate, 2)],
+                ['id' => 'USD', 'label' => 'USD · Dólar estadounidense', 'code' => 'USD', 'name' => 'Dólar estadounidense', 'symbol' => 'US$', 'rate' => number_format($rate, 2) . ' MXN'],
             ],
         ];
     }
@@ -292,11 +295,11 @@ class ValueHelpController extends Controller
     {
         $rows = [];
         foreach (self::UNITS as $code => $name) {
-            $rows[] = ['id' => $code, 'label' => $name, 'code' => $code, 'name' => $name];
+            $rows[] = ['id' => $code, 'label' => $name, 'code' => $code, 'name' => $name, 'kind' => self::UNIT_KINDS[$code] ?? ''];
         }
 
         return [
-            'columns' => [['key' => 'code', 'label' => 'Código', 'mono' => true, 'width' => '96px'], ['key' => 'name', 'label' => 'Unidad']],
+            'columns' => [['key' => 'code', 'label' => 'Código', 'mono' => true, 'width' => '96px'], ['key' => 'name', 'label' => 'Unidad'], ['key' => 'kind', 'label' => 'Tipo', 'width' => '130px']],
             'rows' => $rows,
         ];
     }

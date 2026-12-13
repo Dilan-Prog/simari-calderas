@@ -35,12 +35,11 @@
                         <em data-currency-code>{{ $cur }}</em></div>
                     <p class="sapf-help">Se muestra tachado como «antes».</p>
                 </div>
-                <div class="sapf-field" id="fld-currency" data-field="currency" data-tab="precio">
-                    <label for="sapfCurrency">Moneda</label>
-                    <select id="sapfCurrency" name="currency" data-track>
-                        <option value="MXN" @selected($cur === 'MXN')>MXN · Peso mexicano</option>
-                        <option value="USD" @selected($cur === 'USD')>USD · Dólar (TC {{ number_format($usdRate, 2) }})</option>
-                    </select>
+                <div class="sapf-field sapf-f4wrap" id="fld-currency" data-field="currency" data-tab="precio">
+                    <x-sap.f4-field id="f4-currency" :disabled="$isView" name="currency" label="Moneda" entity="currencies"
+                        :value="$cur ?: 'MXN'" :display="($cur === 'USD') ? 'USD · Dólar estadounidense' : 'MXN · Peso mexicano'" default="MXN" required
+                        title="Seleccionar moneda" clear-label="Usar predeterminada (MXN)" placeholder="MXN · Peso mexicano" />
+                    <p class="sapf-help">F4 o lupa · USD usa el tipo de cambio {{ number_format($usdRate, 2) }}</p>
                 </div>
                 <div class="sapf-field sapf-check is-full" id="fld-price_includes_tax" data-field="price_includes_tax" data-tab="precio">
                     <label class="sapf-checkbox"><input type="checkbox" name="price_includes_tax" value="1" data-bool data-track @checked($product->price_includes_tax)>
@@ -78,13 +77,14 @@
                         <input type="text" inputmode="numeric" id="sapfStock" name="stock" value="{{ (int) $product->stock }}" data-track data-int>
                         <p class="sapf-help" data-stock-help>Puede ser 0.</p>
                     </div>
-                    <div class="sapf-field" id="fld-stock_unit" data-field="stock_unit" data-tab="precio">
-                        <label for="sapfUnit">Unidad de medida</label>
-                        <select id="sapfUnit" name="stock_unit" data-track>
-                            @foreach (['pieza', 'juego', 'kit', 'metro', 'kg', 'litro'] as $u)
-                                <option value="{{ $u }}" @selected(($product->stock_unit ?: 'pieza') === $u)>{{ ucfirst($u) }}</option>
-                            @endforeach
-                        </select>
+                    @php
+                        $unitCode = $product->stock_unit ?: 'pieza';
+                        $unitNames = ['pieza' => 'Pieza', 'juego' => 'Juego', 'kit' => 'Kit', 'metro' => 'Metro', 'kg' => 'Kilogramo', 'litro' => 'Litro'];
+                    @endphp
+                    <div class="sapf-field sapf-f4wrap" id="fld-stock_unit" data-field="stock_unit" data-tab="precio">
+                        <x-sap.f4-field id="f4-stock_unit" :disabled="$isView" name="stock_unit" label="Unidad de medida" entity="units"
+                            :value="$unitCode" :display="$unitNames[$unitCode] ?? $unitCode" default="pieza" required
+                            title="Seleccionar unidad de medida" clear-label="Usar predeterminada (Pieza)" placeholder="Pieza" />
                     </div>
                     <div class="sapf-field" id="fld-reorder_point" data-field="reorder_point" data-tab="precio">
                         <label for="sapfReorder">Punto de reorden <span class="sapf-opt">(opcional)</span></label>

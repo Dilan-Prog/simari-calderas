@@ -141,7 +141,7 @@
     var initial = new Map();
     tracked.forEach(function (i) { initial.set(i, readEl(i)); });
 
-    var F4_FIELDS = ['material_type_id', 'brand_id', 'category_id', 'primary_supplier_id', 'additional_category_ids', 'tags_list', 'canonical_product_id', 'availability'];
+    var F4_FIELDS = ['material_type_id', 'brand_id', 'category_id', 'primary_supplier_id', 'additional_category_ids', 'tags_list', 'canonical_product_id', 'availability', 'currency', 'stock_unit'];
     var F4_MULTI = { additional_category_ids: true, tags_list: true };
     var f4Initial = {};
     function f4State(name) { return { values: f4Values(name).join('|'), display: f4Display(name) }; }
@@ -526,7 +526,7 @@
 
     /* Moneda: código junto a los importes. */
     function syncCurrency() {
-        var cur = (qs('#sapfCurrency') || {}).value || 'MXN';
+        var cur = f4Value('currency') || 'MXN';
         qsa('[data-currency-code]').forEach(function (n) { n.textContent = cur; });
     }
 
@@ -621,7 +621,7 @@
         if (big) big.textContent = (r.margin * 100).toFixed(1) + ' %';
         if (bar) bar.style.width = Math.max(0, Math.min(100, r.margin * 100 / 0.6)) + '%';
         if (light) light.hidden = false;
-        var unit = (qs('#sapfUnit') || {}).value || 'pieza';
+        var unit = f4Value('stock_unit') || 'pieza';
         var lf = lightFor(r.margin);
         if (light) { light.textContent = lf[1]; light.className = 'sapf-light ' + lf[0]; }
         var lines = [
