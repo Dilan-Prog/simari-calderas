@@ -60,13 +60,55 @@ class DealService
      * Actualiza campos del deal. No permite cambiar pipeline_stage_id aquí
      * — eso es responsabilidad de moveStage().
      */
-    public function update(Deal $deal, array $data): Deal
+    public function update(Deal $deal, array $data, ?User $user = null): Deal
     {
         unset($data['pipeline_stage_id']);
 
-        $deal->update($data);
+        // Negocios v2 (fase 0, D5): cambiar de pipeline o de estado ya no deja Etapa y Estado
+        // contradiciéndose ni se salta el historial: se resuelve como un movimiento de etapa.
+        $targetStage = null;
+        $newPipelineId = array_key_exists('pipeline_id', $data) && $data['pipeline_id'] !== null ? (int) $data['pipeline_id'] : null;
+        $newStatus = array_key_exists('status', $data) ? $data['status'] : null;
+        $pipelineId = $newPipelineId ?? (int) $deal->pipeline_id;
 
-        return $deal;
+        if ($newStatus !== null && $newStatus !== $deal->status) {
+            $targetStage = $this->stageForStatus($pipelineId, $newStatus);
+        } elseif ($newPipelineId !== null && $newPipelineId !== (int) $deal->pipeline_id) {
+            $targetStage = $this->stageForStatus($pipelineId, $deal->status ?: 'open')
+                ?? PipelineStage::where('pipeline_id', $pipelineId)->orderBy('order')->first();
+        }
+
+        return DB::transaction(function () use ($deal, $data, $targetStage, $user) {
+            if ($targetStage) {
+                unset($data['pipeline_id']);
+                $status = $data['status'] ?? null;
+                unset($data['status']);
+                $deal->fill($data);
+                $this->moveStage($deal, $targetStage, $user ?? (auth()->user() instanceof User ? auth()->user() : null));
+                // Pipeline sin etapa de cierre del tipo pedido: el estado se guarda igual que antes.
+                if ($status !== null && $deal->status !== $status) {
+                    $deal->update(['status' => $status]);
+                }
+
+                return $deal;
+            }
+
+            $deal->update($data);
+
+            return $deal;
+        });
+    }
+
+    /** Etapa del pipeline que corresponde a un estado: ganada, perdida o la primera abierta. */
+    public function stageForStatus(int $pipelineId, string $status): ?PipelineStage
+    {
+        $q = PipelineStage::where('pipeline_id', $pipelineId)->orderBy('order');
+
+        return match ($status) {
+            'won'  => $q->where('is_won', true)->first(),
+            'lost' => $q->where('is_lost', true)->first(),
+            default => $q->where('is_won', false)->where('is_lost', false)->first(),
+        };
     }
 
     /**
@@ -123,6 +165,8 @@ class DealService
             ]);
 
             $deal->pipeline_stage_id = $toStage->id;
+            // Una etapa de otro pipeline también cambia el pipeline (Etapa y Pipeline nunca se contradicen).
+            $deal->pipeline_id = $toStage->pipeline_id;
 
             if ($toStage->is_won) {
                 $deal->status = 'won';
@@ -130,6 +174,10 @@ class DealService
             } elseif ($toStage->is_lost) {
                 $deal->status = 'lost';
                 $deal->closed_at = $at;
+            } elseif (in_array($deal->status, ['won', 'lost'], true)) {
+                // Salir de una etapa de cierre reabre el negocio.
+                $deal->status = 'open';
+                $deal->closed_at = null;
             }
 
             // TODO Fase 2: aquí se disparará el trigger de automatizaciones

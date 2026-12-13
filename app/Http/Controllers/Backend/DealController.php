@@ -336,7 +336,10 @@ class DealController extends Controller
                     break;
 
                 case 'delete':
-                    Deal::whereIn('id', $data['ids'])->delete();
+                    // Uno por uno: cada negocio deja su bitácora, quién lo borró y dispara sus eventos.
+                    foreach ($deals as $deal) {
+                        $deal->delete();
+                    }
 
                     break;
             }
