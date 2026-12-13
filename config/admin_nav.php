@@ -133,10 +133,10 @@ return [
                 ['key' => 'sales-funnel', 'label' => 'Embudo de Venta', 'icon' => 'filter', 'permission' => 'sales-funnel', 'route' => 'admin.whatsapp-funnel.index',
                     'summary' => 'Tablero de leads y negocios por etapa, con las conversaciones de WhatsApp.',
                     'children' => [
-                        // Sin diseño SAP propio: con la vista nueva encendida se sigue ofreciendo la configuración clásica.
+                        // Con ui.sap_funnel_settings encendido lleva a la Configuración v2; si no, a la clásica.
                         ['key' => 'funnel-settings', 'label' => 'Configuración del embudo', 'icon' => 'settings', 'permission' => 'sales-funnel', 'route' => 'admin.whatsapp-funnel.settings',
                             'view_permission' => 'edit',
-                            'sap' => ['switch' => \App\Support\SapFunnelUi::class]],
+                            'sap' => ['switch' => [\App\Support\SapFunnelUi::class, 'settingsEnabled'], 'route' => 'admin.funnel-v2.settings.edit']],
                     ],
                     'sap' => [
                         'switch' => \App\Support\SapFunnelUi::class,
@@ -210,6 +210,13 @@ return [
                     'summary' => 'Segmentos de clientes y leads para campañas y anuncios.',
                     'actions' => [
                         ['key' => 'create', 'route' => 'admin.audiences.create'],
+                    ],
+                    'sap' => [
+                        'switch'  => \App\Support\SapAudiencesUi::class,
+                        'route'   => 'admin.audiences-v2.index',
+                        'actions' => [
+                            ['key' => 'create', 'route' => 'admin.audiences-v2.create'],
+                        ],
                     ]],
                 ['key' => 'automations', 'label' => 'Automatizaciones', 'icon' => 'workflow', 'permission' => 'automations', 'route' => 'admin.workflows.index',
                     'summary' => 'Flujos automáticos: avisos, tareas y mensajes que se disparan solos.',

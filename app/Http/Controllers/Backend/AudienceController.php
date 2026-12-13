@@ -47,8 +47,13 @@ class AudienceController extends Controller
         return $this->form(new Audience(['entity' => 'leads', 'match' => 'all', 'rules' => []]));
     }
 
-    public function edit(Audience $audience): View
+    public function edit(Audience $audience): View|RedirectResponse
     {
+        // Las personalizadas (manuales) no tienen reglas: con la vista v2 encendida se editan ahí.
+        if ($audience->isManual() && \App\Support\SapAudiencesUi::enabled()) {
+            return redirect()->route('admin.audiences-v2.edit', $audience);
+        }
+
         return $this->form($audience);
     }
 

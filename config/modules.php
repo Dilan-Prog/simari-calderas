@@ -433,6 +433,14 @@ return [
         'route' => 'admin.funnel-v2.index',
         'order' => 45,
     ],
+    // Vista nueva estilo SAP de Audiencias (/admin/audiencias-v2). Exige además el setting ui.sap_audiences = 1;
+    // «Agregar a audiencia…» en el Inbox v2 exige ui.sap_inbox_audience = 1. Ver App\\Support\\SapAudiencesUi.
+    'audiences-v2' => [
+        'name'  => 'Audiencias (vista SAP)',
+        'icon'  => 'users',
+        'route' => 'admin.audiences-v2.index',
+        'order' => 46,
+    ],
     // Gestión de correos: cliente IMAP/SMTP del buzón (reemplaza Outlook para Ventas). Ver docs/correo/CONTRATO.md.
     'emails' => [
         'name'  => 'Gestión de correos',
