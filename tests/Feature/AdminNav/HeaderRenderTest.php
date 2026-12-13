@@ -91,7 +91,7 @@ class HeaderRenderTest extends TestCase
         $this->assertArrayHasKey('sections', $payload);
         $this->assertArrayHasKey('favorites', $payload);
         $this->assertArrayHasKey('recents', $payload);
-        $this->assertSame(['iconStyle' => 'iconos', 'navMode' => 'arbol', 'position' => 'inicio'], $payload['prefs']);
+        $this->assertSame(['iconStyle' => 'carpetas', 'navMode' => 'arbol', 'position' => 'inicio'], $payload['prefs']);
         $this->assertStringContainsString('data-pos="inicio"', $html);
         $this->assertStringContainsString('Preferencias de navegación', $html);
         $this->assertStringContainsString('Cerrar sesión', $html);

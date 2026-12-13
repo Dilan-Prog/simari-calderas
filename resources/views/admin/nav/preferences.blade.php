@@ -4,7 +4,7 @@
 
 {{--
     Mi perfil › Preferencias de navegación (diseño «6 · Mi perfil › Preferencias de navegación»).
-    Personales: no afectan a otros usuarios ni a los permisos. Por defecto: Árbol + Íconos, buscador al inicio.
+    Personales: no afectan a otros usuarios ni a los permisos. Por defecto: Árbol + Carpetas, buscador al inicio.
 --}}
 @php
     $saveUrl = \Illuminate\Support\Facades\Route::has('admin.nav.preferences.update') ? route('admin.nav.preferences.update') : null;
@@ -85,7 +85,7 @@
                 </div>
             </div>
             <div class="sapnav-card__foot">
-                <span>Por defecto: Árbol + Íconos, buscador al inicio.</span>
+                <span>Por defecto: Árbol + Carpetas, buscador al inicio.</span>
                 <button type="button" class="sapnav-pbtn2" data-pref-reset>Restablecer</button>
                 <button type="button" class="sapnav-pbtn1" data-pref-save @disabled(! $saveUrl)>Guardar preferencias</button>
             </div>
@@ -120,7 +120,7 @@
     var root = document.querySelector('[data-sapnav-pref]'); if (!root) return;
     var saved = @json($prefs);
     var cur = Object.assign({}, saved);
-    var DEF = { iconStyle: 'iconos', navMode: 'arbol', position: 'inicio' };
+    var DEF = { iconStyle: 'carpetas', navMode: 'arbol', position: 'inicio' };
     var JUST = { inicio: 'flex-start', centro: 'center', final: 'flex-end' };
     var statusEl = document.querySelector('[data-pref-status]');
     var G = 'M3 3h7v7H3ZM14 3h7v7h-7ZM14 14h7v7h-7ZM3 14h7v7H3Z';

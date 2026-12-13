@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Schema;
  */
 class NavPagesController extends Controller
 {
-    public const DEFAULT_PREFS = ['iconStyle' => 'iconos', 'navMode' => 'arbol', 'position' => 'inicio'];
+    public const DEFAULT_PREFS = ['iconStyle' => 'carpetas', 'navMode' => 'arbol', 'position' => 'inicio'];
 
     private static ?array $payloadCache = null;
     private static ?int $payloadUser = null;

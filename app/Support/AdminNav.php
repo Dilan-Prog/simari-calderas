@@ -33,8 +33,8 @@ class AdminNav
         'settings' => ['label' => 'Configuración', 'icon' => 'settings', 'perm' => 'edit'],
     ];
 
-    /** Preferencias de navegación por defecto (Árbol + Íconos, buscador al inicio). */
-    public const DEFAULT_PREFS = ['iconStyle' => 'iconos', 'navMode' => 'arbol', 'position' => 'inicio'];
+    /** Preferencias de navegación por defecto (Árbol + Carpetas, buscador al inicio). */
+    public const DEFAULT_PREFS = ['iconStyle' => 'carpetas', 'navMode' => 'arbol', 'position' => 'inicio'];
 
     public const PREF_OPTIONS = [
         'iconStyle' => ['iconos', 'carpetas'],

@@ -158,7 +158,7 @@
     var data = parseJson('sapNavData');
     var loaded = !!data;
     var S = {
-        prefs: { iconStyle: 'iconos', navMode: 'arbol', position: 'inicio' },
+        prefs: { iconStyle: 'carpetas', navMode: 'arbol', position: 'inicio' },
         favs: [], recents: [], nodes: {}, roots: [], order: [],
         menu: false, menuIdx: 0, menuRows: [],
         dirs: false, exp: {}, tsel: null,
@@ -169,7 +169,7 @@
 
     function setData(d) {
         d = d || {};
-        S.prefs = Object.assign({ iconStyle: 'iconos', navMode: 'arbol', position: 'inicio' }, d.prefs || {});
+        S.prefs = Object.assign({ iconStyle: 'carpetas', navMode: 'arbol', position: 'inicio' }, d.prefs || {});
         S.favs = (d.favorites || []).slice();
         S.recents = (d.recents || []).slice();
         S.nodes = {}; S.roots = []; S.order = [];

@@ -137,6 +137,22 @@ class AdminNavTest extends TestCase
         $this->assertContains('administracion.roles', $keys);
     }
 
+    public function test_produccion_es_submenu_de_planeacion(): void
+    {
+        $tree = app(AdminNav::class)->tree($this->admin());
+        $planeacion = collect($tree)->firstWhere('key', 'planeacion');
+        $this->assertSame('Planeación', $planeacion['label']);
+        $this->assertContains('planeacion.chemical-planning', array_column($planeacion['modules'], 'key'));
+        $produccion = collect($planeacion['modules'])->firstWhere('key', 'planeacion.produccion');
+        $this->assertNotNull($produccion, 'Falta la carpeta Producción dentro de Planeación.');
+        $this->assertSame([
+            'planeacion.produccion.production-orders', 'planeacion.produccion.technical-services',
+            'planeacion.produccion.service-reports', 'planeacion.produccion.monitoring', 'planeacion.produccion.service-calendar',
+        ], array_column($produccion['children'], 'key'));
+        $erpKeys = array_column(collect($tree)->firstWhere('key', 'erp')['modules'], 'key');
+        $this->assertSame([], array_intersect($erpKeys, ['erp.chemical-planning', 'erp.monitoring', 'erp.service-calendar', 'erp.service-reports', 'erp.technical-services']));
+    }
+
     public function test_vendedor_solo_ve_sus_modulos_y_sin_eliminar(): void
     {
         $tree = app(AdminNav::class)->tree($this->vendedor());
@@ -244,7 +260,7 @@ class AdminNavTest extends TestCase
         $this->actingAs($this->vendedor())->getJson(route('admin.nav.tree'))
             ->assertOk()
             ->assertJsonStructure(['sections' => [['key', 'label', 'icon', 'modules' => [['key', 'label', 'icon', 'url', 'summary', 'actions', 'children']]]], 'favorites', 'recents', 'prefs'])
-            ->assertJsonPath('prefs', ['iconStyle' => 'iconos', 'navMode' => 'arbol', 'position' => 'inicio']);
+            ->assertJsonPath('prefs', ['iconStyle' => 'carpetas', 'navMode' => 'arbol', 'position' => 'inicio']);
 
         $this->getJson(route('admin.nav.tree'))->assertStatus(200);
         auth()->logout();
@@ -328,7 +344,7 @@ class AdminNavTest extends TestCase
     {
         $this->actingAs($this->admin());
         foreach (['ecommerce.products', 'ventas.deals', 'ventas.clients', 'ventas.leads-inbox', 'ecommerce.orders',
-            'planeacion.production-orders', 'logistica.inventory'] as $key) {
+            'planeacion.produccion.production-orders', 'logistica.inventory'] as $key) {
             $res = $this->getJson(route('admin.nav.summary', $key))->assertOk();
             $this->assertCount(4, $res->json('figures'), "Resumen de $key");
         }

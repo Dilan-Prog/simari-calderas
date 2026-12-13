@@ -259,39 +259,17 @@ return [
             'modules' => [
                 ['key' => 'launchpad', 'label' => 'Operaciones', 'icon' => 'grid-3x3', 'permission' => null, 'visible_if' => 'erp_launchpad', 'route' => 'admin.launchpad',
                     'summary' => 'Tablero de Operaciones con los módulos del ERP y sus cifras del día.'],
-                ['key' => 'chemical-planning', 'label' => 'Planeación de Químicos', 'icon' => 'flask-conical', 'permission' => 'chemical-planning', 'route' => 'admin.chemical-planning.index',
-                    'summary' => 'Consumo y reposición de químicos por cliente y equipo.',
-                    'actions' => [
-                        ['key' => 'export', 'route' => 'admin.chemical-planning.export'],
-                    ]],
                 ['key' => 'material-delivery-reports', 'label' => 'Entrega de Material', 'icon' => 'package-check', 'permission' => 'material-delivery-reports', 'route' => 'admin.material-delivery-reports.index',
                     'summary' => 'Reportes de entrega de material a clientes, con firma de recibido.',
                     'actions' => [
                         ['key' => 'create', 'route' => 'admin.material-delivery-reports.create'],
                     ]],
-                ['key' => 'monitoring', 'label' => 'Monitoreo de Clientes', 'icon' => 'activity', 'permission' => 'monitoring', 'route' => 'admin.monitoring.index',
-                    'summary' => 'Lecturas y análisis de agua de los equipos de cada cliente, con alertas fuera de rango.',
-                    'actions' => [
-                        ['key' => 'create', 'route' => 'admin.monitoring.create'],
-                    ]],
-                ['key' => 'service-calendar', 'label' => 'Calendario de servicios', 'icon' => 'calendar', 'permission' => 'service-calendar', 'route' => 'admin.service-calendar.index',
-                    'summary' => 'Agenda de visitas técnicas y mantenimientos programados.'],
-                ['key' => 'service-reports', 'label' => 'Reportes de Servicio', 'icon' => 'clipboard-check', 'permission' => 'service-reports', 'route' => 'admin.service-reports.index',
-                    'summary' => 'Reportes que llenan los técnicos al terminar cada servicio.',
-                    'actions' => [
-                        ['key' => 'create', 'route' => 'admin.service-reports.create'],
-                    ]],
-                ['key' => 'technical-services', 'label' => 'Servicios Técnicos', 'icon' => 'hard-hat', 'permission' => 'technical-services', 'route' => 'admin.technical-services.index',
-                    'summary' => 'Órdenes de servicio técnico: instalación, mantenimiento y reparación.',
-                    'actions' => [
-                        ['key' => 'create', 'route' => 'admin.technical-services.create'],
-                    ]],
             ],
         ],
 
-        // ───────────────────────── Planeación y Producción ─────────────────────────
+        // ───────────────────────── Planeación (incluye Producción como submenú) ─────────────────────────
         [
-            'key' => 'planeacion', 'label' => 'Planeación y Producción', 'icon' => 'factory',
+            'key' => 'planeacion', 'label' => 'Planeación', 'icon' => 'factory',
             'modules' => [
                 ['key' => 'projects', 'label' => 'Proyectos', 'icon' => 'folder-kanban', 'permission' => 'projects', 'route' => 'admin.projects.index',
                     'summary' => 'Proyectos de instalación con sus cotizaciones, compras, producción y avance.',
@@ -308,10 +286,36 @@ return [
                     'actions' => [
                         ['key' => 'create', 'route' => 'admin.mrp.create'],
                     ]],
-                ['key' => 'production-orders', 'label' => 'Órdenes de producción', 'icon' => 'factory', 'permission' => 'production-orders', 'route' => 'admin.production-orders.index',
-                    'summary' => 'Órdenes para armar equipos y paquetes (calderas, sistemas de bombeo y tratamiento de agua) con materiales y avance.',
+                ['key' => 'chemical-planning', 'label' => 'Planeación de Químicos', 'icon' => 'flask-conical', 'permission' => 'chemical-planning', 'route' => 'admin.chemical-planning.index',
+                    'summary' => 'Consumo y reposición de químicos por cliente y equipo.',
                     'actions' => [
-                        ['key' => 'create', 'route' => 'admin.production-orders.create'],
+                        ['key' => 'export', 'route' => 'admin.chemical-planning.export'],
+                    ]],
+                ['key' => 'produccion', 'label' => 'Producción', 'icon' => 'factory', 'permission' => null,
+                    'summary' => 'Órdenes de producción y servicio técnico: servicios, reportes, monitoreo y calendario.',
+                    'children' => [
+                        ['key' => 'production-orders', 'label' => 'Órdenes de producción', 'icon' => 'factory', 'permission' => 'production-orders', 'route' => 'admin.production-orders.index',
+                            'summary' => 'Órdenes para armar equipos y paquetes (calderas, sistemas de bombeo y tratamiento de agua) con materiales y avance.',
+                            'actions' => [
+                                ['key' => 'create', 'route' => 'admin.production-orders.create'],
+                            ]],
+                        ['key' => 'technical-services', 'label' => 'Servicios Técnicos', 'icon' => 'hard-hat', 'permission' => 'technical-services', 'route' => 'admin.technical-services.index',
+                            'summary' => 'Órdenes de servicio técnico: instalación, mantenimiento y reparación.',
+                            'actions' => [
+                                ['key' => 'create', 'route' => 'admin.technical-services.create'],
+                            ]],
+                        ['key' => 'service-reports', 'label' => 'Reportes de Servicio', 'icon' => 'clipboard-check', 'permission' => 'service-reports', 'route' => 'admin.service-reports.index',
+                            'summary' => 'Reportes que llenan los técnicos al terminar cada servicio.',
+                            'actions' => [
+                                ['key' => 'create', 'route' => 'admin.service-reports.create'],
+                            ]],
+                        ['key' => 'monitoring', 'label' => 'Monitoreo de Clientes', 'icon' => 'activity', 'permission' => 'monitoring', 'route' => 'admin.monitoring.index',
+                            'summary' => 'Lecturas y análisis de agua de los equipos de cada cliente, con alertas fuera de rango.',
+                            'actions' => [
+                                ['key' => 'create', 'route' => 'admin.monitoring.create'],
+                            ]],
+                        ['key' => 'service-calendar', 'label' => 'Calendario de servicios', 'icon' => 'calendar', 'permission' => 'service-calendar', 'route' => 'admin.service-calendar.index',
+                            'summary' => 'Agenda de visitas técnicas y mantenimientos programados.'],
                     ]],
                 ['key' => 'suppliers', 'label' => 'Proveedores', 'icon' => 'building-2', 'permission' => 'suppliers', 'route' => 'admin.suppliers.index',
                     'summary' => 'Proveedores con sus contactos, condiciones y productos que surten.',
