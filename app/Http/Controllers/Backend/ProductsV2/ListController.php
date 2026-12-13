@@ -39,7 +39,7 @@ class ListController extends Controller
     /** Unidad de medida: valor guardado => código corto que muestra la hoja (como SAP: PZA, JGO…). */
     public const STOCK_UNITS = ['pieza' => 'PZA', 'juego' => 'JGO', 'kit' => 'KIT', 'metro' => 'M', 'kg' => 'KG', 'litro' => 'L'];
     public const CURRENCIES = ['MXN' => 'MXN', 'USD' => 'USD'];
-    public const AVAILABILITY = ['available' => 'Disponible', 'on_order' => 'Sobre pedido', 'out_of_stock' => 'Agotado'];
+    public const AVAILABILITY = ['draft' => 'Borrador', 'available' => 'Disponible', 'on_order' => 'Sobre pedido', 'out_of_stock' => 'Agotado'];
     /** «Borrador» es el estatus derivado de is_active = 0 (decisión D1: no es un valor de disponibilidad). */
     public const STATUSES = ['1' => 'Activo', '0' => 'Borrador'];
 

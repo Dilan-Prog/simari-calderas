@@ -110,6 +110,7 @@ class ProductsExport implements FromQuery, WithHeadings, WithMapping, ShouldAuto
             match ($product->availability) {
                 'out_of_stock' => 'Agotado',
                 'on_order' => 'Sobre Pedido',
+                    'draft' => 'Borrador',
                 default => 'Disponible',
             },
             $product->is_active ? 'Si' : 'No',

@@ -16,6 +16,8 @@
     'maxChips' => 5,
     'fixedChip' => null,    // chip fijo al inicio (p. ej. «Principal: Bombas»)
     'id' => null,
+    'rowMeta' => null,      // datos extra de la fila elegida (dot, description) para el campo «rico»
+    'default' => null,      // id predeterminado: muestra el chip «Predeterminado»
 ])
 @php
     /*
@@ -26,7 +28,7 @@
     if ($multi) {
         $rows = collect($display ?: [])->map(fn ($r) => ['id' => (string) ($r['id'] ?? ''), 'label' => (string) ($r['label'] ?? ($r['id'] ?? ''))])->values()->all();
     } else {
-        $rows = ($value !== null && $value !== '') ? [['id' => (string) $value, 'label' => (string) ($display ?? $value)]] : [];
+        $rows = ($value !== null && $value !== '') ? [array_merge(['id' => (string) $value, 'label' => (string) ($display ?? $value)], array_intersect_key((array) $rowMeta, ['dot' => 1, 'description' => 1]))] : [];
     }
     $url = \Illuminate\Support\Facades\Route::has('admin.products-v2.f4') ? route('admin.products-v2.f4', $entity) : null;
     $visibleChips = array_slice($rows, 0, (int) $maxChips);
@@ -43,6 +45,7 @@
      data-allow-create="{{ $allowCreate ? '1' : '0' }}"
      data-max-chips="{{ (int) $maxChips }}"
      data-placeholder="{{ $placeholder }}"
+     @if ($default !== null) data-default="{{ $default }}" @endif
      @if ($clearLabel) data-clear-label="{{ $clearLabel }}" @endif
      @if ($fixedChip) data-fixed-chip="{{ $fixedChip }}" @endif
      data-params='@json((object) $params)'
@@ -50,7 +53,7 @@
     @if ($label)
         <label class="sap-label" for="{{ $fieldId }}-input">{{ $label }}@if ($required)<span class="sap-label__req" aria-hidden="true">*</span>@endif</label>
     @endif
-    <div class="sap-f4__control">
+    <div class="sap-f4__control @if (! $multi && ! empty($rows[0]) && (! empty($rows[0]['dot']) || ! empty($rows[0]['description']))) is-rich @endif">
         @if ($multi)
             <div class="sap-f4__chips" data-f4-chips tabindex="0" id="{{ $fieldId }}-input" role="listbox" aria-label="{{ $label }}">
                 @if ($fixedChip)<span class="sap-chip sap-chip--fixed"><span class="sap-chip__label">{{ $fixedChip }}</span></span>@endif
@@ -66,6 +69,9 @@
                    value="{{ $rows[0]['label'] ?? '' }}" placeholder="{{ $placeholder }}"
                    @if ($required) aria-required="true" @endif
                    aria-label="{{ $label }}" autocomplete="off">
+            @php $r0 = $rows[0] ?? null; $rich = $r0 && (! empty($r0['dot']) || ! empty($r0['description'])); @endphp
+            {{-- Vista «rica» (punto de color · nombre · descripción · Predeterminado); el input sigue debajo para el foco y el teclado. --}}
+            <span class="sap-f4__rich" data-f4-rich aria-hidden="true" @unless ($rich) hidden @endunless>@if ($rich)@if (! empty($r0['dot']))<span class="sap-f4__dot" style="background: {{ $r0['dot'] }}"></span>@endif<span class="sap-f4__rlabel">{{ $r0['label'] }}</span>@if (! empty($r0['description']))<span class="sap-f4__rdesc">{{ $r0['description'] }}</span>@endif @if ($default !== null && (string) $default === (string) $r0['id'])<span class="sap-f4__rdef">Predeterminado</span>@endif @endif</span>
         @endif
         <button type="button" class="sap-f4__btn" data-f4-open title="Ayuda para entrada (F4)" aria-label="Abrir ayuda de {{ $label }}" @if ($disabled) disabled @endif>
             <x-sap.icon name="lupa" class="" />

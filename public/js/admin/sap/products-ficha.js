@@ -424,6 +424,18 @@
         }
     }
     if (typeSuggestBtn) typeSuggestBtn.addEventListener('click', function () { applySuggestedType(true); refreshAll(); });
+    /** El diálogo F4 de Tipo de material ofrece «Usar sugerido» (el tipo que corresponde a la categoría). */
+    function syncTypeSuggestion() {
+        var host = f4Host('material_type_id');
+        if (!host || !C.hasMaterialTypes) return;
+        var t = typesByCode[suggestTypeCode(f4Display('category_id'))];
+        if (t && t.is_active) {
+            host.setAttribute('data-suggest', String(t.id));
+            host.setAttribute('data-suggest-label', t.code + ' · ' + t.name + (f4Value('category_id') ? ' (por la categoría)' : ''));
+        } else {
+            host.removeAttribute('data-suggest'); host.removeAttribute('data-suggest-label');
+        }
+    }
 
     /* Encabezado: valor con color «puesto» o «vacío» (gris), como en el diseño. */
     function headSet(sel, txt, empty) {
@@ -480,7 +492,7 @@
     if (IS_CREATE && supSku && f4Value('primary_supplier_id')) supSku.disabled = false;
 
     /* Disponibilidad: tiempo de entrega solo para «Sobre pedido». */
-    var AVAIL = { available: 'Disponible', on_order: 'Sobre pedido', out_of_stock: 'Agotado' };
+    var AVAIL = { draft: 'Borrador', available: 'Disponible', on_order: 'Sobre pedido', out_of_stock: 'Agotado' };
     function syncAvailability() {
         var a = f4Value('availability') || 'available';
         qsa('[data-show-if-avail]').forEach(function (n) { n.hidden = n.getAttribute('data-show-if-avail') !== a; });
@@ -1412,6 +1424,7 @@
     }
 
     function refreshAll() {
+        syncTypeSuggestion();
         syncAvailability();
         syncStockRule();
         syncHeadStatus();

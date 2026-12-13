@@ -134,6 +134,7 @@ class ProductExportColumns
                 return match ($p->availability) {
                     'out_of_stock' => 'Agotado',
                     'on_order' => 'Sobre Pedido',
+                    'draft' => 'Borrador',
                     default => 'Disponible',
                 };
             case 'costo_envio': return $p->shipping_cost;

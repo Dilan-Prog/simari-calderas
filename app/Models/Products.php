@@ -63,6 +63,14 @@ class Products extends Model
      */
     protected static function booted(): void
     {
+        // Disponibilidad «Borrador» (draft): en captura, no se muestra ni se vende.
+        // Se guarda siempre inactivo, venga de la ficha, la app, la importación o el lote.
+        static::saving(function (Products $product) {
+            if ($product->availability === 'draft') {
+                $product->is_active = false;
+            }
+        });
+
         static::saved(function (Products $product) {
             if ($product->wasRecentlyCreated || !$product->wasChanged('slug')) {
                 return;
@@ -611,7 +619,7 @@ class Products extends Model
     public function getIsPurchasableAttribute(): bool
     {
         return match ($this->availability) {
-            'out_of_stock' => false,
+            'out_of_stock', 'draft' => false,
             'on_order'     => true,
             default        => $this->stock > 0,
         };
@@ -628,6 +636,10 @@ class Products extends Model
 
     public function getAvailabilityLabelAttribute(): string
     {
+        if ($this->availability === 'draft') {
+            return 'Borrador';
+        }
+
         if ($this->availability === 'on_order') {
             return 'Sobre pedido';
         }

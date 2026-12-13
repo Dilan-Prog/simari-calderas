@@ -17,7 +17,7 @@
     var cfgEl = function () { return document.getElementById('sapBulkConfig'); };
 
     var UNITS = [['pieza', 'Pieza'], ['juego', 'Juego'], ['kit', 'Kit'], ['metro', 'Metro'], ['kg', 'Kilogramo'], ['litro', 'Litro']];
-    var AVAIL = [['available', 'Disponible'], ['on_order', 'Sobre pedido'], ['out_of_stock', 'Agotado']];
+    var AVAIL = [['draft', 'Borrador'], ['available', 'Disponible'], ['on_order', 'Sobre pedido'], ['out_of_stock', 'Agotado']];
     var CURR = [['MXN', 'MXN · Peso mexicano'], ['USD', 'USD · Dólar estadounidense']];
 
     var FIELDS = [
@@ -293,7 +293,7 @@
         'additional_categories.replace': 'Reemplaza todas las adicionales por estas.',
         'supplier_id.set': 'Queda como proveedor principal de cada producto.'
     };
-    var AVAIL_DOT = { available: '#16a34a', on_order: '#d97706', out_of_stock: '#dc2626' };
+    var AVAIL_DOT = { draft: '#6b7280', available: '#16a34a', on_order: '#ea580c', out_of_stock: '#dc2626' };
     var VIS_TIP = {
         is_active: 'Se puede vender y aparece en el sistema', publish_on_website: 'Visible en la tienda en línea',
         show_in_merchant_center: 'Incluir en el feed de Google', is_featured: 'Aparece en destacados de la tienda',

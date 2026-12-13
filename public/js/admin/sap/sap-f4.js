@@ -33,26 +33,48 @@
         return parts.length ? '?' + parts.join('&') : '';
     }
 
+    // Íconos del diseño (24×24, trazo 2)
+    var IC = {
+        search: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM21 21l-4.3-4.3',
+        plus: 'M5 12h14M12 5v14',
+        pencil: 'M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497zM15 5l4 4',
+        power: 'M12 2v10M18.4 6.6a9 9 0 1 1-12.77.04',
+        checkAll: 'M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11',
+        square: 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z',
+        eraser: 'M21 21H8a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.829 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21M5.082 11.09l8.828 8.828',
+        x: 'M18 6 6 18M6 6l12 12',
+        check: 'M20 6 9 17l-5-5',
+        up: 'm18 15-6-6-6 6',
+        down: 'm6 9 6 6 6-6'
+    };
+    function svg(d, w, sw, color) {
+        return '<svg width="' + (w || 16) + '" height="' + (w || 16) + '" viewBox="0 0 24 24" fill="none" stroke="' + (color || 'currentColor') + '" stroke-width="' + (sw || 2) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"></path></svg>';
+    }
+    function tipHtml(title, text, pos) {
+        return '<span class="sap-vh__tip' + (pos ? ' sap-vh__tip--' + pos : '') + '" role="tooltip">' +
+            (text ? '<span class="sap-vh__tip-t">' + esc(title) + '</span><span class="sap-vh__tip-d">' + esc(text) + '</span>' : esc(title)) + '</span>';
+    }
+    function isActiveStatus(row) { return !row.inactive; }
+
     function open(o) {
         o = o || {};
         var url = o.url || baseUrl(o.entity);
         var multi = !!o.multi;
         var selected = (o.selected || []).map(String);
         var marked = {}; selected.forEach(function (id) { marked[id] = true; });
-        var state = { columns: [], rows: [], view: [], active: 0, sortKey: null, sortDir: 1, q: '', createFields: null };
+        var state = { columns: [], rows: [], view: [], active: 0, sortKey: null, sortDir: 1, q: '', createFields: null, meta: {}, editUrl: null, toggleUrl: null, editFields: null, formMode: null };
 
         var wrap = document.createElement('div');
         wrap.className = 'sap-vh__wrap';
         wrap.innerHTML =
-            '<div class="sap-vh__search">' +
-            '  <input type="search" class="sap-input" placeholder="Buscar…" autocomplete="off" aria-label="Buscar" data-vh-q>' +
-            '  <div class="sap-vh__toolbar">' +
-            (multi ? '<button type="button" class="sap-btn sap-btn--ghost" data-vh-markall>Marcar visibles</button><button type="button" class="sap-btn sap-btn--ghost" data-vh-unmark>Desmarcar todo</button>' : '') +
-            '    <button type="button" class="sap-btn sap-btn--ghost" data-vh-new hidden>+ Nuevo</button>' +
-            '  </div>' +
-            '</div>' +
-            '<div class="sap-vh__form" data-vh-form hidden></div>' +
-            '<div class="sap-vh__body" data-vh-body><div class="sap-vh__empty">Cargando…</div></div>';
+            '<div class="sap-vh__search"><span class="sap-vh__qwrap"><span class="sap-vh__qicon">' + svg(IC.search, 15, 2, '#6b7280') + '</span>' +
+            '<input type="search" class="sap-vh__q" placeholder="Buscar…" autocomplete="off" aria-label="Buscar" data-vh-q></span></div>' +
+            '<div class="sap-vh__form" data-vh-form role="group" hidden></div>' +
+            '<div class="sap-vh__alv">' +
+            '  <div class="sap-vh__tb" role="toolbar" aria-label="Barra de la lista (ALV)" data-vh-tb></div>' +
+            '  <div class="sap-vh__scroll" data-vh-body><div class="sap-vh__empty">Cargando…</div></div>' +
+            '  <div class="sap-vh__foot"><span class="sap-vh__count" role="status" data-vh-count></span><span class="sap-vh__foothint" data-vh-hint>Clic en un encabezado ordena</span></div>' +
+            '</div>';
 
         var handle = SAP.dialog.open({
             title: o.title || 'Ayuda para entrada',
@@ -62,37 +84,95 @@
             className: 'sap-vh',
             width: o.width || null,
             buttons: [
-                { id: 'clear', label: o.clearLabel || 'Limpiar', left: true, onClick: function () { if (o.onClear) o.onClear(); } },
-                { id: 'count', label: '', left: true, disabled: true },
+                { id: 'clear', label: o.clearLabel || 'Limpiar', left: true, onClick: function () { return clearOrDefault(); } },
                 { id: 'cancel', label: 'Cancelar', onClick: function () {} },
                 { id: 'ok', label: multi ? 'Aplicar (0)' : 'Seleccionar', primary: true, onClick: function () { return choose(); } }
             ],
             onClose: o.onClose
         });
-        // El botón de conteo es solo texto
-        var countBtn = handle.buttons.count;
-        countBtn.className = 'sap-vh__count';
-        countBtn.style.border = '0'; countBtn.style.background = 'none';
-        if (o.onClear == null) handle.buttons.clear.style.display = 'none';
+        var B = handle.buttons;
+        /** Predeterminado: el del campo (data-default) manda; si no, el que manda la lista (meta.default). */
+        function defInfo() {
+            // «Usar sugerido» (p. ej. Tipo de material sugerido por la categoría) manda sobre el predeterminado.
+            if (o.suggestId) return { id: String(o.suggestId), label: 'Usar sugerido', tip: 'Usa el sugerido' + (o.suggestLabel ? ': ' + o.suggestLabel : '') + '.' };
+            if (o.defaultId != null && o.defaultId !== '') return { id: String(o.defaultId), label: o.clearLabel || 'Usar predeterminada' };
+            return state.meta.default || null;
+        }
+        function paintFootButtons() {
+            var def = defInfo();
+            var clearTxt = def ? def.label : (o.clearLabel || 'Limpiar');
+            var clearTip = def && def.tip ? def.tip : def ? 'Vuelve al valor predeterminado (' + (def.label.replace(/^.*\(|\)$/g, '')) + ').' : 'Deja el campo vacío.';
+            B.clear.className = 'sap-vh__btn sap-vh__btn--clear';
+            B.clear.innerHTML = svg(IC.eraser, 15) + esc(clearTxt) + tipHtml(clearTip, '', 'bl');
+            B.clear.hidden = !(def || o.onClear != null);
+            B.cancel.className = 'sap-vh__btn sap-vh__btn--neutral';
+            B.cancel.innerHTML = svg(IC.x, 15) + 'Cancelar' + tipHtml('Cerrar sin cambios (Esc)', '', 'br');
+            B.ok.className = 'sap-vh__btn sap-vh__btn--pri';
+            var n = Object.keys(marked).filter(function (k) { return marked[k]; }).length;
+            var row = state.view[state.active];
+            var okTip = multi ? 'Aplica ' + n + ' ' + plural(n) + ' marcadas.' : (row ? 'Elegir «' + (row.label || row.id) + '» (Enter)' : 'Elige una fila.');
+            B.ok.innerHTML = svg(IC.check, 15, 2.4) + (multi ? 'Aplicar (' + n + ')' : 'Seleccionar') + tipHtml(okTip, '', 'br');
+        }
+        paintFootButtons();
 
         var qInput = wrap.querySelector('[data-vh-q]');
         var body = wrap.querySelector('[data-vh-body]');
         var form = wrap.querySelector('[data-vh-form]');
-        var newBtn = wrap.querySelector('[data-vh-new]');
+        var tb = wrap.querySelector('[data-vh-tb]');
+        var countEl = wrap.querySelector('[data-vh-count]');
+        var msgEl = null;
         setTimeout(function () { qInput.focus(); }, 0);
 
-        function load() {
+        function noun() { return (state.meta.noun || ['registro', 'registros']); }
+        function plural(n) { var w = noun(); return n === 1 ? w[0] : w[1]; }
+        function say(tone, text) { if (msgEl) { msgEl.textContent = text || ''; msgEl.title = text || ''; msgEl.setAttribute('data-tone', tone || 'info'); } }
+        function canCreate() { return !!(o.allowCreate && state.createFields && state.createFields.length); }
+
+        function load(keepId) {
             SAP.fetchJson(url + qs(o.params || {})).then(function (r) {
                 if (!r.ok) { body.innerHTML = '<div class="sap-vh__empty">No se pudo cargar la lista (' + r.status + ').</div>'; return; }
                 state.columns = r.data.columns || [];
                 state.rows = (r.data.rows || []).map(function (row) { row.id = String(row.id); return row; });
                 state.createFields = r.data.createFields || null;
-                newBtn.hidden = !(o.allowCreate && state.createFields && state.createFields.length);
-                var cur = state.rows.findIndex(function (row) { return marked[row.id]; });
+                state.editUrl = r.data.editUrl || null;
+                state.toggleUrl = r.data.toggleUrl || null;
+                state.editFields = r.data.editFields || null;
+                state.meta = r.data.meta || {};
+                var m = state.meta;
+                if (m.title && !/^Seleccionar/i.test(o.title || '')) { var t = handle.el.querySelector('.sap-dialog__title'); if (t) t.textContent = m.title; }
+                if (m.placeholder) { qInput.placeholder = m.placeholder; qInput.setAttribute('aria-label', m.placeholder); }
+                if (m.width && !o.width) handle.el.style.width = m.width;
+                paintToolbar();
                 applyView();
-                state.active = Math.max(0, state.view.indexOf(state.rows[cur]));
+                var id = keepId || null;
+                var cur = id ? state.view.findIndex(function (row) { return row.id === id; }) : state.view.findIndex(function (row) { return marked[row.id]; });
+                state.active = Math.max(0, cur);
                 render();
             });
+        }
+
+        function paintToolbar() {
+            // Como el diseño: + ✎ | ⏻ siempre a la vista; se apagan (con el motivo en el tooltip) donde la lista no lo permite.
+            var btns = [];
+            var why = 'Esta lista no se edita desde aquí.';
+            btns.push(canCreate() ? ['new', 'Crear ' + noun()[0], 'Alta rápida: se agrega a la lista y queda elegida.', IC.plus]
+                : ['new', 'Crear ' + noun()[0], why, IC.plus, false, true]);
+            btns.push((state.editUrl && state.editFields) ? ['edit', 'Editar ' + noun()[0], 'Edita la fila activa.', IC.pencil]
+                : ['edit', 'Editar ' + noun()[0], why, IC.pencil, false, true]);
+            btns.push(state.toggleUrl ? ['toggle', 'Activar o desactivar', 'Desactivada se ve en gris y no se ofrece al elegir.', IC.power, true]
+                : ['toggle', 'Activar o desactivar', why, IC.power, true, true]);
+            if (multi) {
+                btns.push(['markall', 'Marcar visibles', 'Marca todas las filas que se ven con el filtro actual.', IC.checkAll, true]);
+                btns.push(['unmark', 'Desmarcar todo', 'Quita todas las marcas.', IC.square]);
+            }
+            var h = '';
+            btns.forEach(function (b) {
+                if (b[4] && h) h += '<span class="sap-vh__tbsep" aria-hidden="true"></span>';
+                h += '<button type="button" class="sap-vh__tbbtn" data-vh-act="' + b[0] + '" aria-label="' + esc(b[1]) + '"' + (b[5] ? ' aria-disabled="true" data-vh-off' : '') + '>' + svg(b[3], 16) + tipHtml(b[1], b[2]) + '</button>';
+            });
+            h += '<span class="sap-vh__msg" role="status" aria-live="polite" data-vh-msg></span>';
+            tb.innerHTML = h;
+            msgEl = tb.querySelector('[data-vh-msg]');
         }
 
         function applyView() {
@@ -117,45 +197,60 @@
 
         function render() {
             var cols = state.columns;
-            var inactiveCount = state.rows.filter(function (r) { return r.inactive; }).length;
-            var markedCount = Object.keys(marked).filter(function (k) { return marked[k]; }).length;
-            countBtn.textContent = state.view.length + ' de ' + state.rows.length + (inactiveCount ? ' · ' + inactiveCount + ' inactivas' : '');
-            if (multi) handle.buttons.ok.textContent = 'Aplicar (' + markedCount + ')';
-            if (!state.view.length) {
-                body.innerHTML = '<div class="sap-vh__empty">' + (state.rows.length ? 'Nada coincide con «' + esc(state.q) + '».' : 'No hay registros.') +
-                    (o.allowCreate && state.createFields && state.q ? ' <button type="button" class="sap-btn sap-btn--ghost" data-vh-create-q>Crear «' + esc(state.q) + '»</button>' : '') + '</div>';
+            var total = state.rows.length, n = state.view.length;
+            countEl.textContent = (n === total ? n : n + ' de ' + total) + ' ' + plural(total);
+            paintFootButtons();
+            var act = state.view[state.active];
+            tb.querySelectorAll('[data-vh-act="edit"],[data-vh-act="toggle"]').forEach(function (b) { b.disabled = !act; });
+            var tg = tb.querySelector('[data-vh-act="toggle"]');
+            if (tg && act) tg.setAttribute('aria-label', act.inactive ? 'Activar' : 'Desactivar');
+            if (!n) {
+                body.innerHTML = '<div class="sap-vh__empty">' + (total ? 'Sin resultados para «' + esc(state.q) + '».' : 'No hay registros.') +
+                    (canCreate() && state.q ? '<button type="button" class="sap-vh__btn sap-vh__btn--neutral sap-vh__btn--sm" data-vh-create-q>Crear «' + esc(state.q) + '»</button>' : '') + '</div>';
                 var cq = body.querySelector('[data-vh-create-q]');
-                if (cq) cq.addEventListener('click', function () { showForm(state.q); });
+                if (cq) cq.addEventListener('click', function () { showForm('new', state.q); });
                 return;
             }
-            var h = '<table class="sap-table" role="grid"><thead><tr>';
-            if (multi) h += '<th class="sap-col-check"><span class="sr-only">Marcar</span></th>';
-            h += '<th class="sap-col-row">Fila</th>';
+            var h = '<table class="sap-vh__grid" role="grid" tabindex="0" aria-label="' + esc(noun()[1]) + ': flechas para moverte, Enter o doble clic para elegir"' + (multi ? ' aria-multiselectable="true"' : '') + '><colgroup><col style="width:34px">' + (multi ? '<col style="width:30px">' : '');
+            cols.forEach(function (c) { h += '<col' + (c.width ? ' style="width:' + esc(c.width) + '"' : '') + '>'; });
+            h += '</colgroup><thead><tr><th scope="col" class="sap-vh__rnh"><span class="sap-sr-only">Fila</span></th>';
+            if (multi) h += '<th scope="col" class="sap-vh__ckh"><span class="sr-only">Marcar</span></th>';
             cols.forEach(function (c) {
-                var s = state.sortKey === c.key ? '<span class="sap-sort">' + (state.sortDir > 0 ? '▲' : '▼') + '</span>' : '';
-                h += '<th data-sort="' + esc(c.key) + '"' + (c.type === 'number' ? ' class="is-num"' : '') + '>' + esc(c.label) + s + '</th>';
+                var on = state.sortKey === c.key;
+                h += '<th scope="col" aria-sort="' + (on ? (state.sortDir > 0 ? 'ascending' : 'descending') : 'none') + '" class="' + (on ? 'is-sorted' : '') + '">' +
+                    '<button type="button" class="sap-vh__hb' + (c.type === 'number' ? ' is-num' : '') + '" data-sort="' + esc(c.key) + '" title="Ordenar por ' + esc(c.label) + '"><span>' + esc(c.label) + '</span>' +
+                    (on ? svg(state.sortDir > 0 ? IC.up : IC.down, 11, 2.6, '#c2410c') : '') + '</button></th>';
             });
             h += '</tr></thead><tbody>';
             state.view.forEach(function (row, i) {
-                var cls = (i === state.active ? 'is-active' : '') + (row.inactive ? ' is-inactive' : '');
-                h += '<tr data-i="' + i + '" class="' + cls + '" aria-selected="' + (i === state.active) + '">';
-                if (multi) h += '<td class="sap-col-check"><input type="checkbox" tabindex="-1" ' + (marked[row.id] ? 'checked' : '') + (row.inactive ? ' disabled' : '') + '></td>';
-                h += '<td class="sap-col-row">' + (i + 1) + '</td>';
+                var on = i === state.active, cur = selected.indexOf(row.id) !== -1;
+                var cls = (on ? ' is-active' : '') + (cur ? ' is-current' : '') + (row.inactive ? ' is-inactive' : '');
+                h += '<tr data-i="' + i + '" class="' + cls.trim() + '" aria-selected="' + (multi ? !!marked[row.id] : on) + '"' + (row.inactive ? ' aria-disabled="true"' : '') + '>';
+                h += '<th scope="row" class="sap-vh__rn">' + (i + 1) + '</th>';
+                if (multi) h += '<td class="sap-vh__ck"><input type="checkbox" tabindex="-1" aria-label="Marcar ' + esc(row.label || row.id) + '" ' + (marked[row.id] ? 'checked' : '') + (row.inactive ? ' disabled' : '') + '></td>';
                 cols.forEach(function (c, ci) {
                     var v = row[c.key];
-                    var tag = '';
-                    if (ci === 0 && !multi && selected.indexOf(row.id) !== -1) tag = '<span class="sap-tag sap-tag--current">Actual</span>';
-                    h += '<td' + (c.type === 'number' ? ' class="is-num"' : '') + ' title="' + esc(v) + '">' + esc(v) + tag + '</td>';
+                    var txt = (v == null || v === '') ? '—' : v;
+                    var tdc = (ci === 0 ? 'is-first' : '') + (c.type === 'number' ? ' is-num' : '') + (c.mono ? ' is-mono' : '');
+                    var inner;
+                    if (c.status) {
+                        inner = '<span class="sap-vh__pill' + (isActiveStatus(row) ? '' : ' is-off') + '">' + esc(txt) + '</span>';
+                    } else {
+                        inner = (c.dot && row.dot ? '<span class="sap-vh__dot" style="background:' + esc(row.dot) + '"></span>' : '') + esc(txt) +
+                            (ci === 0 && cur && !multi ? '<span class="sap-vh__cur">Actual</span>' : '');
+                    }
+                    h += '<td role="gridcell" class="' + tdc.trim() + '" title="' + esc(txt) + '">' + inner + '</td>';
                 });
                 h += '</tr>';
             });
             h += '</tbody></table>';
             body.innerHTML = h;
-            var act = body.querySelector('tr.is-active');
-            if (act && act.scrollIntoView) act.scrollIntoView({ block: 'nearest' });
+            var a = body.querySelector('tr.is-active');
+            if (a && a.scrollIntoView) a.scrollIntoView({ block: 'nearest' });
         }
 
         function rowStatusMsg(row) {
+            say('warn', '«' + (row.label || row.id) + '» está inactiva: actívala para poder elegirla.');
             SAP.status && SAP.status('«' + (row.label || row.id) + '» está inactiva: actívala para poder elegirla.', 'warn');
         }
 
@@ -181,12 +276,25 @@
             return true;
         }
 
+        function clearOrDefault() {
+            var def = defInfo();
+            if (def) {
+                var row = state.rows.find(function (r) { return r.id === String(def.id); });
+                if (row && o.onSelect) { o.onSelect([row]); return true; }
+            }
+            if (o.onClear) o.onClear();
+            return true;
+        }
+
         body.addEventListener('click', function (e) {
-            var th = e.target.closest('th[data-sort]');
-            if (th) {
-                var k = th.getAttribute('data-sort');
+            var hb = e.target.closest('[data-sort]');
+            if (hb) {
+                var k = hb.getAttribute('data-sort');
                 if (state.sortKey === k) state.sortDir = -state.sortDir; else { state.sortKey = k; state.sortDir = 1; }
-                applyView(); render(); return;
+                var keep = state.view[state.active];
+                applyView();
+                if (keep) state.active = Math.max(0, state.view.indexOf(keep));
+                render(); return;
             }
             var tr = e.target.closest('tr[data-i]');
             if (!tr) return;
@@ -220,50 +328,79 @@
                 if (e.target.tagName === 'BUTTON') return;
                 e.preventDefault();
                 if (multi && !(e.ctrlKey || e.metaKey)) {
-                    if (e.target === qInput && !n && o.allowCreate && state.createFields && state.q) { showForm(state.q); return; }
+                    if (e.target === qInput && !n && canCreate() && state.q) { showForm('new', state.q); return; }
                     if (state.view[state.active]) toggle(state.view[state.active]);
                     return;
                 }
-                if (!n && o.allowCreate && state.createFields && state.q) { showForm(state.q); return; }
+                if (!n && canCreate() && state.q) { showForm('new', state.q); return; }
                 if (choose()) handle.close('select');
             }
         });
 
-        if (multi) {
-            wrap.querySelector('[data-vh-markall]').addEventListener('click', function () {
-                state.view.forEach(function (r) { if (!r.inactive) marked[r.id] = true; }); render();
-            });
-            wrap.querySelector('[data-vh-unmark]').addEventListener('click', function () { marked = {}; render(); });
-        }
+        tb.addEventListener('click', function (e) {
+            var b = e.target.closest('[data-vh-act]');
+            if (b && b.hasAttribute('data-vh-off')) { e.preventDefault(); return; }
+            if (!b || b.disabled) return;
+            var a = b.getAttribute('data-vh-act');
+            var row = state.view[state.active];
+            if (a === 'new') showForm('new', state.q);
+            else if (a === 'edit' && row) showForm('edit', null, row);
+            else if (a === 'toggle' && row) toggleActive(row);
+            else if (a === 'markall') { state.view.forEach(function (r) { if (!r.inactive) marked[r.id] = true; }); render(); }
+            else if (a === 'unmark') { marked = {}; render(); }
+        });
 
-        // ----- alta rápida -----
-        function hideForm() { form.hidden = true; form.innerHTML = ''; qInput.focus(); }
-        function showForm(prefill) {
-            var f = state.createFields || [];
-            var h = '';
+        // ----- alta / edición en línea (mini formulario naranja del diseño) -----
+        function hideForm() { form.hidden = true; form.innerHTML = ''; state.formMode = null; qInput.focus(); }
+        function showForm(mode, prefill, row) {
+            var f = (mode === 'edit' ? state.editFields : state.createFields) || [];
+            state.formMode = { mode: mode, row: row || null };
+            var std = !!(row && row.standard);
+            var title = mode === 'edit' ? 'Editar «' + (row.label || row.id) + '»' : 'Nuevo ' + noun()[0];
+            var narrowFirst = f.length && f[0].key === 'code';
+            var h = '<span class="sap-vh__ftitle">' + esc(title) + '</span><div class="sap-vh__fgrid' + (narrowFirst ? ' is-code' : '') + '">';
             f.forEach(function (fd, i) {
-                h += '<label class="sap-field" style="margin:0"><span class="sap-label">' + esc(fd.label) + (fd.required ? '<span class="sap-label__req">*</span>' : '') + '</span>' +
-                    '<input class="sap-input" data-key="' + esc(fd.key) + '"' + (fd.maxlength ? ' maxlength="' + fd.maxlength + '"' : '') +
-                    (i === 0 && prefill ? ' value="' + esc(prefill) + '"' : '') + '></label>';
+                var ro = fd.readonly || (std && fd.standardReadonly);
+                var val = mode === 'edit' ? (row[fd.key] == null ? '' : row[fd.key]) : (i === (narrowFirst ? 1 : 0) && prefill ? prefill : '');
+                var wide = (fd.key === 'description') || (!narrowFirst && f.length % 2 === 1 && i === f.length - 1 && f.length > 1);
+                h += '<label class="sap-vh__ffield' + (wide ? ' is-wide' : '') + '"><span class="sap-vh__flabel">' + esc(fd.label) +
+                    (fd.required ? ' <span class="sap-vh__freq" aria-hidden="true">*</span>' : (mode === 'new' || !ro ? '' : '')) +
+                    (!fd.required && !ro ? ' <span class="sap-vh__fopt">opcional</span>' : '') + '</span>' +
+                    '<input class="sap-vh__finput' + (fd.key === 'code' ? ' is-mono' : '') + '" data-key="' + esc(fd.key) + '"' + (fd.maxlength ? ' maxlength="' + fd.maxlength + '"' : '') +
+                    (ro ? ' readonly' : '') + (fd.required ? ' aria-required="true"' : '') + ' value="' + esc(val) + '"></label>';
             });
-            h += '<div class="sap-vh__form-actions"><button type="button" class="sap-btn sap-btn--primary" data-vh-save>Guardar</button><button type="button" class="sap-btn sap-btn--ghost" data-vh-cancel>Cancelar</button></div><div class="sap-vh__error" data-vh-err></div>';
+            var hint = std && mode === 'edit' ? 'Tipo estándar: solo cambia la descripción.' : (mode === 'edit' ? 'Enter guarda · Esc cancela' : 'Queda activo y elegido al guardar.');
+            h += '</div><div class="sap-vh__factions"><span class="sap-vh__fhint" data-vh-err>' + esc(hint) + '</span>' +
+                '<button type="button" class="sap-vh__fbtn" data-vh-cancel>Cancelar</button>' +
+                '<button type="button" class="sap-vh__fbtn sap-vh__fbtn--pri" data-vh-save>' + (mode === 'edit' ? 'Guardar cambios' : 'Guardar ' + noun()[0]) + '</button></div>';
             form.innerHTML = h;
             form.hidden = false;
-            var first = form.querySelector('input'); if (first) first.focus();
+            var first = form.querySelector('input:not([readonly])'); if (first) { first.focus(); try { first.setSelectionRange(first.value.length, first.value.length); } catch (er) {} }
             form.querySelector('[data-vh-cancel]').addEventListener('click', hideForm);
             form.querySelector('[data-vh-save]').addEventListener('click', submitForm);
-            form.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); submitForm(); } });
+            form.onkeydown = function (e) { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); submitForm(); } };
+        }
+        function errMsg(r) {
+            return (r.data && r.data.errors) ? Object.keys(r.data.errors).map(function (k) { return r.data.errors[k][0]; }).join(' ') : ((r.data && r.data.message) || 'No se pudo guardar.');
         }
         function submitForm() {
+            var fm = state.formMode || { mode: 'new' };
             var payload = {};
-            form.querySelectorAll('input[data-key]').forEach(function (i) { payload[i.getAttribute('data-key')] = i.value.trim(); });
+            form.querySelectorAll('input[data-key]').forEach(function (i) { if (!i.readOnly || fm.mode === 'new') payload[i.getAttribute('data-key')] = i.value.trim(); });
             var err = form.querySelector('[data-vh-err]');
-            err.textContent = '';
+            err.classList.remove('is-bad');
+            if (fm.mode === 'edit') {
+                var editUrl = state.editUrl.replace(/\/0(?=\/|$)/, '/' + encodeURIComponent(fm.row.id));
+                SAP.fetchJson(editUrl, { method: 'PUT', body: payload }).then(function (r) {
+                    if (!r.ok) { err.textContent = errMsg(r); err.classList.add('is-bad'); return; }
+                    hideForm();
+                    say('ok', 'Se guardó «' + (payload.name || fm.row.label) + '».');
+                    load(fm.row.id);
+                });
+                return;
+            }
             SAP.fetchJson(url, { method: 'POST', body: payload }).then(function (r) {
-                if (!r.ok) {
-                    var msg = (r.data && r.data.errors) ? Object.keys(r.data.errors).map(function (k) { return r.data.errors[k][0]; }).join(' ') : ((r.data && r.data.message) || 'No se pudo guardar.');
-                    err.textContent = msg; return;
-                }
+                if (!r.ok) { err.textContent = errMsg(r); err.classList.add('is-bad'); return; }
                 var row = r.data.row || r.data;
                 row.id = String(row.id);
                 var exists = state.rows.findIndex(function (x) { return x.id === row.id; });
@@ -274,10 +411,18 @@
                 state.active = Math.max(0, state.view.indexOf(row));
                 if (multi) marked[row.id] = true;
                 render();
+                say('ok', 'Se creó «' + (row.label || row.id) + '».');
                 SAP.status && SAP.status('Se creó «' + (row.label || row.id) + '».', 'ok');
             });
         }
-        newBtn.addEventListener('click', function () { showForm(state.q); });
+        function toggleActive(row) {
+            var tUrl = state.toggleUrl.replace(/\/0(?=\/|$)/, '/' + encodeURIComponent(row.id));
+            SAP.fetchJson(tUrl, { method: 'POST' }).then(function (r) {
+                if (!r.ok) { say('bad', errMsg(r)); return; }
+                say('ok', '«' + (row.label || row.id) + '» ' + (row.inactive ? 'activado.' : 'desactivado.'));
+                load(row.id);
+            });
+        }
 
         load();
         return handle;
@@ -295,7 +440,12 @@
         var hidden = w.querySelector('[data-f4-hidden]');
         var display = w.querySelector('[data-f4-display]');
         var chips = w.querySelector('[data-f4-chips]');
-        w.setAttribute('data-sap-f4-rows', JSON.stringify(rows.map(function (r) { return { id: r.id, label: r.label }; })));
+        w.setAttribute('data-sap-f4-rows', JSON.stringify(rows.map(function (r) {
+            var x = { id: r.id, label: r.label };
+            if (r.dot) x.dot = r.dot;
+            if (r.description) x.description = r.description;
+            return x;
+        })));
         if (multi) {
             hidden.innerHTML = '';
             rows.forEach(function (r) {
@@ -321,6 +471,20 @@
             var r0 = rows[0];
             hidden.querySelector('input').value = r0 ? r0.id : '';
             display.value = r0 ? r0.label : '';
+            // Vista «rica»: punto de color · nombre · descripción · «Predeterminado»
+            var rich = w.querySelector('[data-f4-rich]');
+            // Solo las listas con punto de color (Disponibilidad) usan la vista rica, como el diseño.
+            var isRich = !!(r0 && r0.dot);
+            var ctl = w.querySelector('.sap-f4__control');
+            if (ctl) ctl.classList.toggle('is-rich', isRich);
+            if (rich) {
+                var def = w.getAttribute('data-default');
+                rich.hidden = !isRich;
+                rich.innerHTML = isRich ? (r0.dot ? '<span class="sap-f4__dot" style="background:' + esc(r0.dot) + '"></span>' : '') +
+                    '<span class="sap-f4__rlabel">' + esc(r0.label) + '</span>' +
+                    (r0.description ? '<span class="sap-f4__rdesc">' + esc(r0.description) + '</span>' : '') +
+                    (def != null && String(def) === String(r0.id) ? '<span class="sap-f4__rdef">Predeterminado</span>' : '') : '';
+            }
         }
     }
     function setField(w, rows, silent) {
@@ -344,6 +508,9 @@
             selected: current.map(function (r) { return String(r.id); }),
             params: params,
             allowCreate: w.getAttribute('data-allow-create') === '1',
+            defaultId: w.getAttribute('data-default'),
+            suggestId: w.getAttribute('data-suggest') || '',
+            suggestLabel: w.getAttribute('data-suggest-label') || '',
             clearLabel: w.getAttribute('data-clear-label') || ('Limpiar ' + (w.getAttribute('data-label') || '').toLowerCase()),
             onSelect: function (rows) { setField(w, rows); },
             onClear: function () { setField(w, []); },

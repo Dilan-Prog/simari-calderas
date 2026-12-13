@@ -124,21 +124,21 @@
 
             <div class="sapf-card">
                 @php
-                    $availCode = $product->availability ?: 'available';
-                    $availLabels = ['available' => 'Disponible', 'on_order' => 'Sobre pedido', 'out_of_stock' => 'Agotado'];
+                    $availCode = $product->availability ?: ($product->exists ? 'available' : 'draft');
+                    $availDefs = \App\Http\Controllers\Backend\ProductsV2\ValueHelpController::AVAILABILITY;
+                    $availDef = $availDefs[$availCode] ?? [$availCode, '', '#6b7280'];
                 @endphp
                 <div class="sapf-field sapf-f4wrap" id="fld-availability" data-field="availability" data-tab="informacion">
                     <x-sap.f4-field id="f4-availability" :disabled="$isView" name="availability" label="Disponibilidad" entity="availability"
-                        :value="$availCode" :display="$availLabels[$availCode] ?? $availCode" required
-                        title="Disponibilidad" clear-label="Volver a Disponible" placeholder="Disponible" />
-                    <p class="sapf-help">F4 o lupa: Disponible, Sobre pedido o Agotado</p>
+                        :value="$availCode" :display="$availDef[0]" :row-meta="['dot' => $availDef[2], 'description' => $availDef[1]]" default="draft" required
+                        title="Seleccionar disponibilidad" clear-label="Usar predeterminada (Borrador)" placeholder="Borrador" />
+                    <p class="sapf-help">F4 o lupa: Borrador, Disponible, Sobre pedido o Agotado</p>
                 </div>
                 <div class="sapf-field" id="fld-lead_time_text" data-field="lead_time_text" data-tab="informacion" data-show-if-avail="on_order">
                     <label for="sapfLead">Tiempo de entrega (sobre pedido)</label>
                     <input type="text" id="sapfLead" name="lead_time_text" maxlength="150" value="{{ $product->lead_time_text }}" data-track
                            placeholder="Ej. 2 a 3 semanas">
                 </div>
-                <p class="sapf-help">«Borrador» no es una disponibilidad: es un producto inactivo (Activo apagado en Organización, o «Guardar como borrador»).</p>
             </div>
         </aside>
     </div>

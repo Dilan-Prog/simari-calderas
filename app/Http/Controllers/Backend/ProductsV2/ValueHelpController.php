@@ -32,17 +32,32 @@ class ValueHelpController extends Controller
         'metro' => 'Metro', 'kg' => 'Kilogramo', 'litro' => 'Litro',
     ];
 
-    private const AVAILABILITY = [
-        'available' => ['Disponible', 'Se puede comprar en la tienda.'],
-        'on_order' => ['Sobre pedido', 'Se vende con tiempo de entrega.'],
-        'out_of_stock' => ['Agotado', 'Se muestra, pero no se puede comprar.'],
+    /** code => [nombre, descripción, color del punto], en el orden del diseño. Predeterminada: «Borrador». */
+    public const AVAILABILITY = [
+        'draft' => ['Borrador', 'En captura · no se muestra ni se vende', '#6b7280'],
+        'available' => ['Disponible', 'En stock y listo para envío', '#16a34a'],
+        'on_order' => ['Sobre pedido', 'Se fabrica o se pide al recibir la orden', '#ea580c'],
+        'out_of_stock' => ['Agotado', 'Sin inventario disponible', '#dc2626'],
+    ];
+
+    /** Encabezado del diálogo por lista: título, sustantivo [singular, plural], placeholder, ancho y predeterminado. */
+    private const META = [
+        'brands' => ['Seleccionar marca', ['marca', 'marcas'], 'Buscar por marca…', null, null],
+        'categories' => ['Seleccionar categoría', ['categoría', 'categorías'], 'Buscar por categoría o ruta…', null, null],
+        'suppliers' => ['Seleccionar proveedor', ['proveedor', 'proveedores'], 'Buscar por proveedor, RFC, contacto o teléfono…', '820px', null],
+        'tags' => ['Seleccionar etiquetas', ['etiqueta', 'etiquetas'], 'Buscar o escribir una etiqueta nueva…', null, null],
+        'material-types' => ['Seleccionar tipo de material', ['tipo', 'tipos'], 'Buscar por tipo, código o descripción…', null, null],
+        'currencies' => ['Seleccionar moneda', ['moneda', 'monedas'], 'Buscar por código o moneda…', '640px', ['MXN', 'Usar predeterminada (MXN)']],
+        'units' => ['Seleccionar unidad de medida', ['unidad', 'unidades'], 'Buscar por código o unidad…', '600px', ['pieza', 'Usar predeterminada (Pieza)']],
+        'availability' => ['Seleccionar disponibilidad', ['disponibilidad', 'disponibilidades'], 'Buscar por nombre, descripción o código…', '680px', ['draft', 'Usar predeterminada (Borrador)']],
+        'products' => ['Seleccionar producto', ['producto', 'productos'], 'Buscar por SKU o nombre…', '900px', null],
     ];
 
     public function index(Request $request, string $entity): JsonResponse
     {
         abort_unless(in_array($entity, self::ENTITIES, true), 404);
 
-        return response()->json(match ($entity) {
+        $data = match ($entity) {
             'brands' => $this->brands(),
             'categories' => $this->categories(),
             'suppliers' => $this->suppliers(),
@@ -52,7 +67,14 @@ class ValueHelpController extends Controller
             'units' => $this->units(),
             'availability' => $this->availability(),
             'products' => $this->products($request),
-        });
+        };
+        [$title, $noun, $ph, $width, $default] = self::META[$entity];
+        $data['meta'] = array_filter([
+            'title' => $title, 'noun' => $noun, 'placeholder' => $ph, 'width' => $width,
+            'default' => $default ? ['id' => $default[0], 'label' => $default[1]] : null,
+        ]);
+
+        return response()->json($data);
     }
 
     public function store(Request $request, string $entity): JsonResponse
@@ -87,8 +109,8 @@ class ValueHelpController extends Controller
         return [
             'columns' => [
                 ['key' => 'name', 'label' => 'Marca'],
-                ['key' => 'products', 'label' => 'Productos', 'type' => 'number'],
-                ['key' => 'status', 'label' => 'Estatus'],
+                ['key' => 'products', 'label' => 'Productos', 'type' => 'number', 'width' => '84px'],
+                ['key' => 'status', 'label' => 'Estatus', 'status' => true, 'width' => '92px'],
             ],
             'rows' => $rows,
             'createFields' => [['key' => 'name', 'label' => 'Marca', 'required' => true, 'maxlength' => 120]],
@@ -130,9 +152,9 @@ class ValueHelpController extends Controller
         return [
             'columns' => [
                 ['key' => 'name', 'label' => 'Categoría'],
-                ['key' => 'parent', 'label' => 'Ruta'],
-                ['key' => 'products', 'label' => 'Productos', 'type' => 'number'],
-                ['key' => 'status', 'label' => 'Estatus'],
+                ['key' => 'parent', 'label' => 'Padre (ruta)', 'width' => '180px'],
+                ['key' => 'products', 'label' => 'Productos', 'type' => 'number', 'width' => '84px'],
+                ['key' => 'status', 'label' => 'Estatus', 'status' => true, 'width' => '92px'],
             ],
             'rows' => $rows,
         ];
@@ -155,10 +177,10 @@ class ValueHelpController extends Controller
         return [
             'columns' => [
                 ['key' => 'name', 'label' => 'Proveedor'],
-                ['key' => 'rfc', 'label' => 'RFC'],
-                ['key' => 'contact', 'label' => 'Contacto'],
-                ['key' => 'phone', 'label' => 'Teléfono'],
-                ['key' => 'status', 'label' => 'Estatus'],
+                ['key' => 'rfc', 'label' => 'RFC', 'mono' => true, 'width' => '128px'],
+                ['key' => 'contact', 'label' => 'Contacto', 'width' => '150px'],
+                ['key' => 'phone', 'label' => 'Teléfono', 'width' => '116px'],
+                ['key' => 'status', 'label' => 'Estatus', 'status' => true, 'width' => '96px'],
             ],
             'rows' => $rows,
             'createFields' => [
@@ -195,7 +217,7 @@ class ValueHelpController extends Controller
         return [
             'columns' => [
                 ['key' => 'name', 'label' => 'Etiqueta'],
-                ['key' => 'products', 'label' => 'Productos', 'type' => 'number'],
+                ['key' => 'products', 'label' => 'Productos', 'type' => 'number', 'width' => '96px'],
             ],
             'rows' => $rows,
             'createFields' => [['key' => 'name', 'label' => 'Etiqueta nueva', 'required' => true, 'maxlength' => 60]],
@@ -217,22 +239,35 @@ class ValueHelpController extends Controller
             'products' => (int) ($counts[$t->id] ?? 0),
             'status' => $t->is_active ? 'Activo' : 'Inactivo',
             'inactive' => ! $t->is_active,
+            'standard' => (bool) $t->is_standard,
         ])->values();
 
-        return [
+        $user = request()->user();
+        $canEdit = $user && $user->hasPermission('products', 'edit')
+            && \Illuminate\Support\Facades\Route::has('admin.products-v2.material-types.update');
+
+        return array_filter([
             'columns' => [
-                ['key' => 'name', 'label' => 'Tipo'],
-                ['key' => 'code', 'label' => 'Código'],
+                ['key' => 'name', 'label' => 'Tipo', 'width' => '200px'],
+                ['key' => 'code', 'label' => 'Código', 'mono' => true, 'width' => '70px'],
                 ['key' => 'description', 'label' => 'Descripción'],
-                ['key' => 'status', 'label' => 'Estatus'],
+                ['key' => 'status', 'label' => 'Estatus', 'status' => true, 'width' => '92px'],
             ],
             'rows' => $rows,
+            // Edición y activación: reutiliza las rutas de «Administrar tipos de material».
+            'editUrl' => $canEdit ? route('admin.products-v2.material-types.update', ['materialType' => 0]) : null,
+            'toggleUrl' => $canEdit ? route('admin.products-v2.material-types.toggle-active', ['materialType' => 0]) : null,
+            'editFields' => $canEdit ? [
+                ['key' => 'code', 'label' => 'Código', 'readonly' => true, 'maxlength' => 6],
+                ['key' => 'name', 'label' => 'Nombre', 'required' => true, 'maxlength' => 60, 'standardReadonly' => true],
+                ['key' => 'description', 'label' => 'Descripción', 'maxlength' => 255],
+            ] : null,
             'createFields' => [
                 ['key' => 'code', 'label' => 'Código', 'required' => true, 'maxlength' => 6],
                 ['key' => 'name', 'label' => 'Nombre', 'required' => true, 'maxlength' => 60],
                 ['key' => 'description', 'label' => 'Descripción', 'maxlength' => 255],
             ],
-        ];
+        ]);
     }
 
     private function currencies(): array
@@ -241,10 +276,10 @@ class ValueHelpController extends Controller
 
         return [
             'columns' => [
-                ['key' => 'code', 'label' => 'Código'],
+                ['key' => 'code', 'label' => 'Código', 'mono' => true, 'width' => '84px'],
                 ['key' => 'name', 'label' => 'Moneda'],
-                ['key' => 'symbol', 'label' => 'Símbolo'],
-                ['key' => 'rate', 'label' => 'Tipo de cambio', 'type' => 'number'],
+                ['key' => 'symbol', 'label' => 'Símbolo', 'width' => '76px'],
+                ['key' => 'rate', 'label' => 'Tipo de cambio', 'type' => 'number', 'width' => '150px'],
             ],
             'rows' => [
                 ['id' => 'MXN', 'label' => 'MXN · Peso mexicano', 'code' => 'MXN', 'name' => 'Peso mexicano', 'symbol' => '$', 'rate' => '1.00 (base)'],
@@ -261,7 +296,7 @@ class ValueHelpController extends Controller
         }
 
         return [
-            'columns' => [['key' => 'name', 'label' => 'Unidad'], ['key' => 'code', 'label' => 'Código']],
+            'columns' => [['key' => 'code', 'label' => 'Código', 'mono' => true, 'width' => '96px'], ['key' => 'name', 'label' => 'Unidad']],
             'rows' => $rows,
         ];
     }
@@ -269,15 +304,16 @@ class ValueHelpController extends Controller
     private function availability(): array
     {
         $rows = [];
-        foreach (self::AVAILABILITY as $code => [$name, $desc]) {
-            $rows[] = ['id' => $code, 'label' => $name, 'name' => $name, 'description' => $desc, 'code' => $code];
+        foreach (self::AVAILABILITY as $code => [$name, $desc, $dot]) {
+            $rows[] = ['id' => $code, 'label' => $name, 'name' => $name, 'description' => $desc, 'code' => $code, 'dot' => $dot, 'status' => 'Activa'];
         }
 
         return [
             'columns' => [
-                ['key' => 'name', 'label' => 'Disponibilidad'],
+                ['key' => 'name', 'label' => 'Disponibilidad', 'width' => '150px', 'dot' => true],
                 ['key' => 'description', 'label' => 'Descripción'],
-                ['key' => 'code', 'label' => 'Código'],
+                ['key' => 'code', 'label' => 'Código', 'mono' => true, 'width' => '120px'],
+                ['key' => 'status', 'label' => 'Estatus', 'status' => true, 'width' => '86px'],
             ],
             'rows' => $rows,
         ];
@@ -310,12 +346,12 @@ class ValueHelpController extends Controller
 
         return [
             'columns' => [
-                ['key' => 'sku', 'label' => 'SKU'],
+                ['key' => 'sku', 'label' => 'SKU', 'mono' => true, 'width' => '96px'],
                 ['key' => 'name', 'label' => 'Producto'],
-                ['key' => 'category', 'label' => 'Categoría'],
-                ['key' => 'brand', 'label' => 'Marca'],
-                ['key' => 'price', 'label' => 'Precio', 'type' => 'number'],
-                ['key' => 'status', 'label' => 'Estatus'],
+                ['key' => 'category', 'label' => 'Categoría', 'width' => '160px'],
+                ['key' => 'brand', 'label' => 'Marca', 'width' => '84px'],
+                ['key' => 'price', 'label' => 'Precio', 'type' => 'number', 'width' => '104px'],
+                ['key' => 'status', 'label' => 'Estatus', 'status' => true, 'width' => '70px'],
             ],
             'rows' => $rows,
         ];

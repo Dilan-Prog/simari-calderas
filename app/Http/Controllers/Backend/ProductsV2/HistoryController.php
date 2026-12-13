@@ -124,6 +124,7 @@ class HistoryController extends Controller
     ];
 
     private const AVAILABILITY = [
+        'draft'        => 'Borrador',
         'available'    => 'Disponible',
         'on_order'     => 'Sobre pedido',
         'out_of_stock' => 'Agotado',

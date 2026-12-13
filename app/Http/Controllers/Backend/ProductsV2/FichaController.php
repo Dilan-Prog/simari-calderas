@@ -94,7 +94,7 @@ class FichaController extends Controller
             'is_new'                  => true,
             'stock'                   => 0,
         ]);
-        $product->availability = 'available';
+        $product->availability = 'draft'; // como el diseño: un producto nuevo arranca en «Borrador»
         $product->sku = ProductSkuGenerator::next();
         $product->setRelation('images', collect());
         $product->setRelation('documents', collect());

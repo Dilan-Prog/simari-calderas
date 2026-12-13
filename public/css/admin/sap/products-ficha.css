@@ -565,3 +565,10 @@ li.is-optional.is-ok .sapf-check-d { color: #15803d; }
 @media (max-width: 767px) {
     .sapf .sap-f4__control .sap-f4__display { height: 38px !important; }
 }
+
+/* Campo F4 «rico» (disponibilidad) en la Ficha: el input queda transparente bajo el punto · nombre · descripción. */
+.sapf .sap-f4__control.is-rich .sap-f4__display,
+.sapf-is-view .sapf-field .sap-f4__control.is-rich input.sap-f4__display:not([type="hidden"]) { color: transparent !important; caret-color: transparent; }
+.sapf .sap-f4__rich { left: 10px; right: 38px; }
+.sapf-is-view .sap-f4__rich { left: 0; right: 0; }
+@media (max-width: 767px) { .sapf .sap-f4__rich { right: 48px; font-size: 15px; } }

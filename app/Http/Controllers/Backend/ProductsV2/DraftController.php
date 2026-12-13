@@ -218,7 +218,7 @@ class DraftController extends Controller
             return $t ? $t->code . ' · ' . $t->name : $v;
         }
         if ($field === 'availability') {
-            return ['available' => 'Disponible', 'on_order' => 'Sobre pedido', 'out_of_stock' => 'Agotado'][$v] ?? $v;
+            return ['draft' => 'Borrador', 'available' => 'Disponible', 'on_order' => 'Sobre pedido', 'out_of_stock' => 'Agotado'][$v] ?? $v;
         }
 
         return self::cut(strip_tags($v));
