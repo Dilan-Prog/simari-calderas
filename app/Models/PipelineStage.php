@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Traits\LogsActivity;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -15,7 +16,20 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class PipelineStage extends Model
 {
-    use HasFactory;
+    use HasFactory, LogsActivity;
+
+    /** Bitácora (system_logs) para el Historial de Pipelines v2. */
+    protected static function logEntityType(): string
+    {
+        return 'pipeline_stage';
+    }
+
+    /** El orden pasa por valores temporales al reordenar (syncStages); no se registra para no llenar la bitácora. */
+    protected static function logExcept(): array
+    {
+        return ['order', 'slug'];
+    }
+
 
     protected $fillable = [
         'pipeline_id',
