@@ -216,9 +216,10 @@ class AdminNav
         $actionsDef = $def['actions'] ?? [];
 
         // 'sap' => ['switch' => Clase::class, ...]: cada módulo v2 trae su propio interruptor
-        // (clase con enabled(User)); sin 'switch' se usa el de Productos (SapUi), como antes.
+        // (clase con enabled(User), o [Clase, 'método'] para módulos con varias pantallas v2, como la Bandeja
+        // de leads); sin 'switch' se usa el de Productos (SapUi), como antes.
         $sapSwitch = $def['sap']['switch'] ?? SapUi::class;
-        $sapOn = !empty($def['sap']) && $sapSwitch::enabled($user);
+        $sapOn = !empty($def['sap']) && (is_array($sapSwitch) ? (bool) call_user_func($sapSwitch, $user) : $sapSwitch::enabled($user));
         if ($sapOn) {
             $route = $def['sap']['route'] ?? $route;
             $params = $def['sap']['params'] ?? $params;
