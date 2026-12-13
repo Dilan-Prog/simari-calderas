@@ -71,6 +71,8 @@ class Kernel extends HttpKernel
         'mobile.idempotent' => \App\Http\Middleware\MobileIdempotency::class,
         'sap.clients' => \App\Http\Middleware\EnsureSapClientsUi::class,
         'sap.clients.prefer' => \App\Http\Middleware\PreferSapClients::class,
+        'sap.deals' => \App\Http\Middleware\EnsureSapDealsUi::class,
+        'sap.deals.prefer' => \App\Http\Middleware\PreferSapDeals::class,
         'auth.basic' => \Illuminate\Auth\Middleware\AuthenticateWithBasicAuth::class,
         'auth.session' => \Illuminate\Session\Middleware\AuthenticateSession::class,
         'cache.headers' => \Illuminate\Http\Middleware\SetCacheHeaders::class,
