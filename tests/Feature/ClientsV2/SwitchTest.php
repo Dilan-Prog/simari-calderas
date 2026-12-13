@@ -20,6 +20,7 @@ class SwitchTest extends TestCase
 
     public function test_apagado_da_404_y_la_clasica_no_redirige(): void
     {
+        \App\Models\Setting::set(\App\Support\SapClientsUi::SETTING_KEY, '0');
         $admin = $this->makeAdmin();
         $c = $this->makeCustomer();
         $this->actingAs($admin)->get(route('admin.clients-v2.index'))->assertNotFound();
