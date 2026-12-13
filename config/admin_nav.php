@@ -101,7 +101,14 @@ return [
                 ['key' => 'sales-orders', 'label' => 'Pedidos', 'icon' => 'shopping-bag', 'permission' => 'sales-orders', 'route' => 'admin.sales-orders.index',
                     'summary' => 'Pedidos de clientes que salen de una cotización aceptada.'],
                 ['key' => 'pipelines', 'label' => 'Pipelines', 'icon' => 'git-branch', 'permission' => 'pipeline', 'route' => 'admin.pipelines.index',
-                    'summary' => 'Etapas por las que pasa cada negocio, de prospecto a venta cerrada.'],
+                    'summary' => 'Etapas por las que pasa cada negocio, de prospecto a venta cerrada.',
+                    'sap' => [
+                        'switch' => \App\Support\SapPipelinesUi::class,
+                        'route' => 'admin.pipelines-v2.index',
+                        'actions' => [
+                            ['key' => 'create', 'route' => 'admin.pipelines-v2.create', 'permission' => ['pipeline', 'create'], 'optional' => true],
+                        ],
+                    ]],
                 ['key' => 'sales-funnel', 'label' => 'Embudo de Venta', 'icon' => 'filter', 'permission' => 'sales-funnel', 'route' => 'admin.whatsapp-funnel.index',
                     'summary' => 'Tablero de leads y negocios por etapa, con las conversaciones de WhatsApp.',
                     'children' => [
@@ -113,6 +120,14 @@ return [
                     'actions' => [
                         ['key' => 'create', 'route' => 'admin.deals.create'],
                         ['key' => 'export', 'route' => 'admin.deals.export-csv'],
+                    ],
+                    'sap' => [
+                        'switch' => \App\Support\SapDealsUi::class,
+                        'route' => 'admin.deals-v2.index',
+                        'actions' => [
+                            ['key' => 'create', 'route' => 'admin.deals-v2.create'],
+                            ['key' => 'trash', 'label' => 'Papelera', 'icon' => 'trash-2', 'route' => 'admin.deals-v2.trash', 'permission' => ['deals', 'delete'], 'optional' => true],
+                        ],
                     ],
                     'children' => [
                         ['key' => 'deal-tags', 'label' => 'Etiquetas de negocio', 'icon' => 'tag', 'permission' => 'deals', 'route' => 'admin.deal-tags.index'],
