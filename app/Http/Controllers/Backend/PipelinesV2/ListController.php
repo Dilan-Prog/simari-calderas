@@ -111,6 +111,8 @@ class ListController extends Controller
                 'id' => $p->id,
                 'name' => $p->name,
                 'label' => $p->name,
+                // La hoja compartida pone esta etiqueta en el pie («fila 2 de 4 (…)»).
+                'sku' => $p->name,
                 'channel' => $p->channel,
                 'channel_label' => PipelineCatalog::channelLabel($p->channel),
                 'stages' => $st['stages'],
