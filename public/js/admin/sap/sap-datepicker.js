@@ -109,7 +109,9 @@
         document.body.appendChild(back);
         var dlg = back.querySelector('.sap-dp-dlg');
         var grid = back.querySelector('[data-dp-grid]');
-        var quick = [['Hoy', T], ['+15 días', add(T, 15)], ['+30 días', add(T, 30)], ['Fin de mes', eom(T)]];
+        // o.quick reemplaza los atajos; o.extraQuick ([[etiqueta, 'aaaa-mm-dd']]) los agrega al principio (p. ej. «Catálogo»).
+        var quick = (o.quick || [['Hoy', T], ['+15 días', add(T, 15)], ['+30 días', add(T, 30)], ['Fin de mes', eom(T)]]);
+        if (o.extraQuick && o.extraQuick.length) quick = o.extraQuick.filter(function (x) { return x && x[1]; }).concat(quick);
 
         function go(s) { act = s; mon = s.slice(0, 7); paint(); }
         function shift(n) {

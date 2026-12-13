@@ -447,7 +447,8 @@
 .sap-vh__hb.is-num { justify-content: flex-end; }
 .sap-vh__hb span { overflow: hidden; text-overflow: ellipsis; }
 .sap-vh__hb:focus-visible { outline: 2px solid #c2410c; outline-offset: -2px; }
-.sap-vh__grid tbody tr { cursor: default; }
+.sap-vh__grid tbody tr { cursor: pointer; }
+.sap-vh__grid tbody tr.is-inactive, .sap-vh__grid tbody tr.is-inactive td { cursor: not-allowed; }
 .sap-vh__rn { height: 22px; padding: 0; background: #eef0f2; border-right: 1px solid #c4c9cf; border-bottom: 1px solid #d4d7dc; font: 500 11px Inter, sans-serif; color: #4b5563; text-align: center; font-variant-numeric: tabular-nums; }
 .sap-vh__grid td { height: 23px; box-sizing: border-box; padding: 0 6px; background: #ffffff; border-right: 1px solid #e3e6ea; border-bottom: 1px solid #e3e6ea; color: #374151; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 21px; user-select: none; }
 .sap-vh__grid td:last-child { border-right: 0; }
