@@ -477,7 +477,7 @@ Route::controller(DealController::class)
 // ============================================================
 // Tareas (generadas por automatizaciones, ej. "sin correo"/"sin WhatsApp")
 // ============================================================
-Route::get('/tareas', [TaskController::class, 'index'])->name('tasks.index');
+Route::get('/tareas', [TaskController::class, 'index'])->name('tasks.index')->middleware('sap.tasks.prefer');
 
 // Ventas > Productos: tabla de consulta para el equipo comercial
 Route::get('/ventas/productos', [SalesProductController::class, 'index'])
@@ -491,7 +491,7 @@ Route::middleware('permission:sales-products')->prefix('/ventas/productos/vistas
 });
 
 Route::post('/tareas', [TaskController::class, 'store'])->name('tasks.store');
-Route::get('/tareas/{task}', [TaskController::class, 'show'])->withTrashed()->name('tasks.show');
+Route::get('/tareas/{task}', [TaskController::class, 'show'])->withTrashed()->name('tasks.show')->middleware('sap.tasks.prefer');
 Route::put('/tareas/{task}', [TaskController::class, 'update'])->name('tasks.update');
 Route::post('/tareas/{task}/notas', [TaskController::class, 'storeNote'])->name('tasks.notes.store');
 Route::delete('/tareas/{task}', [TaskController::class, 'destroy'])->name('tasks.destroy');

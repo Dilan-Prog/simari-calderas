@@ -126,6 +126,12 @@ class Kernel extends ConsoleKernel
             ->withoutOverlapping()
             ->runInBackground();
 
+        // Recordatorios de Tareas v2 (15 min / 1 h / 1 día antes de la fecha límite).
+        $schedule->command('tasks:send-reminders')
+            ->everyMinute()
+            ->withoutOverlapping()
+            ->runInBackground();
+
         // Purga visitas de anuncio (gclid/UTM) cuya ventana de 90 días para
         // subir conversiones offline a Google Ads ya expiró. Diario basta --
         // a diferencia de los ticks de arriba, no depende de reaccionar

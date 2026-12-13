@@ -73,6 +73,8 @@ class Kernel extends HttpKernel
         'sap.clients.prefer' => \App\Http\Middleware\PreferSapClients::class,
         'sap.deals' => \App\Http\Middleware\EnsureSapDealsUi::class,
         'sap.deals.prefer' => \App\Http\Middleware\PreferSapDeals::class,
+        'sap.tasks' => \App\Http\Middleware\EnsureSapTasksUi::class,
+        'sap.tasks.prefer' => \App\Http\Middleware\PreferSapTasks::class,
         'sap.quotes' => \App\Http\Middleware\EnsureSapQuotesUi::class,
         'sap.quotes.prefer' => \App\Http\Middleware\PreferSapQuotes::class,
         'sap.leads' => \App\Http\Middleware\EnsureSapLeadsUi::class,
