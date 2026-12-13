@@ -35,6 +35,20 @@ class ValueHelpTest extends TestCase
         $this->actingAs($admin)->getJson(route('admin.quotes-v2.f4', ['entity' => 'nada']))->assertNotFound();
     }
 
+    public function test_materiales_traen_id_con_prefijo_precio_y_unidad(): void
+    {
+        $admin = $this->makeAdmin();
+        $p = new \App\Models\Products();
+        $cat = \App\Models\Category::create(['name' => 'Calderas', 'slug' => 'calderas-' . uniqid(), 'is_active' => true]);
+        $p->forceFill(['category_id' => $cat->id, 'slug' => 'cal-vt-015-' . uniqid(), 'name' => 'Caldera vertical 15 CC', 'sku' => 'CAL-VT-015', 'price' => 1160, 'price_includes_tax' => true, 'stock' => 3, 'stock_unit' => 'pieza', 'is_active' => 1, 'currency' => 'MXN'])->save();
+        $rows = $this->actingAs($admin)->getJson(route('admin.quotes-v2.f4', ['entity' => 'materials', 'q' => 'CAL-VT', 'currency' => 'MXN']))->assertOk()->json('rows');
+        $row = collect($rows)->firstWhere('sku', 'CAL-VT-015');
+        $this->assertSame('p' . $p->id, $row['id']);
+        $this->assertSame($p->id, $row['product_id']);
+        $this->assertSame('pieza', $row['unit']);
+        $this->assertEquals(1000.0, $row['price']); // sin IVA, con IVA 16 %
+    }
+
     public function test_contactos_filtrados_por_cliente(): void
     {
         $admin = $this->makeAdmin();

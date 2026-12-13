@@ -379,7 +379,7 @@ class ValueHelpController extends Controller
                 ['key' => 'price_fmt', 'label' => 'Precio', 'type' => 'number', 'width' => '110px'],
                 ['key' => 'stock', 'label' => 'Existencia', 'type' => 'number', 'width' => '90px'],
             ],
-            'rows' => $products->concat($services)->values(),
+            'rows' => $rows->concat($services)->values(),
             'serverSearch' => true,
             'meta' => ['width' => '960px', 'currency' => $currency, 'noun' => ['material', 'materiales'], 'placeholder' => 'Buscar por SKU, nombre, marca o categoría…'],
         ];
