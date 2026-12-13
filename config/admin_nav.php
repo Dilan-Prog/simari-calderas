@@ -134,7 +134,11 @@ return [
                         ['key' => 'quick-replies', 'label' => 'Respuestas rápidas', 'icon' => 'zap', 'permission' => 'leads-inbox', 'route' => 'admin.leads-inbox.quick-replies.index'],
                     ]],
                 ['key' => 'clients', 'label' => 'Clientes', 'icon' => 'users', 'permission' => 'clients', 'route' => 'admin.clients.index',
-                    'summary' => 'Directorio de clientes con contactos, equipos instalados, historial de compras y saldo.'],
+                    'summary' => 'Directorio de clientes con contactos, equipos instalados, historial de compras y saldo.',
+                    'sap' => [
+                        'switch' => \App\Support\SapClientsUi::class,
+                        'route' => 'admin.clients-v2.index',
+                    ]],
             ],
         ],
 

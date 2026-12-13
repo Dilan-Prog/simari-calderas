@@ -188,6 +188,46 @@ class AdminNavTest extends TestCase
         $this->assertContains('ecommerce.products.import', array_column($products()['actions'], 'key'));
     }
 
+    public function test_solo_modulos_sap_con_ui_sap_nav_only_v2(): void
+    {
+        $admin = $this->admin();
+        Setting::set(SapUi::SETTING_KEY, '1');
+        Setting::set('ui.sap_quotes', '1');
+        Setting::set('ui.sap_clients', '0');
+        $this->resetSettingCache();
+        AdminNav::flush();
+        $before = $this->keys(app(AdminNav::class)->tree($admin));
+        $this->assertContains('ecommerce.categories', $before);
+
+        Setting::set(SapNav::ONLY_V2_KEY, '1');
+        $this->resetSettingCache();
+        AdminNav::flush();
+        $tree = app(AdminNav::class)->tree($admin);
+        $modules = [];
+        foreach ($tree as $s) {
+            foreach ($s['modules'] as $m) {
+                $modules[] = $m['key'];
+            }
+        }
+        sort($modules);
+        $expected = ['ecommerce.products', 'ventas.quotes'];
+        sort($expected);
+        $this->assertSame($expected, $modules, 'Solo deben quedar los módulos con vista SAP encendida');
+        // Las secciones sin módulos SAP desaparecen y el buscador tampoco ofrece lo demás.
+        $this->assertNotContains('ecommerce.categories', array_column(app(AdminNav::class)->flat($admin), 'key'));
+        $this->assertContains('ventas.quotes.create', array_column(app(AdminNav::class)->flat($admin), 'key'));
+        // Favoritos: no deja marcar un módulo deshabilitado.
+        $this->assertNull(app(AdminNav::class)->find($admin, 'ecommerce.categories'));
+
+        // Al encender Clientes v2, Clientes vuelve a ofrecerse (apuntando a la vista nueva).
+        Setting::set('ui.sap_clients', '1');
+        $this->resetSettingCache();
+        AdminNav::flush();
+        $clients = app(AdminNav::class)->findModule($admin, 'ventas.clients');
+        $this->assertNotNull($clients);
+        $this->assertSame(route('admin.clients-v2.index'), $clients['url']);
+    }
+
     public function test_flat_tiene_ruta_completa(): void
     {
         $flat = collect(app(AdminNav::class)->flat($this->admin()))->keyBy('key');
