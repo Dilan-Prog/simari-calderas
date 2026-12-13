@@ -119,8 +119,14 @@ return [
                 ['key' => 'sales-funnel', 'label' => 'Embudo de Venta', 'icon' => 'filter', 'permission' => 'sales-funnel', 'route' => 'admin.whatsapp-funnel.index',
                     'summary' => 'Tablero de leads y negocios por etapa, con las conversaciones de WhatsApp.',
                     'children' => [
+                        // Sin diseño SAP propio: con la vista nueva encendida se sigue ofreciendo la configuración clásica.
                         ['key' => 'funnel-settings', 'label' => 'Configuración del embudo', 'icon' => 'settings', 'permission' => 'sales-funnel', 'route' => 'admin.whatsapp-funnel.settings',
-                            'view_permission' => 'edit'],
+                            'view_permission' => 'edit',
+                            'sap' => ['switch' => \App\Support\SapFunnelUi::class]],
+                    ],
+                    'sap' => [
+                        'switch' => \App\Support\SapFunnelUi::class,
+                        'route' => 'admin.funnel-v2.index',
                     ]],
                 ['key' => 'deals', 'label' => 'Negocios', 'icon' => 'handshake', 'permission' => 'deals', 'route' => 'admin.deals.index',
                     'summary' => 'Oportunidades de venta por etapa del pipeline, con responsable, monto y probabilidad de cierre.',
@@ -141,12 +147,25 @@ return [
                     ]],
                 ['key' => 'leads-inbox', 'label' => 'Bandeja de leads', 'icon' => 'inbox', 'permission' => 'leads-inbox', 'route' => 'admin.leads-inbox.index',
                     'summary' => 'Leads que llegan por WhatsApp, formulario web y correo, para asignarlos y darles seguimiento hasta convertirlos.',
+                    'sap' => [
+                        'switch' => [\App\Support\SapLeadsUi::class, 'enabled'],
+                        'route' => 'admin.leads-v2.index',
+                        'actions' => [
+                            ['key' => 'create', 'route' => 'admin.leads-v2.create', 'permission' => ['leads-inbox', 'create'], 'optional' => true],
+                        ],
+                    ],
                     'children' => [
                         ['key' => 'entrada', 'label' => 'Inbox de entrada', 'icon' => 'message-circle', 'permission' => 'leads-inbox', 'route' => 'admin.leads-inbox.index', 'params' => ['inbox' => 'entrada'],
+                            'sap' => ['switch' => [\App\Support\SapLeadsUi::class, 'entryEnabled'], 'route' => 'admin.leads-v2.inbox', 'params' => ['box' => 'entrada'],
+                                'actions' => [['key' => 'create', 'route' => 'admin.leads-v2.create', 'params' => ['inbox' => 'entrada'], 'permission' => ['leads-inbox', 'create'], 'optional' => true]]],
                             'summary' => 'Conversaciones nuevas de WhatsApp y del formulario web: toma el lead, respóndele y liga el cliente desde aquí.'],
                         ['key' => 'correo', 'label' => 'Inbox de correo', 'icon' => 'mail', 'permission' => 'leads-inbox', 'route' => 'admin.leads-inbox.index', 'params' => ['inbox' => 'correo'],
+                            'sap' => ['switch' => [\App\Support\SapLeadsUi::class, 'mailEnabled'], 'route' => 'admin.leads-v2.inbox', 'params' => ['box' => 'correo'],
+                                'actions' => [['key' => 'create', 'route' => 'admin.leads-v2.create', 'params' => ['inbox' => 'correo'], 'permission' => ['leads-inbox', 'create'], 'optional' => true]]],
                             'summary' => 'Correos de clientes y prospectos que entran al buzón de ventas, listos para convertir en lead.'],
-                        ['key' => 'quick-replies', 'label' => 'Respuestas rápidas', 'icon' => 'zap', 'permission' => 'leads-inbox', 'route' => 'admin.leads-inbox.quick-replies.index'],
+                        ['key' => 'quick-replies', 'label' => 'Respuestas rápidas', 'icon' => 'zap', 'permission' => 'leads-inbox', 'route' => 'admin.leads-inbox.quick-replies.index',
+                            'sap' => ['switch' => [\App\Support\SapLeadsUi::class, 'repliesEnabled'], 'route' => 'admin.leads-v2.quick-replies.index',
+                                'actions' => [['key' => 'create', 'route' => 'admin.leads-v2.quick-replies.create', 'permission' => ['leads-inbox', 'edit'], 'optional' => true]]]],
                     ]],
                 ['key' => 'clients', 'label' => 'Clientes', 'icon' => 'users', 'permission' => 'clients', 'route' => 'admin.clients.index',
                     'summary' => 'Directorio de clientes con contactos, equipos instalados, historial de compras y saldo.',

@@ -393,11 +393,28 @@ return [
         'route' => 'admin.leads-inbox.index',
         'order' => 43,
     ],
+    // Rediseño SAP de la Bandeja de leads (13 dic 2026): interruptor por rol de las vistas nuevas
+    // (/admin/leads-v2: Vista general, Inbox de correo, Inbox de entrada, Respuestas rápidas), que además
+    // exigen su setting ui.sap_leads* = 1. Ver App\Support\SapLeadsUi.
+    'leads-inbox-v2' => [
+        'name'  => 'Bandeja de Leads (vista SAP)',
+        'icon'  => 'inbox',
+        'route' => 'admin.leads-v2.index',
+        'order' => 43,
+    ],
     // Embudo de Venta (kanban de WhatsApp/leads). Antes colgaba del permiso 'whatsapp'; ahora es asignable por separado.
     'sales-funnel' => [
         'name'  => 'Embudo de Venta',
         'icon'  => 'filter',
         'route' => 'admin.whatsapp-funnel.index',
+        'order' => 45,
+    ],
+    // Rediseño SAP del Embudo de Venta (13 dic 2026): interruptor por rol de la vista nueva (/admin/embudo-v2),
+    // que además exige el setting ui.sap_funnel = 1. Ver App\Support\SapFunnelUi.
+    'sales-funnel-v2' => [
+        'name'  => 'Embudo de Venta (vista SAP)',
+        'icon'  => 'filter',
+        'route' => 'admin.funnel-v2.index',
         'order' => 45,
     ],
     // Gestión de correos: cliente IMAP/SMTP del buzón (reemplaza Outlook para Ventas). Ver docs/correo/CONTRATO.md.
