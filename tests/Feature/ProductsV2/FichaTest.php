@@ -86,19 +86,15 @@ class FichaTest extends TestCase
         $this->enableSap();
         $p = $this->fullProduct();
 
+        // Ver = página de objeto SAP (tablero 15, ObjectPageTest la cubre a fondo); Editar sigue en la ficha.
         $res = $this->actingAs($this->admin())->get(route('admin.products-v2.show', $p->id));
 
         $res->assertOk()
+            ->assertViewIs('admin.products-v2.ver.show')
             ->assertSee('Bomba centrífuga 20 HP')
-            ->assertSee('data-mode="ver"', false)
-            ->assertSee('sapf-is-view', false)
             ->assertSee('Potencia')
-            ->assertSee('¿Incluye motor?')
-            ->assertSee('Existencias por almacén')
-            ->assertSee('Proveedores')
-            ->assertSee('products-ficha.js', false);
-        // El formulario en Ver lleva igual _method=PUT (no se envía) y la versión para el 409.
-        $res->assertSee('name="expected_updated_at"', false);
+            ->assertSee('20 HP')
+            ->assertDontSee('name="expected_updated_at"', false); // sin formulario en Ver
     }
 
     public function test_ficha_en_modo_editar_apunta_a_update(): void

@@ -71,7 +71,7 @@ class DraftTest extends TestCase
             ->assertSee('Descartar borrador');
 
         // Otro usuario no ve el borrador ajeno.
-        $this->actingAs($this->editor('Jorge', 'Luna'))->get(route('admin.products-v2.show', ['id' => $p->id]))
+        $this->actingAs($this->editor('Jorge', 'Luna'))->get(route('admin.products-v2.show', ['id' => $p->id, 'tab' => 'borrador']))
             ->assertOk()->assertSee('Sin cambios en borrador')->assertDontSee('Bomba 30 HP');
     }
 

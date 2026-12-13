@@ -46,9 +46,10 @@ class LockTest extends TestCase
             ->assertSee('Solo ver')
             ->assertDontSee('Tomar el control');   // no es administrador
 
-        // Abrir en Ver muestra el aviso, sin diálogo.
+        // Abrir en Ver (página de objeto SAP) muestra el aviso, sin diálogo.
         $this->actingAs($jorge)->get(route('admin.products-v2.show', $p->id))
-            ->assertOk()->assertSee('id="sapfLockBanner"', false)->assertDontSee('id="sapfLockDialog"', false);
+            ->assertOk()->assertViewIs('admin.products-v2.ver.show')
+            ->assertSee('Mariana Reyes está editando este producto')->assertDontSee('id="sapfLockDialog"', false);
     }
 
     public function test_guardar_con_bloqueo_de_otro_responde_423_pero_la_app_movil_no_se_bloquea(): void

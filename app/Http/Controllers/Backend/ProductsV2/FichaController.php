@@ -4,13 +4,13 @@ namespace App\Http\Controllers\Backend\ProductsV2;
 
 use App\Http\Controllers\Controller;
 use App\Models\CategorySpecTemplate;
-use App\Models\PaymentMethod;
 use App\Models\ProductDraft;
 use App\Models\ProductLock;
 use App\Models\Products;
 use App\Models\Setting;
 use App\Models\WarehouseProductStock;
 use App\Services\ProductSkuGenerator;
+use App\Services\Products\ProductObjectPage;
 use App\Support\CategoryPaths;
 use App\Support\SapUi;
 use Illuminate\Http\JsonResponse;
@@ -38,6 +38,9 @@ class FichaController extends Controller
         'bloques'          => 'Bloques',
         'borrador'         => 'Borrador',
     ];
+
+    /** Vista del modo ver (página de objeto SAP, tablero 15). La arma ProductObjectPage. */
+    public const OBJECT_PAGE_VIEW = 'admin.products-v2.ver.show';
 
     public const DOCUMENT_SLOTS = [
         // campo del formulario => [tipo en product_documents, etiqueta, accept]
@@ -76,6 +79,24 @@ class FichaController extends Controller
         $data = $this->viewData($product, $mode, $request);
         $data['lock'] = $lock ? $lock->describe() : null;
         $data['lockRequestedEdit'] = $lock !== null && $requestedEdit;
+
+        // Modo ver = página de objeto SAP (tablero 15). Se queda en la ficha: Editar, el aviso de «quisiste editar
+        // pero otro lo tiene» (su diálogo vive en la ficha) y la pestaña Borrador (el flujo de borradores es de la ficha).
+        $tab = (string) $request->query('tab');
+        if ($mode === 'ver' && !$data['lockRequestedEdit'] && $tab !== 'borrador' && view()->exists(self::OBJECT_PAGE_VIEW)) {
+            $verTabs = array_column(ProductObjectPage::TABS, 0);
+            $data['activeTab'] = in_array($tab, $verTabs, true) ? $tab : 'informacion';
+            $data['page'] = ProductObjectPage::build($product, [
+                'canEdit'     => $data['canEdit'],
+                'canCreate'   => $data['canCreate'],
+                'canDelete'   => $data['canDelete'],
+                'canSeeCosts' => $data['canSeeCosts'],
+                'ivaRate'     => $data['ivaRate'],
+                'gateway'     => $data['gateway'],
+            ]);
+
+            return view(self::OBJECT_PAGE_VIEW, $data);
+        }
 
         return view('admin.products-v2.ficha.show', $data);
     }
@@ -267,20 +288,7 @@ class FichaController extends Controller
      */
     private function gatewayCommission(): ?array
     {
-        $method = PaymentMethod::where('is_active', true)
-            ->orderBy('sort_order')
-            ->get()
-            ->first(fn ($m) => is_array($m->details) && filled($m->details['comision_percent'] ?? null));
-
-        if (!$method) {
-            return null;
-        }
-
-        return [
-            'name'    => $method->name,
-            'percent' => (float) $method->details['comision_percent'],
-            'fixed'   => (float) ($method->details['comision_fija'] ?? 0),
-        ];
+        return ProductObjectPage::gatewayCommission();
     }
 
     private function can(string $module, string $action): bool
