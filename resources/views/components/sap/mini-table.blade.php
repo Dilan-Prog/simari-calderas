@@ -38,7 +38,8 @@
         if (! empty($c['right'])) continue;
         foreach ($rows as $r) { $x = $norm($r['cells'][$i] ?? ''); if (! empty($x['mono'])) { $linkCol = $i; break 2; } }
     }
-    $head = fn ($h) => mb_strtoupper(mb_substr(mb_strtolower($h), 0, 1)) . mb_substr(mb_strtolower($h), 1);
+    // Solo los encabezados escritos todo en mayúsculas pasan a «Tipo oración»; los de mayúsculas mixtas (pH, CaCO₃) se respetan.
+    $head = fn ($h) => $h !== mb_strtoupper($h) ? $h : mb_strtoupper(mb_substr(mb_strtolower($h), 0, 1)) . mb_substr(mb_strtolower($h), 1);
     $foot = [];
     if ($t['footTotals']) {
         foreach ($cols as $i => $c) {
