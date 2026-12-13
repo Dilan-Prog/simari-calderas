@@ -388,7 +388,7 @@ class ClientWaterAnalysisData
 
         $cols = [['label' => 'FECHA', 'type' => 'date']];
         foreach ($vars as $v) {
-            $cols[] = ['label' => mb_strtoupper($v['n']) . ($v['u'] !== '' ? ' (' . $v['u'] . ')' : ''), 'right' => true, 'type' => 'number'];
+            $cols[] = ['label' => $v['n'] . ($v['u'] !== '' ? ' (' . $v['u'] . ')' : ''), 'right' => true, 'type' => 'number'];
         }
         $cols[] = ['label' => 'REGISTRÓ'];
 

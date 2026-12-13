@@ -117,7 +117,7 @@ class AnalysisDataTest extends TestCase
 
         // Tabla: más reciente primero, FECHA · variables con unidad · REGISTRÓ.
         $t = $data['table'];
-        $this->assertSame(['FECHA', 'DUREZA (ppm CaCO₃)', 'PH', 'REGISTRÓ'], array_column($t['columns'], 'label'));
+        $this->assertSame(['FECHA', 'Dureza (ppm CaCO₃)', 'pH', 'REGISTRÓ'], array_column($t['columns'], 'label'));
         $this->assertSame('01 dic 2026', $t['rows'][0]['cells'][0]['v']);
         $this->assertSame('130', $t['rows'][0]['cells'][1]['v']);
         $this->assertSame('', $t['rows'][0]['cells'][2]['v']);
