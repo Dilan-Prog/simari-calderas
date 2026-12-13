@@ -63,7 +63,7 @@ class QuoteService
                 'notes'             => $data['notes'] ?? null,
                 'terms_conditions'  => $data['terms_conditions'] ?? null,
                 'terms_selection'   => $data['terms_selection'] ?? null,
-            ]);
+            ] + self::sapFields($data));
 
             foreach ($items as $index => $item) {
                 QuoteItem::create([
@@ -89,6 +89,15 @@ class QuoteService
 
             return $quote;
         });
+    }
+
+    /**
+     * Campos de Cotizaciones v2 (diseño SAP): solo los que vienen en $data (QuoteCatalogs::FIELDS). La vista
+     * clásica, la app móvil y la API no los mandan, así que nunca los borran.
+     */
+    public static function sapFields(array $data): array
+    {
+        return array_intersect_key($data, array_flip(\App\Support\QuoteCatalogs::FIELDS));
     }
 
     public function update(Quote $quote, array $data): Quote
@@ -130,7 +139,7 @@ class QuoteService
             ] + (array_key_exists('delivery_time', $data)
                 // Solo si viene: la app móvil / API que no lo manda no lo borra.
                 ? ['delivery_time' => self::deliveryText($data['delivery_time'])]
-                : []));
+                : []) + self::sapFields($data));
 
             // Las partidas se recrean: el tiempo de entrega de cada una se conserva cuando el llamador
             // no manda el campo (app móvil / API), buscando la partida anterior del mismo producto,

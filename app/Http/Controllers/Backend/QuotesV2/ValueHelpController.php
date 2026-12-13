@@ -1,0 +1,433 @@
+<?php
+
+namespace App\Http\Controllers\Backend\QuotesV2;
+
+use App\Http\Controllers\Backend\ClientManageController;
+use App\Http\Controllers\Controller;
+use App\Models\Customer;
+use App\Models\Products;
+use App\Models\ServicePage;
+use App\Models\ServiceType;
+use App\Models\User;
+use App\Services\Quotes\QuoteV2Presenter;
+use App\Support\QuoteCatalogs;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+/**
+ * Ayuda de valores F4 («lupa») de Cotizaciones v2, mismo formato que ProductsV2\ValueHelpController para
+ * que la abra SAP.f4 (sap-f4.js): GET {entity} → {columns, rows, meta, createFields?, editUrl?, toggleUrl?, deleteUrl?}.
+ * Las listas fijas llevan columna «Clave». La búsqueda y el orden se hacen en el navegador, salvo
+ * `materials` y `customers`, que filtran en el servidor con ?q= (catálogos grandes).
+ * POST customers → «Crear cliente» (reusa ClientManageController::store, mismas reglas).
+ */
+class ValueHelpController extends Controller
+{
+    public const ENTITIES = [
+        'customers', 'currencies', 'warranties', 'tax-regimes', 'cfdi-uses', 'sat-payment-methods', 'sat-payment-forms',
+        'isr-rates', 'addresses', 'contacts', 'deals', 'carriers', 'shipping-methods', 'service-types', 'technicians',
+        'projects', 'materials', 'service-pages',
+    ];
+
+    public function index(Request $request, string $entity): JsonResponse
+    {
+        abort_unless(in_array($entity, self::ENTITIES, true), 404);
+
+        $data = match ($entity) {
+            'customers' => $this->customers($request),
+            'currencies' => $this->currencies(),
+            'warranties' => $this->fixed(QuoteCatalogs::WARRANTIES, 'Garantía', false),
+            'tax-regimes' => $this->fixed(QuoteCatalogs::taxRegimes(), 'Régimen fiscal'),
+            'cfdi-uses' => $this->fixed(QuoteCatalogs::cfdiUses(), 'Uso del CFDI'),
+            'sat-payment-methods' => $this->fixed(QuoteCatalogs::SAT_PAYMENT_METHODS, 'Método de pago'),
+            'sat-payment-forms' => $this->fixed(QuoteCatalogs::SAT_PAYMENT_FORMS, 'Forma de pago'),
+            'isr-rates' => $this->fixed(QuoteCatalogs::ISR_RATES, 'Retención de ISR'),
+            'carriers' => $this->fixed(QuoteCatalogs::CARRIERS, 'Paquetería', false),
+            'shipping-methods' => $this->fixed(array_map(fn ($v) => $v[0], QuoteCatalogs::SHIPPING_METHODS), 'Método de envío'),
+            'addresses' => $this->addresses($request),
+            'contacts' => $this->contacts($request),
+            'deals' => $this->deals($request),
+            'service-types' => $this->serviceTypes($request),
+            'technicians' => $this->technicians(),
+            'projects' => $this->projects($request),
+            'materials' => $this->materials($request),
+            'service-pages' => $this->servicePages(),
+        };
+        $data['meta'] = array_merge(['title' => self::TITLES[$entity] ?? 'Seleccionar'], $data['meta'] ?? []);
+
+        return response()->json($data);
+    }
+
+    private const TITLES = [
+        'customers' => 'Seleccionar cliente', 'currencies' => 'Seleccionar moneda', 'warranties' => 'Seleccionar garantía',
+        'tax-regimes' => 'Seleccionar régimen fiscal', 'cfdi-uses' => 'Seleccionar uso del CFDI',
+        'sat-payment-methods' => 'Seleccionar método de pago', 'sat-payment-forms' => 'Seleccionar forma de pago',
+        'isr-rates' => 'Seleccionar retención de ISR', 'addresses' => 'Seleccionar dirección', 'contacts' => 'Seleccionar contacto',
+        'deals' => 'Seleccionar negocio abierto', 'carriers' => 'Seleccionar paquetería', 'shipping-methods' => 'Seleccionar método de envío',
+        'service-types' => 'Seleccionar tipo de servicio', 'technicians' => 'Seleccionar técnico', 'projects' => 'Seleccionar proyecto',
+        'materials' => 'Seleccionar material', 'service-pages' => 'Seleccionar Servicio ID',
+    ];
+
+    /** Lista fija con columna Clave (código) y Descripción. */
+    private function fixed(array $map, string $noun, bool $withKey = true): array
+    {
+        $rows = [];
+        foreach ($map as $code => $desc) {
+            $rows[] = ['id' => (string) $code, 'label' => $withKey ? ($code . ' · ' . $desc) : $desc, 'code' => (string) $code, 'name' => $desc];
+        }
+
+        return [
+            'columns' => $withKey
+                ? [['key' => 'code', 'label' => 'Clave', 'mono' => true, 'width' => '80px'], ['key' => 'name', 'label' => $noun]]
+                : [['key' => 'name', 'label' => $noun]],
+            'rows' => $rows,
+        ];
+    }
+
+    private function currencies(): array
+    {
+        $rate = (float) Products::exchangeRate();
+
+        return [
+            'columns' => [
+                ['key' => 'code', 'label' => 'Código', 'mono' => true, 'width' => '84px'],
+                ['key' => 'name', 'label' => 'Moneda'],
+                ['key' => 'symbol', 'label' => 'Símbolo', 'width' => '76px'],
+                ['key' => 'rate', 'label' => 'Tipo de cambio', 'type' => 'number', 'width' => '150px'],
+            ],
+            'rows' => [
+                ['id' => 'MXN', 'label' => 'MXN · Peso mexicano', 'code' => 'MXN', 'name' => 'Peso mexicano', 'symbol' => '$', 'rate' => '1.00 (base)', 'fx' => 1],
+                ['id' => 'USD', 'label' => 'USD · Dólar estadounidense', 'code' => 'USD', 'name' => 'Dólar estadounidense', 'symbol' => 'US$', 'rate' => number_format($rate, 2), 'fx' => $rate],
+            ],
+            'meta' => ['default' => ['id' => 'MXN', 'label' => 'Usar predeterminada (MXN)']],
+        ];
+    }
+
+    private function customers(Request $request): array
+    {
+        $q = trim((string) $request->input('q', ''));
+        $query = Customer::query()->with(['customer_addresses' => fn ($a) => $a->orderByDesc('is_default')])->orderBy('company')->orderBy('first_name');
+        if ($q !== '') {
+            $like = '%' . addcslashes($q, '\%_') . '%';
+            $query->where(fn ($w) => $w->where('company', 'like', $like)->orWhere('rfc', 'like', $like)->orWhere('email', 'like', $like)
+                ->orWhere('phone', 'like', $like)->orWhereRaw("CONCAT(first_name, ' ', last_name) like ?", [$like]));
+        }
+        $rows = $query->limit(500)->get()->map(function ($c) {
+            $addr = $c->customer_addresses->first();
+            $status = ['active' => 'Activo', 'inactive' => 'Inactivo', 'suspended' => 'Suspendido'][$c->status] ?? $c->status;
+
+            return array_merge(DocumentController::customerChip($c), [
+                'contact' => trim($c->first_name . ' ' . $c->last_name),
+                'city' => $addr?->city,
+                'status' => $status,
+                'inactive' => $c->status !== 'active',
+            ]);
+        })->values();
+
+        $user = $request->user();
+
+        return [
+            'columns' => [
+                ['key' => 'label', 'label' => 'Cliente o razón social'],
+                ['key' => 'rfc', 'label' => 'RFC', 'mono' => true, 'width' => '130px'],
+                ['key' => 'contact', 'label' => 'Contacto'],
+                ['key' => 'phone', 'label' => 'Teléfono', 'width' => '120px'],
+                ['key' => 'city', 'label' => 'Ciudad', 'width' => '120px'],
+                ['key' => 'status', 'label' => 'Estatus', 'status' => true, 'width' => '92px'],
+            ],
+            'rows' => $rows,
+            'serverSearch' => true,
+            'createFields' => ($user && $user->hasPermission('clients', 'create')) ? [
+                ['key' => 'full_name', 'label' => 'Nombre completo', 'required' => true, 'maxlength' => 200],
+                ['key' => 'company', 'label' => 'Empresa', 'maxlength' => 150],
+                ['key' => 'email', 'label' => 'Correo', 'maxlength' => 150],
+                ['key' => 'phone', 'label' => 'Teléfono', 'maxlength' => 30],
+                ['key' => 'rfc', 'label' => 'RFC', 'maxlength' => 13],
+                ['key' => 'city', 'label' => 'Ciudad', 'maxlength' => 100],
+                ['key' => 'state', 'label' => 'Estado', 'maxlength' => 100],
+                ['key' => 'postal_code', 'label' => 'C.P.', 'maxlength' => 5],
+            ] : null,
+            'meta' => ['width' => '960px', 'noun' => ['cliente', 'clientes'], 'placeholder' => 'Buscar por cliente, RFC, contacto o teléfono…'],
+        ];
+    }
+
+    private function customerId(Request $request): ?int
+    {
+        return $request->filled('customer_id') ? (int) $request->input('customer_id') : null;
+    }
+
+    private function addresses(Request $request): array
+    {
+        $rows = [];
+        if ($cid = $this->customerId($request)) {
+            $rows = DB::table('customer_addresses')->where('customer_id', $cid)->orderByDesc('is_default')->get()->map(fn ($a) => [
+                'id' => $a->id,
+                'label' => trim(($a->label ? ucfirst($a->label) . ' · ' : '') . $a->address_line1 . ($a->city ? ', ' . $a->city : '')),
+                'kind' => ucfirst((string) $a->label),
+                'line' => $a->address_line1,
+                'city' => trim(($a->city ?? '') . ($a->state ? ', ' . $a->state : ''), ', '),
+                'zip' => $a->postal_code,
+                'default' => $a->is_default ? 'Sí' : '',
+            ])->values()->all();
+        }
+
+        return [
+            'columns' => [
+                ['key' => 'kind', 'label' => 'Tipo', 'width' => '90px'],
+                ['key' => 'line', 'label' => 'Dirección'],
+                ['key' => 'city', 'label' => 'Ciudad', 'width' => '160px'],
+                ['key' => 'zip', 'label' => 'C.P.', 'mono' => true, 'width' => '70px'],
+                ['key' => 'default', 'label' => 'Principal', 'width' => '80px'],
+            ],
+            'rows' => $rows,
+            'meta' => $rows ? [] : ['empty' => 'El cliente no tiene direcciones. Agrégalas en su ficha.'],
+        ];
+    }
+
+    private function contacts(Request $request): array
+    {
+        $rows = [];
+        if (($cid = $this->customerId($request)) && Schema::hasTable('customer_contacts')) {
+            $rows = DB::table('customer_contacts')->where('customer_id', $cid)->orderByDesc('is_primary')->orderBy('sort_order')->get()->map(fn ($c) => [
+                'id' => $c->id, 'label' => $c->name, 'name' => $c->name, 'position' => $c->position,
+                'email' => $c->email, 'phone' => $c->phone, 'primary' => $c->is_primary ? 'Principal' : '',
+            ])->values()->all();
+        }
+
+        return [
+            'columns' => [
+                ['key' => 'name', 'label' => 'Contacto'],
+                ['key' => 'position', 'label' => 'Puesto', 'width' => '140px'],
+                ['key' => 'email', 'label' => 'Correo'],
+                ['key' => 'phone', 'label' => 'Teléfono', 'width' => '120px'],
+                ['key' => 'primary', 'label' => '', 'width' => '80px'],
+            ],
+            'rows' => $rows,
+        ];
+    }
+
+    private function deals(Request $request): array
+    {
+        $query = \App\Models\Deal::with('stage:id,name')->where('status', 'open')->latest('id')->limit(300);
+        if ($cid = $this->customerId($request)) {
+            $query->where('customer_id', $cid);
+        }
+        $rows = $query->get()->map(fn ($d) => [
+            'id' => $d->id, 'label' => $d->folio . ' · ' . $d->name, 'folio' => $d->folio, 'name' => $d->name,
+            'stage' => optional($d->stage)->name, 'amount' => number_format((float) $d->amount, 2),
+        ])->values();
+
+        return [
+            'columns' => [
+                ['key' => 'folio', 'label' => 'Negocio', 'mono' => true, 'width' => '120px'],
+                ['key' => 'name', 'label' => 'Nombre'],
+                ['key' => 'stage', 'label' => 'Etapa', 'width' => '140px'],
+                ['key' => 'amount', 'label' => 'Importe', 'type' => 'number', 'width' => '120px'],
+            ],
+            'rows' => $rows,
+        ];
+    }
+
+    private function projects(Request $request): array
+    {
+        $query = \App\Models\Project::query()->latest('id')->limit(300);
+        if ($cid = $this->customerId($request)) {
+            $query->where('customer_id', $cid);
+        }
+        $rows = $query->get(['id', 'project_number', 'name', 'status'])->map(fn ($p) => [
+            'id' => $p->id, 'label' => trim($p->project_number . ' · ' . $p->name, ' ·'),
+            'code' => $p->project_number, 'name' => $p->name, 'status' => $p->status,
+        ])->values();
+
+        return [
+            'columns' => [
+                ['key' => 'code', 'label' => 'Proyecto', 'mono' => true, 'width' => '120px'],
+                ['key' => 'name', 'label' => 'Nombre'],
+                ['key' => 'status', 'label' => 'Estatus', 'width' => '110px'],
+            ],
+            'rows' => $rows,
+        ];
+    }
+
+    /** Tipo de servicio con Crear / Editar / Activar / Eliminar (decisión D2: Clave en service_types.code). */
+    private function serviceTypes(Request $request): array
+    {
+        $hasCode = Schema::hasColumn('service_types', 'code');
+        $counts = Schema::hasTable('services') ? DB::table('services')->whereNotNull('service_type_id')->selectRaw('service_type_id, COUNT(*) c')->groupBy('service_type_id')->pluck('c', 'service_type_id') : collect();
+        $rows = ServiceType::query()->orderBy('name')->get()->map(fn ($t) => [
+            'id' => $t->id,
+            'label' => $t->name,
+            'code' => $hasCode ? $t->code : (string) $t->id,
+            'name' => $t->name,
+            'services' => (int) ($counts[$t->id] ?? 0),
+            'status' => $t->is_active ? 'Activo' : 'Inactivo',
+            'inactive' => ! $t->is_active,
+        ])->values();
+
+        $canEdit = ServiceTypeController::canManage($request->user());
+
+        return array_filter([
+            'columns' => [
+                ['key' => 'code', 'label' => 'Clave', 'mono' => true, 'width' => '110px'],
+                ['key' => 'name', 'label' => 'Tipo de servicio'],
+                ['key' => 'services', 'label' => 'Serv. técnicos', 'type' => 'number', 'width' => '110px'],
+                ['key' => 'status', 'label' => 'Estatus', 'status' => true, 'width' => '92px'],
+            ],
+            'rows' => $rows,
+            'createUrl' => $canEdit ? route('admin.quotes-v2.service-types.store') : null,
+            'meta' => ['noun' => ['tipo de servicio', 'tipos de servicio']],
+            'editUrl' => $canEdit ? route('admin.quotes-v2.service-types.update', ['serviceType' => 0]) : null,
+            'toggleUrl' => $canEdit ? route('admin.quotes-v2.service-types.toggle', ['serviceType' => 0]) : null,
+            'deleteUrl' => $canEdit ? route('admin.quotes-v2.service-types.destroy', ['serviceType' => 0]) : null,
+            'createFields' => $canEdit ? [
+                ['key' => 'code', 'label' => 'Clave', 'required' => true, 'maxlength' => 20, 'placeholder' => 'SRV-MANT', 'pattern' => '^[A-Z0-9-]+$', 'upper' => true],
+                ['key' => 'name', 'label' => 'Nombre', 'required' => true, 'maxlength' => 100],
+            ] : null,
+            'editFields' => $canEdit ? [
+                ['key' => 'code', 'label' => 'Clave', 'required' => true, 'maxlength' => 20, 'pattern' => '^[A-Z0-9-]+$', 'upper' => true],
+                ['key' => 'name', 'label' => 'Nombre', 'required' => true, 'maxlength' => 100],
+            ] : null,
+        ]);
+    }
+
+    /** Técnicos: usuarios activos con rol de técnico (mismo criterio que TechnicalServiceService::getTechnicians). */
+    private function technicians(): array
+    {
+        $techs = User::where('status', 'active')->whereHas('role', fn ($q) => $q->where('name_role', 'like', '%cnico%'))->orderBy('first_name')->get();
+        $week = Schema::hasTable('service_technicians') && Schema::hasTable('services')
+            ? DB::table('service_technicians')->join('services', 'services.id', '=', 'service_technicians.service_id')
+                ->whereIn('service_technicians.user_id', $techs->pluck('id'))
+                ->whereBetween('services.created_at', [now()->startOfWeek(), now()->endOfWeek()])
+                ->selectRaw('service_technicians.user_id, COUNT(*) c')->groupBy('service_technicians.user_id')->pluck('c', 'user_id')
+            : collect();
+
+        return [
+            'columns' => [
+                ['key' => 'code', 'label' => 'Clave', 'mono' => true, 'width' => '80px'],
+                ['key' => 'name', 'label' => 'Técnico'],
+                ['key' => 'position', 'label' => 'Especialidad'],
+                ['key' => 'week', 'label' => 'Serv. semana', 'type' => 'number', 'width' => '100px'],
+            ],
+            'rows' => $techs->map(fn ($u) => [
+                'id' => $u->id, 'label' => QuoteV2Presenter::userName($u), 'code' => sprintf('U-%04d', $u->id),
+                'name' => QuoteV2Presenter::userName($u), 'position' => $u->position, 'week' => (int) ($week[$u->id] ?? 0),
+            ])->values(),
+        ];
+    }
+
+    /**
+     * Material (lupa por celda de la partida): productos activos y servicios (páginas de servicio). Precio sin IVA
+     * convertido a la moneda del documento, con la misma regla que QuoteController::searchProducts.
+     * ?q= &currency= &exchange_rate=
+     */
+    private function materials(Request $request): array
+    {
+        $q = trim((string) $request->input('q', ''));
+        $currency = $request->input('currency', 'MXN') === 'USD' ? 'USD' : 'MXN';
+        $fx = $request->filled('exchange_rate') ? max(0.01, (float) $request->input('exchange_rate')) : (float) Products::exchangeRate();
+        $iva = (float) Products::ivaRate();
+        $user = $request->user();
+        $costs = $user && $user->hasPermission('products-costs', 'view');
+
+        $products = Products::with(['category:id,name'])
+            ->where('is_active', 1)
+            ->when($q !== '', function ($w) use ($q) {
+                $like = '%' . addcslashes($q, '\%_') . '%';
+                $w->where(fn ($x) => $x->where('name', 'like', $like)->orWhere('sku', 'like', $like)
+                    ->orWhereHas('brand', fn ($b) => $b->where('name', 'like', $like))
+                    ->orWhereHas('category', fn ($c) => $c->where('name', 'like', $like)));
+            })
+            ->when(\App\Services\ServiceMigration\ServiceIdService::newMode(), fn ($query) => \App\Support\ServiceProductDetector::scopeExcludeServiceProducts($query, 'products.name', 'products.category_id'))
+            ->orderBy('sku')->limit(300)
+            ->get(['id', 'name', 'sku', 'price', 'price_includes_tax', 'stock', 'stock_unit', 'category_id', 'currency', 'lead_time_text', 'cost']);
+
+        $rows = $products->map(function ($p) use ($currency, $fx, $iva, $costs) {
+            $native = $p->price_includes_tax ? round((float) $p->price / (1 + $iva / 100), 2) : round((float) $p->price, 2);
+            $price = $currency === ($p->currency ?: 'MXN') ? $native : ($currency === 'MXN' ? round($native * $fx, 2) : round($native / $fx, 2));
+
+            return [
+                'id' => 'p' . $p->id, 'label' => $p->name, 'kind' => 'producto', 'product_id' => $p->id, 'service_page_id' => null,
+                'sku' => $p->sku, 'name' => $p->name, 'type' => 'Producto', 'unit' => $p->stock_unit ?: 'pieza',
+                'price' => $price, 'price_fmt' => number_format($price, 2), 'stock' => (int) $p->stock,
+                'category' => $p->category?->name, 'lead_time' => $p->lead_time_text,
+                'cost' => $costs ? (float) $p->cost : null,
+            ];
+        });
+
+        $services = ServicePage::where('is_active', 1)->where('page_type', ServicePage::TYPE_SERVICE)
+            ->when($q !== '', fn ($w) => $w->where('name', 'like', '%' . addcslashes($q, '\%_') . '%'))
+            ->orderBy('name')->limit(100)->get(['id', 'name', 'price'])
+            ->map(function ($s) use ($currency, $fx) {
+                $price = (float) ($s->price ?? 0);
+                $price = $currency === 'USD' ? round($price / $fx, 2) : round($price, 2);
+
+                return [
+                    'id' => 's' . $s->id, 'label' => $s->name, 'kind' => 'servicio', 'product_id' => null, 'service_page_id' => $s->id,
+                    'sku' => '—', 'name' => $s->name, 'type' => 'Servicio', 'unit' => 'servicio',
+                    'price' => $price, 'price_fmt' => number_format($price, 2), 'stock' => null, 'category' => 'Servicios', 'lead_time' => null, 'cost' => null,
+                ];
+            });
+
+        return [
+            'columns' => [
+                ['key' => 'sku', 'label' => 'SKU', 'mono' => true, 'width' => '120px'],
+                ['key' => 'name', 'label' => 'Producto o servicio'],
+                ['key' => 'type', 'label' => 'Tipo', 'width' => '90px'],
+                ['key' => 'unit', 'label' => 'Unidad', 'width' => '80px'],
+                ['key' => 'price_fmt', 'label' => 'Precio', 'type' => 'number', 'width' => '110px'],
+                ['key' => 'stock', 'label' => 'Existencia', 'type' => 'number', 'width' => '90px'],
+            ],
+            'rows' => $products->concat($services)->values(),
+            'serverSearch' => true,
+            'meta' => ['width' => '960px', 'currency' => $currency, 'noun' => ['material', 'materiales'], 'placeholder' => 'Buscar por SKU, nombre, marca o categoría…'],
+        ];
+    }
+
+    private function servicePages(): array
+    {
+        $rows = ServicePage::where('is_active', 1)->where('page_type', ServicePage::TYPE_SERVICE)->orderBy('name')->get(['id', 'name', 'slug'])
+            ->map(fn ($s) => ['id' => $s->id, 'label' => $s->name, 'name' => $s->name, 'slug' => $s->slug])->values();
+
+        return [
+            'columns' => [['key' => 'name', 'label' => 'Servicio'], ['key' => 'slug', 'label' => 'Página', 'mono' => true]],
+            'rows' => $rows,
+        ];
+    }
+
+    /** «Crear cliente» desde la ayuda: mismas reglas que el alta clásica (ClientManageController::store). */
+    public function store(Request $request, string $entity): JsonResponse
+    {
+        abort_unless($entity === 'customers', 405, 'Esta lista no permite altas desde la ayuda.');
+        abort_unless($request->user()?->hasPermission('clients', 'create'), 403);
+
+        $maxId = (int) Customer::max('id');
+        $sub = Request::create('/', 'POST', array_merge(
+            $request->only(['full_name', 'company', 'email', 'phone', 'rfc', 'tipo_persona', 'city', 'state', 'postal_code']),
+            ['source' => 'admin', 'status' => 'active', 'sin_correo' => $request->filled('email') ? 0 : 1, 'document_type' => '']
+        ));
+        $sub->setUserResolver(fn () => $request->user());
+        $sub->setLaravelSession($request->session());
+        app()->instance('request', $sub);
+        try {
+            app(ClientManageController::class)->store($sub);
+        } finally {
+            app()->instance('request', $request);
+        }
+
+        $customer = Customer::where('id', '>', $maxId)->orderByDesc('id')->firstOrFail();
+        if ($request->filled('city') || $request->filled('postal_code') || $request->filled('state')) {
+            if (! $customer->customer_addresses()->exists()) {
+                $customer->customer_addresses()->create([
+                    'label' => 'fiscal', 'recipient_name' => trim($customer->first_name . ' ' . $customer->last_name),
+                    'phone' => $customer->phone, 'address_line1' => '', 'city' => $request->input('city'),
+                    'state' => $request->input('state'), 'postal_code' => $request->input('postal_code'),
+                    'country' => 'México', 'is_default' => true,
+                ]);
+            }
+        }
+
+        return response()->json(['row' => array_merge(DocumentController::customerChip($customer), ['status' => 'Activo'])], 201);
+    }
+}

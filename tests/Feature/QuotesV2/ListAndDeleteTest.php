@@ -1,0 +1,120 @@
+<?php
+
+namespace Tests\Feature\QuotesV2;
+
+use App\Models\Quote;
+use App\Models\SalesOrder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+/** Vista general (ALV): datos, filtros, KPIs, celdas editables, lote y el diálogo Eliminar (cancelar / vencer / deshacer). */
+class ListAndDeleteTest extends TestCase
+{
+    use RefreshDatabase;
+    use QuotesV2Helpers;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutVite();
+        $this->enableQuotesV2();
+    }
+
+    public function test_datos_filtros_y_kpis(): void
+    {
+        $admin = $this->makeAdmin();
+        $a = $this->makeQuote(['status' => 'sent', 'guest_company' => 'Hotel Pacífico'], $admin);
+        $b = $this->makeQuote(['status' => 'accepted'], $admin);
+        $c = $this->makeQuote(['status' => 'draft', 'valid_until' => now()->subDays(3)->toDateString()], $admin);
+
+        $r = $this->actingAs($admin)->getJson(route('admin.quotes-v2.data'))->assertOk();
+        $r->assertJsonPath('total', 3)->assertJsonStructure(['rows' => [['id', 'quote_number', 'status_label', 'follow_up', 'urls']], 'totals', 'kpis']);
+        $this->assertSame(1, $r->json('kpis.sent'));
+        $this->assertSame(1, $r->json('kpis.accepted'));
+        $this->assertSame(1, $r->json('kpis.expired'));
+
+        $this->actingAs($admin)->getJson(route('admin.quotes-v2.data', ['status' => 'sent']))->assertJsonPath('total', 1)->assertJsonPath('rows.0.id', $a->id);
+        $this->actingAs($admin)->getJson(route('admin.quotes-v2.data', ['q' => 'Pacífico']))->assertJsonPath('total', 1);
+        $this->actingAs($admin)->getJson(route('admin.quotes-v2.data', ['kpi' => 'expired']))->assertJsonPath('rows.0.id', $c->id);
+        $this->actingAs($admin)->getJson(route('admin.quotes-v2.data', ['sort_col' => 'quote_number', 'sort_dir' => 'asc']))->assertJsonPath('rows.0.id', $a->id);
+    }
+
+    public function test_celdas_editables_y_estatus_aceptada_bloqueado(): void
+    {
+        $admin = $this->makeAdmin();
+        $q = $this->makeQuote(['status' => 'draft'], $admin);
+        $r = $this->actingAs($admin)->postJson(route('admin.quotes-v2.cells'), ['changes' => [
+            ['id' => $q->id, 'field' => 'guest_company', 'value' => 'Nueva Razón SA'],
+            ['id' => $q->id, 'field' => 'status', 'value' => 'accepted'],
+            ['id' => $q->id, 'field' => 'total', 'value' => '1'],
+        ]])->assertOk();
+        $this->assertTrue($r->json('results.0.ok'));
+        $this->assertFalse($r->json('results.1.ok'));
+        $this->assertFalse($r->json('results.2.ok'));
+        $this->assertSame('Nueva Razón SA', $q->fresh()->guest_company);
+        $this->assertSame('draft', $q->fresh()->status);
+    }
+
+    public function test_lote_marca_enviada_y_salta_aceptadas(): void
+    {
+        $admin = $this->makeAdmin();
+        $a = $this->makeQuote(['status' => 'draft'], $admin);
+        $b = $this->makeQuote(['status' => 'accepted'], $admin);
+        $this->actingAs($admin)->postJson(route('admin.quotes-v2.batch-status'), ['ids' => [$a->id, $b->id], 'status' => 'sent'])
+            ->assertOk()->assertJsonPath('updated', 1);
+        $this->assertSame('sent', $a->fresh()->status);
+        $this->assertNotNull($a->fresh()->sent_at);
+        $this->assertSame('accepted', $b->fresh()->status);
+    }
+
+    public function test_eliminar_revisa_bloquea_aceptada_con_pedido_y_deshace(): void
+    {
+        $admin = $this->makeAdmin();
+        $ok = $this->makeQuote(['status' => 'sent'], $admin);
+        $acc = $this->makeQuote(['status' => 'accepted'], $admin);
+        SalesOrder::create(['order_number' => 'PED-T-1', 'quote_id' => $acc->id, 'status' => 'pendiente', 'created_by_user_id' => $admin->id]);
+
+        $chk = $this->actingAs($admin)->postJson(route('admin.quotes-v2.delete.check'), ['ids' => [$ok->id, $acc->id]])->assertOk();
+        $this->assertSame([$ok->id], $chk->json('can'));
+        $this->assertSame([$acc->id], $chk->json('blocked'));
+
+        $r = $this->actingAs($admin)->postJson(route('admin.quotes-v2.delete.apply'), ['ids' => [$ok->id, $acc->id], 'mode' => 'rejected'])->assertOk();
+        $this->assertCount(1, $r->json('updated'));
+        $this->assertSame('rejected', $ok->fresh()->status);
+        $this->assertNotNull($ok->fresh()->rejected_at);
+        $this->assertSame('accepted', $acc->fresh()->status);
+
+        $this->actingAs($admin)->postJson(route('admin.quotes-v2.delete.undo'), ['undo' => $r->json('updated')])->assertOk();
+        $this->assertSame('sent', $ok->fresh()->status);
+        $this->assertNull($ok->fresh()->rejected_at);
+    }
+
+    public function test_marcar_como_vencida(): void
+    {
+        $admin = $this->makeAdmin();
+        $q = $this->makeQuote(['status' => 'sent'], $admin);
+        $this->actingAs($admin)->postJson(route('admin.quotes-v2.delete.apply'), ['ids' => [$q->id], 'mode' => 'expired'])->assertOk();
+        $this->assertSame('expired', $q->fresh()->status);
+        $this->assertNull($q->fresh()->rejected_at);
+    }
+
+    public function test_eliminar_exige_permiso_de_borrar(): void
+    {
+        $u = $this->userWith([['quotes', 'view'], ['quotes-v2', 'view']]);
+        $q = $this->makeQuote(['status' => 'sent']);
+        $this->actingAs($u)->postJson(route('admin.quotes-v2.delete.apply'), ['ids' => [$q->id], 'mode' => 'rejected'])->assertForbidden();
+        $this->assertSame('sent', $q->fresh()->status);
+    }
+
+    public function test_copiar_crea_borrador_nuevo(): void
+    {
+        $admin = $this->makeAdmin();
+        $q = $this->makeQuote(['status' => 'accepted', 'warranty' => '12 meses'], $admin);
+        $r = $this->actingAs($admin)->postJson(route('admin.quotes-v2.copy', $q))->assertOk();
+        $copy = Quote::findOrFail($r->json('id'));
+        $this->assertNotSame($q->quote_number, $copy->quote_number);
+        $this->assertSame('draft', $copy->status);
+        $this->assertSame('12 meses', $copy->warranty);
+        $this->assertCount(2, $copy->items);
+    }
+}

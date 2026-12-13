@@ -97,6 +97,13 @@ return [
                     'summary' => 'Cotizaciones a clientes con partidas, tiempo de entrega y seguimiento hasta convertirse en pedido.',
                     'actions' => [
                         ['key' => 'create', 'route' => 'admin.quotes.create'],
+                    ],
+                    'sap' => [
+                        'switch' => \App\Support\SapQuotesUi::class,
+                        'route' => 'admin.quotes-v2.index',
+                        'actions' => [
+                            ['key' => 'create', 'route' => 'admin.quotes-v2.create', 'permission' => ['quotes', 'create'], 'optional' => true],
+                        ],
                     ]],
                 ['key' => 'sales-orders', 'label' => 'Pedidos', 'icon' => 'shopping-bag', 'permission' => 'sales-orders', 'route' => 'admin.sales-orders.index',
                     'summary' => 'Pedidos de clientes que salen de una cotización aceptada.'],

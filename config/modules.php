@@ -92,6 +92,14 @@ return [
         'route' => 'quotes.index',
         'order' => 7,
     ],
+    // Rediseño SAP de Cotizaciones (13 dic 2026): interruptor por rol de la vista nueva (/admin/cotizaciones-v2),
+    // que además exige el setting ui.sap_quotes = 1. Ver App\Support\SapQuotesUi.
+    'quotes-v2' => [
+        'name'  => 'Cotizaciones (vista SAP)',
+        'icon'  => 'file-text',
+        'route' => 'admin.quotes-v2.index',
+        'order' => 7,
+    ],
     'service-pages' => [
         'name'  => 'Páginas de Servicio',
         'icon'  => 'file-code',

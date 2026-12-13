@@ -1,0 +1,276 @@
+<?php
+
+namespace App\Services\Quotes;
+
+use App\Models\Products;
+use App\Models\Quote;
+use App\Models\QuoteTerm;
+use App\Models\User;
+use App\Services\Erp\DocumentFlow;
+use App\Support\QuoteCatalogs;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+/**
+ * Arma los datos JSON de Cotizaciones v2: la fila de la Vista general y el estado completo del documento
+ * (Crear / Ver / Editar). Solo lectura; el guardado va por QuoteController::store/update.
+ */
+class QuoteV2Presenter
+{
+    public static function userName(?User $u): string
+    {
+        if (! $u) {
+            return '—';
+        }
+        $n = trim(($u->first_name ?? '') . ' ' . ($u->last_name ?? ''));
+
+        return $n !== '' ? $n : (string) ($u->name ?? $u->email ?? ('#' . $u->id));
+    }
+
+    /** Seguimiento de la fila: pending (enviada sin seguimiento o tarea vencida), today, ok, none. */
+    public static function followUp(Quote $q, array $taskDue = []): string
+    {
+        if ($q->lead_id) {
+            $due = $taskDue[$q->lead_id] ?? null;
+            if ($due) {
+                $d = \Carbon\Carbon::parse($due);
+                if ($d->isToday()) {
+                    return 'today';
+                }
+                if ($d->isPast()) {
+                    return 'pending';
+                }
+            }
+
+            return 'ok';
+        }
+
+        return $q->status === 'sent' ? 'pending' : 'none';
+    }
+
+    /** Próxima tarea abierta por lead (para la columna Seguimiento). */
+    public static function taskDueByLead(array $leadIds): array
+    {
+        if (! $leadIds || ! Schema::hasTable('tasks')) {
+            return [];
+        }
+
+        return DB::table('tasks')
+            ->where('taskable_type', \App\Models\Lead::class)
+            ->whereIn('taskable_id', $leadIds)
+            ->where('status', 'open')
+            ->whereNotNull('due_at')
+            ->selectRaw('taskable_id, MIN(due_at) due')
+            ->groupBy('taskable_id')
+            ->pluck('due', 'taskable_id')
+            ->all();
+    }
+
+    public static function row(Quote $q, array $taskDue = []): array
+    {
+        [$label, $tone] = QuoteCatalogs::statusChip($q->status);
+        $fx = (float) ($q->exchange_rate ?: 1);
+        $total = (float) $q->total;
+
+        return [
+            'id' => $q->id,
+            'quote_number' => $q->quote_number,
+            'guest_name' => $q->guest_name,
+            'guest_company' => $q->guest_company,
+            'customer_id' => $q->customer_id,
+            'currency' => $q->currency ?: 'MXN',
+            'total' => round($total, 2),
+            'total_mxn' => round(($q->currency === 'USD') ? $total * $fx : $total, 2),
+            'status' => $q->status,
+            'status_label' => $label,
+            'status_tone' => $tone,
+            'valid_until' => $q->valid_until?->format('Y-m-d'),
+            'is_expired' => (bool) $q->is_expired,
+            'created_at' => $q->created_at?->format('Y-m-d'),
+            'created_by' => self::userName($q->createdBy),
+            'created_by_id' => $q->created_by_user_id,
+            'follow_up' => self::followUp($q, $taskDue),
+            'lead_id' => $q->lead_id,
+            'has_email' => (bool) ($q->customer?->email ?: $q->guest_email),
+            'has_sales_order' => $q->relationLoaded('salesOrders') ? $q->salesOrders->isNotEmpty() : $q->salesOrders()->exists(),
+            'urls' => [
+                'show' => route('admin.quotes-v2.show', $q),
+                'edit' => route('admin.quotes-v2.edit', $q),
+                'pdf' => route('admin.quotes.pdf', $q),
+                'classic' => route('admin.quotes.show', $q),
+            ],
+        ];
+    }
+
+    /** Estado completo del documento para quotes-doc.js. $quote null = Crear. */
+    public static function document(?Quote $quote, string $mode, User $user, array $prefill = []): array
+    {
+        $ivaRate = (float) Products::ivaRate();
+        $terms = QuoteTerm::active()->ordered()->get(['id', 'title', 'body', 'applies_to', 'is_default']);
+
+        $data = [
+            'mode' => $mode,
+            'today' => now()->toDateString(),
+            'seller' => ['id' => $user->id, 'name' => self::userName($user)],
+            'defaults' => [
+                'currency' => 'MXN',
+                'exchange_rate' => (float) Products::exchangeRate(),
+                'tax_rate' => $ivaRate,
+                'valid_until' => now()->addDays(30)->toDateString(),
+                'warranty' => '12 meses',
+                'shipping_method' => 'flete',
+                'sat_payment_method' => 'PPD',
+                'sat_payment_form' => '99',
+            ],
+            'terms' => $terms->map(fn ($t) => ['id' => $t->id, 'title' => $t->title, 'body' => $t->body, 'applies_to' => $t->applies_to, 'is_default' => (bool) $t->is_default])->values(),
+            'catalogs' => [
+                'status' => collect(QuoteCatalogs::STATUS)->map(fn ($v, $k) => ['id' => $k, 'label' => $v[0], 'tone' => $v[1]])->values(),
+                'warranties' => array_values(QuoteCatalogs::WARRANTIES),
+                'shipping_methods' => collect(QuoteCatalogs::SHIPPING_METHODS)->map(fn ($v, $k) => ['id' => $k, 'label' => $v[0], 'description' => $v[1]])->values(),
+                'sat_payment_methods' => QuoteCatalogs::SAT_PAYMENT_METHODS,
+                'sat_payment_forms' => QuoteCatalogs::SAT_PAYMENT_FORMS,
+                'cfdi_uses' => QuoteCatalogs::cfdiUses(),
+                'tax_regimes' => QuoteCatalogs::taxRegimes(),
+                'isr_rates' => QuoteCatalogs::ISR_RATES,
+            ],
+            'permissions' => [
+                'create' => $user->hasPermission('quotes', 'create'),
+                'edit' => $user->hasPermission('quotes', 'edit'),
+                'delete' => $user->hasPermission('quotes', 'delete'),
+                'costs' => $user->hasPermission('products-costs', 'view'),
+                'followup' => $user->hasPermission('leads-inbox', 'create'),
+                'create_customer' => $user->hasPermission('clients', 'create'),
+                'service_types' => $user->hasPermission('erp-settings', 'edit') || $user->isAdmin(),
+                'is_admin' => $user->isAdmin(),
+            ],
+            'service_new_mode' => \App\Services\ServiceMigration\ServiceIdService::newMode(),
+            'quote' => $quote ? self::quoteState($quote) : self::blankState($prefill),
+        ];
+
+        return $data;
+    }
+
+    private static function blankState(array $prefill): array
+    {
+        return array_merge([
+            'id' => null, 'quote_number' => null, 'status' => null, 'items' => [], 'term_ids' => null, 'terms_custom' => '',
+            'customer' => null, 'contact' => null, 'deal' => null, 'project' => null, 'service_page' => null,
+            'flow' => [], 'sales_orders' => [], 'editable' => true,
+        ], $prefill);
+    }
+
+    public static function quoteState(Quote $q): array
+    {
+        $q->loadMissing(['items', 'customer', 'createdBy', 'servicePage', 'project', 'salesOrders', 'deals.stage']);
+        [$label, $tone] = QuoteCatalogs::statusChip($q->status);
+        $sel = is_array($q->terms_selection) ? $q->terms_selection : null;
+        $user = auth()->user();
+
+        $productIds = $q->items->pluck('product_id')->filter()->unique()->values();
+        $products = $productIds->isEmpty() ? collect() : Products::with('category:id,name')->whereIn('id', $productIds)->get(['id', 'stock_unit', 'category_id', 'stock', 'cost'])->keyBy('id');
+        $canCosts = $user && $user->hasPermission('products-costs', 'view');
+
+        $contact = null;
+        if (Schema::hasColumn('quotes', 'contact_id') && $q->contact_id && class_exists(\App\Models\CustomerContact::class)) {
+            $c = \App\Models\CustomerContact::find($q->contact_id);
+            $contact = $c ? ['id' => $c->id, 'label' => $c->name, 'email' => $c->email, 'phone' => $c->phone, 'position' => $c->position] : null;
+        }
+
+        $deal = $q->deals->sortByDesc('pivot.id')->first();
+        $flow = [];
+        try {
+            $flow = DocumentFlow::flow($q);
+        } catch (\Throwable $e) {
+            $flow = [];
+        }
+
+        return [
+            'id' => $q->id,
+            'quote_number' => $q->quote_number,
+            'status' => $q->status,
+            'status_label' => $label,
+            'status_tone' => $tone,
+            'created_at' => $q->created_at?->toDateString(),
+            'updated_at' => $q->updated_at?->toIso8601String(),
+            'sent_at' => $q->sent_at?->toIso8601String(),
+            'accepted_at' => $q->accepted_at?->toIso8601String(),
+            'created_by' => ['id' => $q->created_by_user_id, 'name' => self::userName($q->createdBy)],
+            'customer' => $q->customer ? [
+                'id' => $q->customer->id,
+                'label' => trim(($q->customer->company ?: trim($q->customer->first_name . ' ' . $q->customer->last_name))),
+                'name' => trim($q->customer->first_name . ' ' . $q->customer->last_name),
+                'company' => $q->customer->company,
+                'rfc' => $q->customer->rfc,
+                'tipo_persona' => $q->customer->tipo_persona,
+                'email' => $q->customer->email,
+                'phone' => $q->customer->phone,
+            ] : null,
+            'contact' => $contact,
+            'guest_name' => $q->guest_name, 'guest_email' => $q->guest_email, 'guest_phone' => $q->guest_phone,
+            'guest_company' => $q->guest_company, 'guest_rfc' => $q->guest_rfc,
+            'currency' => $q->currency ?: 'MXN',
+            'exchange_rate' => $q->exchange_rate !== null ? (float) $q->exchange_rate : null,
+            'tax_rate' => (float) $q->tax_rate,
+            'isr_retention_rate' => (float) $q->isr_retention_rate,
+            'discount_percent' => $q->discount_percent !== null ? (float) $q->discount_percent : null,
+            'discount_total' => (float) $q->discount_total,
+            'valid_until' => $q->valid_until?->toDateString(),
+            'delivery_time' => $q->delivery_time,
+            'warranty' => $q->warranty,
+            'payment_terms' => $q->payment_terms,
+            'notes' => $q->notes,
+            'internal_notes' => $q->internal_notes,
+            'cfdi_use' => $q->cfdi_use, 'tax_regime' => $q->tax_regime, 'fiscal_zip' => $q->fiscal_zip,
+            'sat_payment_method' => $q->sat_payment_method, 'sat_payment_form' => $q->sat_payment_form,
+            'credit_days' => $q->credit_days, 'advance_percent' => $q->advance_percent !== null ? (float) $q->advance_percent : null,
+            'shipping_method' => $q->shipping_method, 'shipping_carrier' => $q->shipping_carrier,
+            'shipping_address_id' => $q->shipping_address_id, 'shipping_cost' => $q->shipping_cost !== null ? (float) $q->shipping_cost : null,
+            'service_type_id' => $q->service_type_id, 'service_type' => $q->service_type_id ? optional(\App\Models\ServiceType::find($q->service_type_id))->only(['id', 'code', 'name']) : null,
+            'service_date' => $q->service_date ? \Carbon\Carbon::parse($q->service_date)->toDateString() : null,
+            'service_time' => $q->service_time ? substr((string) $q->service_time, 0, 5) : null,
+            'service_duration' => $q->service_duration,
+            'technician_user_id' => $q->technician_user_id,
+            'technician' => $q->technician_user_id ? ['id' => $q->technician_user_id, 'name' => self::userName(User::find($q->technician_user_id))] : null,
+            'service_address_id' => $q->service_address_id,
+            'service_page' => $q->servicePage ? ['id' => $q->servicePage->id, 'label' => $q->servicePage->name] : null,
+            'project' => $q->project ? ['id' => $q->project->id, 'label' => trim(($q->project->project_number ?? '') . ' · ' . ($q->project->name ?? ''), ' ·')] : null,
+            'deal' => $deal ? [
+                'id' => $deal->id, 'folio' => $deal->folio, 'name' => $deal->name, 'status' => $deal->status,
+                'stage' => optional($deal->stage)->name, 'amount' => (float) $deal->amount,
+                'expected_close_date' => optional($deal->expected_close_date)->toDateString() ?? $deal->expected_close_date,
+            ] : null,
+            'lead_id' => $q->lead_id,
+            'term_ids' => $sel ? array_values(array_map('intval', $sel['term_ids'] ?? [])) : null,
+            'terms_custom' => $sel ? (string) ($sel['custom'] ?? '') : (string) $q->terms_conditions,
+            'items' => $q->items->map(function ($it) use ($products, $canCosts) {
+                $p = $it->product_id ? ($products[$it->product_id] ?? null) : null;
+
+                return [
+                    'product_id' => $it->product_id,
+                    'service_page_id' => $it->service_page_id,
+                    'product_name' => $it->product_name,
+                    'product_sku' => $it->product_sku,
+                    'quantity' => (int) $it->quantity,
+                    'unit_price' => (float) $it->unit_price,
+                    'discount_percent' => (float) $it->discount_percent,
+                    'tax_percent' => (float) $it->tax_percent,
+                    'line_total' => (float) $it->line_total,
+                    'notes' => $it->notes,
+                    'delivery_time' => $it->delivery_time,
+                    'type' => $it->service_page_id ? 'servicio' : ($it->product_id ? 'producto' : 'libre'),
+                    'unit' => $p?->stock_unit ?: ($it->service_page_id ? 'servicio' : 'pieza'),
+                    'category' => $p?->category?->name,
+                    'stock' => $p ? (int) $p->stock : null,
+                    'cost' => ($p && $canCosts) ? (float) $p->cost : null,
+                ];
+            })->values(),
+            'totals' => [
+                'subtotal' => (float) $q->subtotal, 'discount_total' => (float) $q->discount_total, 'tax_total' => (float) $q->tax_total,
+                'isr_retention_total' => (float) $q->isr_retention_total, 'total' => (float) $q->total,
+            ],
+            'flow' => $flow,
+            'sales_orders' => $q->salesOrders->map(fn ($o) => ['id' => $o->id, 'number' => $o->order_number, 'status' => $o->status])->values(),
+            'editable' => $user ? $q->isEditable($user) : false,
+        ];
+    }
+}

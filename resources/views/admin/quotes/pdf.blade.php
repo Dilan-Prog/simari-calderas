@@ -317,6 +317,19 @@ thead { display: table-header-group; }
             <div class="cond-value">{{ $quote->delivery_time }}</div>
         </div>
         @endif
+        {{-- Cotizaciones v2 (decisión D7): garantía y forma de pago, solo si se capturaron. --}}
+        @if(filled($quote->warranty))
+        <div class="cond-item">
+            <div class="cond-label">Garantía</div>
+            <div class="cond-value">{{ $quote->warranty }}</div>
+        </div>
+        @endif
+        @if(filled($quote->payment_terms))
+        <div class="cond-item">
+            <div class="cond-label">Forma de pago</div>
+            <div class="cond-value">{{ $quote->payment_terms }}</div>
+        </div>
+        @endif
     </div>
 
     @php $showDelivery = $quote->items->contains(fn($i) => filled($i->delivery_time)); @endphp

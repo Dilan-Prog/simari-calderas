@@ -49,6 +49,29 @@ class Quote extends Model
         'terms_conditions',
         'terms_selection',
         'converted_to_order_id',
+        // Cotizaciones v2 (diseño SAP, 13 dic 2026). Ver 2026_12_13_600000_add_sap_fields_to_quotes.
+        'contact_id',
+        'discount_percent',
+        'warranty',
+        'payment_terms',
+        'internal_notes',
+        'cfdi_use',
+        'tax_regime',
+        'fiscal_zip',
+        'sat_payment_method',
+        'sat_payment_form',
+        'credit_days',
+        'advance_percent',
+        'shipping_method',
+        'shipping_carrier',
+        'shipping_address_id',
+        'shipping_cost',
+        'service_type_id',
+        'service_date',
+        'service_time',
+        'service_duration',
+        'technician_user_id',
+        'service_address_id',
     ];
 
     protected $casts = [
@@ -66,6 +89,10 @@ class Quote extends Model
         'last_reminder_sent_at' => 'datetime',
         'accepted_at'          => 'datetime',
         'rejected_at'          => 'datetime',
+        'discount_percent'     => 'decimal:2',
+        'advance_percent'      => 'decimal:2',
+        'shipping_cost'        => 'decimal:2',
+        'service_date'         => 'date',
     ];
 
     public function createdBy(): BelongsTo
@@ -117,6 +144,33 @@ class Quote extends Model
     public function salesOrders(): HasMany
     {
         return $this->hasMany(SalesOrder::class);
+    }
+
+    // ── Cotizaciones v2 (diseño SAP) ─────────────────────────────────────────
+
+    public function contact(): BelongsTo
+    {
+        return $this->belongsTo(CustomerContact::class, 'contact_id');
+    }
+
+    public function serviceType(): BelongsTo
+    {
+        return $this->belongsTo(ServiceType::class);
+    }
+
+    public function technician(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'technician_user_id');
+    }
+
+    public function shippingAddress(): BelongsTo
+    {
+        return $this->belongsTo(CustomerAddress::class, 'shipping_address_id');
+    }
+
+    public function serviceAddress(): BelongsTo
+    {
+        return $this->belongsTo(CustomerAddress::class, 'service_address_id');
     }
 
     public function scopeByStatus($query, string $status)
