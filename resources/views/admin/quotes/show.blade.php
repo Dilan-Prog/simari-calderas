@@ -128,6 +128,9 @@
         </div>
 
         <div class="quick-actions">
+            @if (\App\Support\SapQuotesUi::enabled())
+            <a href="{{ route('admin.quotes-v2.show', $quote) }}" class="btn-action btn-action--secondary">Probar la vista nueva</a>
+            @endif
             @if(Route::has('admin.shipments.create'))
             <a href="{{ route('admin.shipments.create', ['quote' => $quote->id]) }}" class="btn-action btn-action--secondary">Crear envío</a>
             @endif

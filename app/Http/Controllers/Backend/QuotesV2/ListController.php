@@ -143,10 +143,23 @@ class ListController extends Controller
         } elseif ($kpi === 'expired') {
             $query->where(fn ($w) => $w->where('status', 'expired')
                 ->orWhere(fn ($x) => $x->whereIn('status', ['draft', 'sent'])->whereDate('valid_until', '<', today())));
-        } elseif ($kpi === 'followup' || $kpi === 'pending') {
+        } elseif ($kpi === 'followup') {
             $query->where('status', 'sent')->whereNull('lead_id');
         } elseif ($kpi === 'with_followup') {
             $query->whereNotNull('lead_id');
+        } elseif (in_array($kpi, ['pending', 'today', 'ok'], true)) {
+            // Mismas reglas que QuoteV2Presenter::followUp (columna Seguimiento): por la tarea abierta más próxima del lead.
+            $due = '(SELECT MIN(t.due_at) FROM tasks t WHERE t.taskable_type = ? AND t.taskable_id = quotes.lead_id AND t.status = ? AND t.due_at IS NOT NULL)';
+            $b = [\App\Models\Lead::class, 'open'];
+            $today = today()->toDateString();
+            if ($kpi === 'pending') {
+                $query->where(fn ($w) => $w->where(fn ($x) => $x->whereNull('lead_id')->where('status', 'sent'))
+                    ->orWhere(fn ($x) => $x->whereNotNull('lead_id')->whereRaw("DATE($due) < ?", [...$b, $today])));
+            } elseif ($kpi === 'today') {
+                $query->whereNotNull('lead_id')->whereRaw("DATE($due) = ?", [...$b, $today]);
+            } else {
+                $query->whereNotNull('lead_id')->where(fn ($w) => $w->whereRaw("$due IS NULL", $b)->orWhereRaw("DATE($due) > ?", [...$b, $today]));
+            }
         }
 
         // Filtro por columna de la hoja: cf[key]=expr (texto contiene; números >, <, >=, <=, a..b).

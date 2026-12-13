@@ -39,6 +39,25 @@ class ListAndDeleteTest extends TestCase
         $this->actingAs($admin)->getJson(route('admin.quotes-v2.data', ['sort_col' => 'quote_number', 'sort_dir' => 'asc']))->assertJsonPath('rows.0.id', $a->id);
     }
 
+    public function test_filtro_seguimiento_toca_hoy_al_dia_y_pendiente(): void
+    {
+        $admin = $this->makeAdmin();
+        $lead = fn () => \App\Models\Lead::create(['source' => 'correo', 'status' => 'nuevo', 'contact_email' => uniqid() . '@b.test', 'contact_name' => 'A', 'last_activity_at' => now()]);
+        $task = fn ($l, $due) => \App\Models\Task::create(['taskable_type' => \App\Models\Lead::class, 'taskable_id' => $l->id, 'title' => 'Llamar', 'due_at' => $due, 'status' => 'open']);
+        $l1 = $lead(); $task($l1, now()->setTime(18, 0));
+        $l2 = $lead(); $task($l2, now()->addDays(3));
+        $l3 = $lead(); $task($l3, now()->subDays(2));
+        $hoy = $this->makeQuote(['status' => 'sent', 'lead_id' => $l1->id], $admin);
+        $aldia = $this->makeQuote(['status' => 'sent', 'lead_id' => $l2->id], $admin);
+        $vencida = $this->makeQuote(['status' => 'sent', 'lead_id' => $l3->id], $admin);
+        $sinLead = $this->makeQuote(['status' => 'sent'], $admin);
+
+        $ids = fn ($f) => collect($this->actingAs($admin)->getJson(route('admin.quotes-v2.data', ['follow_up' => $f]))->assertOk()->json('rows'))->pluck('id')->sort()->values()->all();
+        $this->assertSame([$hoy->id], $ids('today'));
+        $this->assertSame([$aldia->id], $ids('ok'));
+        $this->assertSame(collect([$vencida->id, $sinLead->id])->sort()->values()->all(), $ids('pending'));
+    }
+
     public function test_celdas_editables_y_estatus_aceptada_bloqueado(): void
     {
         $admin = $this->makeAdmin();

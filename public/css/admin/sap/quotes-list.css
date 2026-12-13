@@ -1,0 +1,143 @@
+/*
+ * Cotizaciones v2 — Vista general + diálogo Eliminar (VentasCRM-quotes.dc.html, screens listado y eliminar).
+ * La hoja, la barra ALV, los KPI y los diálogos de columnas/layout usan products-list.css (pl-*, sap-grid__*);
+ * aquí va solo lo propio de Cotizaciones: chips de Estado/Seguimiento (TONE del diseño) y el diálogo Eliminar.
+ */
+
+/* ── Indicadores: etiqueta en mayúsculas como el diseño ───────────────── */
+.ql-kpi .pl-kpi__l { font-size: 10.5px; font-weight: 700; letter-spacing: .04em; }
+
+/* ── Chips de la hoja (TONE: ok, bad, warn, info, neu, brand) ─────────── */
+.ql-chip { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; height: 17px; box-sizing: border-box; padding: 0 7px; border-radius: 999px;
+    font: 600 11px/17px Inter, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+.ql-chip__dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+.ql-chip--ok { color: #15803d; background: #e6f4ea; }
+.ql-chip--ok .ql-chip__dot { background: #16a34a; }
+.ql-chip--bad { color: #b91c1c; background: #fde8e8; }
+.ql-chip--bad .ql-chip__dot { background: #dc2626; }
+.ql-chip--warn { color: #a16207; background: #fef3c7; }
+.ql-chip--warn .ql-chip__dot { background: #f59e0b; }
+.ql-chip--info { color: #1d4ed8; background: #e8effd; }
+.ql-chip--info .ql-chip__dot { background: #2563eb; }
+.ql-chip--neu { color: #4b5563; background: #f0f1f3; }
+.ql-chip--neu .ql-chip__dot { background: #9ca3af; }
+.ql-chip--brand { color: #c2410c; background: #ffedd5; }
+.ql-chip--brand .ql-chip__dot { background: #f97316; }
+.ql-chip--plain { background: transparent; color: #9ca3af; padding: 0 2px; }
+.ql-late { color: #b91c1c; font-weight: 600; }
+.ql-cur { margin-right: 5px; font-size: 10px; font-weight: 700; color: #1d4ed8; background: #e8effd; border-radius: 3px; padding: 0 4px; }
+
+/* Filtro por columna o campo: dos grupos en el select */
+.ql-pop { width: 320px; }
+
+/* ── Diálogo Eliminar (alertdialog del diseño) ─────────────────────────── */
+.sap-dialog.sap-dialog--qdel { width: 660px; max-width: calc(100% - 48px); max-height: 800px; border-radius: 12px; box-shadow: 0 24px 70px rgba(20, 21, 22, .20); overflow: hidden; font-family: Inter, var(--sap-font, sans-serif); }
+.sap-dialog.sap-dialog--qdel-lote { width: 700px; }
+.sap-backdrop:has(> .sap-dialog--qdel) { padding-top: 48px; }
+.sap-dialog--qdel .sap-dialog__head { padding: 14px 18px; border-bottom: 1px solid #e6e8eb; gap: 10px; }
+.sap-dialog--qdel .qd__ico { width: 32px; height: 32px; border-radius: 8px; background: #fde8e8; color: #b91c1c; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.sap-dialog--qdel .qd__titles { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sap-dialog--qdel .sap-dialog__title { margin: 0; font-size: 16px; font-weight: 800; color: #17191c; }
+.sap-dialog--qdel .qd__sub { font-size: 12.5px; color: #4b5563; }
+.sap-dialog--qdel .qd__sub:empty { display: none; }
+.sap-dialog--qdel .sap-dialog__x { width: 36px; height: 36px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: #4b5563; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.sap-dialog--qdel .sap-dialog__x:hover { background: #f0f1f3; }
+.sap-dialog--qdel .sap-dialog__body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 18px; }
+.sap-dialog--qdel .sap-dialog__foot { padding: 12px 18px; border-top: 1px solid #e6e8eb; background: #ffffff; border-radius: 0; gap: 8px; }
+.sap-dialog--qdel .sap-dialog__foot-left { flex: 1; margin-right: 0; }
+.sap-dialog--qdel .qd__foot { font-size: 12px; color: #4b5563; }
+.sap-dialog--qdel .sap-dialog__foot .sap-btn { height: 36px; border-radius: 8px; padding: 0 14px; cursor: pointer; }
+.sap-dialog--qdel .sap-dialog__foot .sap-btn--ghost { border: 1px solid #d4d7dc; background: #ffffff; color: #374151; font: 600 13px Inter, sans-serif; }
+.sap-dialog--qdel .sap-dialog__foot .sap-btn--ghost:hover { background: #f8f9fa; }
+.sap-dialog--qdel .qd__ok { border: 0; color: #ffffff; font: 700 13.5px Inter, sans-serif; padding: 0 16px; }
+.sap-dialog--qdel .qd__ok--alt { background: #ff6213; }
+.sap-dialog--qdel .qd__ok--alt:hover { background: #de4a00; }
+.sap-dialog--qdel .qd__ok--del { background: #b91c1c; }
+.sap-dialog--qdel .qd__ok--del:hover { background: #991b1b; }
+.sap-dialog--qdel .qd__ok--off, .sap-dialog--qdel .qd__ok:disabled { background: #d4d7dc; cursor: not-allowed; }
+
+.qd { display: flex; flex-direction: column; gap: 14px; font-size: 13px; color: #17191c; }
+.qd__loading { padding: 18px 0; color: #4b5563; }
+.qd__mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700; color: #17191c; }
+.qd__link { color: #1d4ed8; text-decoration: none; font-weight: 600; font-size: 12.5px; margin-left: auto; }
+.qd__link:hover { text-decoration: underline; }
+
+/* Tarjeta del registro */
+.qd__card { border: 1px solid #e6e8eb; border-radius: 10px; padding: 12px 14px; display: flex; gap: 12px; align-items: center; }
+.qd__thumb { width: 44px; height: 44px; border-radius: 8px; background: #f0f1f3; color: #6b7280; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.qd__cardbody { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.qd__cardtop { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.qd__cardtop > b { font-size: 14px; }
+.qd__meta { font-size: 12.5px; color: #4b5563; }
+
+/* Dónde se usa */
+.qd__sec { display: flex; flex-direction: column; gap: 8px; }
+.qd__sechead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.qd__sect { font-size: 13.5px; font-weight: 800; color: #17191c; }
+.qd__secsum { font-size: 12.5px; color: #4b5563; }
+.qd__none { border: 1px solid #e6e8eb; border-radius: 10px; padding: 10px 14px; color: #15803d; background: #f3faf5; }
+.qd__deps { list-style: none; margin: 0; padding: 0; border: 1px solid #e6e8eb; border-radius: 10px; overflow: hidden; }
+.qd__dep { display: flex; gap: 10px; padding: 10px 14px; border-bottom: 1px solid #eef0f2; }
+.qd__dep:last-child { border-bottom: 0; }
+.qd__dep--block { background: #fff7f7; }
+.qd__dep--warn { background: #fffdf5; }
+.qd__depico { width: 28px; height: 28px; border-radius: 7px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.qd__dep--block .qd__depico { background: #fde8e8; color: #b91c1c; }
+.qd__dep--warn .qd__depico { background: #fef3c7; color: #a16207; }
+.qd__depbody { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.qd__deptop { display: flex; align-items: flex-start; gap: 8px; }
+.qd__deptop > b { font-size: 13px; font-weight: 600; color: #17191c; line-height: 1.4; }
+.qd__kind { font-size: 11px; font-weight: 700; border-radius: 4px; padding: 0 6px; line-height: 18px; flex-shrink: 0; }
+.qd__dep--block .qd__kind { color: #b91c1c; background: #fde8e8; }
+.qd__dep--warn .qd__kind { color: #a16207; background: #fef3c7; }
+.qd__deptop .qd__link { white-space: nowrap; }
+.qd__effect { font-size: 12px; }
+.qd__dep--block .qd__effect { color: #b91c1c; }
+.qd__dep--warn .qd__effect { color: #a16207; }
+
+/* ¿Qué quieres hacer? */
+.qd__opts { display: flex; flex-direction: column; gap: 8px; }
+.qd__opt { border: 1px solid #e6e8eb; background: #ffffff; border-radius: 10px; padding: 10px 14px; display: flex; gap: 10px; align-items: flex-start; text-align: left; cursor: pointer; font-family: Inter, sans-serif; color: inherit; }
+.qd__opt.is-checked { border: 2px solid #f97316; background: #fff4ec; padding: 9px 13px; }
+.qd__opt--del.is-checked { border-color: #b91c1c; background: #fff7f7; }
+.qd__opt:disabled { background: #f8f9fa; cursor: not-allowed; }
+.qd__opt:focus-visible { outline: 2px solid #c2410c; outline-offset: 2px; }
+.qd__dot { width: 16px; height: 16px; margin-top: 2px; border-radius: 50%; border: 2px solid #9ca3af; box-sizing: border-box; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.qd__dot > span { width: 8px; height: 8px; border-radius: 50%; background: transparent; }
+.qd__opt.is-checked .qd__dot { border-color: #f97316; }
+.qd__opt.is-checked .qd__dot > span { background: #f97316; }
+.qd__opt--del.is-checked .qd__dot { border-color: #b91c1c; }
+.qd__opt--del.is-checked .qd__dot > span { background: #b91c1c; }
+.qd__opt:disabled .qd__dot { border-color: #d4d7dc; }
+.qd__optbody { display: flex; flex-direction: column; gap: 3px; }
+.qd__opttop { display: flex; align-items: center; gap: 8px; }
+.qd__optbody b { font-size: 13.5px; color: #17191c; }
+.qd__opt--del b { color: #b91c1c; }
+.qd__opt:disabled b { color: #9ca3af; }
+.qd__rec { font-size: 11px; font-weight: 700; color: #15803d; background: #e6f4ea; border-radius: 999px; padding: 1px 8px; }
+.qd__opttext { font-size: 12.5px; line-height: 1.45; color: #4b5563; }
+.qd__why { font-size: 12.5px; font-weight: 600; color: #b91c1c; }
+
+/* En lote */
+.qd__grp { display: flex; flex-direction: column; gap: 6px; }
+.qd__grph { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; letter-spacing: .04em; }
+.qd__grph--ok { color: #15803d; }
+.qd__grph--bad { color: #b91c1c; }
+.qd__list { list-style: none; margin: 0; padding: 0; border: 1px solid #e6e8eb; border-radius: 10px; overflow-y: auto; max-height: 240px; }
+.qd__list > li { display: flex; gap: 10px; align-items: flex-start; padding: 9px 14px; border-bottom: 1px solid #eef0f2; }
+.qd__list > li:last-child { border-bottom: 0; }
+.qd__list--bad { border-color: #f5c2c2; }
+.qd__list--bad > li { background: #fffafa; border-bottom-color: #fbe3e3; }
+.qd__mark { width: 16px; font-weight: 800; flex-shrink: 0; text-align: center; }
+.qd__mark--ok { color: #15803d; }
+.qd__mark--bad { color: #b91c1c; }
+.qd__pbody { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.qd__ptop { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.qd__note { font-size: 12px; color: #4b5563; }
+.qd__note.is-warn { color: #a16207; }
+.qd__note .qd__link { margin-left: 6px; font-size: 12px; }
+.qd__pwhy { font-size: 12.5px; font-weight: 600; color: #b91c1c; }
+
+@media print {
+    .ql-kpis { display: none !important; }
+}
