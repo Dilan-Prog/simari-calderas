@@ -112,6 +112,8 @@ trait LogsActivity
             'entity_type' => static::logEntityType(),
             'entity_id' => $model->getKey(),
             'action' => $action,
+            'source' => \App\Support\ActivityContext::source(),
+            'batch_id' => \App\Support\ActivityContext::batchId(),
             'description' => null,
             'old_value' => $old,
             'new_value' => $new,

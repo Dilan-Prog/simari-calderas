@@ -59,6 +59,7 @@ class Kernel extends HttpKernel
         'auth' => \App\Http\Middleware\Authenticate::class,
         'role' => \App\Http\Middleware\RoleMiddleware::class,
         'permission' => \App\Http\Middleware\CheckPermission::class,
+        'sap.ui' => \App\Http\Middleware\EnsureSapUi::class,
         'portal.access' => \App\Http\Middleware\EnsurePortalAccess::class,
         'portal.permission' => \App\Http\Middleware\PortalPermission::class,
         'deny.portal.member' => \App\Http\Middleware\DenyPortalMember::class,

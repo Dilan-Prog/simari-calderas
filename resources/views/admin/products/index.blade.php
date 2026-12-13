@@ -133,6 +133,10 @@
                         Editar en lote
                     </a>
                     @endpermiso
+                    {{-- Vista SAP (12 dic 2026): solo con el ajuste encendido y el permiso products-v2. --}}
+                    @if (\App\Support\SapUi::enabled() && \Illuminate\Support\Facades\Route::has('admin.products-v2.index'))
+                    <a href="{{ route('admin.products-v2.index') }}" class="prod-btn-outline">Probar la vista nueva</a>
+                    @endif
                     @permiso('products','create')
                     <button class="prod-btn-new" type="button"
                         onclick="window.location.href='{{ route('admin.products.create') }}'">

@@ -1,0 +1,147 @@
+/* Productos v2 (vista SAP) — diálogo «Editar en lote» e «Historial de cambios».
+   Usa los tokens de sap.css (con valores de respaldo) y su escala de z-index. */
+
+/* ---------- Editar en lote ---------- */
+.sap-dialog--bulk .sap-dialog__body { max-height: calc(100vh - 220px); overflow: auto; }
+.sap-bulk { font-family: var(--sap-font, Inter, system-ui, sans-serif); font-size: 13px; color: var(--sap-text, #1d232a); }
+.sap-bulk__skus { padding: 8px 10px; background: var(--sap-bg, #f5f6f7); border: 1px solid var(--sap-border, #d9dde2); border-radius: var(--sap-radius, 6px); margin-bottom: 10px; line-height: 1.5; }
+.sap-bulk__hint { display: block; color: var(--sap-text-muted, #5b6672); font-size: 12px; }
+.sap-bulk__form { display: grid; grid-template-columns: 1fr; gap: 0; }
+.sap-bulk__section { margin: 12px 0 4px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--sap-text-muted, #5b6672); border-bottom: 1px solid var(--sap-border, #d9dde2); padding-bottom: 4px; }
+.sap-bulk__row { display: grid; grid-template-columns: 180px 170px 1fr; grid-template-areas: "label cur ctl" ". . msg"; gap: 2px 10px; align-items: center; padding: 5px 4px; border-radius: 4px; }
+.sap-bulk__row:hover { background: var(--sap-row-hover, #f7f8fa); }
+.sap-bulk__row.has-error { background: var(--sap-bad-soft, #fdecec); }
+.sap-bulk__label { grid-area: label; font-weight: 600; }
+.sap-bulk__current { grid-area: cur; color: var(--sap-text-muted, #5b6672); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+.sap-bulk__ctl { grid-area: ctl; display: flex; gap: 6px; align-items: center; min-width: 0; }
+.sap-bulk__msg { grid-area: msg; font-size: 12px; color: var(--sap-text-muted, #5b6672); min-height: 0; }
+.sap-bulk__msg:empty { display: none; }
+.sap-bulk__msg.is-error { color: var(--sap-bad, #b91c1c); font-weight: 600; }
+.sap-bulk__msg.is-warn { color: var(--sap-warn, #b45309); }
+.sap-bulk__mode, .sap-bulk__value select, .sap-bulk__value input {
+    height: 28px; border: 1px solid var(--sap-border-strong, #b8bfc7); border-radius: 4px; padding: 0 8px; font: inherit; background: #fff; color: inherit;
+}
+.sap-bulk__mode { width: 118px; flex: none; }
+.sap-bulk__value { display: flex; align-items: center; gap: 0; flex: 1; min-width: 0; }
+.sap-bulk__value input[type="text"] { flex: 1; min-width: 0; }
+.sap-bulk__row.has-error .sap-bulk__value input, .sap-bulk__row.has-error .sap-bulk__value select { border: 2px solid var(--sap-bad, #b91c1c); }
+.sap-bulk__f4 { border-top-right-radius: 0 !important; border-bottom-right-radius: 0 !important; background: var(--sap-bg, #f5f6f7) !important; cursor: pointer; }
+.sap-bulk__lupa { height: 28px; width: 30px; border: 1px solid var(--sap-border-strong, #b8bfc7); border-left: 0; border-radius: 0 4px 4px 0; background: #fff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; color: var(--sap-text-muted, #5b6672); }
+.sap-bulk__lupa:hover { color: var(--sap-accent-strong, #c2410c); }
+.sap-bulk__unit { height: 28px; display: inline-flex; align-items: center; padding: 0 8px; border: 1px solid var(--sap-border-strong, #b8bfc7); border-right: 0; border-radius: 4px 0 0 4px; background: var(--sap-bg, #f5f6f7); color: var(--sap-text-muted, #5b6672); }
+.sap-bulk__num { width: 120px; flex: none !important; border-top-left-radius: 0 !important; border-bottom-left-radius: 0 !important; text-align: right; }
+.sap-bulk__seg { display: inline-flex; border: 1px solid var(--sap-border-strong, #b8bfc7); border-radius: 4px; overflow: hidden; }
+.sap-bulk__segbtn { border: 0; background: #fff; padding: 0 12px; height: 26px; font: inherit; cursor: pointer; color: var(--sap-text, #1d232a); }
+.sap-bulk__segbtn + .sap-bulk__segbtn { border-left: 1px solid var(--sap-border, #d9dde2); }
+.sap-bulk__segbtn.is-on { background: var(--sap-accent-soft, #fff1e6); color: var(--sap-accent-strong, #c2410c); font-weight: 700; }
+.sap-bulk__preview { margin-top: 14px; border-top: 1px solid var(--sap-border, #d9dde2); padding-top: 8px; }
+.sap-bulk__phead { font-weight: 700; margin-bottom: 6px; }
+.sap-bulk__perr { color: var(--sap-bad, #b91c1c); margin-bottom: 6px; }
+.sap-bulk__pempty { color: var(--sap-text-muted, #5b6672); padding: 8px 0; }
+.sap-bulk__ptable { width: 100%; border-collapse: collapse; font-size: 12px; }
+.sap-bulk__ptable th { text-align: left; background: var(--sap-bg, #f5f6f7); padding: 4px 6px; border-bottom: 1px solid var(--sap-border, #d9dde2); position: sticky; top: 0; }
+.sap-bulk__ptable td { padding: 4px 6px; border-bottom: 1px solid var(--sap-border, #eef0f2); vertical-align: top; }
+.sap-bulk__ptable s { color: var(--sap-text-faint, #8a949e); }
+.sap-bulk__pfield { color: var(--sap-text-muted, #5b6672); }
+.sap-bulk__pnote { color: var(--sap-text-muted, #5b6672); font-style: italic; }
+.sap-bulk__pwarn { color: var(--sap-bad, #b91c1c); font-weight: 600; }
+.sap-bulk__m { font-weight: 600; }
+.sap-bulk__m--ok { color: var(--sap-ok, #15803d); }
+.sap-bulk__m--warn { color: var(--sap-warn, #b45309); }
+.sap-bulk__m--bad { color: var(--sap-bad, #b91c1c); }
+.sap-mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; }
+.sap-bulk-fallback { position: fixed; inset: 0; background: rgba(20, 21, 22, .45); z-index: var(--sap-z-dialog, 2000); display: flex; align-items: flex-start; justify-content: center; padding-top: 48px; }
+.sap-bulk-fallback__box { background: #fff; border-radius: 8px; width: min(1040px, calc(100vw - 48px)); max-height: calc(100vh - 96px); overflow: auto; padding: 16px; }
+.sap-bulk-fallback__foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+@media (max-width: 760px) {
+    .sap-bulk__row { grid-template-columns: 1fr; grid-template-areas: "label" "cur" "ctl" "msg"; }
+}
+
+/* ---------- Historial ---------- */
+.sap-hist { font-family: var(--sap-font, Inter, system-ui, sans-serif); font-size: 13px; color: var(--sap-text, #1d232a); display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.sap-hist__summary { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; padding: 6px 10px; background: var(--sap-bg, #f5f6f7); border: 1px solid var(--sap-border, #d9dde2); border-radius: var(--sap-radius, 6px); }
+.sap-hist__warn { color: var(--sap-warn, #b45309); }
+.sap-hist__audit { margin-left: auto; color: var(--sap-info, #1d4ed8); text-decoration: none; }
+.sap-hist__audit:hover { text-decoration: underline; }
+.sap-hist__tabs { display: flex; gap: 2px; flex-wrap: wrap; border-bottom: 1px solid var(--sap-border, #d9dde2); }
+.sap-hist__tab { height: var(--sap-tab-h, 30px); padding: 0 10px; border: 0; background: none; font: inherit; color: var(--sap-text, #1d232a); cursor: pointer; border-bottom: 2px solid transparent; }
+.sap-hist__tab.is-active { font-weight: 700; color: var(--sap-accent-strong, #c2410c); border-bottom-color: var(--sap-accent, #f97316); }
+.sap-hist__tab:disabled { color: var(--sap-text-faint, #8a949e); cursor: default; }
+.sap-hist__count { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--sap-bg, #eef0f2); font-size: 11px; text-align: center; color: var(--sap-text-muted, #5b6672); }
+.sap-hist__filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.sap-hist__filters input, .sap-hist__filters select { height: 28px; border: 1px solid var(--sap-border-strong, #b8bfc7); border-radius: 4px; padding: 0 8px; font: inherit; background: #fff; }
+.sap-hist__q { flex: 1; min-width: 180px; }
+.sap-hist__glabel { color: var(--sap-text-muted, #5b6672); font-size: 12px; }
+.sap-hist__clear { border: 0; background: none; color: var(--sap-info, #1d4ed8); cursor: pointer; font: inherit; }
+.sap-hist__csv { color: var(--sap-info, #1d4ed8); text-decoration: none; margin-left: auto; }
+.sap-hist__body { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(260px, 1fr); gap: 10px; min-height: 0; flex: 1; }
+.sap-hist--compact .sap-hist__body { grid-template-columns: 1fr; }
+.sap-hist__list { border: 1px solid var(--sap-border, #d9dde2); border-radius: var(--sap-radius, 6px); overflow: auto; max-height: 62vh; outline: none; }
+.sap-hist--compact .sap-hist__list { max-height: 42vh; }
+.sap-hist__list:focus-visible { box-shadow: 0 0 0 2px var(--sap-accent, #f97316); }
+.sap-hist__ghead { position: sticky; top: 0; background: var(--sap-bg, #f5f6f7); padding: 4px 8px; font-size: 11px; font-weight: 700; letter-spacing: .04em; color: var(--sap-text-muted, #5b6672); border-bottom: 1px solid var(--sap-border, #d9dde2); z-index: var(--sap-z-sticky, 5); }
+.sap-hist__row { display: grid; grid-template-columns: 44px 150px 170px 1fr 100px; gap: 8px; align-items: center; padding: 5px 8px; border-bottom: 1px solid var(--sap-border, #eef0f2); cursor: pointer; }
+.sap-hist--compact .sap-hist__row { grid-template-columns: 40px 1fr; grid-template-areas: "time field" "time vals" "time user"; }
+.sap-hist--compact .sap-hist__time { grid-area: time; }
+.sap-hist--compact .sap-hist__field { grid-area: field; }
+.sap-hist--compact .sap-hist__vals { grid-area: vals; }
+.sap-hist--compact .sap-hist__user { grid-area: user; font-size: 11px; }
+.sap-hist--compact .sap-hist__src { display: none; }
+.sap-hist__row:hover { background: var(--sap-row-hover, #f7f8fa); }
+.sap-hist__row.is-active { background: var(--sap-row-active, #fff4ec); box-shadow: inset 2px 0 0 var(--sap-accent, #f97316); }
+.sap-hist__time { color: var(--sap-text-muted, #5b6672); font-variant-numeric: tabular-nums; }
+.sap-hist__user { display: flex; gap: 6px; align-items: center; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sap-hist__avatar { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--sap-accent-soft, #fff1e6); color: var(--sap-accent-strong, #c2410c); font-size: 10px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+.sap-hist__field b { display: block; }
+.sap-hist__field small { color: var(--sap-text-muted, #5b6672); }
+.sap-hist__vals { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sap-hist__vals s { color: var(--sap-text-faint, #8a949e); }
+.sap-hist__vals b { color: var(--sap-ok, #15803d); font-weight: 600; }
+.sap-hist__src { font-size: 11px; color: var(--sap-text-muted, #5b6672); }
+.sap-hist__empty { padding: 16px; color: var(--sap-text-muted, #5b6672); text-align: center; }
+.sap-hist__detail { border: 1px solid var(--sap-border, #d9dde2); border-radius: var(--sap-radius, 6px); padding: 10px 12px; overflow: auto; max-height: 62vh; }
+.sap-hist__detail:empty { display: none; }
+.sap-hist__dpos { font-size: 11px; color: var(--sap-text-muted, #5b6672); }
+.sap-hist__dtitle { margin: 2px 0; font-size: 15px; }
+.sap-hist__dmeta { color: var(--sap-text-muted, #5b6672); font-size: 12px; margin-bottom: 8px; }
+.sap-hist__dvals { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sap-hist__dvals span { font-size: 10px; font-weight: 700; letter-spacing: .05em; color: var(--sap-text-muted, #5b6672); }
+.sap-hist__dbox { border: 1px solid var(--sap-border, #d9dde2); border-radius: 4px; padding: 6px 8px; background: var(--sap-bg, #f5f6f7); word-break: break-word; text-decoration: line-through; color: var(--sap-text-muted, #5b6672); }
+.sap-hist__dbox--new { text-decoration: none; background: var(--sap-ok-soft, #e7f6ec); color: var(--sap-text, #1d232a); }
+.sap-hist__delta { margin-top: 6px; font-weight: 600; }
+.sap-hist__delta--up { color: var(--sap-ok, #15803d); }
+.sap-hist__delta--down { color: var(--sap-bad, #b91c1c); }
+.sap-hist__note { margin-top: 6px; padding: 6px 8px; background: var(--sap-info-soft, #e8efff); border-radius: 4px; }
+.sap-hist__dl { display: grid; grid-template-columns: 110px 1fr; gap: 3px 8px; margin: 10px 0 0; font-size: 12px; }
+.sap-hist__dl dt { color: var(--sap-text-muted, #5b6672); }
+.sap-hist__dl dd { margin: 0; }
+.sap-hist__same { margin-top: 10px; }
+.sap-hist__samehead { font-size: 10px; font-weight: 700; letter-spacing: .05em; color: var(--sap-text-muted, #5b6672); margin-bottom: 4px; }
+.sap-hist__samebtn { display: block; width: 100%; text-align: left; border: 1px solid var(--sap-border, #d9dde2); background: #fff; border-radius: 4px; padding: 4px 8px; margin-bottom: 4px; cursor: pointer; font: inherit; font-size: 12px; }
+.sap-hist__samebtn:hover { border-color: var(--sap-accent, #f97316); }
+.sap-hist__samebtn s { color: var(--sap-text-faint, #8a949e); }
+.sap-hist__dactions { display: flex; gap: 10px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
+.sap-hist__open { color: var(--sap-info, #1d4ed8); text-decoration: none; }
+.sap-hist__foot { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--sap-text-muted, #5b6672); }
+
+.sap-hist-panel__back { position: fixed; inset: 0; background: rgba(20, 21, 22, .25); z-index: var(--sap-z-dialog, 2000); }
+.sap-hist-panel { position: absolute; top: 0; right: 0; bottom: 0; width: min(560px, 100vw); background: var(--sap-surface, #fff); box-shadow: -8px 0 24px rgba(0, 0, 0, .15); display: flex; flex-direction: column; }
+.sap-hist-panel__head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--sap-border, #d9dde2); }
+.sap-hist-panel__head h2 { font-size: 15px; margin: 0; flex: 1; }
+.sap-hist-panel__page { color: var(--sap-info, #1d4ed8); text-decoration: none; font-size: 12px; }
+.sap-hist-panel__x { border: 0; background: none; font-size: 22px; line-height: 1; cursor: pointer; color: var(--sap-text-muted, #5b6672); }
+.sap-hist-panel__content { padding: 10px 14px; overflow: auto; flex: 1; }
+
+.sap-hist-pagewrap { padding: 12px 16px 48px; }
+.sap-hist-objhead { display: flex; gap: 12px; align-items: center; }
+.sap-hist-objhead__img { width: 48px; height: 48px; object-fit: cover; border-radius: 6px; border: 1px solid var(--sap-border, #d9dde2); }
+.sap-hist-objhead__name { font-size: 16px; font-weight: 700; display: flex; gap: 8px; align-items: center; }
+.sap-hist-objhead__chip { font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 10px; background: var(--sap-bg, #eef0f2); color: var(--sap-text-muted, #5b6672); }
+.sap-hist-objhead__chip.is-ok { background: var(--sap-ok-soft, #e7f6ec); color: var(--sap-ok, #15803d); }
+.sap-hist-objhead__meta { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--sap-text-muted, #5b6672); }
+.sap-hist-objhead__meta b { color: var(--sap-text, #1d232a); font-weight: 600; margin-right: 4px; }
+@media (max-width: 900px) {
+    .sap-hist__body { grid-template-columns: 1fr; }
+    .sap-hist__row { grid-template-columns: 40px 1fr; grid-template-areas: "time field" "time vals" "time user"; }
+    .sap-hist__time { grid-area: time; } .sap-hist__field { grid-area: field; } .sap-hist__vals { grid-area: vals; } .sap-hist__user { grid-area: user; } .sap-hist__src { display: none; }
+}

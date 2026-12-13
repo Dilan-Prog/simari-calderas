@@ -271,6 +271,19 @@
                                     </p>
                                 </div>
                                 <div class="pform-field">
+                                    {{-- Tipo de material (vista SAP, 12 dic 2026). Opcional: vacío = Producto terminado. --}}
+                                    <label class="pform-label" for="pformMaterialType">Tipo de material</label>
+                                    <select id="pformMaterialType" name="material_type_id" class="pform-select @error('material_type_id') pform-field-error @enderror">
+                                        <option value="">Producto terminado (predeterminado)</option>
+                                        @foreach (\App\Models\MaterialType::active()->orderBy('name')->get() as $mt)
+                                            <option value="{{ $mt->id }}" {{ (string) old('material_type_id', $product->material_type_id) === (string) $mt->id ? 'selected' : '' }}>{{ $mt->name }} ({{ $mt->code }})</option>
+                                        @endforeach
+                                    </select>
+                                    @error('material_type_id')
+                                        <p class="pform-error-msg">{{ $message }}</p>
+                                    @enderror
+                                </div>
+                                <div class="pform-field">
                                     <label class="pform-label" for="pformModel">Modelo</label>
                                     <input type="text" id="pformModel" name="model" class="pform-input @error('model') pform-field-error @enderror"
                                         placeholder="Hyperion 500" value="{{ old('model', $product->model ?? '') }}" />

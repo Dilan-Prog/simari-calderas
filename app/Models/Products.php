@@ -86,6 +86,7 @@ class Products extends Model
     protected $fillable = [
         'category_id',
         'brand_id',
+        'material_type_id',
         'name',
         'slug',
         'sku',
@@ -324,6 +325,12 @@ class Products extends Model
     }
 
     // Belongs to a brand
+    /** Tipo de material estilo SAP (FERT, ERSA, …). Nullable. */
+    public function materialType()
+    {
+        return $this->belongsTo(MaterialType::class, 'material_type_id');
+    }
+
     public function brand()
     {
         return $this->belongsTo(Brand::class, 'brand_id');

@@ -25,6 +25,21 @@ return [
         'route' => 'admin.products.index',
         'order' => 4,
     ],
+    // Rediseño SAP de Productos (12 dic 2026): interruptor por rol de la vista nueva (/admin/productos-v2),
+    // que además exige el setting ui.sap_products = 1. Ver App\Support\SapUi.
+    'products-v2' => [
+        'name'  => 'Productos (vista SAP)',
+        'icon'  => 'package',
+        'route' => 'admin.products-v2.index',
+        'order' => 4,
+    ],
+    // Ver y exportar el costo de los productos (Ver costos). Solo cuenta la acción 'view'.
+    'products-costs' => [
+        'name'  => 'Productos: ver costos',
+        'icon'  => 'package',
+        'route' => 'admin.products.index',
+        'order' => 4,
+    ],
     // Panel "Productos" del grupo Ventas (tabla de consulta del equipo comercial). Permiso propio,
     // independiente de 'products' (catálogo del Ecommerce), para poder asignarlo por rol.
     'sales-products' => [
