@@ -97,6 +97,13 @@ return [
                     'summary' => 'Cotizaciones a clientes con partidas, tiempo de entrega y seguimiento hasta convertirse en pedido.',
                     'actions' => [
                         ['key' => 'create', 'route' => 'admin.quotes.create'],
+                    ],
+                    'sap' => [
+                        'switch' => \App\Support\SapQuotesUi::class,
+                        'route' => 'admin.quotes-v2.index',
+                        'actions' => [
+                            ['key' => 'create', 'route' => 'admin.quotes-v2.create', 'permission' => ['quotes', 'create'], 'optional' => true],
+                        ],
                     ]],
                 ['key' => 'sales-orders', 'label' => 'Pedidos', 'icon' => 'shopping-bag', 'permission' => 'sales-orders', 'route' => 'admin.sales-orders.index',
                     'summary' => 'Pedidos de clientes que salen de una cotización aceptada.'],
@@ -142,7 +149,11 @@ return [
                         ['key' => 'quick-replies', 'label' => 'Respuestas rápidas', 'icon' => 'zap', 'permission' => 'leads-inbox', 'route' => 'admin.leads-inbox.quick-replies.index'],
                     ]],
                 ['key' => 'clients', 'label' => 'Clientes', 'icon' => 'users', 'permission' => 'clients', 'route' => 'admin.clients.index',
-                    'summary' => 'Directorio de clientes con contactos, equipos instalados, historial de compras y saldo.'],
+                    'summary' => 'Directorio de clientes con contactos, equipos instalados, historial de compras y saldo.',
+                    'sap' => [
+                        'switch' => \App\Support\SapClientsUi::class,
+                        'route' => 'admin.clients-v2.index',
+                    ]],
             ],
         ],
 

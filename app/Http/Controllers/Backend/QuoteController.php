@@ -154,32 +154,38 @@ class QuoteController extends Controller
             'items_json'       => 'required|json',
             'deal_id'          => 'nullable|exists:deals,id',
             'embed'            => 'nullable|boolean',
-        ]);
+        ] + \App\Support\QuoteCatalogs::rules());
 
         $items = json_decode($request->items_json, true);
 
         if (empty($items)) {
-            return back()->withErrors(['items_json' => 'Debe agregar al menos un producto.'])->withInput();
+            return $this->itemsError($request, 'Debe agregar al menos un producto.');
         }
 
         $data = $request->only([
             'customer_id', 'guest_name', 'guest_email', 'guest_phone', 'guest_company',
             'guest_rfc', 'valid_until', 'delivery_time', 'tax_rate', 'discount_total', 'isr_retention_rate',
             'currency', 'exchange_rate', 'notes', 'terms_conditions', 'service_page_id',
-        ]);
+        ]) + \App\Support\QuoteCatalogs::extract($request);
         $data['items'] = $items;
         $this->applyTermsSelection($request, $data);
 
         // Modo nuevo: los servicios salen de las páginas de servicio y exigen Servicio ID.
         if ($errors = app(ServiceIdService::class)->newModeItemErrors($items, $data['service_page_id'] ?? null)) {
-            return back()->withErrors(['items_json' => implode(' ', $errors)])->withInput();
+            return $this->itemsError($request, implode(' ', $errors));
         }
 
         $quote = $this->quoteService->store($data, auth()->id());
         $this->resolveVisitorUuidForQuote($quote);
+        $this->linkProjectFromRequest($request, $quote, null);
 
         if ($request->filled('deal_id') && $deal = \App\Models\Deal::find($request->input('deal_id'))) {
             app(\App\Services\LeadDealService::class)->attachQuote($deal, $quote);
+        }
+
+        // Cotizaciones v2 (diseño SAP): guarda por AJAX y recibe JSON.
+        if ($request->expectsJson()) {
+            return $this->savedJson($quote, "Cotización {$quote->quote_number} creada como Borrador.", 201);
         }
 
         if ($request->boolean('embed')) {
@@ -473,6 +479,9 @@ class QuoteController extends Controller
     public function update(Request $request, Quote $quote)
     {
         if (!$quote->isEditable(auth()->user())) {
+            if ($request->expectsJson()) {
+                return response()->json(['message' => 'Esta cotización ya no se puede editar en su estatus actual — solo un administrador puede hacerlo.'], 403);
+            }
             return redirect()->route('admin.quotes.show', $quote)
                 ->with('error', 'Esta cotización ya no se puede editar en su estatus actual — solo un administrador puede hacerlo.');
         }
@@ -499,39 +508,119 @@ class QuoteController extends Controller
             'term_ids.*'       => 'integer|exists:quote_terms,id',
             'terms_custom'     => 'nullable|string|max:20000',
             'items_json'       => 'required|json',
-        ]);
+        ] + \App\Support\QuoteCatalogs::rules());
+
+        // Cotizaciones v2: control optimista. Si otro usuario guardó después de abrir la pantalla → 409.
+        if ($request->filled('expected_updated_at') && $quote->updated_at) {
+            try {
+                $expected = \Illuminate\Support\Carbon::parse((string) $request->input('expected_updated_at'));
+            } catch (\Throwable $e) {
+                $expected = null;
+            }
+            if ($expected && $quote->updated_at->getTimestamp() > $expected->getTimestamp()) {
+                $lastBy = \App\Models\SystemLog::query()->where('entity_type', 'quote')->where('entity_id', $quote->id)->latest('id')->first();
+                $who = $lastBy && $lastBy->performed_by_user_id ? \App\Services\Quotes\QuoteV2Presenter::userName(\App\Models\User::find($lastBy->performed_by_user_id)) : null;
+
+                return response()->json([
+                    'message' => 'Otro usuario guardó esta cotización después de que la abriste' . ($who ? " ({$who})" : '') . '. Recarga para ver sus cambios antes de guardar.',
+                    'updated_by' => $who,
+                    'updated_at' => $quote->updated_at->toIso8601String(),
+                ], 409);
+            }
+        }
 
         $items = json_decode($request->items_json, true);
 
         if (empty($items)) {
-            return back()->withErrors(['items_json' => 'Debe agregar al menos un producto.'])->withInput();
+            return $this->itemsError($request, 'Debe agregar al menos un producto.');
         }
 
         $data = $request->only([
             'customer_id', 'guest_name', 'guest_email', 'guest_phone', 'guest_company',
             'guest_rfc', 'valid_until', 'delivery_time', 'tax_rate', 'discount_total', 'isr_retention_rate',
             'currency', 'exchange_rate', 'notes', 'terms_conditions', 'service_page_id',
-        ]);
+        ]) + \App\Support\QuoteCatalogs::extract($request);
         $data['items'] = $items;
         $this->applyTermsSelection($request, $data);
 
         // Modo nuevo: los servicios salen de las páginas de servicio y exigen Servicio ID.
         $effectiveServiceId = $request->has('service_page_id') ? ($data['service_page_id'] ?? null) : $quote->service_page_id;
         if ($errors = app(ServiceIdService::class)->newModeItemErrors($items, $effectiveServiceId ? (int) $effectiveServiceId : null, $quote)) {
-            return back()->withErrors(['items_json' => implode(' ', $errors)])->withInput();
+            return $this->itemsError($request, implode(' ', $errors));
         }
 
+        $oldProjectId = $quote->project_id;
         $this->quoteService->update($quote, $data);
         $this->resolveVisitorUuidForQuote($quote->fresh());
+        $this->linkProjectFromRequest($request, $quote->fresh(), $oldProjectId);
+
+        if ($request->expectsJson()) {
+            return $this->savedJson($quote->fresh(), "Cotización {$quote->quote_number} guardada.");
+        }
 
         return redirect()->route('admin.quotes.show', $quote)
             ->with('success', "Cotización {$quote->quote_number} actualizada exitosamente.");
     }
 
-    public function destroy(Quote $quote)
+    /** Error de partidas: JSON 422 para la vista SAP (AJAX), regreso con error para el asistente clásico. */
+    private function itemsError(Request $request, string $message)
+    {
+        if ($request->expectsJson()) {
+            return response()->json(['message' => $message, 'errors' => ['items_json' => [$message]]], 422);
+        }
+
+        return back()->withErrors(['items_json' => $message])->withInput();
+    }
+
+    /** Respuesta de guardado de la vista SAP: folio, estatus, fecha para el control optimista y a dónde ir. */
+    private function savedJson(Quote $quote, string $message, int $status = 200)
+    {
+        $v2 = \App\Support\SapQuotesUi::enabled(auth()->user());
+
+        return response()->json([
+            'ok' => true,
+            'id' => $quote->id,
+            'quote_number' => $quote->quote_number,
+            'status' => $quote->status,
+            'updated_at' => $quote->updated_at?->toIso8601String(),
+            'total' => (float) $quote->total,
+            'message' => $message,
+            'redirect' => $v2 ? route('admin.quotes-v2.show', $quote) : route('admin.quotes.show', $quote),
+            'edit_url' => $v2 ? route('admin.quotes-v2.edit', $quote) : route('admin.quotes.edit', $quote),
+        ], $status);
+    }
+
+    /**
+     * Proyecto de la cotización (vista SAP, «Proyecto › Ligar a un proyecto existente»): igual que la app móvil y
+     * ProjectController::linkDocument — desasocia el anterior y asocia el nuevo. Solo si el request trae project_id.
+     */
+    private function linkProjectFromRequest(Request $request, Quote $quote, ?int $oldProjectId): void
+    {
+        if (!$request->exists('project_id')) {
+            return;
+        }
+        $newId = $request->filled('project_id') ? (int) $request->input('project_id') : null;
+        if ((int) $oldProjectId === (int) $newId) {
+            return;
+        }
+        $projects = app(\App\Services\ProjectService::class);
+        if ($oldProjectId && ($old = \App\Models\Project::find($oldProjectId))) {
+            $projects->detach($old, $quote->refresh());
+        }
+        if ($newId) {
+            $projects->attach(\App\Models\Project::findOrFail($newId), $quote->refresh());
+        }
+    }
+
+    public function destroy(Request $request, Quote $quote)
     {
         $quoteNumber = $quote->quote_number;
-        $quote->update(['status' => 'rejected']);
+        // «Eliminar» nunca borra: la cotización pasa a Rechazada (con su fecha, igual que Cambiar estado).
+        $quote->update(['status' => 'rejected'] + ($quote->rejected_at ? [] : ['rejected_at' => now()]));
+
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => true, 'message' => "Cotización {$quoteNumber} cancelada."]);
+        }
 
         return redirect()->route('admin.quotes.index')
             ->with('success', "Cotización {$quoteNumber} cancelada.");
@@ -733,6 +822,9 @@ class QuoteController extends Controller
                 'total'               => $totals['total'],
                 'valid_until'         => $validUntil,
                 'delivery_time'       => QuoteService::deliveryText($request->input('delivery_time')),
+                // Vista SAP: garantía y forma de pago salen en la franja de condiciones del PDF (decisión D7).
+                'warranty'            => $str($request->input('warranty')) ?? $base?->warranty,
+                'payment_terms'       => $str($request->input('payment_terms')) ?? $base?->payment_terms,
                 'notes'               => $str($request->input('notes')),
                 'terms_conditions'    => $data['terms_conditions'] ?? null,
                 'terms_selection'     => $data['terms_selection'] ?? null,
@@ -809,6 +901,10 @@ class QuoteController extends Controller
 
         app(\App\Services\WorkflowEngineService::class)->resetCompletedFollowUps($quote, 'quote');
 
+        if (request()->expectsJson()) {
+            return response()->json(['ok' => true, 'status' => 'sent', 'recipient' => $recipient, 'message' => "Cotización {$quote->quote_number} enviada a {$recipient}."]);
+        }
+
         return redirect()->route('admin.quotes.show', $quote)
             ->with('success', 'Cotización enviada por correo exitosamente.');
     }
@@ -884,6 +980,12 @@ class QuoteController extends Controller
                 }
             }
         });
+
+        if ($request->expectsJson()) {
+            $fresh = $quote->fresh('salesOrders');
+
+            return response()->json(['ok' => true, 'status' => $fresh->status, 'sales_orders' => $fresh->salesOrders->map(fn ($o) => ['id' => $o->id, 'number' => $o->order_number])->values(), 'message' => 'Estado de la cotización actualizado.']);
+        }
 
         return redirect()->route('admin.quotes.show', $quote)
             ->with('success', 'Estado de la cotización actualizado.');

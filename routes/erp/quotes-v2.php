@@ -1,0 +1,48 @@
+<?php
+
+use App\Http\Controllers\Backend\ProductsV2\GridLayoutController;
+use App\Http\Controllers\Backend\QuotesV2\DeleteController;
+use App\Http\Controllers\Backend\QuotesV2\DocumentController;
+use App\Http\Controllers\Backend\QuotesV2\ListController;
+use App\Http\Controllers\Backend\QuotesV2\ServiceTypeController;
+use App\Http\Controllers\Backend\QuotesV2\ValueHelpController;
+use Illuminate\Support\Facades\Route;
+
+// Cotizaciones — vista SAP (v2). Hereda prefijo /admin, nombre admin. y web+auth (glob de routes/admin.php).
+// Interruptor ui.sap_quotes + módulo quotes-v2 (middleware sap.quotes); permisos de datos = quotes.
+// Guardar, enviar, PDF y cambiar estatus usan las rutas clásicas admin.quotes.* (JSON con Accept: application/json).
+// Ver la nota de la bóveda 69-Cotizaciones-SAP-Integracion.
+Route::prefix('cotizaciones-v2')->name('quotes-v2.')->middleware(['permission:quotes', 'sap.quotes'])->group(function () {
+    Route::get('/', [ListController::class, 'index'])->name('index');
+    Route::get('/datos', [ListController::class, 'data'])->name('data');
+    Route::post('/celdas', [ListController::class, 'cells'])->name('cells')->middleware('permission:quotes,edit');
+    Route::post('/lote/estado', [ListController::class, 'batchStatus'])->name('batch-status')->middleware('permission:quotes,edit');
+    Route::post('/lote/pdf', [ListController::class, 'batchPdf'])->name('batch-pdf');
+
+    // Layouts (variantes) de la hoja: mismo controlador que Productos v2, clave de hoja quotes-v2.
+    Route::get('/layouts', [GridLayoutController::class, 'index'])->name('layouts.index');
+    Route::post('/layouts', [GridLayoutController::class, 'store'])->name('layouts.store');
+    Route::put('/layouts/{layout}', [GridLayoutController::class, 'update'])->name('layouts.update')->whereNumber('layout');
+    Route::delete('/layouts/{layout}', [GridLayoutController::class, 'destroy'])->name('layouts.destroy')->whereNumber('layout');
+
+    // Eliminar = Marcar como vencida / Cancelar (Rechazada) con Deshacer.
+    Route::post('/eliminar/revisar', [DeleteController::class, 'check'])->name('delete.check')->middleware('permission:quotes,delete');
+    Route::post('/eliminar', [DeleteController::class, 'apply'])->name('delete.apply')->middleware('permission:quotes,delete');
+    Route::post('/eliminar/deshacer', [DeleteController::class, 'undo'])->name('delete.undo')->middleware('permission:quotes,delete');
+
+    // Ayudas F4 y tipo de servicio.
+    Route::get('/f4/{entity}', [ValueHelpController::class, 'index'])->name('f4')->where('entity', '[a-z-]+');
+    Route::post('/f4/{entity}', [ValueHelpController::class, 'store'])->name('f4.store')->where('entity', '[a-z-]+');
+    Route::post('/tipos-servicio', [ServiceTypeController::class, 'store'])->name('service-types.store');
+    Route::put('/tipos-servicio/{serviceType}', [ServiceTypeController::class, 'update'])->name('service-types.update')->whereNumber('serviceType');
+    Route::post('/tipos-servicio/{serviceType}/activar', [ServiceTypeController::class, 'toggle'])->name('service-types.toggle')->whereNumber('serviceType');
+    Route::delete('/tipos-servicio/{serviceType}', [ServiceTypeController::class, 'destroy'])->name('service-types.destroy')->whereNumber('serviceType');
+
+    Route::get('/cliente/{customer}/contexto', [DocumentController::class, 'customerContext'])->name('customer-context')->whereNumber('customer');
+    Route::get('/disponibilidad', [DocumentController::class, 'availability'])->name('availability');
+
+    Route::get('/crear', [DocumentController::class, 'create'])->name('create')->middleware('permission:quotes,create');
+    Route::post('/{quote}/copiar', [DocumentController::class, 'copy'])->name('copy')->middleware('permission:quotes,create')->whereNumber('quote');
+    Route::get('/{quote}/editar', [DocumentController::class, 'edit'])->name('edit')->middleware('permission:quotes,edit')->whereNumber('quote');
+    Route::get('/{quote}', [DocumentController::class, 'show'])->name('show')->whereNumber('quote');
+});

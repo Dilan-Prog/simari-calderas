@@ -218,10 +218,18 @@ class AdminNav
         // 'sap' => ['switch' => Clase::class, ...]: cada módulo v2 trae su propio interruptor
         // (clase con enabled(User)); sin 'switch' se usa el de Productos (SapUi), como antes.
         $sapSwitch = $def['sap']['switch'] ?? SapUi::class;
-        if (!empty($def['sap']) && $sapSwitch::enabled($user)) {
+        $sapOn = !empty($def['sap']) && $sapSwitch::enabled($user);
+        if ($sapOn) {
             $route = $def['sap']['route'] ?? $route;
             $params = $def['sap']['params'] ?? $params;
             $actionsDef = $def['sap']['actions'] ?? $actionsDef;
+        }
+        // ui.sap_nav_only_v2: un módulo sin vista SAP encendida no se ofrece (ni su pantalla ni sus acciones);
+        // solo sobrevive como carpeta si alguno de sus submódulos sí la tiene.
+        $onlyV2 = SapNav::onlyV2();
+        if ($onlyV2 && !$sapOn) {
+            $route = null;
+            $actionsDef = [];
         }
 
         $url = $this->url($route, $params);
@@ -246,7 +254,7 @@ class AdminNav
         }
 
         $children = [];
-        foreach ($def['children'] ?? [] as $child) {
+        foreach (($onlyV2 && $sapOn ? array_filter($def['children'] ?? [], fn ($c) => !empty($c['sap'])) : ($def['children'] ?? [])) as $child) {
             $node = $this->buildModule($user, $child, $key);
             if ($node !== null) {
                 $children[] = $node;
@@ -366,7 +374,7 @@ class AdminNav
     private function remember(string $what, User $user, \Closure $build): array
     {
         $request = app()->bound('request') ? app('request') : null;
-        $memoKey = $what . ':' . $user->getKey() . ':' . ($request ? spl_object_id($request) : 0) . ':' . (SapUi::settingOn() ? 1 : 0);
+        $memoKey = $what . ':' . $user->getKey() . ':' . ($request ? spl_object_id($request) : 0) . ':' . (SapUi::settingOn() ? 1 : 0) . (SapNav::onlyV2() ? ':v2' : '');
 
         return self::$memo[$memoKey] ??= $build();
     }

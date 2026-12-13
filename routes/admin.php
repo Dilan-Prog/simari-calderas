@@ -377,17 +377,18 @@ Route::controller(QuoteController::class)
     ->prefix('cotizaciones')
     ->name('quotes.')
     ->group(function () {
-        Route::get('/', 'index')->name('index');
-        Route::get('/crear', 'create')->name('create')->middleware('permission:quotes,create');
+        // sap.quotes.prefer: con ui.sap_quotes_default encendido llevan a /admin/cotizaciones-v2 (?clasica=1 se queda).
+        Route::get('/', 'index')->name('index')->middleware('sap.quotes.prefer');
+        Route::get('/crear', 'create')->name('create')->middleware(['permission:quotes,create', 'sap.quotes.prefer']);
         Route::post('/', 'store')->name('store')->middleware('permission:quotes,create');
         Route::get('/buscar-productos', 'searchProducts')->name('search-products');
         Route::get('/buscar-servicios', 'searchServices')->name('search-services');
         Route::get('/terminos/preview', 'termsPreview')->name('terms-preview');
         // Vista previa del PDF con los datos sin guardar del asistente (create/edit); no persiste nada.
         Route::post('/vista-previa-pdf', 'pdfDraft')->name('pdf-draft');
-        Route::get('/{quote}', 'show')->name('show');
+        Route::get('/{quote}', 'show')->name('show')->middleware('sap.quotes.prefer');
         Route::get('/{quote}/guardada', 'embeddedSaved')->name('embedded-saved');
-        Route::get('/{quote}/editar', 'edit')->name('edit')->middleware('permission:quotes,edit');
+        Route::get('/{quote}/editar', 'edit')->name('edit')->middleware(['permission:quotes,edit', 'sap.quotes.prefer']);
         Route::put('/{quote}', 'update')->name('update')->middleware('permission:quotes,edit');
         Route::delete('/{quote}', 'destroy')->name('destroy')->middleware('permission:quotes,delete');
         Route::get('/{quote}/pdf', 'downloadPdf')->name('pdf');

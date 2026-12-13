@@ -1,0 +1,153 @@
+<?php
+
+namespace App\Support;
+
+use App\Http\Controllers\Frontend\Shop\CheckoutController;
+use Illuminate\Validation\Rule;
+
+/**
+ * Catálogos fijos y campos nuevos de Cotizaciones v2 (diseño Cotizacion-crear/editar.dc.html, decisiones del
+ * 13 dic 2026). Las claves son los valores que se guardan en `quotes`; las etiquetas son las del diseño.
+ * Los catálogos del SAT de uso CFDI y régimen fiscal se reusan de CheckoutController (no se duplican).
+ */
+class QuoteCatalogs
+{
+    /** status => [etiqueta, tono] (tonos de ClientCatalogs::TONES). */
+    public const STATUS = [
+        'draft' => ['Borrador', 'neu'],
+        'sent' => ['Enviada', 'info'],
+        'accepted' => ['Aceptada', 'ok'],
+        'rejected' => ['Rechazada', 'bad'],
+        'expired' => ['Vencida', 'warn'],
+    ];
+
+    /** Garantía (F4 del diseño). */
+    public const WARRANTIES = [
+        '6 meses' => '6 meses',
+        '12 meses' => '12 meses',
+        '18 meses' => '18 meses',
+        '24 meses' => '24 meses',
+        'Sin garantía' => 'Sin garantía',
+    ];
+
+    /** Envío: método → [etiqueta, descripción]. Predeterminado: flete propio. */
+    public const SHIPPING_METHODS = [
+        'almacen' => ['Recoge en almacén', 'El cliente recoge en nuestro almacén'],
+        'paqueteria' => ['Paquetería', 'Se envía por paquetería'],
+        'flete' => ['Flete propio Equiterm', 'Entrega con unidad propia'],
+        'recoleccion' => ['Recolección programada', 'Recolección agendada con el cliente'],
+    ];
+
+    public const CARRIERS = [
+        'Paquetexpress' => 'Paquetexpress',
+        'Estafeta' => 'Estafeta',
+        'DHL Express' => 'DHL Express',
+        'Castores' => 'Castores (carga)',
+    ];
+
+    /** Método de pago SAT. */
+    public const SAT_PAYMENT_METHODS = [
+        'PUE' => 'Pago en una sola exhibición',
+        'PPD' => 'Pago en parcialidades o diferido',
+    ];
+
+    /** Forma de pago SAT (las del diseño). */
+    public const SAT_PAYMENT_FORMS = [
+        '01' => 'Efectivo',
+        '02' => 'Cheque nominativo',
+        '03' => 'Transferencia electrónica de fondos',
+        '04' => 'Tarjeta de crédito',
+        '28' => 'Tarjeta de débito',
+        '99' => 'Por definir',
+    ];
+
+    /** Retención de ISR (%). */
+    public const ISR_RATES = [
+        '0' => 'Sin retención',
+        '1.25' => '1.25 % · RESICO persona moral',
+    ];
+
+    public static function statusChip(?string $s): array
+    {
+        return self::STATUS[$s] ?? [($s ?: '—'), 'neu'];
+    }
+
+    /** @return array<string,string> código => descripción */
+    public static function cfdiUses(): array
+    {
+        return self::fromCheckout(CheckoutController::USO_CFDI_OPTIONS);
+    }
+
+    /** @return array<string,string> código => descripción */
+    public static function taxRegimes(): array
+    {
+        return self::fromCheckout(CheckoutController::REGIMEN_FISCAL_OPTIONS);
+    }
+
+    private static function fromCheckout(array $options): array
+    {
+        $out = [];
+        foreach ($options as $o) {
+            $out[$o['value']] = trim(preg_replace('/^' . preg_quote($o['value'], '/') . '\s*-\s*/', '', $o['label']));
+        }
+
+        return $out;
+    }
+
+    /**
+     * Reglas de los campos nuevos de la cabecera (todos opcionales: el CFDI y el plan de cobro avisan pero no
+     * bloquean, decisión D1). Se suman a las reglas de store/update de QuoteController.
+     */
+    public static function rules(): array
+    {
+        return [
+            'contact_id' => ['nullable', 'integer', 'exists:customer_contacts,id'],
+            'discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'warranty' => ['nullable', 'string', 'max:60'],
+            'payment_terms' => ['nullable', 'string', 'max:500'],
+            'internal_notes' => ['nullable', 'string', 'max:20000'],
+            'cfdi_use' => ['nullable', Rule::in(array_keys(self::cfdiUses()))],
+            'tax_regime' => ['nullable', Rule::in(array_keys(self::taxRegimes()))],
+            'fiscal_zip' => ['nullable', 'regex:/^\d{5}$/'],
+            'sat_payment_method' => ['nullable', Rule::in(array_keys(self::SAT_PAYMENT_METHODS))],
+            'sat_payment_form' => ['nullable', Rule::in(array_keys(self::SAT_PAYMENT_FORMS))],
+            'credit_days' => ['nullable', 'integer', 'min:0', 'max:365'],
+            'advance_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'shipping_method' => ['nullable', Rule::in(array_keys(self::SHIPPING_METHODS))],
+            'shipping_carrier' => ['nullable', 'string', 'max:40'],
+            'shipping_address_id' => ['nullable', 'integer', 'exists:customer_addresses,id'],
+            'shipping_cost' => ['nullable', 'numeric', 'min:0'],
+            'service_type_id' => ['nullable', 'integer', 'exists:service_types,id'],
+            'service_date' => ['nullable', 'date'],
+            'service_time' => ['nullable', 'date_format:H:i'],
+            'service_duration' => ['nullable', 'string', 'max:20'],
+            'technician_user_id' => ['nullable', 'integer', 'exists:users,id'],
+            'service_address_id' => ['nullable', 'integer', 'exists:customer_addresses,id'],
+            'project_id' => ['nullable', 'integer', 'exists:projects,id'],
+            'expected_updated_at' => ['nullable', 'string'],
+        ];
+    }
+
+    /** Campos nuevos que se guardan tal cual si vienen en el request (los que no vienen no se tocan). */
+    public const FIELDS = [
+        'contact_id', 'discount_percent', 'warranty', 'payment_terms', 'internal_notes',
+        'cfdi_use', 'tax_regime', 'fiscal_zip', 'sat_payment_method', 'sat_payment_form',
+        'credit_days', 'advance_percent',
+        'shipping_method', 'shipping_carrier', 'shipping_address_id', 'shipping_cost',
+        'service_type_id', 'service_date', 'service_time', 'service_duration', 'technician_user_id', 'service_address_id',
+    ];
+
+    /** Toma del request solo los campos nuevos presentes; '' → null. */
+    public static function extract(\Illuminate\Http\Request $request): array
+    {
+        $out = [];
+        foreach (self::FIELDS as $f) {
+            if ($request->exists($f)) {
+                $v = $request->input($f);
+                $out[$f] = ($v === '' || $v === null) ? null : $v;
+            }
+        }
+
+        return $out;
+    }
+}

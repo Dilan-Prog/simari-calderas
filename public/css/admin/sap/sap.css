@@ -422,6 +422,7 @@
 .sap-vh__tbbtn { position: relative; width: 28px; height: 28px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border: 1px solid transparent; border-radius: 5px; background: transparent; color: #374151; cursor: pointer; padding: 0; flex-shrink: 0; }
 .sap-vh__tbbtn:hover:not(:disabled) { background: #ffffff; border-color: #d4d7dc; color: #c2410c; }
 .sap-vh__tbbtn:disabled { opacity: .45; cursor: not-allowed; }
+.sap-vh__tbbtn.is-armed { background: #fde8e8; border-color: #dc2626; color: #b91c1c; } /* Eliminar: segundo clic confirma (Cotizaciones v2) */
 .sap-vh__tbbtn:focus-visible { outline: 2px solid #c2410c; outline-offset: 1px; }
 .sap-vh__msg { margin-left: auto; min-width: 0; padding-left: 8px; font-size: 12px; font-weight: 600; color: #4b5563; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sap-vh__msg[data-tone="ok"] { color: #15803d; }

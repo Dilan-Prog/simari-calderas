@@ -44,7 +44,7 @@ class RoleController extends Controller
                 'shipments', 'carriers', 'payment-methods', 'shipping-rules', 'menu', 'settings',
             ],
             'ERP y Servicios' => [
-                'quotes', 'sales-products', 'suppliers', 'purchase-orders', 'sales-orders',
+                'quotes', 'quotes-v2', 'sales-products', 'suppliers', 'purchase-orders', 'sales-orders',
                 'material-delivery-reports', 'chemical-planning', 'erp-settings',
                 'technical-services', 'service-reports', 'monitoring',
             ],

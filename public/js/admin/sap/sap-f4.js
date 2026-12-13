@@ -5,6 +5,9 @@
  *
  * SAP.f4.open({title, entity, url, multi, selected, params, allowCreate,
  *              clearLabel, onSelect(rows), onClear()})
+ * La lista puede traer además: createUrl (alta en otra ruta), deleteUrl (botón
+ * Eliminar con confirmación en dos pasos) y serverSearch (la búsqueda se manda
+ * al servidor como ?q= para catálogos grandes). Cotizaciones v2, 13 dic 2026.
  * Campos <x-sap.f4-field> se conectan solos (data-sap-f4).
  */
 (function () {
@@ -43,6 +46,7 @@
         square: 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z',
         eraser: 'M21 21H8a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.829 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21M5.082 11.09l8.828 8.828',
         x: 'M18 6 6 18M6 6l12 12',
+        trash: 'M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2',
         check: 'M20 6 9 17l-5-5',
         up: 'm18 15-6-6-6 6',
         down: 'm6 9 6 6 6-6'
@@ -62,7 +66,7 @@
         var multi = !!o.multi;
         var selected = (o.selected || []).map(String);
         var marked = {}; selected.forEach(function (id) { marked[id] = true; });
-        var state = { columns: [], rows: [], view: [], active: 0, sortKey: null, sortDir: 1, q: '', createFields: null, meta: {}, editUrl: null, toggleUrl: null, editFields: null, formMode: null };
+        var state = { columns: [], rows: [], view: [], active: 0, sortKey: null, sortDir: 1, q: '', createFields: null, meta: {}, editUrl: null, toggleUrl: null, editFields: null, formMode: null, createUrl: null, deleteUrl: null, serverSearch: false, pendingDelete: null };
 
         var wrap = document.createElement('div');
         wrap.className = 'sap-vh__wrap';
@@ -126,12 +130,14 @@
         function noun() { return (state.meta.noun || ['registro', 'registros']); }
         function plural(n) { var w = noun(); return n === 1 ? w[0] : w[1]; }
         function say(tone, text) { if (msgEl) { msgEl.textContent = text || ''; msgEl.title = text || ''; msgEl.setAttribute('data-tone', tone || 'info'); } }
+        function serverSide() { return !!(state.serverSearch || (state.meta && state.meta.server_search)); }
         function canCreate() { return !!(o.allowCreate && state.createFields && state.createFields.length); }
 
         function load(keepId) {
-            // meta.server_search: la lista es grande y la busca el servidor (?q=), no solo las filas cargadas.
+            // La lista es grande y la busca el servidor (?q=), no solo las filas cargadas: meta.server_search
+            // (Negocios) o serverSearch en la raíz de la respuesta (Cotizaciones); las dos valen.
             var params = Object.assign({}, o.params || {});
-            if (state.meta && state.meta.server_search && state.q) params.q = state.q;
+            if (serverSide() && state.q) params.q = state.q;
             SAP.fetchJson(url + qs(params)).then(function (r) {
                 if (!r.ok) { body.innerHTML = '<div class="sap-vh__empty">No se pudo cargar la lista (' + r.status + ').</div>'; return; }
                 state.columns = r.data.columns || [];
@@ -140,10 +146,13 @@
                 state.editUrl = r.data.editUrl || null;
                 state.toggleUrl = r.data.toggleUrl || null;
                 state.editFields = r.data.editFields || null;
+                state.createUrl = r.data.createUrl || null;
+                state.deleteUrl = r.data.deleteUrl || null;
+                state.serverSearch = !!r.data.serverSearch;
                 state.meta = r.data.meta || {};
                 var m = state.meta;
                 // Se escribió antes de que llegara la primera carga: se vuelve a pedir ya con ?q=.
-                if (m.server_search && (state.q || '') !== (params.q || '')) { load(keepId); return; }
+                if (serverSide() && (state.q || '') !== (params.q || '')) { load(keepId); return; }
                 if (m.title && !/^Seleccionar/i.test(o.title || '')) { var t = handle.el.querySelector('.sap-dialog__title'); if (t) t.textContent = m.title; }
                 if (m.placeholder) { qInput.placeholder = m.placeholder; qInput.setAttribute('aria-label', m.placeholder); }
                 if (m.width && !o.width) handle.el.style.width = m.width;
@@ -166,6 +175,7 @@
                 : ['edit', 'Editar ' + noun()[0], why, IC.pencil, false, true]);
             btns.push(state.toggleUrl ? ['toggle', 'Activar o desactivar', 'Desactivada se ve en gris y no se ofrece al elegir.', IC.power, true]
                 : ['toggle', 'Activar o desactivar', why, IC.power, true, true]);
+            if (state.deleteUrl) btns.push(['delete', 'Eliminar ' + noun()[0], 'Dos pasos: clic y luego otra vez para confirmar la eliminación. Si está en uso se desactiva.', IC.trash]);
             if (multi) {
                 btns.push(['markall', 'Marcar visibles', 'Marca todas las filas que se ven con el filtro actual.', IC.checkAll, true]);
                 btns.push(['unmark', 'Desmarcar todo', 'Quita todas las marcas.', IC.square]);
@@ -319,7 +329,7 @@
 
         qInput.addEventListener('input', function () {
             state.q = qInput.value; state.active = 0;
-            if (state.meta && state.meta.server_search) {
+            if (serverSide()) {
                 clearTimeout(state.qTimer);
                 state.qTimer = setTimeout(function () { load(); }, 250);
                 return;
@@ -360,6 +370,7 @@
             if (a === 'new') showForm('new', state.q);
             else if (a === 'edit' && row) showForm('edit', null, row);
             else if (a === 'toggle' && row) toggleActive(row);
+            else if (a === 'delete' && row) deleteRow(row, b);
             else if (a === 'markall') { state.view.forEach(function (r) { if (!r.inactive) marked[r.id] = true; }); render(); }
             else if (a === 'unmark') { marked = {}; render(); }
         });
@@ -413,7 +424,7 @@
                 });
                 return;
             }
-            SAP.fetchJson(url, { method: 'POST', body: payload }).then(function (r) {
+            SAP.fetchJson(state.createUrl || url, { method: 'POST', body: payload }).then(function (r) {
                 if (!r.ok) { err.textContent = errMsg(r); err.classList.add('is-bad'); return; }
                 var row = r.data.row || r.data;
                 row.id = String(row.id);
@@ -429,6 +440,25 @@
                 SAP.status && SAP.status('Se creó «' + (row.label || row.id) + '».', 'ok');
             });
         }
+        function deleteRow(row, btn) {
+            // Dos pasos, como el diseño: el primer clic pide «Confirmar eliminación» (4 s).
+            if (state.pendingDelete !== row.id) {
+                state.pendingDelete = row.id;
+                say('warn', '¿Eliminar «' + (row.label || row.id) + '»? Clic otra vez en Eliminar para confirmar la eliminación.');
+                if (btn) btn.classList.add('is-armed');
+                setTimeout(function () { if (state.pendingDelete === row.id) { state.pendingDelete = null; if (btn) btn.classList.remove('is-armed'); } }, 4000);
+                return;
+            }
+            state.pendingDelete = null;
+            var dUrl = state.deleteUrl.replace(/\/0(?=\/|$)/, '/' + encodeURIComponent(row.id));
+            SAP.fetchJson(dUrl, { method: 'DELETE' }).then(function (r) {
+                if (!r.ok) { say('bad', errMsg(r)); return; }
+                say(r.data && r.data.deleted === false ? 'warn' : 'ok', (r.data && r.data.message) || 'Se eliminó.');
+                if (r.data && r.data.deleted && marked[row.id]) delete marked[row.id];
+                load();
+            });
+        }
+
         function toggleActive(row) {
             var tUrl = state.toggleUrl.replace(/\/0(?=\/|$)/, '/' + encodeURIComponent(row.id));
             SAP.fetchJson(tUrl, { method: 'POST' }).then(function (r) {
