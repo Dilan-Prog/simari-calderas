@@ -55,13 +55,17 @@
         <span class="sap-header__title" data-sap-title>{{ $title }}</span>
         @if ($module)<span class="sap-header__module">{{ $module }}</span>@endif
         <span class="sap-header__spacer"></span>
-        <button type="button" class="sap-header__search" data-sap-search title="Buscar módulo o documento">
-            <x-sap.icon name="search" /><span>Buscar módulo o acción…</span><kbd>Ctrl K</kbd>
-        </button>
+        {{-- Con el header único (ui.sap_nav) el buscador ya está arriba: aquí no se repite. --}}
+        @unless (\App\Http\Controllers\Backend\Nav\NavPagesController::headerOn())
+            <button type="button" class="sap-header__search" data-sap-search title="Buscar módulo o documento">
+                <x-sap.icon name="search" /><span>Buscar módulo o acción…</span><kbd>Ctrl K</kbd>
+            </button>
+        @endunless
         @if ($classicUrl)
-            <a class="sap-header__switch" href="{{ $classicUrl }}" data-sap-nav>Volver a la vista clásica</a>
+            <a class="sap-header__switch" href="{{ $classicUrl }}{{ str_contains($classicUrl, '?') ? '&' : '?' }}clasica=1" data-sap-nav>Volver a la vista clásica</a>
         @endif
-        @if ($user)
+        {{-- Con el header único el usuario ya está arriba, en el menú del perfil. --}}
+        @if ($user && ! \App\Http\Controllers\Backend\Nav\NavPagesController::headerOn())
             <span class="sap-header__user">
                 <span class="sap-header__avatar" aria-hidden="true">{{ $initials }}</span>
                 <span>{{ $userName }}</span>

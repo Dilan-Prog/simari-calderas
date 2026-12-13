@@ -452,11 +452,13 @@
         navigate(a.href);
     });
 
-    // Buscar del header abre la paleta Ctrl+K existente
+    // Buscar del header: abre el buscador de sap-nav.js (o la paleta Ctrl+K existente)
     document.addEventListener('click', function (e) {
         var s = e.target.closest && e.target.closest('[data-sap-search]');
         if (!s) return;
         e.preventDefault();
+        // Buscador de módulos y acciones del header nuevo (sap-nav.js); si no está cargado, la paleta Ctrl+K de siempre.
+        if (window.SAP_NAV && typeof window.SAP_NAV.open === 'function') { window.SAP_NAV.open(); return; }
         var fake = new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true });
         document.dispatchEvent(fake);
     });
