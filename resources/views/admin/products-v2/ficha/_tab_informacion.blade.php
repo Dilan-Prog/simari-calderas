@@ -49,7 +49,7 @@
             </div>
 
                 <div class="sapf-field sapf-f4wrap" id="fld-brand_id" data-field="brand_id" data-tab="informacion" data-required>
-                    <x-sap.f4-field id="f4-brand_id" :disabled="$isView" name="brand_id" label="Marca" entity="brands" :value="$product->brand_id"
+                    <x-sap.f4-field id="f4-brand_id" :disabled="$isView" name="brand_id" label="Marca" entity="brands" allow-create :value="$product->brand_id"
                         :display="$product->brand->name ?? null" required clear-label="Limpiar marca" placeholder="Selecciona una marca… (F4)" />
                     <p class="sapf-help">F4 o lupa: buscar o crear</p>
                 </div>
@@ -65,7 +65,7 @@
 
             @if ($isCreate)
                     <div class="sapf-field sapf-f4wrap" id="fld-primary_supplier_id" data-field="primary_supplier_id" data-tab="informacion">
-                        <x-sap.f4-field id="f4-primary_supplier_id" :disabled="$isView" name="primary_supplier_id" label="Proveedor" entity="suppliers"
+                        <x-sap.f4-field id="f4-primary_supplier_id" :disabled="$isView" name="primary_supplier_id" label="Proveedor" entity="suppliers" allow-create
                             :value="$prefillSupplier['id'] ?? null" :display="$prefillSupplier['label'] ?? null"
                             clear-label="Limpiar proveedor" />
                         <p class="sapf-help">Queda como principal; más en Organización.</p>
@@ -123,13 +123,15 @@
             </div>
 
             <div class="sapf-card">
-                <div class="sapf-field" id="fld-availability" data-field="availability" data-tab="informacion">
-                    <label for="sapfAvail" class="sapf-card-title">Disponibilidad</label>
-                    <select id="sapfAvail" name="availability" data-track>
-                        @foreach (['available' => 'Disponible', 'on_order' => 'Sobre pedido', 'out_of_stock' => 'Agotado'] as $val => $lbl)
-                            <option value="{{ $val }}" @selected(($product->availability ?? 'available') === $val)>{{ $lbl }}</option>
-                        @endforeach
-                    </select>
+                @php
+                    $availCode = $product->availability ?: 'available';
+                    $availLabels = ['available' => 'Disponible', 'on_order' => 'Sobre pedido', 'out_of_stock' => 'Agotado'];
+                @endphp
+                <div class="sapf-field sapf-f4wrap" id="fld-availability" data-field="availability" data-tab="informacion">
+                    <x-sap.f4-field id="f4-availability" :disabled="$isView" name="availability" label="Disponibilidad" entity="availability"
+                        :value="$availCode" :display="$availLabels[$availCode] ?? $availCode" required
+                        title="Disponibilidad" clear-label="Volver a Disponible" placeholder="Disponible" />
+                    <p class="sapf-help">F4 o lupa: Disponible, Sobre pedido o Agotado</p>
                 </div>
                 <div class="sapf-field" id="fld-lead_time_text" data-field="lead_time_text" data-tab="informacion" data-show-if-avail="on_order">
                     <label for="sapfLead">Tiempo de entrega (sobre pedido)</label>

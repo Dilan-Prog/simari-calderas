@@ -22,7 +22,7 @@
                         clear-label="Limpiar selección" help="La categoría principal nunca se repite como adicional." />
                 </div>
                 <div class="sapf-field sapf-f4wrap is-wide" id="fld-tags" data-field="tags" data-tab="organizacion">
-                    <x-sap.f4-field id="f4-tags_list" :disabled="$isView" name="tags_list" label="Etiquetas" entity="tags" multi placeholder="Sin etiquetas · F4 o lupa para agregar"
+                    <x-sap.f4-field id="f4-tags_list" :disabled="$isView" name="tags_list" label="Etiquetas" entity="tags" multi allow-create placeholder="Sin etiquetas · F4 o lupa para agregar"
                         :value="$tagsList" :display="collect($tagsList)->map(fn ($t) => ['id' => $t, 'label' => $t])->all()" clear-label="Quitar todas" />
                     <input type="hidden" name="tags" id="sapfTagsJson" value="{{ json_encode($tagsList, JSON_UNESCAPED_UNICODE) }}">
                 </div>

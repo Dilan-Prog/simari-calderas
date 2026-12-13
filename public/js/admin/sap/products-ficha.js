@@ -141,7 +141,7 @@
     var initial = new Map();
     tracked.forEach(function (i) { initial.set(i, readEl(i)); });
 
-    var F4_FIELDS = ['material_type_id', 'brand_id', 'category_id', 'primary_supplier_id', 'additional_category_ids', 'tags_list', 'canonical_product_id'];
+    var F4_FIELDS = ['material_type_id', 'brand_id', 'category_id', 'primary_supplier_id', 'additional_category_ids', 'tags_list', 'canonical_product_id', 'availability'];
     var F4_MULTI = { additional_category_ids: true, tags_list: true };
     var f4Initial = {};
     function f4State(name) { return { values: f4Values(name).join('|'), display: f4Display(name) }; }
@@ -482,7 +482,7 @@
     /* Disponibilidad: tiempo de entrega solo para «Sobre pedido». */
     var AVAIL = { available: 'Disponible', on_order: 'Sobre pedido', out_of_stock: 'Agotado' };
     function syncAvailability() {
-        var a = (qs('#sapfAvail') || {}).value || 'available';
+        var a = f4Value('availability') || 'available';
         qsa('[data-show-if-avail]').forEach(function (n) { n.hidden = n.getAttribute('data-show-if-avail') !== a; });
         qsa('[data-avail-echo]').forEach(function (n) { n.textContent = AVAIL[a] || a; });
     }

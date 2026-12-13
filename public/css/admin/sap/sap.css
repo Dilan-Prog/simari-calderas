@@ -486,3 +486,6 @@
 
 /* Un elemento con el atributo hidden nunca se muestra, aunque su clase defina display. */
 .sap-page [hidden] { display: none !important; }
+
+/* Botones con [hidden] fuera de .sap-page (diálogos montados en <body>, p. ej. «+ Nuevo» de la ayuda F4 en listas fijas). */
+.sap-btn[hidden], .sap-dialog [hidden] { display: none !important; }

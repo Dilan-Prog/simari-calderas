@@ -552,3 +552,16 @@ li.is-optional.is-ok .sapf-check-d { color: #15803d; }
 .sapst-inherited ul { margin: 4px 0 0; padding-left: 18px; }
 .sapst-inherited[hidden] { display: none; }
 @media (max-width: 900px) { .sapst { grid-template-columns: 1fr; } .sapst-catlist { max-height: 240px; } }
+
+/* Campo con lupa (F4): el recuadro lo dibuja .sap-f4__control; el input interno va sin borde, radio ni anillo propio
+   (antes heredaba el estilo de .sapf-field input y se veía un recuadro dentro de otro, con doble anillo al enfocar). */
+.sapf .sap-f4__control .sap-f4__display,
+.sapf .sap-f4__control .sap-f4__display:focus,
+.sapf .sap-f4__control .sap-f4__display:hover {
+    border: 0 !important; border-radius: 0 !important; background: transparent !important;
+    box-shadow: none !important; outline: none !important; padding: 0 !important; width: 100%; min-height: 0;
+}
+.sapf .sap-f4__control { display: flex; align-items: center; }
+@media (max-width: 767px) {
+    .sapf .sap-f4__control .sap-f4__display { height: 38px !important; }
+}
