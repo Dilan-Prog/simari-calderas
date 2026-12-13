@@ -121,7 +121,8 @@ class GridLayoutController extends Controller
     {
         $grid = (string) $request->input('grid', ListController::GRID_KEY);
 
-        return in_array($grid, [ListController::GRID_KEY], true) ? $grid : ListController::GRID_KEY;
+        // Otras hojas SAP (p. ej. 'clients-v2') guardan sus layouts aquí con su propia clave.
+        return preg_match('/^[a-z0-9][a-z0-9.\-]{1,39}$/', $grid) ? $grid : ListController::GRID_KEY;
     }
 
     private function own(int $id): object

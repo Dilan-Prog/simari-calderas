@@ -18,6 +18,7 @@
     'id' => null,
     'rowMeta' => null,      // datos extra de la fila elegida (dot, description) para el campo «rico»
     'default' => null,      // id predeterminado: muestra el chip «Predeterminado»
+    'url' => null,          // endpoint F4 propio (otro módulo); por omisión admin.products-v2.f4
 ])
 @php
     /*
@@ -30,7 +31,8 @@
     } else {
         $rows = ($value !== null && $value !== '') ? [array_merge(['id' => (string) $value, 'label' => (string) ($display ?? $value)], array_intersect_key((array) $rowMeta, ['dot' => 1, 'description' => 1]))] : [];
     }
-    $url = \Illuminate\Support\Facades\Route::has('admin.products-v2.f4') ? route('admin.products-v2.f4', $entity) : null;
+    // url: ayuda de valores de otro módulo (p. ej. Clientes v2); por omisión la de Productos v2.
+    $url = $url ?: (\Illuminate\Support\Facades\Route::has('admin.products-v2.f4') ? route('admin.products-v2.f4', $entity) : null);
     $visibleChips = array_slice($rows, 0, (int) $maxChips);
 @endphp
 <div {{ $attributes->merge(['class' => 'sap-field sap-f4' . ($disabled ? ' sap-f4--disabled' : '')]) }}
