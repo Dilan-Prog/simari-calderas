@@ -1,0 +1,50 @@
+{{-- 5 · SERVICIO TÉCNICO: Datos del servicio (6) · Partidas de servicio (6) --}}
+@php
+    $sv = $page['service'] ?? null;
+    $svItems = $sv['items'] ?? collect($itemRows)->filter(fn ($i) => ! empty($i['is_service']))->map(fn ($i) => [
+        'pos' => $i['pos'] ?? null, 'sku' => $i['sku'] ?? null, 'name' => $i['name'] ?? null, 'qty' => $i['qty_ordered'] ?? null, 'tech' => null,
+    ])->values()->all();
+    $svSt = $sv['status'] ?? null;
+    $svP = $pill($svSt['tone'] ?? 'neu');
+@endphp
+<div class="ov-grid">
+    <section class="ov-box ov-s6" aria-label="Datos del servicio">
+        <div class="ov-box__hd">
+            <span class="ov-box__t">Datos del servicio</span>
+            <span class="ov-box__r">
+                @if (! empty($svSt['label']))
+                    <span class="ov-pill" style="color: {{ $svP['fg'] }}; background: {{ $svP['bg'] }};"><i style="background: {{ $svP['dot'] }};"></i>{{ $svSt['label'] }}</span>
+                @endif
+                @if (! empty($sv['href']))<a class="lnk" href="{{ $sv['href'] }}">Abrir servicio</a>@endif
+            </span>
+        </div>
+        <div class="ov-box__bd">
+            @include('admin.orders-v2.ver._rows', ['rows' => $sv['rows'] ?? [], 'lw' => '160px', 'none' => 'Este pedido no tiene servicio técnico.'])
+        </div>
+    </section>
+    <section class="ov-box ov-s6" aria-label="Partidas de servicio">
+        <div class="ov-box__hd">
+            <span class="ov-box__t">Partidas de servicio</span>
+            <span class="ov-box__r"><span class="ov-count">{{ count($svItems) }}</span></span>
+        </div>
+        <div class="ov-box__bd">
+            <div class="ov-alv" role="table" aria-label="Partidas de servicio">
+                <div class="ov-alv__hd ov-cols-svc" role="row">
+                    <span class="ov-c r" role="columnheader">Pos</span><span class="ov-c" role="columnheader">Material</span><span class="ov-c" role="columnheader">Descripción</span>
+                    <span class="ov-c r" role="columnheader" title="Cantidad">Cant.</span><span class="ov-c" role="columnheader">Técnico</span>
+                </div>
+                @forelse ($svItems as $w)
+                    <div class="ov-alv__row dv-row ov-cols-svc" role="row">
+                        <span class="ov-c r b7" role="cell">{{ $txt($w['pos'] ?? null) }}</span>
+                        <span class="ov-c code" role="cell" title="{{ $w['sku'] ?? '' }}">{{ $txt($w['sku'] ?? null) }}</span>
+                        <span class="ov-c" role="cell" title="{{ $w['name'] ?? '' }}">{{ $txt($w['name'] ?? null) }}</span>
+                        <span class="ov-c r b7" role="cell">{{ $qty($w['qty'] ?? null) }}</span>
+                        <span class="ov-c mute" role="cell" title="{{ $w['tech'] ?? '' }}">{{ $txt($w['tech'] ?? null) }}</span>
+                    </div>
+                @empty
+                    <div class="ov-alv__empty">Sin partidas de servicio.</div>
+                @endforelse
+            </div>
+        </div>
+    </section>
+</div>

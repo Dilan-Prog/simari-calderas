@@ -393,7 +393,7 @@
             var recs = S.recents.filter(function (r) { return S.nodes[r.key]; }).slice(0, 5);
             [['#fav', 'Favoritos', P.star, favs], ['#rec', 'Recientes', P.clock, recs.map(function (r) { return S.nodes[r.key]; })]].forEach(function (g) {
                 if (!g[3].length) return;
-                var open = S.exp[g[0]] !== false;
+                var open = grpOpen(g[0]);
                 rows.push({ grp: true, key: g[0], label: g[1], icon: g[2], count: g[3].length, level: 0, open: open, hasKids: true });
                 if (open) g[3].forEach(function (n) { rows.push({ link: true, n: n, key: g[0] + ':' + n.key, level: 1, open: false, hasKids: false }); });
             });
@@ -445,7 +445,7 @@
         t.rows.forEach(function (r) { html += treeRowHtml(r, t.toks); });
         if (!t.rows.length) html = '<div class="sapnav-t__empty">Sin resultados. Busca secciones, módulos o acciones (no registros).</div>';
         var count = t.toks.length ? (t.matches === 1 ? '1 coincidencia' : t.matches + ' coincidencias') : t.rows.length + ' visibles';
-        var mod = forSheet ? null : selectedModule();
+        var mod = null; // Sin panel de resumen a la derecha: solo el árbol.
         return '<div class="sapnav-t' + (mod ? ' has-sum' : '') + '">' +
             (forSheet ? '' : '<div class="sapnav-t__head"><span class="sapnav-t__title">' + (t.toks.length ? 'RESULTADOS EN EL ÁRBOL' : 'DIRECTORIOS') + '</span><span class="sapnav-t__count">' + esc(count) + '</span></div>') +
             '<div class="sapnav-t__tree" role="tree" aria-label="Árbol de navegación" tabindex="0" data-sapnav-tree' + (S.tsel ? ' aria-activedescendant="sapnav-t-' + esc(slug(S.tsel)) + '"' : '') + '>' + html + '</div>' +
@@ -459,8 +459,10 @@
         i = i < 0 ? (delta > 0 ? 0 : rows.length - 1) : Math.max(0, Math.min(rows.length - 1, i + delta));
         S.tsel = rowKey(rows[i]); renderDirs(); scrollSel();
     }
+    // Favoritos abre por defecto; Recientes queda cerrado hasta que el usuario lo despliega.
+    function grpOpen(key) { return key === '#rec' ? S.exp[key] === true : S.exp[key] !== false; }
     function treeToggle(key, force) {
-        var open = key.charAt(0) === '#' ? S.exp[key] !== false : !!S.exp[key];
+        var open = key.charAt(0) === '#' ? grpOpen(key) : !!S.exp[key];
         var next = typeof force === 'boolean' ? force : !open;
         S.exp[key] = next;
     }
@@ -491,7 +493,7 @@
         // Módulo o submódulo: se elige (muestra su resumen) y despliega sus acciones.
         var was = S.tsel === key;
         S.tsel = key; if (!was || !S.exp[key]) S.exp[key] = true; else S.exp[key] = false;
-        renderDirs(); loadSummary(r.n);
+        renderDirs();
     }
     function scrollSel() {
         var host = S.sheet ? document.querySelector('.sapnav-sheet') : panelEl;
@@ -639,7 +641,10 @@
             colsEl.innerHTML = colsHtml();
             var sel = colsEl.querySelector('.sapnav-c__item.is-sel'); if (sel && sel.scrollIntoView) sel.scrollIntoView({ block: 'nearest' });
         } else {
+            // Conserva la posición del scroll al abrir o cerrar carpetas (antes saltaba hacia arriba).
+            var prev = panelEl.querySelector('.sapnav-t__tree'), st = prev ? prev.scrollTop : 0;
             panelEl.innerHTML = treeHtml(false);
+            var tree = panelEl.querySelector('.sapnav-t__tree'); if (tree) tree.scrollTop = st;
         }
     }
     function openExplorer(focusKey) {

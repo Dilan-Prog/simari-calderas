@@ -1,0 +1,59 @@
+/*
+ * Pedidos v2 — Vista general (VentasCRM-sales-orders.dc.html, screen = listado).
+ * La hoja, la barra ALV, los KPI y los diálogos de columnas usan products-list.css (pl-*, sap-grid__*);
+ * aquí va solo lo propio de Pedidos: chip de Estado (TONE del diseño), avance, moneda y el diálogo Cancelar pedido.
+ */
+
+/* ── Indicadores: etiqueta en mayúsculas como el diseño ───────────────── */
+.ol-kpi .pl-kpi__l { font-size: 10.5px; font-weight: 700; letter-spacing: .04em; }
+
+/* ── Chips de la hoja (TONE: ok, bad, warn, info, neu, brand) ─────────── */
+.ol-chip { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; height: 17px; box-sizing: border-box; padding: 0 7px; border-radius: 999px;
+    font: 600 11px/17px Inter, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+.ol-chip__dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+.ol-chip--ok { color: #15803d; background: #e6f4ea; }
+.ol-chip--ok .ol-chip__dot { background: #16a34a; }
+.ol-chip--bad { color: #b91c1c; background: #fde8e8; }
+.ol-chip--bad .ol-chip__dot { background: #dc2626; }
+.ol-chip--warn { color: #a16207; background: #fef3c7; }
+.ol-chip--warn .ol-chip__dot { background: #f59e0b; }
+.ol-chip--info { color: #1d4ed8; background: #e8effd; }
+.ol-chip--info .ol-chip__dot { background: #2563eb; }
+.ol-chip--neu { color: #4b5563; background: #f0f1f3; }
+.ol-chip--neu .ol-chip__dot { background: #9ca3af; }
+.ol-chip--brand { color: #c2410c; background: #ffedd5; }
+.ol-chip--brand .ol-chip__dot { background: #f97316; }
+.ol-cur { margin-right: 5px; font-size: 10px; font-weight: 700; color: #1d4ed8; background: #e8effd; border-radius: 3px; padding: 0 4px; }
+.ol-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700; color: #17191c; }
+.sap-grid__td.ol-pending { color: #a16207; font-weight: 600; }
+
+/* Avance de entrega: barra + porcentaje */
+.ol-prog { display: inline-flex; align-items: center; gap: 6px; width: 100%; vertical-align: middle; }
+.ol-prog__bar { flex: 1; min-width: 30px; height: 6px; border-radius: 999px; background: #eef0f2; overflow: hidden; }
+.ol-prog__fill { display: block; height: 100%; background: #f59e0b; border-radius: 999px; }
+.ol-prog__fill.is-done { background: #16a34a; }
+.ol-prog__n { font-size: 11px; font-variant-numeric: tabular-nums; color: #374151; min-width: 34px; text-align: right; }
+
+/* Filtro por columna o campo: dos grupos en el select */
+.ol-pop { width: 320px; }
+
+/* ── Diálogo Cancelar pedido (= Eliminar del diseño) ───────────────────── */
+.sap-dialog.ol-cancel-dlg { max-width: calc(100% - 48px); font-family: Inter, var(--sap-font, sans-serif); }
+.ol-cancel { display: flex; flex-direction: column; gap: 10px; font-size: 13px; color: #17191c; }
+.ol-cancel__lead { margin: 0; }
+.ol-cancel__list { list-style: none; margin: 0; padding: 0; border: 1px solid #e6e8eb; border-radius: 10px; max-height: 200px; overflow-y: auto; }
+.ol-cancel__list > li { display: flex; align-items: center; gap: 10px; padding: 7px 12px; border-bottom: 1px solid #eef0f2; }
+.ol-cancel__list > li:last-child { border-bottom: 0; }
+.ol-cancel__cust { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #4b5563; }
+.ol-cancel__notes { margin: 0; padding: 8px 12px 8px 28px; border: 1px solid #e6e8eb; border-radius: 10px; background: #f8f9fa; color: #4b5563; font-size: 12.5px; line-height: 1.5; }
+.ol-cancel__notes .is-warn { color: #a16207; font-weight: 600; }
+.ol-cancel__skip { margin: 0; font-size: 12.5px; color: #a16207; }
+.ol-cancel__lbl { font-size: 12.5px; font-weight: 600; color: #374151; }
+.ol-cancel__lbl span { color: #b91c1c; }
+.ol-cancel__reason { width: 100%; box-sizing: border-box; min-height: 64px; padding: 8px 10px; border: 1px solid #d4d7dc; border-radius: 8px; font: 13px Inter, sans-serif; color: #17191c; resize: vertical; }
+.ol-cancel__reason:focus { outline: 2px solid #c2410c; outline-offset: 1px; border-color: #f97316; }
+.ol-cancel__err { font-size: 12.5px; font-weight: 600; color: #b91c1c; }
+
+@media print {
+    .ol-kpis { display: none !important; }
+}

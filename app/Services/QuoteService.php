@@ -208,6 +208,11 @@ class QuoteService
      */
     public function processAcceptance(Quote $quote): ?SalesOrder
     {
+        // Nunca un segundo pedido para la misma cotización (p. ej. creado antes desde Pedidos v2).
+        if ($existing = $quote->salesOrders()->orderBy('id')->first()) {
+            return $existing;
+        }
+
         $quote->loadMissing('items.product');
         $productItems = $quote->items->filter(fn ($i) => $i->product_id !== null);
 
@@ -215,7 +220,8 @@ class QuoteService
             return null;
         }
 
-        return app(SalesOrderService::class)->createFromQuoteItems($quote, $productItems);
+        // Mismo camino que Pedidos v2 «Crear desde cotización»: copia precios, descuentos, almacén y fechas.
+        return app(SalesOrderService::class)->createFromQuote($quote, ['quote_items' => $productItems]);
     }
 
     /** Clave para emparejar una partida nueva con la anterior: producto, servicio o concepto. */

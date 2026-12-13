@@ -133,6 +133,10 @@
                 @endif
             </p>
         </div>
+        {{-- Vista SAP (13 dic 2026): solo con el ajuste ui.sap_orders encendido y el permiso orders-v2. --}}
+        @if (\App\Support\SapOrdersUi::enabled())
+        <a href="{{ route('admin.orders-v2.show', $order) }}" class="button-secondary size-adjustment" style="margin-left:auto;">Probar la vista nueva</a>
+        @endif
         <span class="so-status" style="display:inline-block;padding:6px 16px;border-radius:20px;font-size:13px;font-weight:600;
             background:{{ $statusConfig['bg'] }};color:{{ $statusConfig['color'] }};">
             {{ $statusConfig['label'] }}

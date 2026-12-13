@@ -109,6 +109,10 @@
                     'fecha' => 'Fecha',
                 ],
             ])
+            {{-- Vista SAP (13 dic 2026): solo con el ajuste ui.sap_orders encendido y el permiso orders-v2. --}}
+            @if (\App\Support\SapOrdersUi::enabled())
+            <a href="{{ route('admin.orders-v2.index') }}" class="button-secondary size-adjustment">Probar la vista nueva</a>
+            @endif
         </div>
     </div>
 

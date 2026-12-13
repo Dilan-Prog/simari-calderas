@@ -797,8 +797,9 @@ Route::controller(SalesOrderController::class)
     ->prefix('pedidos')
     ->name('sales-orders.')
     ->group(function () {
-        Route::get('/', 'index')->name('index');
-        Route::get('/{salesOrder}', 'show')->name('show');
+        // sap.orders.prefer: con ui.sap_orders_default encendido llevan a /admin/pedidos-v2 (?clasica=1 se queda).
+        Route::get('/', 'index')->name('index')->middleware('sap.orders.prefer');
+        Route::get('/{salesOrder}', 'show')->name('show')->middleware('sap.orders.prefer');
         Route::patch('/{salesOrder}/estado', 'updateStatus')->name('update-status')->middleware('permission:sales-orders,edit');
         Route::patch('/{salesOrder}/items/{item}/entrega', 'registerDelivery')->name('register-delivery')->middleware('permission:sales-orders,edit');
     });
