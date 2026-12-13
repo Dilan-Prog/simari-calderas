@@ -16,6 +16,7 @@ class BulkTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->resetSettingCache();
         $this->withoutVite();
         $this->travelTo(Carbon::parse('2026-12-13 12:00:00'));
         $this->enableTasksV2();

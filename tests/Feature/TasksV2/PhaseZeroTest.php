@@ -20,6 +20,7 @@ class PhaseZeroTest extends TestCase
     {
         parent::setUp();
         $this->withoutVite();
+        $this->resetSettingCache();
     }
 
     public function test_el_interruptor_exige_el_setting_y_el_permiso_tasks_v2(): void
