@@ -17,6 +17,8 @@ class QuoteItem extends Model
         'unit_price',
         'discount_percent',
         'delivery_time',
+        'delivery_date',
+        'warehouse_id',
         'tax_percent',
         'line_total',
         'notes',
@@ -28,6 +30,7 @@ class QuoteItem extends Model
         'discount_percent' => 'decimal:2',
         'tax_percent'      => 'decimal:2',
         'line_total'       => 'decimal:2',
+        'delivery_date'    => 'date',
     ];
 
     public function quote(): BelongsTo
@@ -53,5 +56,28 @@ class QuoteItem extends Model
     public function isProduct(): bool
     {
         return $this->product_id !== null;
+    }
+
+    private const MONTHS_ES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+
+    /** Fecha corta en español: «06 ene 2027». */
+    public static function shortDate($date): ?string
+    {
+        if (! $date) {
+            return null;
+        }
+        $d = $date instanceof \DateTimeInterface ? \Carbon\Carbon::instance($date) : \Carbon\Carbon::parse($date);
+
+        return $d->format('d') . ' ' . self::MONTHS_ES[$d->month - 1] . ' ' . $d->format('Y');
+    }
+
+    /** Lo que se imprime como entrega de la partida: la fecha (si hay) o el texto del catálogo; null si nada. */
+    public function deliveryLabel(): ?string
+    {
+        if ($this->delivery_date) {
+            return self::shortDate($this->delivery_date);
+        }
+
+        return filled($this->delivery_time) ? $this->delivery_time : null;
     }
 }

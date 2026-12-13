@@ -47,6 +47,11 @@
     /** Pide «¿Desea guardar los cambios?» si hay cambios; luego corre fn. */
     function guard(fn) {
         if (!isDirty() || !SAP.confirmSave) { fn(); return; }
+        var custom = SAP.dirty && SAP.dirty.leaveText ? SAP.dirty.leaveText() : null;
+        if (custom && SAP.confirmLeave) {
+            SAP.confirmLeave(custom).then(function (go) { if (go) { emit('sap:action', { id: 'discard', menuId: null, source: 'stb' }); SAP.dirty.set(false); fn(); } });
+            return;
+        }
         SAP.confirmSave(title()).then(function (ans) {
             if (ans === 'cancel') return;
             if (ans === 'no') { emit('sap:action', { id: 'discard', menuId: null, source: 'stb' }); SAP.dirty.set(false); fn(); return; }

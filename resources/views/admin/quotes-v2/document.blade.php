@@ -164,8 +164,10 @@
         <div class="qd-banner" id="qdBanner" role="alert" hidden></div>
 
         {{-- Zona 2 y 3 · Posiciones (rejilla, detalle de posición y totales): agente ITEMS. --}}
+        {{-- Con la pestaña «Servicio técnico» activa, la lista de técnicos (partials/techs) ocupa este lugar. --}}
         <div class="qd-items" id="qdItems">
             @includeIf('admin.quotes-v2.partials.items', ['doc' => $doc])
+            @include('admin.quotes-v2.partials.techs')
         </div>
     </div>
 </x-sap.page>
@@ -179,5 +181,6 @@
     @if (file_exists(public_path('js/admin/sap/quotes-items.js')))
         <script>if (!window.QuotesItems) document.write('<script src="{{ asset('js/admin/sap/quotes-items.js') }}?v={{ @filemtime(public_path('js/admin/sap/quotes-items.js')) }}"><\/script>');</script>
     @endif
+    <script src="{{ asset('js/admin/sap/quotes-techs.js') }}?v={{ @filemtime(public_path('js/admin/sap/quotes-techs.js')) }}"></script>
     <script src="{{ asset('js/admin/sap/quotes-doc.js') }}?v={{ @filemtime(public_path('js/admin/sap/quotes-doc.js')) }}"></script>
 @endpush

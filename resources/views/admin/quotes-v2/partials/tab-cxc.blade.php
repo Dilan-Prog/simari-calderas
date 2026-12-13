@@ -43,7 +43,13 @@
             <div class="qd-card__h"><span>Cuentas por cobrar que se generarán</span></div>
             <div class="qd-card__b">
                 <table class="qd-tbl" id="qdCxcPlan">
-                    <thead><tr><th>Concepto</th><th>Nace</th><th>Vence</th><th class="qd-r">Monto MXN</th><th>Estatus</th></tr></thead>
+                    <thead><tr>
+                        <th title="Anticipo o saldo de la cotización">Concepto</th>
+                        <th title="Cuándo nace la cuenta por cobrar">Nace</th>
+                        <th title="Cuándo vence: contado o entrega más los días de crédito">Vence</th>
+                        <th class="qd-r" title="Importe en pesos (con USD, al tipo de cambio de Condiciones)">Monto MXN</th>
+                        <th title="Se generará al aceptar · ver Finanzas si ya existe el pedido">Estatus</th>
+                    </tr></thead>
                     <tbody></tbody>
                     <tfoot><tr><td colspan="3">Total</td><td class="qd-r" data-k="total">—</td><td></td></tr></tfoot>
                 </table>

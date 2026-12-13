@@ -28,7 +28,7 @@ class ValueHelpController extends Controller
     public const ENTITIES = [
         'customers', 'currencies', 'warranties', 'tax-regimes', 'cfdi-uses', 'sat-payment-methods', 'sat-payment-forms',
         'isr-rates', 'addresses', 'contacts', 'deals', 'carriers', 'shipping-methods', 'service-types', 'technicians',
-        'projects', 'materials', 'service-pages',
+        'projects', 'materials', 'service-pages', 'warehouses',
     ];
 
     public function index(Request $request, string $entity): JsonResponse
@@ -50,10 +50,11 @@ class ValueHelpController extends Controller
             'contacts' => $this->contacts($request),
             'deals' => $this->deals($request),
             'service-types' => $this->serviceTypes($request),
-            'technicians' => $this->technicians(),
+            'technicians' => $this->technicians($request),
             'projects' => $this->projects($request),
             'materials' => $this->materials($request),
             'service-pages' => $this->servicePages(),
+            'warehouses' => $this->warehouses(),
         };
         $data['meta'] = array_merge(['title' => self::TITLES[$entity] ?? 'Seleccionar'], $data['meta'] ?? []);
 
@@ -68,6 +69,7 @@ class ValueHelpController extends Controller
         'deals' => 'Seleccionar negocio abierto', 'carriers' => 'Seleccionar paquetería', 'shipping-methods' => 'Seleccionar método de envío',
         'service-types' => 'Seleccionar tipo de servicio', 'technicians' => 'Seleccionar técnico', 'projects' => 'Seleccionar proyecto',
         'materials' => 'Seleccionar material', 'service-pages' => 'Seleccionar Servicio ID',
+        'warehouses' => 'Seleccionar almacén',
     ];
 
     /** Lista fija con columna Clave (código) y Descripción. */
@@ -292,28 +294,88 @@ class ValueHelpController extends Controller
         ]);
     }
 
-    /** Técnicos: usuarios activos con rol de técnico (mismo criterio que TechnicalServiceService::getTechnicians). */
-    private function technicians(): array
+    /**
+     * Técnicos: usuarios con rol de técnico (mismo criterio que TechnicalServiceService::getTechnicians), con su
+     * situación en la fecha ?date=Y-m-d (hoy si no viene). ?quote_id= excluye los servicios generados desde esa
+     * misma cotización (no ocupan al técnico contra sí misma). Situación, en este orden:
+     *  - Inactivo: users.status distinto de active (no se puede elegir).
+     *  - Vacaciones: no hay tabla de ausencias/vacaciones en el sistema; este estado no se produce hoy.
+     *  - Ocupado: tiene un servicio (service_technicians + services.service_date) no cancelado en esa fecha.
+     *  - Disponible: lo demás.
+     * Zona: users no tiene columna de zona ni ciudad; si alguna vez existe (zone/zona/city/ciudad) se usa, si no «—».
+     * Serv. semana: servicios no cancelados del técnico con service_date en la semana (lun–dom) de la fecha.
+     */
+    private function technicians(Request $request): array
     {
-        $techs = User::where('status', 'active')->whereHas('role', fn ($q) => $q->where('name_role', 'like', '%cnico%'))->orderBy('first_name')->get();
-        $week = Schema::hasTable('service_technicians') && Schema::hasTable('services')
-            ? DB::table('service_technicians')->join('services', 'services.id', '=', 'service_technicians.service_id')
-                ->whereIn('service_technicians.user_id', $techs->pluck('id'))
-                ->whereBetween('services.created_at', [now()->startOfWeek(), now()->endOfWeek()])
-                ->selectRaw('service_technicians.user_id, COUNT(*) c')->groupBy('service_technicians.user_id')->pluck('c', 'user_id')
-            : collect();
+        try {
+            $date = $request->filled('date') ? \Carbon\Carbon::createFromFormat('Y-m-d', (string) $request->input('date'))->startOfDay() : now()->startOfDay();
+        } catch (\Throwable $e) {
+            $date = now()->startOfDay();
+        }
+        $quoteId = $request->filled('quote_id') ? (int) $request->input('quote_id') : null;
+
+        $techs = User::whereHas('role', fn ($q) => $q->where('name_role', 'like', '%cnico%'))
+            ->orderByRaw("CASE WHEN status = 'active' THEN 0 ELSE 1 END")->orderBy('first_name')->get();
+        $ids = $techs->pluck('id');
+
+        $week = collect();
+        $busy = collect();
+        if ($ids->isNotEmpty() && Schema::hasTable('service_technicians') && Schema::hasTable('services') && Schema::hasColumn('services', 'service_date')) {
+            $base = fn () => DB::table('service_technicians')->join('services', 'services.id', '=', 'service_technicians.service_id')
+                ->whereIn('service_technicians.user_id', $ids)
+                ->where(fn ($w) => $w->whereNull('services.status')->orWhere('services.status', '<>', 'cancelled'))
+                ->when($quoteId && Schema::hasColumn('services', 'from_quote_id'), fn ($w) => $w->where(fn ($x) => $x->whereNull('services.from_quote_id')->orWhere('services.from_quote_id', '<>', $quoteId)));
+            $week = $base()->whereBetween('services.service_date', [$date->copy()->startOfWeek()->toDateString(), $date->copy()->endOfWeek()->toDateString()])
+                ->selectRaw('service_technicians.user_id, COUNT(*) c')->groupBy('service_technicians.user_id')->pluck('c', 'user_id');
+            $busy = $base()->whereDate('services.service_date', $date->toDateString())
+                ->selectRaw('service_technicians.user_id, COUNT(*) c')->groupBy('service_technicians.user_id')->pluck('c', 'user_id');
+        }
+
+        $zoneCol = collect(['zone', 'zona', 'city', 'ciudad'])->first(fn ($c) => Schema::hasColumn('users', $c));
 
         return [
             'columns' => [
                 ['key' => 'code', 'label' => 'Clave', 'mono' => true, 'width' => '80px'],
                 ['key' => 'name', 'label' => 'Técnico'],
                 ['key' => 'position', 'label' => 'Especialidad'],
+                ['key' => 'zone', 'label' => 'Zona', 'width' => '110px'],
                 ['key' => 'week', 'label' => 'Serv. semana', 'type' => 'number', 'width' => '100px'],
+                ['key' => 'status', 'label' => 'Situación', 'width' => '110px'],
             ],
-            'rows' => $techs->map(fn ($u) => [
-                'id' => $u->id, 'label' => QuoteV2Presenter::userName($u), 'code' => sprintf('U-%04d', $u->id),
-                'name' => QuoteV2Presenter::userName($u), 'position' => $u->position, 'week' => (int) ($week[$u->id] ?? 0),
-            ])->values(),
+            'rows' => $techs->map(function ($u) use ($week, $busy, $zoneCol) {
+                $status = $u->status !== 'active' ? 'Inactivo' : (((int) ($busy[$u->id] ?? 0)) > 0 ? 'Ocupado' : 'Disponible');
+                $zone = $zoneCol ? trim((string) ($u->{$zoneCol} ?? '')) : '';
+
+                return [
+                    'id' => $u->id, 'label' => QuoteV2Presenter::userName($u), 'code' => sprintf('U-%04d', $u->id),
+                    'name' => QuoteV2Presenter::userName($u), 'position' => $u->position, 'zone' => $zone !== '' ? $zone : '—',
+                    'week' => (int) ($week[$u->id] ?? 0), 'status' => $status, 'available' => $status === 'Disponible',
+                    'inactive' => $status === 'Inactivo',
+                ];
+            })->values(),
+            'meta' => ['date' => $date->toDateString(), 'noun' => ['técnico', 'técnicos']],
+        ];
+    }
+
+    /** Almacenes activos: Clave (code o 3 letras del nombre), Almacén, Ubicación. */
+    private function warehouses(): array
+    {
+        $rows = Schema::hasTable('warehouses')
+            ? DB::table('warehouses')->where('is_active', true)->orderBy('id')->get()->map(function ($w) {
+                $code = QuoteV2Presenter::warehouseCode($w);
+
+                return ['id' => (int) $w->id, 'label' => $code . ' · ' . $w->name, 'code' => $code, 'name' => $w->name, 'location' => $w->location];
+            })->values()->all()
+            : [];
+
+        return [
+            'columns' => [
+                ['key' => 'code', 'label' => 'Clave', 'mono' => true, 'width' => '80px'],
+                ['key' => 'name', 'label' => 'Almacén'],
+                ['key' => 'location', 'label' => 'Ubicación'],
+            ],
+            'rows' => $rows,
+            'meta' => ['noun' => ['almacén', 'almacenes']],
         ];
     }
 
@@ -331,11 +393,17 @@ class ValueHelpController extends Controller
         $user = $request->user();
         $costs = $user && $user->hasPermission('products-costs', 'view');
 
+        $hasSupplierSku = Schema::hasColumn('products', 'supplier_sku');
+        $hasSp = Schema::hasTable('suppliers_products') && Schema::hasColumn('suppliers_products', 'sku');
+
         $products = Products::with(['category:id,name'])
             ->where('is_active', 1)
-            ->when($q !== '', function ($w) use ($q) {
+            ->when($q !== '', function ($w) use ($q, $hasSupplierSku, $hasSp) {
                 $like = '%' . addcslashes($q, '\%_') . '%';
                 $w->where(fn ($x) => $x->where('name', 'like', $like)->orWhere('sku', 'like', $like)
+                    ->when($hasSupplierSku, fn ($y) => $y->orWhere('products.supplier_sku', 'like', $like))
+                    ->when($hasSp, fn ($y) => $y->orWhereExists(fn ($e) => $e->from('suppliers_products')->whereColumn('suppliers_products.product_id', 'products.id')
+                        ->where('suppliers_products.is_primary', true)->where('suppliers_products.sku', 'like', $like)))
                     ->orWhereHas('brand', fn ($b) => $b->where('name', 'like', $like))
                     ->orWhereHas('category', fn ($c) => $c->where('name', 'like', $like)));
             })
@@ -343,13 +411,14 @@ class ValueHelpController extends Controller
             ->orderBy('sku')->limit(300)
             ->get(['id', 'name', 'sku', 'price', 'price_includes_tax', 'stock', 'stock_unit', 'category_id', 'currency', 'lead_time_text', 'cost']);
 
-        $rows = $products->map(function ($p) use ($currency, $fx, $iva, $costs) {
+        $supplierSkus = QuoteV2Presenter::supplierSkus($products->pluck('id'));
+        $rows = $products->map(function ($p) use ($currency, $fx, $iva, $costs, $supplierSkus) {
             $native = $p->price_includes_tax ? round((float) $p->price / (1 + $iva / 100), 2) : round((float) $p->price, 2);
             $price = $currency === ($p->currency ?: 'MXN') ? $native : ($currency === 'MXN' ? round($native * $fx, 2) : round($native / $fx, 2));
 
             return [
                 'id' => 'p' . $p->id, 'label' => $p->name, 'kind' => 'producto', 'product_id' => $p->id, 'service_page_id' => null,
-                'sku' => $p->sku, 'name' => $p->name, 'type' => 'Producto', 'unit' => $p->stock_unit ?: 'pieza',
+                'sku' => $p->sku, 'supplier_sku' => $supplierSkus[$p->id] ?? '—', 'name' => $p->name, 'type' => 'Producto', 'unit' => $p->stock_unit ?: 'pieza',
                 'price' => $price, 'price_fmt' => number_format($price, 2), 'stock' => (int) $p->stock,
                 'category' => $p->category?->name, 'lead_time' => $p->lead_time_text,
                 'cost' => $costs ? (float) $p->cost : null,
@@ -365,7 +434,7 @@ class ValueHelpController extends Controller
 
                 return [
                     'id' => 's' . $s->id, 'label' => $s->name, 'kind' => 'servicio', 'product_id' => null, 'service_page_id' => $s->id,
-                    'sku' => '—', 'name' => $s->name, 'type' => 'Servicio', 'unit' => 'servicio',
+                    'sku' => '—', 'supplier_sku' => '—', 'name' => $s->name, 'type' => 'Servicio', 'unit' => 'servicio',
                     'price' => $price, 'price_fmt' => number_format($price, 2), 'stock' => null, 'category' => 'Servicios', 'lead_time' => null, 'cost' => null,
                 ];
             });
@@ -373,7 +442,8 @@ class ValueHelpController extends Controller
         return [
             'columns' => [
                 ['key' => 'sku', 'label' => 'SKU', 'mono' => true, 'width' => '120px'],
-                ['key' => 'name', 'label' => 'Producto o servicio'],
+                ['key' => 'supplier_sku', 'label' => 'SKU Prov.', 'mono' => true, 'width' => '120px'],
+                ['key' => 'name', 'label' => 'Descripción'],
                 ['key' => 'type', 'label' => 'Tipo', 'width' => '90px'],
                 ['key' => 'unit', 'label' => 'Unidad', 'width' => '80px'],
                 ['key' => 'price_fmt', 'label' => 'Precio', 'type' => 'number', 'width' => '110px'],
@@ -381,7 +451,7 @@ class ValueHelpController extends Controller
             ],
             'rows' => $rows->concat($services)->values(),
             'serverSearch' => true,
-            'meta' => ['width' => '960px', 'currency' => $currency, 'noun' => ['material', 'materiales'], 'placeholder' => 'Buscar por SKU, nombre, marca o categoría…'],
+            'meta' => ['width' => '960px', 'currency' => $currency, 'noun' => ['material', 'materiales'], 'placeholder' => 'Buscar por SKU, SKU del proveedor, nombre, marca o categoría…'],
         ];
     }
 

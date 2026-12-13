@@ -186,18 +186,57 @@ class DocumentController extends Controller
         ];
     }
 
-    /** Disponibilidad por almacén (solo lectura, pestaña «Pedido y entrega»): ?product_ids[]=… */
+    /**
+     * Disponibilidad por almacén (solo lectura): ?product_ids[]=…
+     * → {warehouses: [{id, name, code}], stock: {pid: {total, by_warehouse: {wid: {free, reserved, quality, blocked}}}}}
+     * Fuentes: free = warehouse_product_stock.quantity; reserved = reservas activas de stock_reservations (módulo
+     * MRP; las que no tienen almacén se cuentan en el almacén predeterminado). El sistema no maneja stock en
+     * calidad ni bloqueado: quality y blocked van en 0. total = products.stock, como antes.
+     */
     public function availability(Request $request): JsonResponse
     {
         $ids = array_values(array_filter(array_map('intval', (array) $request->input('product_ids', []))));
         if (! $ids) {
             return response()->json(['warehouses' => [], 'stock' => (object) []]);
         }
-        $warehouses = Schema::hasTable('warehouses') ? DB::table('warehouses')->where('is_active', true)->orderBy('id')->get(['id', 'name'])->map(fn ($w) => ['id' => $w->id, 'name' => $w->name])->values() : collect();
+        $warehouses = Schema::hasTable('warehouses')
+            ? DB::table('warehouses')->where('is_active', true)->orderBy('id')->get()
+                ->map(fn ($w) => ['id' => (int) $w->id, 'name' => $w->name, 'code' => QuoteV2Presenter::warehouseCode($w)])->values()
+            : collect();
+        $blank = ['free' => 0, 'reserved' => 0, 'quality' => 0, 'blocked' => 0];
         $stock = [];
+        foreach ($ids as $id) {
+            foreach ($warehouses as $w) {
+                $stock[$id][$w['id']] = $blank;
+            }
+        }
         if (Schema::hasTable('warehouse_product_stock')) {
             foreach (DB::table('warehouse_product_stock')->whereIn('product_id', $ids)->get(['product_id', 'warehouse_id', 'quantity']) as $r) {
-                $stock[$r->product_id][$r->warehouse_id] = (int) $r->quantity;
+                $stock[$r->product_id][$r->warehouse_id] = ($stock[$r->product_id][$r->warehouse_id] ?? $blank);
+                $stock[$r->product_id][$r->warehouse_id]['free'] = (int) $r->quantity;
+            }
+        }
+        if (Schema::hasTable('stock_reservations')) {
+            $defaultWid = null;
+            $rows = DB::table('stock_reservations')->whereIn('product_id', $ids)->where('status', 'activa')
+                ->selectRaw('product_id, warehouse_id, SUM(quantity) q')->groupBy('product_id', 'warehouse_id')->get();
+            foreach ($rows as $r) {
+                $wid = $r->warehouse_id;
+                if (! $wid) {
+                    if ($defaultWid === null) {
+                        try {
+                            $defaultWid = app(\App\Services\InventoryService::class)->defaultWarehouseId();
+                        } catch (\Throwable $e) {
+                            $defaultWid = 0;
+                        }
+                    }
+                    $wid = $defaultWid;
+                }
+                if (! $wid) {
+                    continue;
+                }
+                $stock[$r->product_id][$wid] = ($stock[$r->product_id][$wid] ?? $blank);
+                $stock[$r->product_id][$wid]['reserved'] += (int) round((float) $r->q);
             }
         }
         $totals = \App\Models\Products::whereIn('id', $ids)->pluck('stock', 'id');

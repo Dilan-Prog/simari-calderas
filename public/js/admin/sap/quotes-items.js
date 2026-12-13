@@ -10,7 +10,11 @@
  * });
  * api.getItems()      → items_json de QuoteService::store/update
  * api.getTotals()     → {subtotal, discount_total, tax_total, isr_retention_total, total, …} (= QuoteService::calculateTotals)
- * api.setHeader({currency, exchangeRate, taxRate, isrRate, discountPercent, generalLead})
+ * api.setHeader({currency, exchangeRate, taxRate, isrRate, discountPercent, generalLead, warehouse_id, warehouse_code})
+ *   (también window.QuoteItems = última rejilla montada)
+ * Fecha de entrega por posición: items[].delivery_date ('Y-m-d' o ''); delivery_time queda como texto del catálogo (tooltip).
+ * Descripción: no se edita en líneas de catálogo (product_id). Disponibilidad: by_warehouse acepta número u objeto
+ * {free, reserved, quality, blocked}; la situación usa el almacén de la línea (warehouse_id || cabecera || primero).
  * api.addLine(partial) → uid · api.updateLine(uid, partial) · api.removeLine(uid) · api.findLine(fn) → uid|null
  * api.validate() → [mensajes] · api.onChange(fn) · api.productIds() · api.focus() · api.setEditable(bool)
  * api.getLines() · api.hasServiceLines() · api.count()
@@ -77,7 +81,8 @@
         down: 'm6 9 6 6 6-6',
         x: 'M18 6 6 18M6 6l12 12',
         text: 'M4 7V4h16v3M9 20h6M12 4v16',
-        file: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M9 15l2 2 4-4'
+        file: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M9 15l2 2 4-4',
+        cal: 'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z'
     };
 
     // UM = unidad del producto (stock_unit) → clave corta y nombre.
@@ -92,14 +97,83 @@
     }
     var KIND_LBL = { producto: 'Producto', servicio: 'Servicio', cargo: 'Cargo', libre: 'Línea libre' };
 
+    // ---------- fechas de entrega por posición: se guardan ISO aaaa-mm-dd, se muestran «06 ene 2027», se copian dd/mm/aaaa ----------
+    var MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+    var DATE_FMTS = 'usa dd/mm/aaaa, d/m/aa, aaaa-mm-dd, dd-mm-aaaa o «13 dic 2026»';
+    function isIso(x) { return /^\d{4}-\d{2}-\d{2}$/.test(String(x || '')); }
+    function dTxt(iso) { if (!isIso(iso)) return ''; var p = iso.split('-'); return p[2] + ' ' + MES[Number(p[1]) - 1] + ' ' + p[0]; }
+    function dSlash(iso) { if (!isIso(iso)) return ''; var p = iso.split('-'); return p[2] + '/' + p[1] + '/' + p[0]; }
+    function dAdd(iso, n) { var p = iso.split('-').map(Number); return new Date(Date.UTC(p[0], p[1] - 1, p[2] + n)).toISOString().slice(0, 10); }
+    function dDays(a, b) { var x = a.split('-').map(Number), y = b.split('-').map(Number); return Math.round((Date.UTC(y[0], y[1] - 1, y[2]) - Date.UTC(x[0], x[1] - 1, x[2])) / 864e5); }
+    function mkD(y, m, d) {
+        if (!(y >= 2000 && y <= 2099 && m >= 1 && m <= 12 && d >= 1 && d <= 31)) return null;
+        var x = new Date(Date.UTC(y, m - 1, d));
+        return x.getUTCMonth() === m - 1 && x.getUTCDate() === d ? x.toISOString().slice(0, 10) : null;
+    }
+    function yy(s) { return s.length === 2 ? 2000 + Number(s) : Number(s); }
+    function todayIso() {
+        if (SAP.datepicker && SAP.datepicker.today) return SAP.datepicker.today();
+        if (window.SAP_TODAY && isIso(window.SAP_TODAY)) return window.SAP_TODAY;
+        var n = new Date();
+        return n.getFullYear() + '-' + (n.getMonth() < 9 ? '0' : '') + (n.getMonth() + 1) + '-' + (n.getDate() < 10 ? '0' : '') + n.getDate();
+    }
+    // Acepta dd/mm/aaaa, d/m/aa, aaaa-mm-dd, dd-mm-aaaa, dd.mm.aaaa y «13 dic 2026» (o «13 de diciembre de 2026»). Vacío → ''. Inválida → null.
+    function parseD(txt) {
+        var t = String(txt == null ? '' : txt).trim().replace(/^"|"$/g, '').trim();
+        if (!t) return '';
+        var m = t.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})$/);
+        if (m) return mkD(+m[1], +m[2], +m[3]);
+        m = t.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2}|\d{4})$/);
+        if (m) return mkD(yy(m[3]), +m[2], +m[1]);
+        m = norm(t).match(/^(\d{1,2})[\s\-\/.]*(?:de\s+)?([a-z]{3})[a-z]*\.?(?:\s+de)?[\s\-\/.]+(\d{2}|\d{4})$/);
+        if (m) { var i = MES.indexOf(m[2] === 'set' ? 'sep' : m[2]); return i < 0 ? null : mkD(yy(m[3]), i + 1, +m[1]); }
+        return null;
+    }
+    // Tiempo de entrega del catálogo → fecha: «3 a 4 semanas» = hoy + 4 semanas (el número mayor); «Inmediato» = hoy;
+    // «5 días hábiles» = 5 días de lunes a viernes; «N días» = N días naturales; «N meses» = N × 30 días; sin número → ''.
+    function leadIso(txt, base) {
+        var b = base || todayIso(), s = norm(txt);
+        if (!s) return '';
+        if (isIso(s)) return s;
+        if (/inmediat/.test(s)) return b;
+        var ns = (s.match(/\d+/g) || []).map(Number);
+        if (!ns.length) return '';
+        var n = Math.max.apply(null, ns);
+        if (/habil/.test(s)) {
+            var d = b, k = 0;
+            while (k < n) { d = dAdd(d, 1); var w = new Date(d + 'T00:00:00Z').getUTCDay(); if (w !== 0 && w !== 6) k++; }
+            return d;
+        }
+        if (/semana/.test(s)) return dAdd(b, n * 7);
+        if (/mes/.test(s)) return dAdd(b, n * 30);
+        if (/dia/.test(s)) return dAdd(b, n);
+        return '';
+    }
+    function leadMsg(txt) {
+        var d = leadIso(txt);
+        if (d) return 'fecha de entrega ' + dTxt(d) + ' (catálogo: ' + txt + ')';
+        return txt ? 'entrega «' + txt + '» sin fecha: toma el general' : 'sin tiempo de entrega en el catálogo: toma el general';
+    }
+    // Existencia de un almacén: número (formato anterior) u objeto {free, reserved, quality, blocked}.
+    function stockOf(v) {
+        if (v == null || v === '') return { free: 0, reserved: 0, quality: 0, blocked: 0 };
+        if (typeof v !== 'object') return { free: Number(v) || 0, reserved: 0, quality: 0, blocked: 0 };
+        return { free: Number(v.free) || 0, reserved: Number(v.reserved) || 0, quality: Number(v.quality) || 0, blocked: Number(v.blocked) || 0 };
+    }
+    function whCode(w) {
+        if (!w) return '';
+        if (w.code) return String(w.code);
+        return norm(w.name || '').replace(/[^a-z]/g, '').slice(0, 3).toUpperCase();
+    }
+
     // Columnas (CQ_COLS del diseño sin «Por» ni «Almacén»; IVA y Margen agregados).
     var COLS = [
         { k: 'pos', l: 'Pos', tip: 'Número de posición; avanza de 10 en 10, como en SAP.', w: 44, a: 'right' },
         { k: 'sku', l: 'Material', tip: 'Clave del producto o servicio del catálogo; F4 o doble clic lo busca.', w: 112, ed: true },
-        { k: 'name', l: 'Texto breve', tip: 'Descripción corta que sale en el PDF; se puede ajustar por posición.', w: 0, ed: true },
+        { k: 'name', l: 'Descripción', tip: 'Descripción que sale en el PDF. Con SKU del catálogo viene del catálogo y no se modifica; en líneas libres se escribe.', w: 0, ed: true },
         { k: 'qty', l: 'Cantidad', tip: 'Cantidad cotizada (número entero), en la unidad de medida de la posición.', w: 66, a: 'right', ed: true },
         { k: 'unit', l: 'UM', tip: 'Unidad de medida de venta: la unidad del producto (pieza, servicio, kg…).', w: 44, nosort: true },
-        { k: 'lead', l: 'Entrega', tip: 'Tiempo de entrega de la posición; si está vacío toma la entrega general.', w: 112, ed: true },
+        { k: 'lead', l: 'Fecha de entrega', tip: 'Fecha de entrega de la posición. Calendario: icono, F4 o Alt+↓; también se escribe (dd/mm/aaaa) o se pega de Excel. Vacía: toma el tiempo de entrega general.', w: 118, ed: true },
         { k: 'price', l: 'Precio neto', tip: 'Precio unitario antes de descuento e IVA, en la moneda del documento.', w: 96, a: 'right', ed: true },
         { k: 'cur', l: 'Mon.', tip: 'Moneda del documento (MXN o USD).', w: 42, nosort: true },
         { k: 'disc', l: 'Desc. %', tip: 'Descuento de la posición, en porcentaje sobre el precio neto.', w: 54, a: 'right', ed: true },
@@ -114,8 +188,8 @@
         { n: 'Datos del material' }, { n: 'Cantidades' }, { n: 'Entrega' }, { n: 'Factura', soon: true },
         { n: 'Condiciones' }, { n: 'Historial de la partida' }, { n: 'Textos' }
     ];
-    var LEAD_CHIPS = ['Inmediato', '1 semana', '2 a 3 semanas', '3 a 4 semanas', '4 a 6 semanas'];
-    var FIELD_LBL = { sku: 'Material', name: 'Texto breve', qty: 'Cantidad', price: 'Precio neto', disc: 'Desc. %', lead: 'Entrega', notes: 'Texto de posición' };
+    var FIELD_LBL = { sku: 'Material', name: 'Descripción', qty: 'Cantidad', price: 'Precio neto', disc: 'Desc. %', date: 'Fecha de entrega', notes: 'Texto de posición' };
+    var HELP_EDIT = 'Material: lupa, F4 o doble clic busca el producto · Fecha: F4 calendario, Ctrl+V pega de Excel · F2 edita · Esc cancela';
     var HIDDEN_KEY = 'qv2.items.hidden';
 
     function colLbl(k) { for (var i = 0; i < COLS.length; i++) if (COLS[i].k === k) return COLS[i].l; return k; }
@@ -150,8 +224,17 @@
             selRow: null, selCol: 'sku', editing: null, draft: '',
             marks: {}, sortKey: '', sortDir: 1, filterQ: '', filterOpen: false, colsOpen: false,
             hidden: hidden, showTotals: true, detOpen: true, pTab: 0,
-            validated: false, avail: {}, warehouses: null, listeners: [], pending: 0
+            validated: false, avail: {}, warehouses: null, listeners: [], pending: 0,
+            // Almacén de la cabecera (lo manda quotes-doc.js con setHeader({warehouse_id, warehouse_code})).
+            whId: headWh(opts), whCode: opts.warehouseCode || opts.warehouse_code || '',
+            // Popover «Fechas de entrega…»: modo all|grp, incluir servicios, textos escritos por clave y claves con error.
+            blkOpen: false, blkMode: 'all', blkSvc: false, blkD: {}, blkErr: []
         };
+        function headWh(o) {
+            var v = o.warehouseId != null ? o.warehouseId : o.warehouse_id;
+            if (v == null) { var D = window.QV2_DOC; v = D && D.quote ? D.quote.warehouse_id : null; }
+            return v ? parseInt(v, 10) || null : null;
+        }
 
         // ---------- líneas ----------
         function newUid() { st.seq += 1; return 'L' + st.seq; }
@@ -166,8 +249,18 @@
             if (!KIND_LBL[kind]) kind = pid ? 'producto' : (spid ? 'servicio' : 'libre');
             var qty = num(p.qty != null ? p.qty : p.quantity);
             var price = num(p.price != null ? p.price : p.unit_price);
+            // lead = texto del catálogo («3 a 4 semanas», delivery_time); date = fecha de entrega de la posición (delivery_date).
             var lead = p.lead != null ? p.lead : (p.delivery_time != null ? p.delivery_time : (p.lead_time || ''));
+            var date = p.date != null ? p.date : (p.delivery_date != null ? p.delivery_date : '');
+            date = String(date || '').slice(0, 10);
+            if (!isIso(date) || kind === 'cargo') date = '';
+            var wid = p.warehouse_id ? parseInt(p.warehouse_id, 10) || null : null;
+            var dl = num(p.delivered != null ? p.delivered : (p.delivered_quantity != null ? p.delivered_quantity : p.qty_delivered));
             return {
+                date: date,
+                warehouse_id: wid,
+                supplier_sku: p.supplier_sku ? String(p.supplier_sku) : '',
+                delivered: dl == null ? 0 : dl,
                 uid: newUid(),
                 product_id: pid,
                 service_page_id: spid,
@@ -187,6 +280,9 @@
                 hist: []
             };
         }
+        // Línea de catálogo (product_id / from_catalog): su descripción viene del catálogo y no se modifica.
+        function isCat(l) { return !!(l && l.product_id); }
+        var CAT_TIP = 'Viene del catálogo; no se modifica';
         function lineByUid(uid) { for (var i = 0; i < st.lines.length; i++) if (st.lines[i].uid === uid) return st.lines[i]; return null; }
         function idxOf(uid) { for (var i = 0; i < st.lines.length; i++) if (st.lines[i].uid === uid) return i; return -1; }
         function posOf(uid) { var i = idxOf(uid); return i < 0 ? 0 : (i + 1) * 10; }
@@ -194,6 +290,7 @@
         function fmtVal(k, v) {
             if (k === 'price') return money(v || 0, st.currency);
             if (k === 'disc') return FP.format(v || 0) + ' %';
+            if (k === 'date') return v ? dTxt(v) : 'vacía';
             return v === '' || v == null ? 'vacío' : String(v);
         }
         function setField(l, k, v, silentHist) {
@@ -244,7 +341,7 @@
             st.lines.forEach(function (l, i) {
                 var pos = (i + 1) * 10, nm = l.name.trim() || 'sin texto';
                 var add = function (col, m) { E.push({ uid: l.uid, col: col, msg: 'Partida ' + pos + ' («' + nm + '»): ' + m }); };
-                if (!l.name.trim()) add('name', 'escribe el texto breve.');
+                if (!l.name.trim()) add('name', 'escribe la descripción.');
                 if (!(l.qty > 0) || Math.round(l.qty) !== l.qty) add('qty', 'la cantidad debe ser un entero mayor a 0.');
                 if (!(l.price > 0)) add('price', 'no tiene precio neto.');
                 if (l.disc < 0 || l.disc > 100) add('disc', 'el descuento va de 0 a 100 %.');
@@ -258,10 +355,12 @@
             var errs = E.filter(function (e) { return e.uid === x.l.uid; });
             if (errs.length) return ['bad', 'Error: ' + errs.map(function (e) { return e.msg.split('): ').slice(1).join('): '); }).join(' · '), 'Error'];
             var miss = [];
-            if (!x.l.name.trim()) miss.push('texto breve');
+            if (!x.l.name.trim()) miss.push('descripción');
             if (!(x.l.qty > 0)) miss.push('cantidad');
             if (!(x.l.price > 0)) miss.push('precio neto');
             if (miss.length) return ['warn', 'Incompleta: falta ' + miss.join(', '), 'Incompleta'];
+            var si = situationOf(x.l);
+            if (si) return si.tone === 'ok' ? ['ok', 'Completa · ' + si.label + ': ' + si.tip, 'Completa'] : ['warn', si.label + ': ' + si.tip, si.label];
             if (x.l.kind === 'producto' && x.l.stock != null && x.l.qty > x.l.stock) {
                 return ['warn', 'Faltante: se piden ' + FI.format(x.l.qty) + ' y hay ' + FI.format(x.l.stock) + ' en existencia (MRP al aceptar)', 'Faltante'];
             }
@@ -287,12 +386,12 @@
             var d = C.rows.slice();
             if (st.filterQ.trim()) {
                 var q = norm(st.filterQ);
-                d = d.filter(function (x) { return norm(x.l.sku + ' ' + x.l.name + ' ' + grpOf(x.l)).indexOf(q) >= 0; });
+                d = d.filter(function (x) { return norm(x.l.sku + ' ' + x.l.name + ' ' + grpOf(x.l) + ' ' + dTxt(x.l.date) + ' ' + dSlash(x.l.date)).indexOf(q) >= 0; });
             }
             if (st.sortKey) {
                 var k = st.sortKey, dir = st.sortDir;
                 var val = function (x) {
-                    return { pos: x.pos, sku: x.l.sku, name: x.l.name, qty: x.l.qty, lead: x.l.lead || '', price: x.l.price, disc: x.l.disc, iva: x.iva, imp: x.imp, grp: grpOf(x.l), margin: x.margin == null ? -1e9 : x.margin }[k];
+                    return { pos: x.pos, sku: x.l.sku, name: x.l.name, qty: x.l.qty, lead: x.l.date || '', price: x.l.price, disc: x.l.disc, iva: x.iva, imp: x.imp, grp: grpOf(x.l), margin: x.margin == null ? -1e9 : x.margin }[k];
                 };
                 d.sort(function (a, b) {
                     var x = val(a), y = val(b);
@@ -316,10 +415,12 @@
                     if (l.sku) return [l.sku, l.product_id && st.productUrl ? 'link' : 'mono'];
                     if (l.kind === 'servicio') return ['Servicio', 'muted'];
                     return ['Libre', 'muted'];
-                case 'name': return l.name ? [l.name, ''] : ['Sin texto breve', 'muted'];
+                case 'name': return l.name ? [l.name, ''] : ['Sin descripción', 'muted'];
                 case 'qty': return [FI.format(l.qty || 0), ''];
                 case 'unit': return [umOf(l.unit)[0], ''];
-                case 'lead': return l.lead ? [l.lead, ''] : [st.generalLead ? st.generalLead + ' (gral.)' : '—', 'muted'];
+                case 'lead':
+                    if (l.kind === 'cargo') return ['—', 'muted'];
+                    return l.date ? [dTxt(l.date), ''] : [st.generalLead ? st.generalLead + ' (gral.)' : '—', 'muted'];
                 case 'price': return l.price > 0 ? [fmtN(l.price), ''] : ['', ''];
                 case 'cur': return [st.currency, ''];
                 case 'disc': return [l.disc ? FP.format(l.disc) : '', ''];
@@ -337,7 +438,9 @@
             var col = colOf(ck);
             if (!col || !col.ed) return [false, '«' + colLbl(ck) + '» se calcula: no se edita en la celda'];
             var l = lineByUid(rk);
-            if (!l) return ck === 'sku' || ck === 'name' ? [true, ''] : [false, 'Fila vacía: empieza por el material o el texto breve'];
+            if (!l) return ck === 'sku' || ck === 'name' ? [true, ''] : [false, 'Fila vacía: empieza por el material o la descripción'];
+            if (ck === 'name' && isCat(l)) return [false, 'Pos. ' + posOf(rk) + ' · Descripción: viene del catálogo; no se modifica'];
+            if (ck === 'lead' && l.kind === 'cargo') return [false, 'Pos. ' + posOf(rk) + ' · el flete no lleva fecha de entrega'];
             if (ck === 'sku' && l.kind === 'cargo') return [false, 'El flete se controla desde Envío / Dirección'];
             return [true, ''];
         }
@@ -347,6 +450,7 @@
             if (ck === 'price') return l.price ? String(l.price) : '';
             if (ck === 'disc') return l.disc ? String(l.disc) : '';
             if (ck === 'qty') return String(l.qty || '');
+            if (ck === 'lead') return dSlash(l.date);
             return String(l[ck] == null ? '' : l[ck]);
         }
         function cellId(rk, ck) { return 'qi-' + rootId + '-' + rk + '-' + ck; }
@@ -364,17 +468,18 @@
             var l = x ? x.l : null;
             var err = l ? cellErr(E, l.uid, col.k) : (rk === 'new-0' && col.k === 'sku' ? cellErr(E, 'new-0', 'sku') : null);
             var ce = canEdit(rk, col.k);
-            var ro = !!l && (!col.ed || (col.k === 'sku' && l.kind === 'cargo'));
+            var catName = !!l && col.k === 'name' && isCat(l);
+            var ro = !!l && (!col.ed || (col.k === 'sku' && l.kind === 'cargo') || catName || (col.k === 'lead' && l.kind === 'cargo'));
             var t = x ? cellView(x, col.k, C) : ['', ''];
             var cls = 'qi-c' + (col.a === 'right' ? ' qi-c--r' : '') + (ro ? ' qi-c--ro' : '') + (isSel ? ' is-sel' : '') + (err ? ' is-err' : '') + (isEd ? ' is-ed' : '');
             var title;
             if (err) title = err.msg;
-            else if (l) title = colLbl(col.k) + ' · pos. ' + x.pos + (ro ? ' (solo lectura)' : (col.k === 'sku' ? ' · lupa, F4 o doble clic para cambiar el producto · F2 escribe el SKU' : (col.k === 'name' ? ' · clic para editar el texto breve' : ' · doble clic o F2 para editar')));
-            else title = col.k === 'sku' ? 'Fila vacía: lupa, F4 o doble clic para agregar productos · o escribe el SKU' : (col.k === 'name' ? 'Fila vacía: escribe un texto breve' : '');
+            else if (l) title = colLbl(col.k) + ' · pos. ' + x.pos + (catName ? ' · ' + CAT_TIP : (col.k === 'lead' ? ' · ' + leadTip(l) : (ro ? ' (solo lectura)' : (col.k === 'sku' ? ' · lupa, F4 o doble clic para cambiar el producto · F2 escribe el SKU' : (col.k === 'name' ? ' · clic para editar la descripción' : ' · doble clic o F2 para editar')))));
+            else title = col.k === 'sku' ? 'Fila vacía: lupa, F4 o doble clic para agregar productos · o escribe el SKU' : (col.k === 'name' ? 'Fila vacía: escribe una descripción' : '');
             var aria = (l ? 'Posición ' + x.pos : 'Fila vacía') + ', ' + colLbl(col.k) + (t[0] ? ': ' + t[0] : '') + (err ? ', error' : '');
             var h = '<div class="' + cls + '" id="' + cellId(rk, col.k) + '" role="gridcell" data-r="' + esc(rk) + '" data-k="' + col.k + '" title="' + esc(title) + '" aria-label="' + esc(aria) + '"' + (isSel ? ' aria-selected="true"' : '') + '>';
             if (isEd) {
-                var ph = !l && col.k === 'sku' ? 'SKU o nombre…' : (col.k === 'lead' && st.generalLead ? 'General: ' + st.generalLead : '');
+                var ph = !l && col.k === 'sku' ? 'SKU o nombre…' : (col.k === 'lead' ? 'dd/mm/aaaa' : '');
                 h += '<input class="qi-in' + (col.a === 'right' ? ' qi-in--r' : '') + '" data-qi-ed value="' + esc(st.draft) + '" placeholder="' + esc(ph) + '" aria-label="Editar ' + esc(aria) + '"' + (col.k === 'qty' ? ' inputmode="numeric"' : (col.k === 'price' || col.k === 'disc' ? ' inputmode="decimal"' : '')) + ' autocomplete="off">';
             } else if (!l) {
                 if (col.k === 'sku' && rk === 'new-0') h += '<span class="qi-t qi-t--ph">Nuevo material…</span>';
@@ -388,7 +493,18 @@
                 var lbl = l ? (l.sku || l.product_id || l.service_page_id ? 'Cambiar el producto de la pos. ' + x.pos + ' (F4)' : 'Elegir producto para la pos. ' + x.pos + ' (F4)') : 'Buscar producto para agregar una partida (F4)';
                 h += '<button type="button" class="qi-lupa" tabindex="-1" data-qi-lupa="' + esc(rk) + '" aria-label="' + esc(lbl) + '" title="' + esc(lbl) + '">' + svg(IC.search, 12) + '</button>';
             }
+            if (col.k === 'lead' && !isEd && st.editable && l && l.kind !== 'cargo') {
+                var cl = 'Calendario · fecha de entrega de la pos. ' + x.pos + ' (F4)';
+                h += '<button type="button" class="qi-lupa qi-cal" tabindex="-1" data-qi-cal="' + esc(rk) + '" aria-label="' + esc(cl) + '" title="' + esc(cl) + '">' + svg(IC.cal, 12) + '</button>';
+            }
             return h + '</div>';
+        }
+        function leadTip(l) {
+            if (l.kind === 'cargo') return 'El flete no lleva fecha de entrega';
+            var T = todayIso();
+            return (l.date ? dTxt(l.date) + ' (' + dSlash(l.date) + ')' + (l.date < T ? ' · anterior a hoy' : '') + ' · ' : 'Sin fecha propia: toma el general «' + (st.generalLead || '—') + '» · ') +
+                (l.lead ? 'catálogo: «' + l.lead + '» · ' : '') +
+                (st.editable ? 'icono, F4 o Alt+↓ abre el calendario · F2 o escribe dd/mm/aaaa · Ctrl+C / Ctrl+V (varias filas de Excel llenan hacia abajo) · Supr la vacía' : 'solo lectura');
         }
 
         // ---------- render ----------
@@ -460,7 +576,7 @@
             var mk = markedUids().length;
             if (mk) h += '<span class="qi-marks">' + mk + (mk === 1 ? ' marcada' : ' marcadas') + '</span>';
             chipsEl.innerHTML = h;
-            if (helpEl && SAP.status) helpEl.textContent = st.editable ? 'Material: lupa, F4 o doble clic busca el producto · fila vacía al final agrega · F2 edita · Esc cancela' : 'Visualizar · flechas para moverte · RePág/AvPág cambian de posición';
+            if (helpEl && SAP.status) helpEl.textContent = st.editable ? HELP_EDIT : 'Visualizar · flechas para moverte · RePág/AvPág cambian de posición';
         }
 
         function btn(act, label, icon, title, extra) {
@@ -474,6 +590,7 @@
                 h += btn('delete', 'Borrar', IC.trash, 'Borrar las posiciones marcadas o la seleccionada', ' qi-gb--bad');
                 h += '<button type="button" class="qi-gb qi-gb--ic" data-qi-act="up" title="Subir la posición seleccionada (Ctrl+Mayús+↑)" aria-label="Subir la posición">' + svg(IC.up, 13, 2.4) + '</button>';
                 h += '<button type="button" class="qi-gb qi-gb--ic" data-qi-act="down" title="Bajar la posición seleccionada (Ctrl+Mayús+↓)" aria-label="Bajar la posición">' + svg(IC.down, 13, 2.4) + '</button>';
+                h += '<button type="button" class="qi-gb" data-qi-act="bulk" aria-haspopup="dialog" aria-expanded="' + (st.blkOpen ? 'true' : 'false') + '" title="Poner la misma fecha de entrega a todas las posiciones o una fecha por grupo de artículos">' + svg(IC.cal, 13) + 'Fechas de entrega…</button>';
             }
             h += '<span class="qi-sep" aria-hidden="true"></span>';
             h += btn('sort', 'Ordenar', IC.sort, 'Ordenar por la columna seleccionada (asc. → desc. → posición)');
@@ -492,7 +609,7 @@
             h += '</span>';
             if (st.filterOpen) {
                 h += '<div class="qi-pop qi-pop--filter" role="group" aria-label="Filtrar">' +
-                    '<label for="qi-filter-' + rootId + '" class="qi-cap">FILTRAR POR MATERIAL, TEXTO O GRUPO</label>' +
+                    '<label for="qi-filter-' + rootId + '" class="qi-cap">FILTRAR POR MATERIAL, DESCRIPCIÓN, FECHA O GRUPO</label>' +
                     '<input id="qi-filter-' + rootId + '" class="qi-fld" data-qi-filter value="' + esc(st.filterQ) + '" placeholder="Ej.: bomba, FILT, CAL-" autocomplete="off">' +
                     '<span class="qi-pop__btns"><button type="button" class="qi-pbtn" data-qi-act="clearFilter">Quitar</button><button type="button" class="qi-pbtn qi-pbtn--pri" data-qi-act="applyFilter">Aplicar</button></span></div>';
             }
@@ -505,8 +622,98 @@
                 });
                 h += '</div>';
             }
+            if (st.blkOpen && st.editable) h += blkHtml();
+            var ae = document.activeElement, keepBlk = ae && barEl.contains(ae) ? ae.getAttribute('data-qi-blk') : null;
             barEl.innerHTML = h;
             if (st.filterOpen) { var fi = barEl.querySelector('[data-qi-filter]'); if (fi) { fi.focus(); fi.select(); } }
+            if (st.blkOpen) {
+                var pop = barEl.querySelector('[data-qi-blkpop]'), bb = barEl.querySelector('[data-qi-act="bulk"]');
+                if (pop && bb) pop.style.left = Math.max(6, Math.min(bb.offsetLeft, barEl.clientWidth - pop.offsetWidth - 6)) + 'px';
+                if (keepBlk) { var kb = blkInput(keepBlk); if (kb) kb.focus(); }
+                else if (!barEl.contains(document.activeElement)) { var fb = barEl.querySelector('[data-qi-blk]'); if (fb && st.blkFocus) { st.blkFocus = false; fb.focus(); fb.select(); } }
+            }
+        }
+
+        // ---------- «Fechas de entrega…»: misma fecha a todas o una por grupo de artículos (el flete nunca lleva fecha) ----------
+        var BLK_ALL = '*todas*';
+        function blkInput(k) { var ins = barEl.querySelectorAll('[data-qi-blk]'); for (var i = 0; i < ins.length; i++) if (ins[i].getAttribute('data-qi-blk') === k) return ins[i]; return null; }
+        function blkLines() { return st.lines.filter(function (l) { return l.kind !== 'cargo'; }); }
+        function blkGroups() { var g = []; blkLines().forEach(function (l) { var k = grpOf(l); if (g.indexOf(k) < 0) g.push(k); }); return g; }
+        function blkOf(k) {
+            return blkLines().filter(function (l) { return k === BLK_ALL ? (st.blkSvc || l.kind !== 'servicio') : grpOf(l) === k; });
+        }
+        function blkTxt(k) {
+            if (st.blkD[k] !== undefined) return st.blkD[k];
+            var ds = blkOf(k).map(function (l) { return l.date || ''; });
+            return ds.length && ds[0] && ds.every(function (d) { return d === ds[0]; }) ? dSlash(ds[0]) : '';
+        }
+        function blkRowHtml(k, i) {
+            var ls = blkOf(k), all = k === BLK_ALL, err = st.blkErr.indexOf(k) >= 0, id = 'qi-blk-' + rootId + '-' + i;
+            var ds = ls.map(function (l) { return l.date || ''; }), mixed = ds.length > 1 && ds.some(function (d) { return d !== ds[0]; });
+            var name = all ? 'Fecha' : k;
+            var tip = (all ? '' : k + ': pos. ' + ls.map(function (l) { return posOf(l.uid); }).join(', ') + ' · ') + 'Escribe dd/mm/aaaa o abre el calendario (F4) · vacía no cambia nada';
+            return '<div class="qi-blk__row"><label for="' + id + '" title="' + esc(tip) + '">' + esc(name) + '</label>' +
+                '<span class="qi-blk__n">' + ls.length + ' pos.</span>' +
+                '<span class="qi-blk__in"><input id="' + id + '" class="qi-fld' + (err ? ' is-bad' : '') + '" data-qi-blk="' + esc(k) + '" value="' + esc(blkTxt(k)) + '" placeholder="' + (mixed ? 'Varias fechas · dd/mm/aaaa' : 'dd/mm/aaaa') + '" title="' + esc(tip) + '" aria-invalid="' + (err ? 'true' : 'false') + '" autocomplete="off">' +
+                '<button type="button" class="qi-blk__cal" tabindex="-1" data-qi-blkcal="' + esc(k) + '" aria-label="Abrir calendario · ' + esc(name) + ' (F4)" title="Abrir calendario (F4)">' + svg(IC.cal, 12) + '</button></span></div>';
+        }
+        function blkHtml() {
+            var lines = blkLines(), svcN = lines.filter(function (l) { return l.kind === 'servicio'; }).length;
+            var h = '<div class="qi-pop qi-pop--blk" role="dialog" aria-label="Fechas de entrega" data-qi-blkpop><span class="qi-cap">FECHAS DE ENTREGA</span>';
+            h += '<div class="qi-blk__modes" role="radiogroup" aria-label="Modo">' + [['all', 'Misma fecha a todas'], ['grp', 'Por grupo de artículos']].map(function (m) {
+                var on = st.blkMode === m[0];
+                return '<button type="button" class="qi-blk__mode' + (on ? ' is-on' : '') + '" role="radio" aria-checked="' + (on ? 'true' : 'false') + '" data-qi-blkmode="' + m[0] + '">' + m[1] + '</button>';
+            }).join('') + '</div>';
+            if (!lines.length) h += '<span class="qi-v--muted">No hay posiciones de producto o servicio.</span>';
+            else if (st.blkMode === 'all') {
+                h += blkRowHtml(BLK_ALL, 0);
+                if (svcN) h += '<label class="qi-colopt"><input type="checkbox" data-qi-blksvc' + (st.blkSvc ? ' checked' : '') + '>Incluir servicios (' + svcN + ')</label>';
+            } else {
+                h += '<div class="qi-blk__list">' + blkGroups().map(function (k, i) { return blkRowHtml(k, i + 1); }).join('') + '</div>';
+            }
+            h += '<span class="qi-v--muted qi-blk__hint">' + (st.blkMode === 'all'
+                ? 'Aplica a ' + blkOf(BLK_ALL).length + ' posiciones' + (st.blkSvc ? ' de producto y servicio' : ' de producto') + ' · el flete no lleva fecha'
+                : 'Cada grupo con fecha se aplica a sus posiciones · los grupos vacíos no cambian') + '</span>';
+            h += '<span class="qi-pop__btns"><button type="button" class="qi-pbtn" data-qi-act="blkClose">Cancelar</button><button type="button" class="qi-pbtn qi-pbtn--pri" data-qi-act="blkApply">Aplicar</button></span></div>';
+            return h;
+        }
+        function blkClose(silent) { st.blkOpen = false; st.blkD = {}; st.blkErr = []; focusAfter = true; render(); if (!silent) say('info', 'Fechas de entrega: sin cambios'); }
+        function blkApply() {
+            var keys = st.blkMode === 'all' ? [BLK_ALL] : blkGroups(), parsed = {}, bad = [];
+            keys.forEach(function (k) { var d = parseD(blkTxt(k)); if (d === null) bad.push(k); else if (d) parsed[k] = d; });
+            if (bad.length) {
+                st.blkErr = bad; render();
+                say('bad', 'Fechas de entrega: ' + bad.map(function (k) { return k === BLK_ALL ? 'la fecha' : '«' + k + '»'; }).join(', ') + (bad.length === 1 ? ' no es una fecha válida' : ' no son fechas válidas') + ' · ' + DATE_FMTS);
+                return;
+            }
+            if (!Object.keys(parsed).length) { say('warn', st.blkMode === 'all' ? 'Fechas de entrega: elige una fecha' : 'Fechas de entrega: pon la fecha de al menos un grupo'); return; }
+            var done = {}, skipped = [], n = 0, T = todayIso(), past = false;
+            st.lines.forEach(function (l) {
+                if (l.kind === 'cargo') return;
+                var k = st.blkMode === 'all' ? BLK_ALL : grpOf(l);
+                if (st.blkMode === 'all' && !st.blkSvc && l.kind === 'servicio') { skipped.push(posOf(l.uid)); return; }
+                var d = parsed[k];
+                if (!d) return;
+                setField(l, 'date', d);
+                (done[k] = done[k] || []).push(posOf(l.uid)); n++;
+                if (d < T) past = true;
+            });
+            if (!n) { say('warn', 'Fechas de entrega: no hay posiciones a las que aplicar'); return; }
+            var msg = st.blkMode === 'all'
+                ? 'Fecha de entrega ' + dTxt(parsed[BLK_ALL]) + ' aplicada a ' + n + (n === 1 ? ' posición' : ' posiciones') + ' (pos. ' + done[BLK_ALL].join(', ') + ')' + (skipped.length ? ' · servicios sin cambio (pos. ' + skipped.join(', ') + ')' : '')
+                : 'Fechas de entrega por grupo: ' + Object.keys(done).map(function (k) { return k + ' ' + dTxt(parsed[k]) + ' (pos. ' + done[k].join(', ') + ')'; }).join(' · ') + (keys.length > Object.keys(done).length ? ' · grupos sin fecha, sin cambio' : '');
+            st.blkOpen = false; st.blkD = {}; st.blkErr = []; focusAfter = true;
+            render(); changed('edit');
+            say(past ? 'warn' : 'ok', msg + (past ? ' · hay fechas anteriores a hoy' : ''));
+        }
+        function blkCal(k) {
+            if (!SAP.datepicker) { say('bad', 'El calendario no está disponible · escribe la fecha dd/mm/aaaa'); return; }
+            var cur = parseD(blkTxt(k));
+            SAP.datepicker.open({
+                title: k === BLK_ALL ? 'Fecha de entrega · misma a todas' : 'Fecha de entrega · ' + k,
+                value: cur || '',
+                onSelect: function (iso) { st.blkD[k] = iso ? dSlash(iso) : ''; st.blkErr = st.blkErr.filter(function (x) { return x !== k; }); render(); var inp = blkInput(k); if (inp) inp.focus(); }
+            });
         }
 
         // ---------- detalle de posición ----------
@@ -515,7 +722,8 @@
             var ro = !st.editable || o.ro;
             var input = o.area
                 ? '<textarea class="qi-fld qi-fld--area" data-d="' + id + '" id="qi-d-' + rootId + '-' + id + '" rows="3" placeholder="' + esc(o.ph || '') + '"' + (ro ? ' readonly' : '') + '>' + esc(value) + '</textarea>'
-                : '<input class="qi-fld' + (o.r ? ' qi-fld--r' : '') + '" data-d="' + id + '" id="qi-d-' + rootId + '-' + id + '" value="' + esc(value) + '" placeholder="' + esc(o.ph || '') + '"' + (o.mode ? ' inputmode="' + o.mode + '"' : '') + (o.list ? ' list="' + o.list + '"' : '') + (ro ? ' readonly' : '') + ' autocomplete="off">';
+                : '<input class="qi-fld' + (o.r ? ' qi-fld--r' : '') + (o.icon ? ' qi-fld--ic' : '') + '" data-d="' + id + '" id="qi-d-' + rootId + '-' + id + '" value="' + esc(value) + '" placeholder="' + esc(o.ph || '') + '"' + (o.title ? ' title="' + esc(o.title) + '"' : '') + (o.mode ? ' inputmode="' + o.mode + '"' : '') + (o.list ? ' list="' + o.list + '"' : '') + (ro ? ' readonly' : '') + (o.attrs || '') + ' autocomplete="off">';
+            if (o.icon) input = '<span class="qi-fldwrap">' + input + o.icon + '</span>';
             return '<div class="qi-cf' + (o.cls ? ' ' + o.cls : '') + '"><label class="qi-lbl" for="qi-d-' + rootId + '-' + id + '">' + esc(label) + '</label>' + input + (o.after || '') + '</div>';
         }
         function kv(label, value, o) {
@@ -530,24 +738,41 @@
             var a = st.avail[l.product_id];
             if (!a || a === 'loading') { loadAvail([l.product_id]); return '<span class="qi-note">Consultando disponibilidad…</span>'; }
             if (a === 'error') return '<span class="qi-note qi-note--bad">No se pudo consultar la disponibilidad.</span>';
-            var need = Number(l.qty) || 0, h = '';
-            var whs = st.warehouses || [];
-            h += '<div class="qi-avail"><div class="qi-avail__row qi-avail__row--head"><span>ALMACÉN</span><span>EXISTENCIA</span><span>FALTANTE</span></div>';
-            if (whs.length) {
-                whs.forEach(function (w) {
-                    var q = Number((a.by_warehouse || {})[w.id] || 0);
-                    var sh = Math.max(0, need - q);
-                    h += '<div class="qi-avail__row"><span>' + esc(w.name) + '</span><span>' + FI.format(q) + '</span><b class="' + (sh ? 'qi-bad' : 'qi-good') + '">' + (sh ? FI.format(sh) : '—') + '</b></div>';
-                });
-            }
-            var tot = Number(a.total) || 0, short = Math.max(0, need - tot);
-            h += '<div class="qi-avail__row qi-avail__row--tot"><span>Total</span><span>' + FI.format(tot) + '</span><b class="' + (short ? 'qi-bad' : 'qi-good') + '">' + (short ? FI.format(short) : '—') + '</b></div></div>';
-            var best = null;
-            whs.forEach(function (w) { var q = Number((a.by_warehouse || {})[w.id] || 0); if (q >= need && !best) best = w; });
-            var note = short
-                ? ['bad', 'Faltan ' + FI.format(short) + ' ' + umOf(l.unit)[0] + ': MRP sugerirá orden de compra al aceptar']
-                : (best ? ['good', 'Se surte completo de ' + best.name] : ['warn', whs.length ? 'Hay existencia total, pero repartida: traspaso entre almacenes' : 'Hay existencia suficiente']);
-            return h + '<span class="qi-note qi-note--' + note[0] + '">' + esc(note[1]) + '</span>';
+            var whs = st.warehouses || [], by = a.by_warehouse || {}, h = '';
+            var sit = situationOf(l);
+            h += '<div class="qi-avail"><div class="qi-avail__row qi-avail__row--head"><span>ALMACÉN</span><span title="Libre utilización: existencia que se puede surtir hoy">LIBRE</span><span title="Reservado para otros documentos">RESERV.</span><span title="Existencia en inspección de calidad: está en almacén pero todavía no se puede surtir">CALIDAD</span><span title="Existencia bloqueada (dañada, en reclamo o apartada): no se puede surtir">BLOQ.</span></div>';
+            var tf = 0, tr = 0, tq = 0, tb = 0;
+            whs.forEach(function (w) {
+                var s = stockOf(by[w.id]), mine = sit && sit.wh && String(sit.wh.id) === String(w.id);
+                tf += s.free; tr += s.reserved; tq += s.quality; tb += s.blocked;
+                h += '<div class="qi-avail__row' + (mine ? ' is-mine' : '') + '"' + (mine ? ' title="Almacén de la posición"' : '') + '><span>' + esc(whCode(w)) + ' · ' + esc(w.name) + (mine ? ' ◂' : '') + '</span>' +
+                    '<b class="' + (mine && s.free < sit.need ? 'qi-bad' : '') + '">' + FI.format(s.free) + '</b><span>' + FI.format(s.reserved) + '</span>' +
+                    '<span class="' + (s.quality ? 'qi-warn' : 'qi-v--muted') + '">' + FI.format(s.quality) + '</span><span class="' + (s.blocked ? 'qi-bad' : 'qi-v--muted') + '">' + FI.format(s.blocked) + '</span></div>';
+            });
+            var tot = a.total != null ? Number(a.total) || 0 : tf;
+            h += '<div class="qi-avail__row qi-avail__row--tot"><span>Total</span><span>' + FI.format(tot) + '</span><span>' + FI.format(tr) + '</span><span>' + FI.format(tq) + '</span><span>' + FI.format(tb) + '</span></div></div>';
+            if (!sit) return h + '<span class="qi-note">Sin almacenes para calcular la situación.</span>';
+            return h + '<span class="qi-note qi-note--' + (sit.tone === 'ok' ? 'good' : sit.tone) + '" title="' + esc(sit.tip) + '"><b>' + esc(sit.label) + '</b> · ' + esc(sit.tip) + '</span>';
+        }
+        // Situación de la posición en SU almacén (item.warehouse_id || almacén de la cabecera || primer almacén).
+        // necesidad = cantidad − entregado; 1) libre < necesidad → Sin inventario; 2) calidad + bloqueado + necesidad > libre → Revisar con almacén; 3) Libre utilización.
+        function lineWh(l) {
+            var whs = st.warehouses || [], id = l.warehouse_id || st.whId;
+            for (var i = 0; i < whs.length; i++) if (id && String(whs[i].id) === String(id)) return whs[i];
+            if (id) return { id: id, name: st.whCode || ('Almacén ' + id), code: id === st.whId ? st.whCode : '' };
+            return whs[0] || null;
+        }
+        function situationOf(l) {
+            if (!l || !l.product_id) return null;
+            var a = st.avail[l.product_id];
+            if (!a || typeof a !== 'object') return null;
+            var w = lineWh(l);
+            if (!w) return null;
+            var s = stockOf((a.by_warehouse || {})[w.id]), W = whCode(w) || w.name;
+            var need = Math.max(0, (Number(l.qty) || 0) - (Number(l.delivered) || 0));
+            if (s.free < need) return { tone: 'bad', label: 'Sin inventario', wh: w, need: need, s: s, tip: 'Libre ' + FI.format(s.free) + ' < necesidad ' + FI.format(need) + ' en ' + W + ' · MRP generará orden de compra al aceptar' };
+            if (s.quality + s.blocked + need > s.free) return { tone: 'warn', label: 'Revisar con almacén', wh: w, need: need, s: s, tip: 'Calidad ' + FI.format(s.quality) + ' + bloqueado ' + FI.format(s.blocked) + ' + necesidad ' + FI.format(need) + ' > libre ' + FI.format(s.free) + ' en ' + W + ' · confirma con almacén antes de reservar' };
+            return { tone: 'ok', label: 'Libre utilización', wh: w, need: need, s: s, tip: 'Libre ' + FI.format(s.free) + ' ≥ necesidad ' + FI.format(need) + ' en ' + W + ' · se surte de almacén' };
         }
 
         function renderDetail(C, E) {
@@ -590,7 +815,7 @@
             switch (st.pTab) {
                 case 0:
                     return '<div class="qi-dgrid qi-dgrid--mat">' +
-                        fld('name', 'TEXTO BREVE', l.name, { cls: 'qi-cf--wide' }) +
+                        fld('name', 'DESCRIPCIÓN', l.name, { cls: 'qi-cf--wide', ro: isCat(l), title: isCat(l) ? CAT_TIP : (st.editable ? 'Línea libre: escribe la descripción' : '') }) +
                         kv('MATERIAL', '', { html: matHtml }) +
                         kv('TIPO DE POSICIÓN', KIND_LBL[l.kind] || '—') +
                         kv('GRUPO DE ARTÍCULOS', grpOf(l)) +
@@ -605,14 +830,30 @@
                         kv('PENDIENTE DE ENTREGAR', FI.format(l.qty || 0) + ' ' + um[0]) +
                         '</div>';
                 case 2:
-                    var eff = l.lead || (st.generalLead ? st.generalLead + ' (general)' : 'Sin tiempo de entrega');
-                    var chips = st.editable ? '<span class="qi-chipsrow">' + LEAD_CHIPS.map(function (c) {
-                        return '<button type="button" class="qi-lchip' + (l.lead === c ? ' is-on' : '') + '" data-qi-lead="' + esc(c) + '">' + esc(c) + '</button>';
-                    }).join('') + '</span>' : '';
+                    var T = todayIso(), left;
+                    if (l.kind === 'cargo') {
+                        left = '<span class="qi-note">El flete no lleva fecha de entrega.</span>';
+                    } else {
+                        var dd = l.date ? dDays(T, l.date) : 0;
+                        var eff = l.date ? dTxt(l.date) + (dd >= 0 ? ' · en ' + dd + (dd === 1 ? ' día' : ' días') : ' · anterior a hoy') : (st.generalLead ? st.generalLead + ' (toma el general)' : 'Sin fecha de entrega');
+                        var catIso = leadIso(l.lead, T);
+                        var qk = [];
+                        if (catIso) qk.push(['Catálogo', catIso, 'Catálogo «' + l.lead + '» · ' + dTxt(catIso)]);
+                        [['Hoy', 0], ['+1 sem', 7], ['+2 sem', 14], ['+4 sem', 28], ['+6 sem', 42]].forEach(function (c) { var d = dAdd(T, c[1]); qk.push([c[0], d, dTxt(d)]); });
+                        var chips = st.editable ? '<span class="qi-chipsrow">' + qk.map(function (c) {
+                            return '<button type="button" class="qi-lchip' + (l.date === c[1] ? ' is-on' : '') + '" data-qi-ldate="' + c[1] + '" title="' + esc(c[2]) + '">' + esc(c[0]) + '</button>';
+                        }).join('') + '</span>' : '';
+                        var calBtn = st.editable ? '<button type="button" class="qi-fldbtn" tabindex="-1" data-qi-dcal aria-label="Abrir calendario · fecha de entrega (F4)" title="Abrir calendario · fecha de entrega (F4)">' + svg(IC.cal, 12) + '</button>' : '';
+                        left = fld('date', 'FECHA DE ENTREGA DE LA POSICIÓN', dTxt(l.date), {
+                            ro: true, icon: calBtn, title: leadTip(l),
+                            ph: st.generalLead ? 'Vacía · toma el general: ' + st.generalLead : 'dd mmm aaaa',
+                            attrs: st.editable ? ' aria-haspopup="dialog" data-qi-dlead' : ''
+                        }) + chips +
+                            '<span class="qi-eff">Efectivo: <b>' + esc(eff) + '</b></span>' +
+                            '<span class="qi-eff">Catálogo: ' + (l.lead ? '<b>' + esc(l.lead) + '</b>' + (catIso ? '' : ' <span class="qi-v--muted">(sin fecha calculable)</span>') : '<span class="qi-v--muted">sin tiempo de entrega</span>') + '</span>';
+                    }
                     return '<div class="qi-dgrid qi-dgrid--2">' +
-                        '<div class="qi-dcol">' + fld('lead', 'TIEMPO DE ENTREGA DE LA POSICIÓN', l.lead, { ph: st.generalLead ? 'General: ' + st.generalLead : 'Ej. Inmediato', list: 'qi-leads-' + rootId }) + chips +
-                        '<span class="qi-eff">Efectivo: <b>' + esc(eff) + '</b></span>' +
-                        '<datalist id="qi-leads-' + rootId + '">' + LEAD_CHIPS.map(function (c) { return '<option value="' + esc(c) + '"></option>'; }).join('') + '</datalist></div>' +
+                        '<div class="qi-dcol">' + left + '</div>' +
                         '<div class="qi-dcol"><span class="qi-cap">DISPONIBILIDAD</span>' + availHtml(x) + '</div></div>';
                 case 3:
                     return '<div class="qi-soon">' + '<span class="qi-soon__ic">' + svg(IC.file, 16) + '</span><span><b>Factura <span class="qi-badge qi-badge--pill">Próximamente</span></b><br><span class="qi-v--muted">Próximamente podremos timbrar las facturas.</span></span></div>';
@@ -755,9 +996,11 @@
                 if (d == null) { ok = false; say('bad', 'Pos. ' + pos + ': el descuento «' + v + '» no es un número'); }
                 else { did = setField(l, 'disc', d); if (d < 0 || d > 100) say('bad', 'Pos. ' + pos + ': el descuento va de 0 a 100 %'); }
             } else if (ck === 'name') {
-                did = setField(l, 'name', v);
+                if (!isCat(l)) did = setField(l, 'name', v);
             } else if (ck === 'lead') {
-                did = setField(l, 'lead', v);
+                var dt = parseD(v);
+                if (dt === null) { ok = false; say('bad', 'Pos. ' + pos + ': «' + v + '» no es una fecha válida · ' + DATE_FMTS); }
+                else if (dt !== l.date) { setField(l, 'date', dt); changed('edit'); say(dateTone(dt), datePosMsg(pos, dt)); }
             }
             if (did) {
                 if (ck !== 'disc' || (l.disc >= 0 && l.disc <= 100)) say('info', 'Pos. ' + pos + ' · ' + colLbl(ck) + ': ' + (v || 'vacío'));
@@ -766,6 +1009,100 @@
             if (!ok) { finishMove(rk, ck, 0, 0); return; }
             finishMove(rk, ck, dr, dc);
         }
+        // ---------- fecha de entrega: calendario, borrar, copiar y pegar ----------
+        function dateTone(d) { return d && d < todayIso() ? 'warn' : 'info'; }
+        function datePosMsg(pos, d) {
+            return 'Pos. ' + pos + ' · fecha de entrega: ' + (d ? dTxt(d) + (d < todayIso() ? ' · anterior a hoy' : '') : 'vacía · toma el general «' + (st.generalLead || '—') + '»');
+        }
+        function setLeadDate(uid, iso) {
+            var l = lineByUid(uid);
+            if (!l || !st.editable) return;
+            if (l.kind === 'cargo') { say('info', 'Pos. ' + posOf(uid) + ' · el flete no lleva fecha de entrega'); return; }
+            if ((l.date || '') === (iso || '')) { say('info', 'Pos. ' + posOf(uid) + ' · fecha de entrega sin cambio'); return; }
+            setField(l, 'date', iso || '');
+            focusAfter = !detEl || !detEl.contains(document.activeElement);
+            render(); changed('edit');
+            say(dateTone(iso), datePosMsg(posOf(uid), iso));
+        }
+        function openLeadCal(uid, fromDetail) {
+            var l = lineByUid(uid);
+            if (!l) { say('info', 'Fila vacía: primero agrega el material'); return; }
+            if (!st.editable) return;
+            if (l.kind === 'cargo') { say('info', 'Pos. ' + posOf(uid) + ' · el flete no lleva fecha de entrega'); return; }
+            if (!SAP.datepicker) { say('bad', 'El calendario no está disponible · escribe la fecha dd/mm/aaaa (F2)'); return; }
+            var catIso = leadIso(l.lead);
+            SAP.datepicker.open({
+                title: 'Fecha de entrega · pos. ' + posOf(uid),
+                value: l.date || catIso || '',
+                // Atajo «Catálogo» (si sap-datepicker acepta atajos extra; si no, se ignora).
+                extraQuick: catIso ? [['Catálogo', catIso]] : [],
+                onSelect: function (iso) { setLeadDate(uid, iso); },
+                onClose: function () {
+                    setTimeout(function () {
+                        if (fromDetail) { var d = detEl && detEl.querySelector('[data-qi-dlead]'); if (d) { d.focus(); return; } }
+                        if (!st.editing) { try { gridEl.focus({ preventScroll: true }); } catch (e) { gridEl.focus(); } }
+                    }, 0);
+                }
+            });
+        }
+        function leadCopyIds() {
+            var ms = dispRows(calc()).filter(function (x) { return st.marks[x.l.uid]; }).map(function (x) { return x.l.uid; });
+            return ms.length > 1 && ms.indexOf(st.selRow) >= 0 ? ms : (isItem(st.selRow) ? [st.selRow] : []);
+        }
+        function leadCopyTxt() {
+            var ids = leadCopyIds();
+            if (!ids.length) return null;
+            return ids.map(function (id) { return dSlash(lineByUid(id).date); }).join('\r\n');
+        }
+        function leadCopied(txt) {
+            var ids = leadCopyIds();
+            say('ok', ids.length > 1 ? 'Copiadas ' + ids.length + ' fechas de entrega (pos. ' + posList(ids) + ')' : 'Pos. ' + posList(ids) + ' · fecha copiada: ' + (txt || 'vacía'));
+        }
+        // Pegar: un renglón → a la seleccionada (o a las marcadas); varios renglones (Excel) → hacia abajo desde la seleccionada,
+        // saltando el flete. Todo o nada: si un renglón no es fecha, no se pega ninguno.
+        function pasteLead(text) {
+            if (!st.editable) return;
+            if (!isItem(st.selRow)) { say('info', 'Pegar: selecciona la fecha de una posición con material'); return; }
+            var rows = String(text || '').replace(/\r/g, '').split('\n').map(function (x) { return x.split('\t')[0].trim(); });
+            while (rows.length > 1 && !rows[rows.length - 1]) rows.pop();
+            var order = dispRows(calc()).map(function (x) { return x.l; }).filter(function (l) { return l.kind !== 'cargo'; }).map(function (l) { return l.uid; });
+            var ms = order.filter(function (id) { return st.marks[id]; });
+            var start = order.indexOf(st.selRow);
+            if (start < 0) { say('info', 'Pos. ' + posOf(st.selRow) + ' · el flete no lleva fecha de entrega'); return; }
+            var ids = rows.length === 1 && ms.length > 1 && ms.indexOf(st.selRow) >= 0 ? ms : order.slice(start, start + rows.length);
+            var bad = [], map = {};
+            ids.forEach(function (id, i) {
+                var raw = rows.length === 1 ? rows[0] : rows[i], d = parseD(raw);
+                if (d === null) bad.push('«' + raw + '»'); else map[id] = d;
+            });
+            if (bad.length) {
+                say('bad', 'Pegar: ' + bad.slice(0, 3).join(', ') + (bad.length > 3 ? '…' : '') + (bad.length === 1 ? ' no es una fecha válida' : ' no son fechas válidas') + ' · ' + DATE_FMTS + ' · no se pegó nada');
+                return;
+            }
+            ids.forEach(function (id) { setField(lineByUid(id), 'date', map[id]); });
+            var extra = rows.length - ids.length;
+            focusAfter = true; render(); changed('edit');
+            say('ok', ids.length === 1
+                ? 'Pos. ' + posList(ids) + ' · fecha de entrega pegada: ' + (map[ids[0]] ? dTxt(map[ids[0]]) : 'vacía, toma el general')
+                : 'Pegadas ' + ids.length + ' fechas de entrega en pos. ' + posList(ids) + (extra > 0 ? ' · ' + extra + (extra === 1 ? ' renglón sobró' : ' renglones sobraron') + ': no hay más posiciones' : ''));
+        }
+        var clip = { copied: false, pasted: false };
+        function gridHasFocus() { return document.activeElement === gridEl && !st.editing; }
+        document.addEventListener('copy', function (e) {
+            if (!gridHasFocus() || st.selCol !== 'lead') return;
+            var txt = leadCopyTxt();
+            if (txt === null || !e.clipboardData) return;
+            e.clipboardData.setData('text/plain', txt);
+            e.preventDefault();
+            clip.copied = true;
+            leadCopied(txt);
+        });
+        document.addEventListener('paste', function (e) {
+            if (!gridHasFocus() || st.selCol !== 'lead') return;
+            e.preventDefault();
+            clip.pasted = true;
+            pasteLead(e.clipboardData ? e.clipboardData.getData('text/plain') : '');
+        });
         function cancelEdit() {
             if (!st.editing) return;
             var ed = st.editing;
@@ -788,7 +1125,9 @@
                 product_id: r.product_id || null, service_page_id: r.service_page_id || null,
                 sku: r.sku && r.sku !== '—' ? r.sku : '', name: r.name || r.label || '', kind: r.kind || (r.service_page_id ? 'servicio' : 'producto'),
                 unit: r.unit || (r.service_page_id ? 'servicio' : 'pieza'), price: Number(r.price) || 0, listPrice: Number(r.price) || 0,
-                lead: r.lead_time || '', category: r.category || '', stock: r.stock != null ? Number(r.stock) : null, cost: r.cost != null ? Number(r.cost) : null
+                lead: r.lead_time || '', category: r.category || '', stock: r.stock != null ? Number(r.stock) : null, cost: r.cost != null ? Number(r.cost) : null,
+                // Fecha de entrega prellenada con el tiempo de entrega del catálogo (fila F4: lead_time).
+                date: leadIso(r.lead_time || ''), supplier_sku: r.supplier_sku && r.supplier_sku !== '—' ? r.supplier_sku : ''
             };
         }
         function applyRows(rk, rows) {
@@ -801,15 +1140,15 @@
                 if (l.sku !== p.sku || l.product_id !== p.product_id || l.service_page_id !== p.service_page_id) {
                     l.hist.push({ f: 'Material', a: l.sku || l.name || 'libre', b: p.sku || p.name });
                     // Cambio de material: conserva cantidad, desc. y texto; toma precio, nombre, tipo, unidad y entrega del catálogo.
-                    ['product_id', 'service_page_id', 'sku', 'name', 'kind', 'unit', 'price', 'listPrice', 'lead', 'category', 'stock', 'cost'].forEach(function (k) { l[k] = p[k]; });
-                    say('ok', 'Pos. ' + pos + ' · material cambiado a ' + (p.sku || p.name) + ' «' + p.name + '» · precio y entrega del catálogo');
+                    ['product_id', 'service_page_id', 'sku', 'name', 'kind', 'unit', 'price', 'listPrice', 'lead', 'date', 'supplier_sku', 'category', 'stock', 'cost'].forEach(function (k) { l[k] = p[k]; });
+                    say('ok', 'Pos. ' + pos + ' · material cambiado a ' + (p.sku || p.name) + ' «' + p.name + '» · precio y ' + leadMsg(p.lead));
                     changed('material');
                 }
                 st.selRow = l.uid; st.selCol = 'qty';
             } else {
                 var added = rows.map(function (r) { var nl = lineFrom(patchFromRow(r)); nl.qty = 1; st.lines.push(nl); return nl; });
                 var a = added[0];
-                if (added.length === 1) say('ok', 'Pos. ' + posOf(a.uid) + ' · ' + (a.sku ? a.sku + ' ' : '') + '«' + a.name + '» · ' + money(a.price, st.currency) + (a.lead ? ' · entrega ' + a.lead : ''));
+                if (added.length === 1) say('ok', 'Pos. ' + posOf(a.uid) + ' · ' + (a.sku ? a.sku + ' ' : '') + '«' + a.name + '» · ' + money(a.price, st.currency) + ' · ' + leadMsg(a.lead));
                 else say('ok', 'Se agregaron ' + added.length + ' partidas: pos. ' + added.map(function (n) { return posOf(n.uid); }).join(', '));
                 st.selRow = a.uid; st.selCol = 'qty';
                 changed('add');
@@ -928,7 +1267,15 @@
                     return;
                 case 'up': case 'down': moveLine(a === 'up' ? -1 : 1); return;
                 case 'sort': sortBy(st.selCol); return;
-                case 'filter': st.filterOpen = !st.filterOpen; st.colsOpen = false; render(); return;
+                case 'filter': st.filterOpen = !st.filterOpen; st.colsOpen = false; st.blkOpen = false; render(); return;
+                case 'bulk':
+                    if (!st.editable) return;
+                    if (st.blkOpen) { blkClose(true); return; }
+                    st.blkOpen = true; st.blkD = {}; st.blkErr = []; st.blkFocus = true; st.filterOpen = st.colsOpen = false; render();
+                    say('info', 'Fechas de entrega: misma fecha a todas o una por grupo de artículos · Enter aplica, Esc cancela');
+                    return;
+                case 'blkClose': blkClose(); return;
+                case 'blkApply': blkApply(); return;
                 case 'applyFilter':
                     var fi = barEl.querySelector('[data-qi-filter]');
                     st.filterQ = fi ? fi.value : st.filterQ; st.filterOpen = false; focusAfter = true; render();
@@ -937,7 +1284,7 @@
                 case 'clearFilter': st.filterQ = ''; st.filterOpen = false; focusAfter = true; render(); say('info', 'Sin filtro'); return;
                 case 'clearSort': st.sortKey = ''; st.sortDir = 1; render(); say('info', 'Orden original por posición'); return;
                 case 'totals': st.showTotals = !st.showTotals; render(); return;
-                case 'cols': st.colsOpen = !st.colsOpen; st.filterOpen = false; render(); return;
+                case 'cols': st.colsOpen = !st.colsOpen; st.filterOpen = false; st.blkOpen = false; render(); return;
                 case 'toggleDet': st.detOpen = !st.detOpen; render(); maybeLoadAvail(); return;
                 case 'prev': goPos(-1); return;
                 case 'next': goPos(1); return;
@@ -989,18 +1336,23 @@
             }
             var sb = t.closest('[data-qi-sort]');
             if (sb) { sortBy(sb.getAttribute('data-qi-sort')); return; }
-            var lp = t.closest('[data-qi-lupa]');
-            if (lp) { e.preventDefault(); var rk = lp.getAttribute('data-qi-lupa'); st.selRow = rk; st.selCol = 'sku'; render(); openF4(rk); return; }
+            var lp = t.closest('[data-qi-lupa], [data-qi-cal]');
+            if (lp) {
+                e.preventDefault();
+                var cal = lp.getAttribute('data-qi-cal');
+                if (cal) { st.selRow = cal; st.selCol = 'lead'; st.editing = null; render(); openLeadCal(cal); return; }
+                var rk = lp.getAttribute('data-qi-lupa'); st.selRow = rk; st.selCol = 'sku'; render(); openF4(rk); return;
+            }
             if (t.closest('.qi-link')) { e.stopPropagation(); return; }
             var cell = t.closest('[data-k]');
             if (!cell) return;
             var r = cell.getAttribute('data-r'), k = cell.getAttribute('data-k');
-            if (k === 'name' && isItem(r) && st.editable) { startEdit(r, k, null); return; }
+            if (k === 'name' && isItem(r) && st.editable && !isCat(lineByUid(r))) { startEdit(r, k, null); return; }
             selectCell(r, k);
         });
         gridEl.addEventListener('dblclick', function (e) {
             var cell = e.target.closest('[data-k]');
-            if (!cell || e.target.closest('[data-qi-ed]')) return;
+            if (!cell || e.target.closest('[data-qi-ed], [data-qi-cal], [data-qi-lupa]')) return;
             var r = cell.getAttribute('data-r'), k = cell.getAttribute('data-k');
             if (k === 'sku') { var l = lineByUid(r); if (!(l && l.kind === 'cargo')) { st.selRow = r; st.selCol = k; render(); openF4(r); return; } }
             startEdit(r, k, null);
@@ -1021,6 +1373,10 @@
                     e.preventDefault(); e.stopPropagation();
                     var q = e.target.value.trim(), rk0 = st.editing.row;
                     st.editing = null; st.draft = ''; render(); openF4(rk0, q);
+                } else if ((k === 'F4' || (e.altKey && k === 'ArrowDown')) && st.editing && st.editing.col === 'lead') {
+                    e.preventDefault(); e.stopPropagation();
+                    var rk1 = st.editing.row;
+                    st.editing = null; st.draft = ''; render(); openLeadCal(rk1);
                 } else if (!(k === 'F3' || k === 'F12' || ((e.ctrlKey || e.metaKey) && /^[pfgsPFGS]$/.test(k)))) e.stopPropagation();
                 return;
             }
@@ -1029,7 +1385,42 @@
             var C = calc(), keys = rowKeys(C), cols = colKeys();
             var mv = function (dr, dc) { e.preventDefault(); var nx = moveFrom(st.selRow, st.selCol, dr, dc, keys); selectCell(nx[0], nx[1]); };
             if ((e.ctrlKey || e.metaKey) && e.shiftKey && (k === 'ArrowUp' || k === 'ArrowDown')) { e.preventDefault(); moveLine(k === 'ArrowUp' ? -1 : 1); return; }
-            if (k === 'ArrowDown' && e.altKey) { if (st.selCol === 'sku') { e.preventDefault(); openF4(st.selRow); } return; }
+            if (k === 'ArrowDown' && e.altKey) {
+                if (st.selCol === 'sku') { e.preventDefault(); openF4(st.selRow); }
+                else if (st.selCol === 'lead') { e.preventDefault(); openLeadCal(st.selRow); }
+                return;
+            }
+            if ((e.ctrlKey || e.metaKey) && !e.altKey && (k === 'c' || k === 'C') && st.selCol === 'lead') {
+                // Respaldo si el navegador no dispara «copy» sobre la rejilla.
+                clip.copied = false;
+                var ctxt = leadCopyTxt();
+                setTimeout(function () {
+                    if (clip.copied || ctxt === null) return;
+                    clip.copied = true;
+                    try { navigator.clipboard.writeText(ctxt).then(function () { leadCopied(ctxt); }, function () { say('warn', 'Copiar: el navegador no dio acceso al portapapeles'); }); }
+                    catch (er) { say('warn', 'Copiar: el navegador no dio acceso al portapapeles'); }
+                }, 120);
+                return;
+            }
+            if ((e.ctrlKey || e.metaKey) && !e.altKey && (k === 'v' || k === 'V')) {
+                clip.pasted = false;
+                setTimeout(function () {
+                    if (clip.pasted) return;
+                    clip.pasted = true;
+                    if (st.selCol !== 'lead') { say('info', 'Pegar: solo aplica en «Fecha de entrega» · para lo demás usa F2'); return; }
+                    if (!st.editable) return;
+                    try { navigator.clipboard.readText().then(pasteLead, function () { say('warn', 'Pegar: el navegador no dio acceso al portapapeles · usa F2 y escribe la fecha'); }); }
+                    catch (er) { say('warn', 'Pegar: el navegador no dio acceso al portapapeles · usa F2 y escribe la fecha'); }
+                }, 150);
+                return;
+            }
+            if ((k === 'Delete' || k === 'Backspace') && st.selCol === 'lead' && isItem(st.selRow) && st.editable) {
+                e.preventDefault();
+                var dl0 = lineByUid(st.selRow);
+                if (dl0.kind === 'cargo') say('info', 'Pos. ' + posOf(st.selRow) + ' · el flete no lleva fecha de entrega');
+                else setLeadDate(st.selRow, '');
+                return;
+            }
             if (k === 'ArrowDown') mv(1, 0);
             else if (k === 'ArrowUp') mv(-1, 0);
             else if (k === 'ArrowRight') mv(0, 1);
@@ -1041,11 +1432,11 @@
                 mv(0, e.shiftKey ? -1 : 1);
             }
             else if (k === 'F2') { e.preventDefault(); startEdit(st.selRow, st.selCol, null); }
-            else if (k === 'F4') { e.preventDefault(); if (st.selCol === 'sku') openF4(st.selRow); else say('info', 'F4 busca en «Material»'); }
+            else if (k === 'F4') { e.preventDefault(); if (st.selCol === 'sku') openF4(st.selRow); else if (st.selCol === 'lead') openLeadCal(st.selRow); else say('info', 'F4 busca en «Material» y abre el calendario en «Fecha de entrega»'); }
             else if (k === 'Home') { e.preventDefault(); selectCell(st.selRow, cols[0]); }
             else if (k === 'End') { e.preventDefault(); selectCell(st.selRow, cols[cols.length - 1]); }
             else if (k === 'PageUp' || k === 'PageDown') { e.preventDefault(); if (e.ctrlKey || e.metaKey) goPos(0, k === 'PageUp' ? 0 : st.lines.length - 1); else goPos(k === 'PageUp' ? -1 : 1); focusAfter = true; render(); }
-            else if (k === 'Escape') { if (st.filterOpen || st.colsOpen) { st.filterOpen = st.colsOpen = false; render(); } }
+            else if (k === 'Escape') { if (st.filterOpen || st.colsOpen || st.blkOpen) { st.filterOpen = st.colsOpen = st.blkOpen = false; st.blkD = {}; st.blkErr = []; render(); } }
             else if (k === ' ' && isItem(st.selRow) && st.editable) { e.preventDefault(); if (st.marks[st.selRow]) delete st.marks[st.selRow]; else st.marks[st.selRow] = true; focusAfter = true; render(); }
             else if (k.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
                 if (canEdit(st.selRow, st.selCol)[0]) { e.preventDefault(); startEdit(st.selRow, st.selCol, k); }
@@ -1057,8 +1448,19 @@
         barEl.addEventListener('click', function (e) {
             var b = e.target.closest('[data-qi-act]');
             if (b) { act(b.getAttribute('data-qi-act')); return; }
+            var bm = e.target.closest('[data-qi-blkmode]');
+            if (bm) { st.blkMode = bm.getAttribute('data-qi-blkmode'); st.blkErr = []; st.blkFocus = true; render(); return; }
+            var bc = e.target.closest('[data-qi-blkcal]');
+            if (bc) { blkCal(bc.getAttribute('data-qi-blkcal')); return; }
+        });
+        barEl.addEventListener('input', function (e) {
+            var k = e.target.getAttribute && e.target.getAttribute('data-qi-blk');
+            if (k == null) return;
+            st.blkD[k] = e.target.value;
+            if (st.blkErr.indexOf(k) >= 0) { st.blkErr = st.blkErr.filter(function (x) { return x !== k; }); e.target.classList.remove('is-bad'); e.target.setAttribute('aria-invalid', 'false'); }
         });
         barEl.addEventListener('change', function (e) {
+            if (e.target.hasAttribute && e.target.hasAttribute('data-qi-blksvc')) { st.blkSvc = !!e.target.checked; render(); return; }
             var c = e.target.getAttribute && e.target.getAttribute('data-qi-col');
             if (!c) return;
             var on = e.target.checked;
@@ -1068,6 +1470,14 @@
             say('info', 'Columna «' + colLbl(c) + '» ' + (on ? 'visible' : 'oculta') + ' · disposición del usuario');
         });
         barEl.addEventListener('keydown', function (e) {
+            var bk = e.target.getAttribute && e.target.getAttribute('data-qi-blk');
+            if (bk != null) {
+                if (e.key === 'F4' || (e.altKey && e.key === 'ArrowDown')) { e.preventDefault(); e.stopPropagation(); st.blkD[bk] = e.target.value; blkCal(bk); }
+                else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); st.blkD[bk] = e.target.value; blkApply(); }
+                else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); blkClose(); }
+                return;
+            }
+            if (e.key === 'Escape' && st.blkOpen) { e.preventDefault(); e.stopPropagation(); blkClose(); return; }
             if (e.target.hasAttribute && e.target.hasAttribute('data-qi-filter')) {
                 if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); act('applyFilter'); }
                 else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); st.filterOpen = false; focusAfter = true; render(); }
@@ -1075,7 +1485,8 @@
         });
         if (chipsEl) chipsEl.addEventListener('click', function (e) { var b = e.target.closest('[data-qi-act]'); if (b) act(b.getAttribute('data-qi-act')); });
         document.addEventListener('mousedown', function (e) {
-            if ((st.filterOpen || st.colsOpen) && !barEl.contains(e.target)) { st.filterOpen = st.colsOpen = false; render(); }
+            if (e.target.closest && e.target.closest('.sap-dp-back')) return; // el calendario (sap-datepicker) vive en <body>
+            if ((st.filterOpen || st.colsOpen || st.blkOpen) && !barEl.contains(e.target)) { st.filterOpen = st.colsOpen = st.blkOpen = false; st.blkD = {}; st.blkErr = []; render(); }
         });
 
         // ---------- eventos: detalle ----------
@@ -1085,11 +1496,9 @@
                 if (b) { act(b.getAttribute('data-qi-act')); return; }
                 var pt = e.target.closest('[data-qi-ptab]');
                 if (pt) { st.pTab = +pt.getAttribute('data-qi-ptab'); render(); maybeLoadAvail(); return; }
-                var lc = e.target.closest('[data-qi-lead]');
-                if (lc && st.editable) {
-                    var l = lineByUid(st.selRow);
-                    if (l && setField(l, 'lead', lc.getAttribute('data-qi-lead'))) { render(); changed('edit'); say('info', 'Pos. ' + posOf(l.uid) + ' · entrega: ' + l.lead); }
-                }
+                var lc = e.target.closest('[data-qi-ldate]');
+                if (lc && st.editable) { setLeadDate(st.selRow, lc.getAttribute('data-qi-ldate')); return; }
+                if (e.target.closest('[data-qi-dcal], [data-qi-dlead]') && st.editable) { openLeadCal(st.selRow, true); return; }
             });
             detEl.addEventListener('change', function (e) {
                 var t = e.target;
@@ -1111,8 +1520,9 @@
                     if (d == null) { say('bad', 'Pos. ' + pos + ': el descuento no es un número'); t.value = l.disc ? String(l.disc) : ''; return; }
                     did = setField(l, 'disc', d);
                     if (d < 0 || d > 100) say('bad', 'Pos. ' + pos + ': el descuento va de 0 a 100 %');
-                } else if (k === 'name' || k === 'lead') {
-                    did = setField(l, k, v.trim());
+                } else if (k === 'name') {
+                    if (isCat(l)) { t.value = l.name; say('info', 'Pos. ' + pos + ' · Descripción: viene del catálogo; no se modifica'); return; }
+                    did = setField(l, 'name', v.trim());
                 } else if (k === 'notes') {
                     did = setField(l, 'notes', v);
                 }
@@ -1131,6 +1541,10 @@
             });
             detEl.addEventListener('keydown', function (e) {
                 var t = e.target;
+                if (t.hasAttribute('data-qi-dlead') && st.editable) {
+                    if (e.key === 'F4' || e.key === 'Enter' || (e.altKey && e.key === 'ArrowDown')) { e.preventDefault(); e.stopPropagation(); openLeadCal(st.selRow, true); return; }
+                    if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); setLeadDate(st.selRow, ''); var dlf = detEl.querySelector('[data-qi-dlead]'); if (dlf) dlf.focus(); return; }
+                }
                 if (t.tagName === 'INPUT' && t.hasAttribute('data-d') && e.key === 'Enter') { e.preventDefault(); t.blur(); t.focus(); }
                 if ((e.key === 'PageUp' || e.key === 'PageDown') && t.tagName !== 'TEXTAREA') { e.preventDefault(); if (e.ctrlKey || e.metaKey) goPos(0, e.key === 'PageUp' ? 0 : st.lines.length - 1); else goPos(e.key === 'PageUp' ? -1 : 1); }
             });
@@ -1153,7 +1567,10 @@
                         tax_percent: rate,
                         line_total: x.imp,
                         notes: l.notes.trim() ? l.notes : null,
-                        delivery_time: l.lead.trim() ? l.lead.trim() : null
+                        // delivery_time = texto del catálogo (tooltip, vista y PDF clásicos); delivery_date = fecha de la posición ('Y-m-d' o '').
+                        delivery_time: l.lead.trim() ? l.lead.trim() : null,
+                        delivery_date: l.kind === 'cargo' ? '' : (l.date || ''),
+                        warehouse_id: l.warehouse_id || null
                     };
                 });
             },
@@ -1185,6 +1602,11 @@
                 if (h.isrRate !== undefined) st.isrRate = num(h.isrRate) || 0;
                 if (h.discountPercent !== undefined) st.dg = num(h.discountPercent) || 0;
                 if (h.generalLead !== undefined) st.generalLead = h.generalLead || '';
+                // Almacén de la cabecera (puente con quotes-doc.js): {warehouse_id, warehouse_code} o {warehouseId, warehouseCode}.
+                var wid = h.warehouse_id !== undefined ? h.warehouse_id : h.warehouseId;
+                if (wid !== undefined) st.whId = wid ? parseInt(wid, 10) || null : null;
+                var wc = h.warehouse_code !== undefined ? h.warehouse_code : h.warehouseCode;
+                if (wc !== undefined) st.whCode = wc || '';
                 if (!st.editing) render();
             },
             addLine: function (p) {
@@ -1198,7 +1620,7 @@
                 var l = lineByUid(uid);
                 if (!l) return false;
                 var n = lineFrom(p || {});
-                var map = { product_name: 'name', name: 'name', unit_price: 'price', price: 'price', quantity: 'qty', qty: 'qty', discount_percent: 'disc', disc: 'disc', delivery_time: 'lead', lead: 'lead', notes: 'notes', product_sku: 'sku', sku: 'sku', unit: 'unit', category: 'category', kind: 'kind' };
+                var map = { product_name: 'name', name: 'name', unit_price: 'price', price: 'price', quantity: 'qty', qty: 'qty', discount_percent: 'disc', disc: 'disc', delivery_time: 'lead', lead: 'lead', delivery_date: 'date', date: 'date', warehouse_id: 'warehouse_id', notes: 'notes', product_sku: 'sku', sku: 'sku', unit: 'unit', category: 'category', kind: 'kind' };
                 Object.keys(p || {}).forEach(function (k) { var f = map[k]; if (f) l[f] = n[f]; });
                 if (!st.editing) render();
                 changed('update');
@@ -1225,6 +1647,7 @@
                     return {
                         uid: l.uid, pos: x.pos, product_id: l.product_id, service_page_id: l.service_page_id, sku: l.sku, name: l.name,
                         qty: l.qty, price: l.price, disc: l.disc, lead: l.lead, notes: l.notes, unit: l.unit, um: umOf(l.unit)[0],
+                        delivery_date: l.date || '', delivery_date_txt: dTxt(l.date), warehouse_id: l.warehouse_id, situation: (function (s) { return s ? { label: s.label, tone: s.tone, tip: s.tip } : null; })(situationOf(l)),
                         category: l.category, kind: l.kind, stock: l.stock, line_total: x.imp, net: r2(x.net), tax: r2(x.iva)
                     };
                 });
@@ -1265,6 +1688,8 @@
             el: root
         };
         root.__qiApi = api;
+        // Alias del contrato (window.QuoteItems.setHeader({warehouse_id, warehouse_code})): la última rejilla montada.
+        window.QuoteItems = api;
         render();
         return api;
     }

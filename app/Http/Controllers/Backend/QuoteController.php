@@ -161,6 +161,9 @@ class QuoteController extends Controller
         if (empty($items)) {
             return $this->itemsError($request, 'Debe agregar al menos un producto.');
         }
+        if ($error = $this->normalizeV2Items($request, $items)) {
+            return $this->itemsError($request, $error);
+        }
 
         $data = $request->only([
             'customer_id', 'guest_name', 'guest_email', 'guest_phone', 'guest_company',
@@ -534,6 +537,9 @@ class QuoteController extends Controller
         if (empty($items)) {
             return $this->itemsError($request, 'Debe agregar al menos un producto.');
         }
+        if ($error = $this->normalizeV2Items($request, $items)) {
+            return $this->itemsError($request, $error);
+        }
 
         $data = $request->only([
             'customer_id', 'guest_name', 'guest_email', 'guest_phone', 'guest_company',
@@ -560,6 +566,53 @@ class QuoteController extends Controller
 
         return redirect()->route('admin.quotes.show', $quote)
             ->with('success', "Cotización {$quote->quote_number} actualizada exitosamente.");
+    }
+
+    /**
+     * Partidas de Cotizaciones v2: valida delivery_date (Y-m-d o vacío) y warehouse_id (almacén existente) de cada
+     * posición. En el guardado JSON (vista SAP) las líneas de catálogo (product_id) toman el nombre del producto:
+     * el texto breve no se edita ahí, así que se ignora el que mande el navegador. Las líneas libres, servicios y
+     * flete se guardan como vienen. La vista clásica (formulario) conserva su comportamiento.
+     */
+    private function normalizeV2Items(Request $request, array &$items): ?string
+    {
+        $warehouseIds = [];
+        foreach ($items as $i => $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+            $pos = $i + 1;
+            if (array_key_exists('delivery_date', $item) && trim((string) ($item['delivery_date'] ?? '')) !== ''
+                && QuoteService::deliveryDate($item['delivery_date']) === null) {
+                return "La fecha de entrega de la posición {$pos} no es válida.";
+            }
+            if (array_key_exists('warehouse_id', $item) && $item['warehouse_id'] !== null && $item['warehouse_id'] !== '') {
+                if (! is_numeric($item['warehouse_id']) || (int) $item['warehouse_id'] <= 0) {
+                    return "El almacén de la posición {$pos} no es válido.";
+                }
+                $warehouseIds[$pos] = (int) $item['warehouse_id'];
+            }
+        }
+        if ($warehouseIds) {
+            $known = \Illuminate\Support\Facades\DB::table('warehouses')->whereIn('id', array_unique($warehouseIds))->pluck('id')->map(fn ($v) => (int) $v)->all();
+            foreach ($warehouseIds as $pos => $wid) {
+                if (! in_array($wid, $known, true)) {
+                    return "El almacén de la posición {$pos} no existe.";
+                }
+            }
+        }
+
+        if ($request->expectsJson()) {
+            $pids = collect($items)->filter(fn ($it) => is_array($it) && ! empty($it['product_id']))->pluck('product_id')->map(fn ($v) => (int) $v)->unique()->values();
+            $names = $pids->isEmpty() ? collect() : \App\Models\Products::withTrashed()->whereIn('id', $pids)->pluck('name', 'id');
+            foreach ($items as $i => $item) {
+                if (is_array($item) && ! empty($item['product_id']) && isset($names[(int) $item['product_id']])) {
+                    $items[$i]['product_name'] = $names[(int) $item['product_id']];
+                }
+            }
+        }
+
+        return null;
     }
 
     /** Error de partidas: JSON 422 para la vista SAP (AJAX), regreso con error para el asistente clásico. */
@@ -776,6 +829,8 @@ class QuoteController extends Controller
                 'line_total'       => $num($it['line_total'] ?? null, $qty * $price * (1 - $disc / 100)),
                 'notes'            => $str($it['notes'] ?? null),
                 'delivery_time'    => QuoteService::deliveryText($it['delivery_time'] ?? null),
+                // Cotizaciones v2: fecha de entrega de la posición; el PDF la imprime en lugar del texto.
+                'delivery_date'    => QuoteService::deliveryDate($it['delivery_date'] ?? null),
                 'sort_order'       => $i,
             ];
         }

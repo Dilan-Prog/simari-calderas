@@ -451,6 +451,7 @@
     // ---------- cambios sin guardar ----------
     var dirty = false;
     var saveHandler = null;
+    var leaveText = null;
     SAP.dirty = {
         set: function (v) {
             dirty = !!v;
@@ -459,6 +460,13 @@
         },
         get: function () { return dirty; },
         onSave: function (fn) { saveHandler = fn; },
+        /**
+         * Pantalla con su propio aviso de salida (p. ej. Cotización Crear / Editar): fn() → {title, message} o null.
+         * Con él, salir pregunta «Seguir editando» / «Salir sin guardar»; sin él, el «¿Desea guardar los cambios?» Sí / No / Cancelar.
+         */
+        onLeave: function (fn) { leaveText = fn; },
+        /** Texto del aviso propio de salida de la pantalla, o null. */
+        leaveText: function () { return leaveText ? leaveText() : null; },
         /** Corre el guardado registrado (onSave). Promise<bool>; sin manejador, true. */
         save: function () { return saveHandler ? Promise.resolve(saveHandler()) : Promise.resolve(true); }
     };
@@ -490,9 +498,37 @@
         });
     };
 
-    /** Navega respetando cambios sin guardar. */
+    /** «Tienes cambios sin guardar» Seguir editando (foco) / Salir sin guardar (rojo) → Promise<bool salir> */
+    SAP.confirmLeave = function (o) {
+        o = o || {};
+        return new Promise(function (resolve) {
+            var done = false;
+            var box = el('div', { class: 'sap-ask' });
+            box.appendChild(el('span', { class: 'sap-ask__icon', 'aria-hidden': 'true', text: '!' }));
+            var txt = el('div', { class: 'sap-ask__txt' });
+            txt.appendChild(el('b', { text: o.title || 'Tienes cambios sin guardar' }));
+            txt.appendChild(el('span', { text: o.message || 'Si sales ahora se pierden los cambios. Guárdalos antes o sigue editando.' }));
+            box.appendChild(txt);
+            var h = SAP.dialog.open({
+                title: o.title || 'Tienes cambios sin guardar', content: box, layer: 'confirm', className: 'sap-dialog--ask', closeOnBackdrop: false,
+                buttons: [
+                    { id: 'stay', label: 'Seguir editando', onClick: function () { done = true; resolve(false); } },
+                    { id: 'leave', label: 'Salir sin guardar', primary: true, danger: true, onClick: function () { done = true; resolve(true); } }
+                ],
+                onClose: function () { if (!done) resolve(false); }
+            });
+            try { h.buttons.stay.focus(); } catch (e) {}
+        });
+    };
+
+    /** Navega respetando cambios sin guardar (modal propio, nunca el aviso nativo del navegador). */
     function navigate(url) {
         if (!dirty) { window.location.href = url; return; }
+        var custom = leaveText ? leaveText() : null;
+        if (custom) {
+            SAP.confirmLeave(custom).then(function (go) { if (go) { SAP.dirty.set(false); window.location.href = url; } });
+            return;
+        }
         var title = (document.querySelector('[data-sap-title]') || {}).textContent || '';
         SAP.confirmSave(title.trim()).then(function (ans) {
             if (ans === 'cancel') return;
@@ -506,11 +542,26 @@
     }
     SAP.navigate = navigate;
 
-    // Ruta clicable y enlaces marcados respetan cambios sin guardar
+    // Con cambios sin guardar, cualquier enlace que saca de la pantalla (logo/Inicio, Directorios, perfil, ruta,
+    // enlaces del contenido) pasa por el modal de la app. Se escucha en burbuja y se respeta e.defaultPrevented:
+    // los enlaces que la propia pantalla atiende con JS (pestañas, ayudas F4) no se interceptan.
+    // beforeunload (arriba) queda solo para cerrar la pestaña, recargar o el «atrás» del navegador.
+    SAP.isLeavingLink = function (a, e) {
+        if (!a || !a.href || (e && (e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0))) return false;
+        if (a.hasAttribute('download') || a.hasAttribute('data-sap-nav-skip')) return false;
+        var t = (a.getAttribute('target') || '').toLowerCase();
+        if (t && t !== '_self') return false;
+        var raw = a.getAttribute('href') || '';
+        if (!raw || raw.charAt(0) === '#' || /^(javascript|mailto|tel):/i.test(raw)) return false;
+        if (a.origin && a.origin !== window.location.origin) return false;
+        // Mismo documento con otro #ancla: no sale de la pantalla.
+        if (a.pathname === window.location.pathname && a.search === window.location.search && a.hash) return false;
+        return true;
+    };
     document.addEventListener('click', function (e) {
-        var a = e.target.closest && e.target.closest('a[data-sap-nav]');
-        if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
         if (!dirty) return;
+        var a = e.target.closest && e.target.closest('a[href]');
+        if (!SAP.isLeavingLink(a, e)) return;
         e.preventDefault();
         navigate(a.href);
     });

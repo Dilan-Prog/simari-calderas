@@ -233,12 +233,17 @@
         if (!n.url) return;
         post(cfg.recent, { key: n.key }).catch(function () {});
         closeAll();
-        window.location.href = n.url;
+        leaveTo(n.url);
     }
     function goRecent(r) {
         var n = S.nodes[r.key];
         if (n) { go(n); return; }
-        if (r.url) { closeAll(); window.location.href = r.url; }
+        if (r.url) { closeAll(); leaveTo(r.url); }
+    }
+    /** Con cambios sin guardar en una pantalla SAP, pregunta con el modal de la app (SAP.navigate), no con el del navegador. */
+    function leaveTo(url) {
+        if (window.SAP && typeof window.SAP.navigate === 'function') window.SAP.navigate(url);
+        else window.location.href = url;
     }
     function toggleFav(key) {
         var on = !isFav(key);

@@ -370,7 +370,7 @@ thead { display: table-header-group; }
     </div>
 
     @php $longItems = []; @endphp
-    @php $showDelivery = $quote->items->contains(fn($i) => filled($i->delivery_time)); @endphp
+    @php $showDelivery = $quote->items->contains(fn($i) => filled($i->deliveryLabel())); @endphp
     {{-- Tabla de productos --}}
     <table class="items-table">
         <thead>
@@ -407,7 +407,7 @@ thead { display: table-header-group; }
                 <td class="td-sku">{{ $item->product_sku ?? '—' }}</td>
                 <td class="td-right" style="white-space:nowrap;">{{ $item->quantity }}</td>
                 @if($showDelivery)
-                <td class="td-delivery">{{ filled($item->delivery_time) ? $item->delivery_time : '—' }}</td>
+                <td class="td-delivery">{{ $item->deliveryLabel() ?? '—' }}</td>
                 @endif
                 <td class="td-right">{{ $quote->currency }} ${{ number_format($item->unit_price, 2) }}</td>
                 <td class="td-right" style="white-space:nowrap;">{{ $item->discount_percent > 0 ? $item->discount_percent . '%' : '—' }}</td>

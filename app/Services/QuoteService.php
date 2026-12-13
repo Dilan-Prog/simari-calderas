@@ -84,7 +84,7 @@ class QuoteService
                         ? self::deliveryText($item['delivery_time'])
                         : self::productLeadTime($item['product_id'] ?? null),
                     'sort_order'       => $index,
-                ]);
+                ] + self::lineExtras($item, null));
             }
 
             return $quote;
@@ -149,9 +149,10 @@ class QuoteService
             $quote->items()->delete();
 
             foreach ($items as $index => $item) {
+                $previous = $this->takePreviousDelivery($previousDelivery, $item);
                 $deliveryTime = array_key_exists('delivery_time', $item)
                     ? self::deliveryText($item['delivery_time'])
-                    : $this->takePreviousDelivery($previousDelivery, $item);
+                    : ($previous ? $previous['delivery_time'] : self::productLeadTime($item['product_id'] ?? null));
 
                 QuoteItem::create([
                     'quote_id'         => $quote->id,
@@ -167,7 +168,7 @@ class QuoteService
                     'notes'            => $item['notes'] ?? null,
                     'delivery_time'    => $deliveryTime,
                     'sort_order'       => $index,
-                ]);
+                ] + self::lineExtras($item, $previous));
             }
 
             return $quote->fresh('items');
@@ -230,26 +231,80 @@ class QuoteService
         return 'n:' . mb_strtolower(trim((string) ($item['product_name'] ?? '')));
     }
 
-    /** @return array<string, array<int, ?string>> tiempos de entrega de las partidas actuales, en orden, por clave. */
+    /**
+     * Entrega y almacén de las partidas actuales, en orden, por clave.
+     * @return array<string, array<int, array{delivery_time: ?string, delivery_date: ?string, warehouse_id: ?int}>>
+     */
     private function previousDeliveryTimes(Quote $quote): array
     {
+        $hasExtras = self::hasLineExtras();
+        $cols = ['product_id', 'service_page_id', 'product_name', 'delivery_time'];
+        if ($hasExtras) {
+            $cols = array_merge($cols, ['delivery_date', 'warehouse_id']);
+        }
         $map = [];
-        foreach ($quote->items()->orderBy('sort_order')->get(['product_id', 'service_page_id', 'product_name', 'delivery_time']) as $old) {
-            $map[self::itemMatchKey($old->only(['product_id', 'service_page_id', 'product_name']))][] = $old->delivery_time;
+        foreach ($quote->items()->orderBy('sort_order')->get($cols) as $old) {
+            $map[self::itemMatchKey($old->only(['product_id', 'service_page_id', 'product_name']))][] = [
+                'delivery_time' => $old->delivery_time,
+                'delivery_date' => $hasExtras ? $old->delivery_date?->toDateString() : null,
+                'warehouse_id' => $hasExtras ? $old->warehouse_id : null,
+            ];
         }
 
         return $map;
     }
 
-    /** Toma (y consume) el tiempo de la partida anterior equivalente; si no hay, el estimado del producto. */
-    private function takePreviousDelivery(array &$previous, array $item): ?string
+    /**
+     * Toma (y consume) la entrega de la partida anterior equivalente, o null si no hay (el llamador usa entonces
+     * el estimado del producto).
+     * @return array{delivery_time: ?string, delivery_date: ?string, warehouse_id: ?int}|null
+     */
+    private function takePreviousDelivery(array &$previous, array $item): ?array
     {
         $key = self::itemMatchKey($item);
         if (! empty($previous[$key])) {
             return array_shift($previous[$key]);
         }
 
-        return self::productLeadTime($item['product_id'] ?? null);
+        return null;
+    }
+
+    private static ?bool $lineExtras = null;
+
+    /** ¿Ya corrió la migración 2026_12_13_700000 (quote_items.delivery_date / warehouse_id)? */
+    private static function hasLineExtras(): bool
+    {
+        return self::$lineExtras ??= \Illuminate\Support\Facades\Schema::hasColumn('quote_items', 'delivery_date');
+    }
+
+    /**
+     * Cotizaciones v2: fecha de entrega y almacén de la posición. Si el llamador no manda la clave (vista clásica,
+     * app móvil, API) se conserva lo de la partida anterior equivalente ($previous), o null al crear.
+     */
+    private static function lineExtras(array $item, ?array $previous): array
+    {
+        if (! self::hasLineExtras()) {
+            return [];
+        }
+
+        return [
+            'delivery_date' => array_key_exists('delivery_date', $item) ? self::deliveryDate($item['delivery_date']) : ($previous['delivery_date'] ?? null),
+            'warehouse_id' => array_key_exists('warehouse_id', $item)
+                ? (is_numeric($item['warehouse_id']) && (int) $item['warehouse_id'] > 0 ? (int) $item['warehouse_id'] : null)
+                : ($previous['warehouse_id'] ?? null),
+        ];
+    }
+
+    /** Fecha de entrega de la posición: 'Y-m-d' válida o null (vacío / inválida). */
+    public static function deliveryDate($value): ?string
+    {
+        $value = trim((string) ($value ?? ''));
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
+            return null;
+        }
+        [$y, $m, $d] = array_map('intval', explode('-', $value));
+
+        return checkdate($m, $d, $y) ? $value : null;
     }
 
     /** «Tiempo de entrega estimado» del producto (products.lead_time_text), o null. */
