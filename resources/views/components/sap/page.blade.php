@@ -12,6 +12,7 @@
     'statusTone' => 'ok',
     'statusMeta' => null,
     'findScope' => 'en esta pantalla',
+    'sapDates' => false,    // true: todo input[type=date] de la página se vuelve campo DD/MM/AAAA con calendario (sap-datepicker.js)
     'f4Selects' => false,   // true: todo <select> de la página se pinta con lupa F4 (SAP.f4.select), ver sap-f4.js
 ])
 @php
@@ -124,6 +125,11 @@
     $modeLabel = ['ver' => 'Ver', 'editar' => 'Editar', 'crear' => 'Crear'][$mode] ?? null;
     $segChecked = ['view' => $mode === 'ver', 'edit' => $mode === 'editar'];
 @endphp
+@if ($sapDates)
+    @push('styles')
+        <meta name="sap-dates" content="1">
+    @endpush
+@endif
 @if ($f4Selects)
     @push('styles')
         <meta name="sap-f4-selects" content="1">
@@ -138,6 +144,7 @@
         <script src="{{ asset('js/admin/sap/sap-stb.js') }}?v={{ @filemtime(public_path('js/admin/sap/sap-stb.js')) }}"></script>
         <script src="{{ asset('js/admin/sap/sap-f4.js') }}?v={{ @filemtime(public_path('js/admin/sap/sap-f4.js')) }}"></script>
         <script src="{{ asset('js/admin/sap/sap-tabs.js') }}?v={{ @filemtime(public_path('js/admin/sap/sap-tabs.js')) }}"></script>
+        <script src="{{ asset('js/admin/sap/sap-datepicker.js') }}?v={{ @filemtime(public_path('js/admin/sap/sap-datepicker.js')) }}"></script>
     @endpush
 @endonce
 <div class="sap-page" data-sap-page data-stb-scope @if($back) data-sap-back="{{ $back }}" @endif @if($mode) data-sap-mode="{{ $mode }}" @endif
