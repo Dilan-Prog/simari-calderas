@@ -227,4 +227,5 @@
 
 @push('scripts')
     <script src="{{ asset('js/admin/sap/orders-ver.js') }}?v={{ @filemtime(public_path('js/admin/sap/orders-ver.js')) }}"></script>
+    <script src="{{ asset('js/admin/sap/orders-ver-more.js') }}?v={{ @filemtime(public_path('js/admin/sap/orders-ver-more.js')) }}"></script>
 @endpush

@@ -784,7 +784,7 @@
             var h = '<div class="qi-zhead qi-zhead--det">';
             h += '<button type="button" class="qi-zt" data-qi-act="toggleDet" aria-expanded="' + (st.detOpen ? 'true' : 'false') + '" title="' + (st.detOpen ? 'Plegar el detalle' : 'Desplegar el detalle') + '" aria-label="' + (st.detOpen ? 'Plegar el detalle' : 'Desplegar el detalle') + '">' + svg(st.detOpen ? IC.up : IC.down, 14, 2.4) + '</button>';
             h += '<label class="qi-ztitle" for="qi-pos-' + rootId + '">Posición</label>';
-            h += '<select class="qi-fld qi-pos" id="qi-pos-' + rootId + '" data-qi-pos' + (n ? '' : ' disabled') + '>';
+            h += '<select data-f4-select data-f4-title="Posición" class="qi-fld qi-pos" id="qi-pos-' + rootId + '" data-qi-pos' + (n ? '' : ' disabled') + '>';
             if (!selX) h += '<option value="">' + (n ? 'Elegir…' : 'Sin posiciones') + '</option>';
             C.rows.forEach(function (x) { h += '<option value="' + x.l.uid + '"' + (selX && selX.l.uid === x.l.uid ? ' selected' : '') + '>' + x.pos + ' · ' + esc(x.l.sku || KIND_LBL[x.l.kind]) + ' · ' + esc(x.l.name || 'sin texto') + '</option>'; });
             h += '</select>';
