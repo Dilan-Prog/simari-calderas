@@ -63,12 +63,15 @@ class Task extends Model
         'remind_offset',
         'remind_via',
         'reminded_at',
+        'auto_close_on',
+        'auto_closed_at',
     ];
 
     protected $casts = [
         'due_at'      => 'datetime',
         'closed_at'   => 'datetime',
         'reminded_at' => 'datetime',
+        'auto_closed_at' => 'datetime',
     ];
 
     /** Recordatorio antes de la fecha límite (Tareas v2): clave => [etiqueta, minutos]. */
@@ -78,9 +81,13 @@ class Task extends Model
         '1d'  => ['1 día antes', 1440],
     ];
 
-    /** Por dónde se avisa el recordatorio. Hoy solo se entrega en la campana del panel. */
+    /**
+     * Por dónde se avisa el recordatorio. La campana del panel siempre se usa; «correo» además envía un
+     * correo al responsable. WhatsApp no aplica: solo se envía a clientes desde sus conversaciones.
+     */
     const REMIND_VIA = [
         'panel' => 'Notificación en el panel',
+        'correo' => 'Correo',
     ];
 
     /** Folio visible de la tarea (TAR-0418). */
