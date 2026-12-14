@@ -23,7 +23,7 @@
         <div class="dv2-mdl__body">
             <label class="dv2-mdl__field" data-dc-lost hidden>
                 <span>Motivo de pérdida <span class="dv2-mdl__req">*</span></span>
-                <select class="dv2-mdl__select" data-dc-reason>
+                <select data-sap-f4-select class="dv2-mdl__select" data-dc-reason>
                     <option value="">Selecciona un motivo…</option>
                     @foreach ($dv2CloseReasons as $r)
                         <option value="{{ $r }}">{{ $r }}</option>

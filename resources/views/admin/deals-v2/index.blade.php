@@ -83,7 +83,7 @@
                 <h1 class="dv2-h1">Negocios</h1>
                 <label class="dv2-pipe">
                     Pipeline
-                    <select class="dv2-pipe__sel" data-pipeline>
+                    <select data-sap-f4-select class="dv2-pipe__sel" data-pipeline>
                         @forelse ($pipelines as $p)
                             <option value="{{ $p->id }}" @selected($pipeline && $pipeline->id === $p->id)>{{ $p->name }}{{ $p->is_default ? ' (predeterminado)' : '' }}</option>
                         @empty
@@ -114,10 +114,10 @@
 
             <div class="dv2-adv" role="group" aria-label="Más filtros" data-adv hidden>
                 <label class="dv2-adv__f">Responsable
-                    <select class="dv2-adv__in dv2-adv__in--w190" data-fl="owner"><option value="">Todos los responsables</option></select>
+                    <select data-sap-f4-select class="dv2-adv__in dv2-adv__in--w190" data-fl="owner"><option value="">Todos los responsables</option></select>
                 </label>
                 <label class="dv2-adv__f">Etiqueta
-                    <select class="dv2-adv__in dv2-adv__in--w170" data-fl="tag"><option value="">Todas las etiquetas</option></select>
+                    <select data-sap-f4-select class="dv2-adv__in dv2-adv__in--w170" data-fl="tag"><option value="">Todas las etiquetas</option></select>
                 </label>
                 <label class="dv2-adv__f">Cierre desde
                     <input type="date" class="dv2-adv__in dv2-adv__in--w150" data-fl="from">
@@ -232,9 +232,9 @@
             <span class="dv2-bulk__sum" data-bulk-sum></span>
             @if ($config['canEdit'])
                 <span class="dv2-bulk__sep" aria-hidden="true"></span>
-                <select class="dv2-bulk__sel dv2-bulk__sel--stage" data-b-stage aria-label="Mover a etapa"><option value="">Mover a etapa…</option></select>
+                <select data-sap-f4-select class="dv2-bulk__sel dv2-bulk__sel--stage" data-b-stage aria-label="Mover a etapa"><option value="">Mover a etapa…</option></select>
                 <button type="button" class="dv2-bbtn" data-b-move disabled>Mover</button>
-                <select class="dv2-bulk__sel dv2-bulk__sel--owner" data-b-owner aria-label="Asignar responsable"><option value="">Asignar responsable…</option></select>
+                <select data-sap-f4-select class="dv2-bulk__sel dv2-bulk__sel--owner" data-b-owner aria-label="Asignar responsable"><option value="">Asignar responsable…</option></select>
                 <button type="button" class="dv2-bbtn" data-b-assign disabled>Asignar</button>
                 <span class="dv2-bulk__sep" aria-hidden="true"></span>
                 <button type="button" class="dv2-bbtn dv2-bbtn--ok" data-b-won>{!! $svg($I['won']) !!}Ganados</button>
