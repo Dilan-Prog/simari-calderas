@@ -1,0 +1,67 @@
+/*
+ * Cuentas por pagar v2 — Vista general «Índice de cuentas por pagar». La tarjeta, la barra ALV, la hoja (SAP.Grid),
+ * el pie y los diálogos de la hoja usan products-list.css. Aquí solo lo propio de Finanzas-payables.dc.html:
+ * indicadores (M.kpis), selector de variante, barra de lote, celdas por columna, menú de fila y fila vencida.
+ */
+
+/* Indicadores compactos: píldoras de 28 px; la activa en naranja claro */
+.pv-kpis { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 4px; }
+.pv-kpi { height: 28px; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; background: #fff; border: 1px solid #e6e8eb; border-radius: 999px;
+    cursor: pointer; font-family: Inter, sans-serif; white-space: nowrap; color: var(--pv-kpi-c, #6b7280); }
+.pv-kpi:hover { border-color: #d4d7dc; background: #f8f9fa; }
+.pv-kpi[aria-pressed="true"] { background: #fff4ec; border-color: #f97316; box-shadow: 0 0 0 3px rgba(249, 115, 22, .12); }
+.pv-kpi:focus-visible { outline: 2px solid #c2410c; outline-offset: 2px; }
+.pv-kpi__l { font-size: 11.5px; font-weight: 500; color: #6b7280; }
+.pv-kpi__v { font-size: 12px; font-weight: 700; color: var(--pv-kpi-c, #374151); font-variant-numeric: tabular-nums; }
+.pv-kpi__d { font-size: 11px; color: #6b7280; }
+
+/* Variante */
+.pv-variant { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #4b5563; white-space: nowrap; }
+.pv-variant__sel { height: 26px; min-width: 170px; }
+
+/* Acciones en lote */
+.pv-batch { padding: 6px 14px; }
+.pv-bbtn { height: 28px; display: flex; align-items: center; gap: 6px; padding: 0 10px; border: 1px solid #fed7aa; border-radius: 7px; background: #fff;
+    font: 600 12.5px Inter, sans-serif; color: #374151; cursor: pointer; white-space: nowrap; }
+.pv-bbtn:hover { background: #f4f5f7; border-color: #d4d7dc; }
+.pv-bbtn:focus-visible { outline: 2px solid #c2410c; outline-offset: 2px; }
+.pv-bbtn--danger { color: #b91c1c; border-color: #f5c2c2; }
+.pv-bbtn.is-soon, .pv-bbtn:disabled { opacity: .6; border-color: #d4d7dc; cursor: not-allowed; background: #fff; }
+.pv-soon { font-size: 10.5px; font-weight: 700; color: #4b5563; background: #f0f1f3; border-radius: 4px; padding: 0 5px; }
+
+.pv-ro { font-size: 11.5px; color: #6b7280; white-space: nowrap; }
+.pv-foot__bal { color: #374151; font-variant-numeric: tabular-nums; }
+
+/* Celdas */
+.pv .sap-grid__td.pv-c-number { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700; }
+.pv .sap-grid__td.pv-c-supplier { font-weight: 600; }
+.pv .sap-grid__td.pv-c-supplier_invoice, .pv .sap-grid__td.pv-c-po_number { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.pv .sap-grid__td.pv-c-balance { font-weight: 700; }
+.pv .sap-grid__td.pv-c-total, .pv .sap-grid__td.pv-c-paid_amount, .pv .sap-grid__td.pv-c-balance { text-align: right; font-variant-numeric: tabular-nums; }
+.pv-pill { display: inline-flex; align-items: center; gap: 4px; height: 17px; padding: 0 7px; border-radius: 999px; font-size: 11px; font-weight: 700; line-height: 1; }
+.pv-pill--ok { color: #15803d; background: #e6f4ea; }
+.pv-pill--bad { color: #b91c1c; background: #fde8e8; }
+.pv-pill--warn { color: #a16207; background: #fef3c7; }
+.pv-pill--neu { color: #4b5563; background: #f0f1f3; }
+.pv-pill__dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+/*
+ * Fila vencida (M.rowLate: abierta, con saldo y vencimiento pasado o estatus Vencida): toda la fila en rojo claro.
+ * FALLBACK LOCAL — se reemplaza por el estilo compartido de fila vencida (sesión Clientes/CxC) cuando se integre.
+ * La celda activa y la selección de la hoja siguen mandando (van después en products-list.css por especificidad).
+ */
+.pv .sap-grid tr.pv-row--late > .sap-grid__td:not(.is-actrow):not(.is-selected):not(.is-active) { background: #fde2e2; }
+.pv .sap-grid tr.pv-row--late:hover > .sap-grid__td:not(.is-actrow):not(.is-selected):not(.is-active) { background: #f9caca; }
+
+/* Menú de la fila */
+.pv-rowmenu { min-width: 260px; top: 34px; }
+.pv-rowmenu .pl-mi, .pl-menu--row.pv-rowmenu .pl-mi { height: 34px; gap: 8px; font: 500 13px Inter, sans-serif; color: #374151; white-space: nowrap; }
+.pv-rowmenu .pl-mi[disabled] { color: #9ca3af; cursor: not-allowed; }
+.pv-rowmenu .pl-mi--danger { color: #b91c1c !important; }
+.pv-rowmenu__sep { height: 1px; margin: 4px 0; background: #e6e8eb; }
+
+.pv .pl-pop { width: 320px; }
+
+@media print {
+    .pv-batch, .pv-kpis { display: none !important; }
+}
