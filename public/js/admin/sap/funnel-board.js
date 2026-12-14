@@ -6,7 +6,7 @@
  * Acciones (endpoints reales):
  *  - arrastrar una tarjeta → admin.whatsapp-funnel.move-stage / move-lead (Deshacer = mover de regreso);
  *  - abrir una tarjeta → «Ficha del lead» en modal: la Bandeja de leads con embed=1 (v2 si está encendida);
- *  - Nuevo chat → admin.whatsapp-funnel.new-chat;
+ *  - Nuevo chat → admin.whatsapp-funnel.new-chat (o la pantalla admin.funnel-v2.create si ui.sap_funnel_create está encendido);
  *  - Convertir en negocio → admin.funnel-v2.lead.deal (tarjeta con lead) o admin.whatsapp-funnel.create-deal;
  *  - Asignar → admin.funnel-v2.lead.assign o admin.whatsapp-funnel.reassign-agent;
  *  - Crear cotización → Cotizaciones · Crear con el cliente y el negocio del lead;
@@ -548,6 +548,8 @@
     }
     function openNewChat() {
         if (!S.stages.length) { status('Primero configura un embudo con etapas', 'warn'); return; }
+        // Con Embudo · Crear v2 encendido, «Nuevo chat» abre esa pantalla (con el pipeline del tablero).
+        if (U.create) { window.location.href = U.create; return; }
         var box = openModal('nc'); if (!box) return;
         ['name', 'company', 'phone', 'text'].forEach(function (k) { f(box, k).value = ''; f(box, k).classList.remove('is-bad'); });
         var accs = cfg.accounts || [];
