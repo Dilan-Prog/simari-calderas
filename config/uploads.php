@@ -21,4 +21,11 @@ return [
     */
     'base_path' => env('UPLOADS_BASE_PATH'),
 
+    /*
+    | Archivos privados (comprobantes de cobro, XML/PDF de CFDI): NUNCA bajo base_path, porque la ruta
+    | /media/ sirve todo lo que hay ahí. Sin valor, App\Support\PrivateUploadPath usa una carpeta hermana
+    | de base_path («…-private», sobrevive al deploy) o, en dev local, storage/app/private.
+    */
+    'private_path' => env('UPLOADS_PRIVATE_PATH'),
+
 ];

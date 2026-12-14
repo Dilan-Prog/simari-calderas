@@ -466,7 +466,9 @@
             var inRange = !!rng && ri >= rng.r1 && ri <= rng.r2;
             var picked = !!self.checked[row.id];
             var rhCls = actR ? ' is-act' : ((inRange && multi) || (picked && nChecked > 1) ? ' is-sel' : '');
-            html += '<tr data-ri="' + ri + '" aria-selected="' + (picked ? 'true' : 'false') + '"' + (actR ? ' class="is-actrow"' : '') + '>' +
+            // cfg.rowClass(row) → clases extra de la fila (p. ej. «sap-row-late» = vencida, ver sap.css).
+            var trCls = (actR ? 'is-actrow' : '') + (self.cfg.rowClass ? ' ' + (self.cfg.rowClass(row) || '') : '');
+            html += '<tr data-ri="' + ri + '" aria-selected="' + (picked ? 'true' : 'false') + '"' + (trCls.trim() ? ' class="' + esc(trCls.trim()) + '"' : '') + '>' +
                 '<th scope="row" class="sap-grid__rh' + rhCls + '" data-rh="' + ri + '"><button type="button" class="sap-grid__rn" tabindex="-1" aria-label="Seleccionar fila ' + (offset + ri + 1) + ': ' + esc(row.name) + '">' + (offset + ri + 1) + '</button></th>';
             cols.forEach(function (c, ci) {
                 var v = self.cellValue(row, c);
