@@ -478,7 +478,24 @@
     function renderBatch(ids) {
         batch.hidden = ids.length < 2;
         $('[data-batch-n]').textContent = plural(ids.length, 'seleccionado', 'seleccionados');
+        var pb = batch.querySelector('[data-batch-act="pay"]');
+        if (pb) {
+            var why = payBlock(ids.map(function (id) { return grid.rowById(id); }).filter(Boolean));
+            pb.disabled = !!why;
+            pb.title = why || 'Registrar un pago al proveedor aplicado a los documentos elegidos (la más antigua primero)';
+            pb.setAttribute('aria-label', why ? 'Registrar pago: ' + why : 'Registrar pago');
+        }
     }
+    /** Motivo por el que no se puede registrar un pago con esas filas, o '' si se puede. */
+    function payBlock(rows) {
+        if (!cfg.canPay || !cfg.pay || !U.payBatch) return 'Tu rol no puede registrar pagos';
+        if (uniq(rows.map(function (r) { return r.supplier_id; })).length > 1) return 'Selecciona cuentas de un solo proveedor';
+        var open = rows.filter(function (r) { return r.open && r.balance > 0; });
+        if (!open.length) return 'Sin saldo por pagar en la selección';
+        if (uniq(open.map(function (r) { return r.currency; })).length > 1) return 'Selecciona cuentas de una sola moneda';
+        return '';
+    }
+    function uniq(a) { return a.filter(function (v, i) { return a.indexOf(v) === i; }); }
     batch.addEventListener('click', function (e) {
         var b = e.target.closest('[data-batch-act]');
         if (!b || b.disabled) return;
@@ -493,15 +510,33 @@
         }
     });
 
-    /** Registrar pago (a proveedor): pagos clásico con el proveedor y el primer documento preseleccionados. */
+    /**
+     * Registrar pago (a proveedor): diálogo compartido SAP.payablesPayment (payables-payment.js), nunca la pantalla clásica.
+     * Un pago aplicado a las cuentas abiertas elegidas del mismo proveedor y moneda, la más antigua primero
+     * (vencimiento, emisión, id; igual que PaymentController::oldestFirst). Monto ≤ suma de saldos.
+     */
     function registerPayment(rows) {
-        if (!U.payment || !cfg.canPay) { status('Registrar pago: tu rol no puede registrar pagos.', 'warn'); return; }
-        rows = rows.filter(function (r) { return r.open && r.balance > 0; });
-        if (!rows.length) { status('Registrar pago: elige documentos abiertos con saldo.', 'warn'); return; }
-        var sups = rows.map(function (r) { return r.supplier_id; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
-        if (sups.length > 1) { status('Registrar pago: elige documentos del mismo proveedor (hay ' + sups.length + ' proveedores en la selección).', 'warn'); return; }
-        go(withQuery(U.payment, { direction: 'out', supplier_id: sups[0], doc: rows[0].id }));
+        var why = payBlock(rows);
+        if (why) { status('Registrar pago: ' + why.charAt(0).toLowerCase() + why.slice(1) + '.', 'warn'); return; }
+        var open = rows.filter(function (r) { return r.open && r.balance > 0; });
+        var skipped = rows.length - open.length;
+        open.sort(function (a, b) {
+            return (a.due_iso || '9999-12-31').localeCompare(b.due_iso || '9999-12-31') || (a.issue_iso || '9999-12-31').localeCompare(b.issue_iso || '9999-12-31') || a.id - b.id;
+        });
+        var total = Math.round(open.reduce(function (t, r) { return t + r.balance; }, 0) * 100) / 100;
+        var cur = open[0].currency || 'MXN';
+        var one = open.length === 1;
+        SAP.payablesPayment.open({
+            url: U.payBatch, ids: open.map(function (r) { return r.id; }),
+            title: 'Registrar pago · ' + (one ? open[0].number : open.length + ' cuentas'),
+            sub: open[0].supplier + ' · ' + (one ? 'saldo ' : 'suma de saldos ') + fmtMoney(total) + ' ' + cur + (skipped ? ' · se omiten ' + plural(skipped, 'cuenta sin saldo', 'cuentas sin saldo') : ''),
+            docs: open.map(function (r) { return { id: r.id, number: r.number, balance: r.balance, due: r.due_date }; }),
+            balance: total, currency: cur, today: cfg.pay.today, methods: cfg.pay.methods || [], accounts: cfg.pay.accounts || [],
+            proofHint: one ? 'Queda en «Archivos», ligado a este pago' : 'Queda en «Archivos» de cada cuenta que recibe parte del pago',
+            onDone: function (d) { status(d.message, 'ok'); grid.setChecked([]); grid.reload(); }
+        });
     }
+    function fmtMoney(n) { return '$' + Number(n || 0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
     function openAging(rows) {
         if (!U.aging) { status('El reporte de antigüedad de saldos no está disponible.', 'bad'); return; }
         var sups = rows.map(function (r) { return r.supplier_id; }).filter(function (v, i, a) { return v && a.indexOf(v) === i; });
@@ -552,14 +587,14 @@
     function outsideRowMenu(e) { if (rowMenu && !rowMenu.el.contains(e.target) && !(rowMenu.inBar && alvBtn('row-menu').contains(e.target))) closeRowMenu(); }
     /** [id, texto, url|null, motivo deshabilitado|null, peligro]. Ver / Editar / Copiar + M.rowMenu + Eliminar. */
     function rowItems(row) {
-        var payOk = cfg.canPay && U.payment && row.open && row.balance > 0;
+        var payOk = cfg.canPay && cfg.pay && U.payBatch && row.open && row.balance > 0;
         return [
             ['view', 'Ver', tpl(U.show, row.id)],
             cfg.canEdit ? ['edit', 'Editar', row.status === 'cancelada' ? null : tpl(U.edit, row.id), row.status === 'cancelada' ? 'Un documento cancelado no se puede editar' : null] : null,
             cfg.canCreate ? ['copy', 'Copiar', withQuery(U.create, { copy: row.id })] : null,
             ['-'],
             ['statement', 'Estado de cuenta del proveedor', U.statement && row.supplier_id ? tpl(U.statement, row.supplier_id) : null, U.statement ? null : 'No disponible'],
-            ['pay', 'Registrar pago', payOk ? withQuery(U.payment, { direction: 'out', supplier_id: row.supplier_id, doc: row.id }) : null,
+            ['pay', 'Registrar pago', null,
                 payOk ? null : (!cfg.canPay ? 'Tu rol no puede registrar pagos' : 'Sin saldo por pagar')],
             ['po', 'Ver orden de compra', row.purchase_order_id && U.po && cfg.canPo ? tpl(U.po, row.purchase_order_id) : null,
                 !row.purchase_order_id ? 'Sin orden de compra ligada' : (!cfg.canPo ? 'Tu rol no puede ver órdenes de compra' : null)],
@@ -593,6 +628,7 @@
             var it = e.target.closest('[data-rm]');
             if (!it || it.disabled) return;
             if (it.getAttribute('data-rm') === 'delete') { e.preventDefault(); closeRowMenu(); askDelete([row.id]); return; }
+            if (it.getAttribute('data-rm') === 'pay') { e.preventDefault(); closeRowMenu(); registerPayment([row]); return; }
             if (!e.ctrlKey && !e.metaKey) { e.preventDefault(); closeRowMenu(); go(it.getAttribute('href')); return; }
             closeRowMenu();
         });

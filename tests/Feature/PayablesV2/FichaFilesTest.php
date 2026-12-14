@@ -253,9 +253,11 @@ class FichaFilesTest extends TestCase
     public function test_ficha_js_uses_the_shared_file_pieces(): void
     {
         $js = file_get_contents(public_path('js/admin/sap/payables-ficha.js'));
-        foreach (['SAP.files.upload(', 'SAP.files.view(', 'SAP.files.remove(', 'SAP.files.picker(', "classList.add('sap-soon')"] as $needle) {
+        foreach (['SAP.files.upload(', 'SAP.files.view(', 'SAP.files.remove(', "classList.add('sap-soon')", 'SAP.payablesPayment.open('] as $needle) {
             $this->assertStringContainsString($needle, $js, $needle);
         }
+        // El comprobante del diálogo Registrar pago (compartido con la Vista general) usa la zona compartida.
+        $this->assertStringContainsString('SAP.files.picker(', file_get_contents(public_path('js/admin/sap/payables-payment.js')));
         $this->assertStringNotContainsString('cfdi_uuid', $js);
         $this->assertStringNotContainsString('cfdi_rfc_emisor', $js);
     }

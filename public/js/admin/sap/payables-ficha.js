@@ -1,7 +1,7 @@
 /*
  * Cuentas por pagar v2 · Ficha (Crear / Ver / Editar) — porte de la ficha de Finanzas-payables.dc.html.
  *
- *  - Ver: Registrar pago (diálogo «Registrar pago · CXP-…», espejo de «Registrar cobro» de CxC: fecha, monto ≤ saldo,
+ *  - Ver: Registrar pago (diálogo compartido SAP.payablesPayment de payables-payment.js: fecha, monto ≤ saldo,
  *    método de pago F4, cuenta / banco F4, referencia y comprobante con SAP.files.picker), Cancelar documento
  *    (confirmación), Eliminar (window.SAP.payablesDelete.open → SAP.deleteDialog), Actualizar, Imprimir.
  *  - Todos los modos: «Factura del proveedor» (tabla XML / PDF: FinanceAttachment cfdi_xml / cfdi_pdf; adjuntar con
@@ -105,88 +105,13 @@
         else if (id === 'redo') { e.preventDefault(); if (EDITING) redo(); }
     });
 
-    // ---------- Registrar pago ----------
-    function opts(list, ph) {
-        return '<option value="">' + esc(ph) + '</option>' + list.map(function (o) { return '<option value="' + esc(o.id) + '">' + esc(o.label) + '</option>'; }).join('');
-    }
+    // ---------- Registrar pago: diálogo compartido con la Vista general (payables-payment.js) ----------
     function payDialog() {
-        var methods = C.methods || [], accounts = (C.accounts || []).map(function (a) { return { id: a, label: a }; });
-        var sub = C.supplierName + ' · saldo ' + money(C.balance) + ' ' + C.currency + (C.daysOver > 0 && C.open ? ' · vencida hace ' + C.daysOver + ' días' : '');
-        var f = function (fid, label, req, ctl, hint, full) {
-            return '<div class="pyf-fld' + (full ? ' is-full' : '') + '" data-pfid="' + fid + '"><label class="pyf-fld__l" for="pay-' + fid + '">' + esc(label) +
-                (req ? '<span class="pyf-req">&nbsp;*</span>' : '') + '</label>' + ctl + (hint ? '<span class="pyf-fld__hint">' + esc(hint) + '</span>' : '') +
-                '<span class="pyf-fld__msg" role="alert" hidden></span></div>';
-        };
-        var html = '<form class="pyf-dlg" novalidate onsubmit="return false"><p class="pyf-dlg__sub">' + esc(sub) + '</p><div class="pyf-grid">' +
-            f('payment_date', 'Fecha del pago', true, '<input id="pay-payment_date" name="payment_date" type="date" class="pyf-in" data-sap-date data-title="Fecha del pago" value="' + esc(C.today) + '">', 'DD/MM/AAAA · F4 abre el calendario') +
-            f('amount', 'Monto (' + C.currency + ')', true, '<input id="pay-amount" name="amount" class="pyf-in pyf-mono" inputmode="decimal" autocomplete="off" value="' + Number(C.balance).toFixed(2) + '">', 'Mayor a 0 y hasta ' + money(C.balance)) +
-            f('payment_method_id', 'Método de pago', methods.length > 0, '<select id="pay-payment_method_id" name="payment_method_id" class="pyf-in" data-f4 data-f4-block aria-label="Método de pago">' + opts(methods, methods.length ? 'Elige el método…' : 'Sin métodos en el catálogo') + '</select>') +
-            f('account', 'Cuenta / banco', accounts.length > 0, '<select id="pay-account" name="account" class="pyf-in" data-f4 data-f4-block aria-label="Cuenta / banco">' + opts(accounts, accounts.length ? 'Elige la cuenta…' : 'Sin cuentas con datos bancarios') + '</select>') +
-            f('reference', 'Referencia', false, '<input id="pay-reference" name="reference" class="pyf-in" maxlength="120" autocomplete="off" placeholder="Folio SPEI, número de cheque o autorización">', '', true) +
-            f('proof', 'Comprobante', false, '<div data-pyf-proof></div>', 'Queda en «Archivos», ligado a este pago', true) +
-            '</div></form>';
-        var h = SAP.dialog.open({
-            title: 'Registrar pago · ' + C.number, content: html, width: '560px', hint: 'Esc cancela · Enter guarda',
-            buttons: [
-                { id: 'cancel', label: 'Cancelar' },
-                { id: 'ok', label: 'Guardar pago', primary: true, onClick: function (hd) { return submitPay(hd); } }
-            ]
-        });
-        var body = h.body;
-        if (SAP.date && SAP.date.enhanceIn) SAP.date.enhanceIn(body);
-        if (SAP.f4 && SAP.f4.enhance) SAP.f4.enhance(body);
-        if (methods.length === 1) { var ms = $('#pay-payment_method_id', body); ms.value = methods[0].id; }
-        if (accounts.length === 1) { var as = $('#pay-account', body); as.value = accounts[0].id; }
-        // Comprobante: zona compartida para soltar / elegir (SAP.files.picker: PDF, JPG, PNG o XML, máx. 10 MB, error en línea).
-        h.proof = SAP.files.picker({ accept: '.pdf,.jpg,.jpeg,.png,.xml', help: 'PDF, JPG, PNG o XML · máx. 10 MB' });
-        $('[data-pyf-proof]', body).appendChild(h.proof.el);
-        body.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'file') { e.preventDefault(); h.buttons.ok.click(); } });
-    }
-    function payErrors(h, errs) {
-        $('[data-pfid]', h.body).forEach(function (w) {
-            var k = w.getAttribute('data-pfid'), m = errs[k];
-            w.classList.toggle('is-err', !!m);
-            if (k === 'proof') { h.proof.error(m || ''); return; }
-            var el = $('.pyf-fld__msg', w); el.hidden = !m; el.textContent = m || '';
-        });
-    }
-    function payCheck(h) {
-        var body = h.body;
-        var e = {};
-        var dp = $('#pay-payment_date', body);
-        var dw = dp && dp.closest('[data-sap-dp]');
-        var shown = dw ? ($('[data-dp-display]', dw) || {}).value : '';
-        var iso = dp ? dp.value : '';
-        if (!iso) e.payment_date = String(shown || '').trim() ? 'La fecha del pago: «' + String(shown).trim() + '» no tiene el formato DD/MM/AAAA.' : 'La fecha del pago es obligatoria.';
-        else if (iso > C.today) e.payment_date = 'La fecha del pago no puede ser posterior a hoy (' + dmy(C.today) + ').';
-        var raw = $('#pay-amount', body).value, m = num(raw), bal = Math.round((C.balance || 0) * 100) / 100;
-        if (isNaN(m)) e.amount = String(raw || '').trim() ? 'Monto: «' + raw + '» no es un número.' : 'El monto es obligatorio.';
-        else if (!(m > 0)) e.amount = 'El monto debe ser mayor a 0.';
-        else if (m > bal + 0.001) e.amount = 'El monto no puede ser mayor al saldo (' + money(bal) + ').';
-        if ((C.methods || []).length && !$('#pay-payment_method_id', body).value) e.payment_method_id = 'Elige el método de pago (F4).';
-        if ((C.accounts || []).length && !$('#pay-account', body).value) e.account = 'Elige la cuenta o banco (F4).';
-        var fl = h.proof.file();
-        if (fl && !(fl.size > 0)) e.proof = '«' + fl.name + '» está vacío.';
-        return e;
-    }
-    function submitPay(h) {
-        var body = h.body, errs = payCheck(h);
-        payErrors(h, errs);
-        var n = Object.keys(errs).length;
-        if (n) { status('Revisa el pago: ' + n + ' campo(s) con error', 'bad'); return false; }
-        var fd = new FormData($('form', body));
-        fd.set('amount', String(num(fd.get('amount'))));
-        if (h.proof.file()) fd.set('proof', h.proof.file());
-        status('Guardando pago…', 'info');
-        return SAP.fetchJson(C.payUrl, { method: 'POST', body: fd }).then(function (r) {
-            if (r.status === 422 && r.data && r.data.errors) {
-                var e2 = {}; Object.keys(r.data.errors).forEach(function (k) { e2[k] = r.data.errors[k][0]; });
-                payErrors(h, e2); status(r.data.message, 'bad'); return false;
-            }
-            if (!r.ok) { status((r.data && r.data.message) || 'No se pudo registrar el pago (' + r.status + ').', 'bad'); return false; }
-            flash(r.data.message, 'ok');
-            go(r.data.redirect);
-            return true;
+        SAP.payablesPayment.open({
+            url: C.payUrl, title: 'Registrar pago · ' + C.number,
+            sub: C.supplierName + ' · saldo ' + money(C.balance) + ' ' + C.currency + (C.daysOver > 0 && C.open ? ' · vencida hace ' + C.daysOver + ' días' : ''),
+            balance: C.balance, currency: C.currency, today: C.today, methods: C.methods || [], accounts: C.accounts || [],
+            onDone: function (d) { flash(d.message, 'ok'); go(d.redirect); }
         });
     }
 

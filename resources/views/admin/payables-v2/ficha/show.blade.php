@@ -122,6 +122,7 @@
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/admin/sap/payables-ficha.css') }}?v={{ @filemtime(public_path('css/admin/sap/payables-ficha.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/admin/sap/payables-payment.css') }}?v={{ @filemtime(public_path('css/admin/sap/payables-payment.css')) }}">
 @endpush
 
 @section('content')
@@ -220,5 +221,6 @@
 @endsection
 
 @push('scripts')
+    <script src="{{ asset('js/admin/sap/payables-payment.js') }}?v={{ @filemtime(public_path('js/admin/sap/payables-payment.js')) }}"></script>
     <script src="{{ asset('js/admin/sap/payables-ficha.js') }}?v={{ @filemtime(public_path('js/admin/sap/payables-ficha.js')) }}"></script>
 @endpush

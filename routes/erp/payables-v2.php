@@ -36,6 +36,8 @@ Route::prefix('cuentas-por-pagar-v2')->name('payables-v2.')->middleware(['permis
 
     // Registrar pago (pago saliente aplicado a esta cuenta), como «Registrar cobro» en CxC.
     Route::post('/{payable}/pagos', [PaymentController::class, 'store'])->name('payments.store')->whereNumber('payable')->middleware('permission:payments,create');
+    // Registrar pago en lote (Vista general): un pago al proveedor aplicado a las cuentas elegidas, la más antigua primero.
+    Route::post('/lote/pago', [PaymentController::class, 'storeBatch'])->name('payments.batch')->middleware('permission:payments,create');
 
     // «Factura del proveedor»: adjuntar XML / PDF del CFDI (archivo compartido FinanceAttachment + FinanceCfdi). Ver, descargar,
     // quitar y los archivos de la pestaña «Archivos» usan las rutas compartidas admin.finance-attachments.*.

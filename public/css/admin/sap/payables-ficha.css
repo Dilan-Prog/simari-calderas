@@ -150,15 +150,12 @@
 .pyf-fld__msg { font-size: 11.5px; font-weight: 500; color: #b91c1c; line-height: 1.3; }
 .pyf-fld__msg[hidden] { display: none; }
 
-/* Diálogo «Registrar pago» */
-.pyf-dlg__sub { margin: 0 0 10px; font-size: 12.5px; color: #4b5563; }
-.pyf-dlg .pyf-grid { padding: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Diálogo «Registrar pago»: payables-payment.css */
 
 @media (max-width: 760px) {
     .pyf-head { padding: 8px 12px 0; }
     .pyf-head__main { min-width: 0; }
     .pyf { padding: 8px 12px 36px; }
-    .pyf-dlg .pyf-grid { grid-template-columns: minmax(0, 1fr); }
     .pyf-tl__i { grid-template-columns: 12px minmax(0, 1fr); }
     .pyf-tl__who, .pyf-tl__what { grid-column: 2; }
 }
