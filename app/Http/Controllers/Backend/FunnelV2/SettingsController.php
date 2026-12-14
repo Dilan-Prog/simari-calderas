@@ -30,7 +30,7 @@ use Illuminate\Validation\ValidationException;
  *  - Correo para responder: mail.inbox.from_address / from_name / username / password (cifrada) y LeadMailService.
  *  - Pipeline y etapas: solo lectura, el embudo de WhatsApp predeterminado (el mismo que abre FunnelBoard).
  *  - Roles y visibilidad: solo lectura, roles con sales-funnel ver / editar.
- *  - «Tiempos de respuesta y Requieren atención» (propuesta del diseño): se guarda en funnel.sla.*.
+ *  - «Tiempos de respuesta y Requieren atención»: se guarda en funnel.sla.* y lo usa el tablero v2 (48 h por omisión).
  * Contrato: side-session-notes/contratos-audiencias-config-embudo-sap.md (CFG).
  */
 class SettingsController extends Controller
@@ -38,6 +38,8 @@ class SettingsController extends Controller
     public const SLA_UNANSWERED = 'funnel.sla.unanswered_hours';
     public const SLA_RED = 'funnel.sla.red_hours';
     public const SLA_RULES = 'funnel.sla.rules';
+    /** Aprobado 13 dic 2026: un solo umbral de 48 h para «Sin responder» y para el rojo. */
+    public const DEFAULT_HOURS = 48;
     public const LAST_SAVED = 'funnel.settings.last_saved';
     public const LAST_TEST = 'funnel.settings.last_mail_test';
 
@@ -137,13 +139,13 @@ class SettingsController extends Controller
             'mail_password' => ['nullable', 'string', 'max:255'],
             'clear_mailbox' => ['nullable', 'boolean'],
             'sla_unanswered_hours' => ['sometimes', 'required', 'integer', 'min:1', 'max:168'],
-            'sla_red_hours' => ['sometimes', 'required', 'integer', 'min:1', 'max:168', 'gt:sla_unanswered_hours'],
+            'sla_red_hours' => ['sometimes', 'required', 'integer', 'min:1', 'max:168', 'gte:sla_unanswered_hours'],
             'sla_rules' => ['sometimes', 'array', 'min:1'],
             'sla_rules.*' => ['string', 'in:' . implode(',', array_keys(self::RULES))],
         ], [
             'mail_from_address.email' => 'Escribe un correo válido.',
             'sla_unanswered_hours.*' => 'Usa un número entero de horas entre 1 y 168.',
-            'sla_red_hours.gt' => 'Debe ser mayor que «Sin responder».',
+            'sla_red_hours.gte' => 'Debe ser igual o mayor que «Sin responder».',
             'sla_red_hours.*' => 'Usa un número entero de horas entre 1 y 168.',
             'sla_rules.min' => 'Elige al menos una regla; si no, el indicador siempre marcará 0.',
             'sla_rules.required' => 'Elige al menos una regla; si no, el indicador siempre marcará 0.',
@@ -245,16 +247,16 @@ class SettingsController extends Controller
 
     public static function slaHours(): int
     {
-        $v = (int) Setting::get(self::SLA_UNANSWERED, 24);
+        $v = (int) Setting::get(self::SLA_UNANSWERED, self::DEFAULT_HOURS);
 
-        return $v >= 1 && $v <= 168 ? $v : 24;
+        return $v >= 1 && $v <= 168 ? $v : self::DEFAULT_HOURS;
     }
 
     public static function redHours(): int
     {
-        $v = (int) Setting::get(self::SLA_RED, 48);
+        $v = (int) Setting::get(self::SLA_RED, self::DEFAULT_HOURS);
 
-        return $v >= 1 && $v <= 168 ? $v : 48;
+        return $v >= 1 && $v <= 168 ? $v : self::DEFAULT_HOURS;
     }
 
     /** @return array<string, bool> */

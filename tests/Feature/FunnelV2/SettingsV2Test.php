@@ -146,7 +146,9 @@ class SettingsV2Test extends TestCase
     {
         $this->enableSettings();
         $user = $this->editor();
-        $this->assertSame(24, SettingsController::slaHours());
+        // Aprobado 13 dic 2026: un solo umbral de 48 h para «Sin responder» y para el rojo.
+        $this->assertSame(48, SettingsController::slaHours());
+        $this->assertSame(48, SettingsController::redHours());
         $this->assertSame(['sinresp' => true, 'vencidas' => true, 'ventana' => false, 'sin_responsable' => false], SettingsController::rules());
 
         $this->actingAs($user)->putJson(route('admin.funnel-v2.settings.update'), [
@@ -168,7 +170,17 @@ class SettingsV2Test extends TestCase
         $this->assertSame(30, SettingsController::redHours());
         $this->assertSame(['sinresp' => true, 'vencidas' => false, 'ventana' => false, 'sin_responsable' => true], SettingsController::rules());
 
+        // Rojo igual a «Sin responder» es válido (un solo umbral).
+        $this->actingAs($user)->putJson(route('admin.funnel-v2.settings.update'), [
+            'sla_unanswered_hours' => 30, 'sla_red_hours' => 30, 'sla_rules' => ['sinresp'],
+        ])->assertOk();
+        $this->actingAs($user)->putJson(route('admin.funnel-v2.settings.update'), [
+            'sla_unanswered_hours' => 12, 'sla_red_hours' => 30, 'sla_rules' => ['sinresp', 'sin_responsable'],
+        ])->assertOk();
+        $this->resetSettingCache();
+
         $html = $this->actingAs($user)->get(route('admin.funnel-v2.settings.edit'))->assertOk()->getContent();
+        $this->assertStringNotContainsString('el tablero todavía cuenta', $html);
         $this->assertStringContainsString('value="12"', $html);
         $this->assertStringContainsString('value="30"', $html);
     }

@@ -96,11 +96,20 @@
     function status(msg, tone, opts) { if (SAP.status) SAP.status(msg, tone, opts); }
     function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
 
+    // Tiempos de Configuración del embudo (funnel.sla.*): «Sin responder» cuenta pasadas slaH horas sin contestar,
+    // el chip se pone rojo pasadas redH horas, y «Requieren atención» suma las reglas encendidas.
+    var SLA = cfg.sla || {};
+    var slaMins = (Number(SLA.unansweredHours) || 48) * 60;
+    var redMins = (Number(SLA.redHours) || 48) * 60;
+    var slaRules = SLA.rules || { sinresp: true, vencidas: true };
+
     // Derivados del diseño (derive): minutos sin responder, ventana de 24 h, última actividad.
     function D(it) {
         var elapsed = Math.floor((Date.now() - loadedAt) / 60000);
+        var unans = it.unansAt ? minsSince(it.unansAt) : null;
         return {
-            unans: it.unansAt ? minsSince(it.unansAt) : null,
+            unans: unans,
+            late: unans != null && unans >= slaMins,
             win: it.winMin == null ? null : Math.max(0, it.winMin - elapsed),
             lastAct: minsSince(it.lastAt),
             disp: it.name || it.phone || it.email || 'Contacto'
@@ -114,7 +123,7 @@
         if (qn && strip([it.name, it.phone, it.company, it.product, it.email].join(' ')).indexOf(qn) < 0) return false;
         if (S.agentF === 'none' && it.agentId) return false;
         if (S.agentF && S.agentF !== 'none' && String(it.agentId) !== S.agentF) return false;
-        if (skip !== 'sinresp' && c.sinresp && d.unans == null) return false;
+        if (skip !== 'sinresp' && c.sinresp && !d.late) return false;
         if (skip !== 'sinleer' && c.sinleer && !(it.unread > 0)) return false;
         if (skip !== 'ventana' && c.ventana && !(d.win > 0)) return false;
         if (skip !== 'mios' && c.mios && it.agentId !== cfg.meId) return false;
@@ -142,8 +151,15 @@
         var lostN = all.filter(function (it) { return stageOf(it.stageId).lost; }).length;
         var sumV = function (arr) { return arr.reduce(function (a, it) { return a + (it.value || 0); }, 0); };
         var weighted = open.reduce(function (a, it) { return a + (it.value || 0) * (stageOf(it.stageId).prob || 0) / 100; }, 0);
-        var unansN = open.filter(function (it) { return D(it).unans != null; }).length;
+        var unansN = open.filter(function (it) { return D(it).late; }).length;
         var overN = all.filter(function (it) { return it.overdue; }).length;
+        var winN2 = open.filter(function (it) { var w = D(it).win; return w != null && w > 0 && w < 120; }).length;
+        var noAgN = open.filter(function (it) { return !it.agentId; }).length;
+        var attParts = [], attN = 0;
+        if (slaRules.sinresp) { attN += unansN; attParts.push(unansN + ' sin responder'); }
+        if (slaRules.vencidas) { attN += overN; attParts.push(overN + ' tareas vencidas'); }
+        if (slaRules.ventana) { attN += winN2; attParts.push(winN2 + ' ventana por cerrar'); }
+        if (slaRules.sin_responsable) { attN += noAgN; attParts.push(noAgN + ' sin responsable'); }
         var winN = all.filter(function (it) { return D(it).win > 0; }).length;
         var rate = (won.length + lostN) ? Math.round(won.length / (won.length + lostN) * 100) : 0;
         var empty = !S.stages.length;
@@ -151,7 +167,7 @@
             ['VALOR EN EMBUDO', moneyK(sumV(open)), open.filter(function (i) { return i.value; }).length + ' con valor de ' + open.length + ' abiertos', '#17191c'],
             ['PRONÓSTICO PONDERADO', moneyK(weighted), 'según la probabilidad de cada etapa', '#17191c'],
             ['VENTAS CERRADAS', moneyK(sumV(won)), won.length + ' ganadas · ' + rate + '% tasa de cierre', '#15803d'],
-            ['REQUIEREN ATENCIÓN', String(unansN + overN), unansN + ' sin responder · ' + overN + ' tareas vencidas', (unansN + overN) ? '#b91c1c' : '#15803d'],
+            ['REQUIEREN ATENCIÓN', String(attN), attParts.join(' · ') || '—', attN ? '#b91c1c' : '#15803d'],
             ['VENTANAS 24 H ABIERTAS', String(winN), 'API oficial: escribir sin plantilla', '#17191c']
         ];
         kpiBox.innerHTML = k.map(function (x) {
@@ -164,7 +180,7 @@
     // ---------- chips ----------
     var chipBox = root.querySelector('[data-chips]');
     var CHIPS = [
-        { k: 'sinresp', n: 'Sin responder', ic: IC.clock, tip: 'El cliente escribió y nadie ha contestado', test: function (it) { return D(it).unans != null; } },
+        { k: 'sinresp', n: 'Sin responder', ic: IC.clock, tip: 'El cliente escribió y nadie ha contestado', test: function (it) { return D(it).late; } },
         { k: 'sinleer', n: 'Sin leer', test: function (it) { return it.unread > 0; } },
         { k: 'ventana', n: 'Ventana abierta', tip: 'API oficial: puedes escribir sin plantilla', test: function (it) { return D(it).win > 0; } },
         { k: 'mios', n: 'Míos', ic: IC.user, tip: 'Asignados a mí', test: function (it) { return it.agentId === cfg.meId; } },
@@ -221,7 +237,7 @@
             tags += '<span class="fv2-tag" title="' + esc(wtip) + '" style="color: ' + wfg + '; background: ' + wbg + ';">' + esc(wt) + '</span>';
         }
         if (d.unans != null) {
-            var red = d.unans >= 60;
+            var red = d.unans >= redMins;
             tags += '<span class="fv2-tag" title="El cliente escribió y nadie ha contestado" style="color: ' + (red ? '#b91c1c' : '#a16207') + '; background: ' + (red ? '#fde8e8' : '#fef3c7') + ';">' + svg(IC.clock, 10, 2.4) + 'Sin responder · ' + esc(ago(d.unans)) + '</span>';
         }
         if (it.task) {
@@ -259,7 +275,7 @@
             var all = S.items.filter(function (it) { return it.stageId === s.id; });
             var v = sumV(mine), open = isOpenStage(s), hot = S.hotCol === s.id && S.dragKey != null;
             var unread = mine.filter(function (it) { return it.unread > 0; }).length;
-            var na = mine.filter(function (it) { return D(it).unans != null; }).length;
+            var na = mine.filter(function (it) { return D(it).late; }).length;
             var count = mine.length === all.length ? String(mine.length) : mine.length + ' de ' + all.length;
             var empty = '';
             if (!mine.length) {
@@ -294,7 +310,7 @@
                 if (d.win > 0) { var h = Math.floor(d.win / 60); wt = '24 h · quedan ' + (h >= 1 ? h + ' h' : d.win + ' min'); wbg = d.win <= 240 ? '#fef3c7' : '#e6f4ea'; wfg = d.win <= 240 ? '#a16207' : '#15803d'; }
                 else wt = 'Ventana cerrada';
             } else if (it.ch === 'qr') wt = 'QR · sin ventana';
-            var naRed = d.unans != null && d.unans >= 60;
+            var naRed = d.unans != null && d.unans >= redMins;
             return '<tr class="' + (S.sel === it.key ? 'is-sel' : '') + '">'
                 + '<td><button type="button" class="fv2-lnk fv2-tbl__name" data-open="' + esc(it.key) + '">' + esc(d.disp) + '</button><div class="fv2-tbl__sub">' + esc(it.product || it.company || '—') + '</div></td>'
                 + '<td><span class="fv2-tbl__st"><i style="background: ' + esc(s.accent) + ';"></i>' + esc(s.name) + '</span></td>'

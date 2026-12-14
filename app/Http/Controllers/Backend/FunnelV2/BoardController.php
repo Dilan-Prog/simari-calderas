@@ -54,6 +54,12 @@ class BoardController extends Controller
             'pipelineName' => $pipeline?->name,
             'meId' => $user?->id,
             'canEdit' => $can('sales-funnel', 'edit'),
+            // Tiempos de Configuración del embudo v2 (funnel.sla.*).
+            'sla' => [
+                'unansweredHours' => SettingsController::slaHours(),
+                'redHours' => SettingsController::redHours(),
+                'rules' => SettingsController::rules(),
+            ],
             'canQuote' => $can('quotes', 'create'),
             'canLeadEdit' => $can('leads-inbox', 'edit'),
             'stages' => $data['stages'],
