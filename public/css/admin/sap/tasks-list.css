@@ -128,3 +128,8 @@
     .tl-bulk, .tl-head .tl-adv, .pl-alv, .pl-pager { display: none !important; }
     .tl-board { height: auto; overflow: visible; }
 }
+
+/* Barra de acciones: los botones tienen prioridad; la ruta se recorta con «…» (como Pedidos v2 Ver). */
+.sap-actionbar .sap-actionbar__buttons { flex-shrink: 0; }
+.sap-actionbar .sap-actionbar__crumbs { flex-shrink: 20; min-width: 0; overflow: hidden; }
+.sap-actionbar .sap-actionbar__crumbs .sap-crumbs { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; flex: 0 1 auto; }

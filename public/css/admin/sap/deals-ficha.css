@@ -204,3 +204,8 @@ a.dv2f-list__t:hover { color: #c2410c; text-decoration: underline; }
 .dv2f-ctl .sap-dp__btn { width: 30px; border-radius: 0 7px 7px 0; }
 .dv2f-fld.is-err .dv2f-ctl .sap-dp__display { border: 2px solid #b91c1c; }
 .dv2f-fld.is-err .dv2f-ctl:has(.sap-dp) .dv2f-ctl__err { display: none; }
+
+/* Barra de acciones de la ficha: los botones tienen prioridad; la ruta se recorta con «…» (como Pedidos v2 Ver). */
+.sap-actionbar .sap-actionbar__buttons { flex-shrink: 0; }
+.sap-actionbar .sap-actionbar__crumbs { flex-shrink: 20; min-width: 0; overflow: hidden; }
+.sap-actionbar .sap-actionbar__crumbs .sap-crumbs { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; flex: 0 1 auto; }

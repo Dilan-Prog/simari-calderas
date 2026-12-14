@@ -410,3 +410,8 @@ a.pvf-list__t:hover { color: #1d4ed8; text-decoration: underline; }
 .pvf-removed__btn { height: 28px; border: 1px solid #f97316; border-radius: 7px; background: #ffffff; color: #c2410c; font: 600 12.5px Inter, sans-serif; padding: 0 10px; cursor: pointer; white-space: nowrap; }
 .pvf-removed__btn.is-ghost { border-color: #d4d7dc; color: #374151; }
 .pvf-removed__btn:hover { background: #fff4ec; }
+
+/* Barra de acciones: los botones tienen prioridad; la ruta se recorta con «…» (como Pedidos v2 Ver). */
+.sap-actionbar .sap-actionbar__buttons { flex-shrink: 0; }
+.sap-actionbar .sap-actionbar__crumbs { flex-shrink: 20; min-width: 0; overflow: hidden; }
+.sap-actionbar .sap-actionbar__crumbs .sap-crumbs { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; flex: 0 1 auto; }
