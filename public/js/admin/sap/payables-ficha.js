@@ -293,7 +293,7 @@
             }
         });
     }
-    $('[data-pyf-files]').forEach(function (sec) {
+    $$('[data-pyf-files]').forEach(function (sec) {
         var key = sec.getAttribute('data-pyf-files');
         sec.addEventListener('click', function (e) {
             var tool = e.target.closest('[data-pyf-ftool]');
@@ -322,7 +322,7 @@
         });
     });
     // «Próximamente» de la pestaña Programación de pago: insignia compartida .sap-soon.
-    $('[data-sap-tab-badge][data-type="soon"]').forEach(function (b) { b.classList.add('sap-soon'); });
+    $$('[data-sap-tab-badge][data-type="soon"]').forEach(function (b) { b.classList.add('sap-soon'); });
     renderFiles('docs');
     cfdiWarn();
 
