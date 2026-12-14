@@ -1,10 +1,10 @@
 {{-- Pestañas 9-12 · Aprobación («Próximamente»), Status (calculado), Documentos (PDF) e Historial. --}}
 @php
-    $mon2 = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-    $when = function ($iso) use ($mon2) {
+    // Fechas DD/MM/AAAA, con « HH:MM» si traen hora.
+    $when = function ($iso) {
         if (! $iso) return null;
         try { $c = \Carbon\Carbon::parse($iso); } catch (\Throwable $e) { return null; }
-        return $c->format('d') . ' ' . $mon2[$c->month - 1] . ' ' . $c->format('Y') . ($c->format('H:i') !== '00:00' ? ' · ' . $c->format('H:i') : '');
+        return $c->format('H:i') !== '00:00' ? $c->format('d/m/Y H:i') : $c->format('d/m/Y');
     };
     $events = [];
     if (! $isCreate) {
@@ -54,9 +54,9 @@
                     </div>
                 @empty
                     @forelse (($q['sales_orders'] ?? []) as $so)
-                        <div class="qd-fixed">Pedido <b class="qd-mono">{{ $so['number'] }}</b> <span class="qd-muted">· {{ $so['status'] }}</span></div>
+                        <div class="qd-fixed">Requisición <b class="qd-mono">{{ $so['number'] }}</b> <span class="qd-muted">· {{ $so['status_label'] ?? $so['status'] }}</span></div>
                     @empty
-                        <span class="qd-muted">{{ $isCreate ? 'Se generarán al aceptar: pedido, entrega, cuenta por cobrar y servicio.' : 'Aún no hay documentos generados.' }}</span>
+                        <span class="qd-muted">{{ $isCreate ? 'Se generarán al aceptar: requisición, entrega, cuenta por cobrar y servicio.' : 'Aún no hay documentos generados.' }}</span>
                     @endforelse
                 @endforelse
             </div>

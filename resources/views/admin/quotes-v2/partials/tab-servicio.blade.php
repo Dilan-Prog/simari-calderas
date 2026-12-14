@@ -16,7 +16,7 @@
             <div class="qd-card__h"><span>Servicios en las partidas</span></div>
             <div class="qd-card__b">
                 <ul class="qd-list" id="qdSvcLines"></ul>
-                <span class="qd-note" id="qdSvcNote">Las partidas de servicio no entran al pedido: generan un servicio técnico.</span>
+                <span class="qd-note" id="qdSvcNote">Las partidas de servicio no entran a la requisición: generan un servicio técnico.</span>
                 @if (! empty($u['createService']) && ! $isCreate)
                     <a class="qd-link" href="{{ $u['createService'] }}" data-sap-nav>Generar servicio técnico desde esta cotización →</a>
                 @endif

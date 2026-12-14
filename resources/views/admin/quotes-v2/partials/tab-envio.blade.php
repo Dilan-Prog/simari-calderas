@@ -50,7 +50,7 @@
                         <span>Cobrar el envío como partida</span>
                     </label>
                 </div>
-                <span class="qd-note" data-show-when="almacen" hidden>El cliente recoge en el almacén que surte el pedido; no hay costo de envío.</span>
+                <span class="qd-note" data-show-when="almacen" hidden>El cliente recoge en el almacén que surte la requisición; no hay costo de envío.</span>
                 <span class="qd-note" id="qdShipSummary"></span>
             </div>
         </section>

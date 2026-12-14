@@ -97,11 +97,11 @@
     }
     var KIND_LBL = { producto: 'Producto', servicio: 'Servicio', cargo: 'Cargo', libre: 'Línea libre' };
 
-    // ---------- fechas de entrega por posición: se guardan ISO aaaa-mm-dd, se muestran «06 ene 2027», se copian dd/mm/aaaa ----------
+    // ---------- fechas de entrega por posición: se guardan ISO aaaa-mm-dd, se muestran y se copian dd/mm/aaaa ----------
     var MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
     var DATE_FMTS = 'usa dd/mm/aaaa, d/m/aa, aaaa-mm-dd, dd-mm-aaaa o «13 dic 2026»';
     function isIso(x) { return /^\d{4}-\d{2}-\d{2}$/.test(String(x || '')); }
-    function dTxt(iso) { if (!isIso(iso)) return ''; var p = iso.split('-'); return p[2] + ' ' + MES[Number(p[1]) - 1] + ' ' + p[0]; }
+    function dTxt(iso) { return dSlash(iso); }
     function dSlash(iso) { if (!isIso(iso)) return ''; var p = iso.split('-'); return p[2] + '/' + p[1] + '/' + p[0]; }
     function dAdd(iso, n) { var p = iso.split('-').map(Number); return new Date(Date.UTC(p[0], p[1] - 1, p[2] + n)).toISOString().slice(0, 10); }
     function dDays(a, b) { var x = a.split('-').map(Number), y = b.split('-').map(Number); return Math.round((Date.UTC(y[0], y[1] - 1, y[2]) - Date.UTC(x[0], x[1] - 1, x[2])) / 864e5); }
@@ -502,7 +502,7 @@
         function leadTip(l) {
             if (l.kind === 'cargo') return 'El flete no lleva fecha de entrega';
             var T = todayIso();
-            return (l.date ? dTxt(l.date) + ' (' + dSlash(l.date) + ')' + (l.date < T ? ' · anterior a hoy' : '') + ' · ' : 'Sin fecha propia: toma el general «' + (st.generalLead || '—') + '» · ') +
+            return (l.date ? dTxt(l.date) + (l.date < T ? ' · anterior a hoy' : '') + ' · ' : 'Sin fecha propia: toma el general «' + (st.generalLead || '—') + '» · ') +
                 (l.lead ? 'catálogo: «' + l.lead + '» · ' : '') +
                 (st.editable ? 'icono, F4 o Alt+↓ abre el calendario · F2 o escribe dd/mm/aaaa · Ctrl+C / Ctrl+V (varias filas de Excel llenan hacia abajo) · Supr la vacía' : 'solo lectura');
         }
@@ -846,7 +846,7 @@
                         var calBtn = st.editable ? '<button type="button" class="qi-fldbtn" tabindex="-1" data-qi-dcal aria-label="Abrir calendario · fecha de entrega (F4)" title="Abrir calendario · fecha de entrega (F4)">' + svg(IC.cal, 12) + '</button>' : '';
                         left = fld('date', 'FECHA DE ENTREGA DE LA POSICIÓN', dTxt(l.date), {
                             ro: true, icon: calBtn, title: leadTip(l),
-                            ph: st.generalLead ? 'Vacía · toma el general: ' + st.generalLead : 'dd mmm aaaa',
+                            ph: st.generalLead ? 'Vacía · toma el general: ' + st.generalLead : 'dd/mm/aaaa',
                             attrs: st.editable ? ' aria-haspopup="dialog" data-qi-dlead' : ''
                         }) + chips +
                             '<span class="qi-eff">Efectivo: <b>' + esc(eff) + '</b></span>' +

@@ -244,7 +244,7 @@ class ListController extends Controller
                 'guest_company' => mb_strlen((string) $value) > 255 ? 'Máximo 255 caracteres.' : null,
                 'valid_until' => ($value && ! strtotime((string) $value)) ? 'Fecha no válida.' : null,
                 'status' => ! in_array($value, ['sent', 'rejected', 'expired'], true)
-                    ? 'Desde la hoja solo se marca Enviada, Rechazada o Vencida (Aceptada se hace en la cotización: genera el pedido).'
+                    ? 'Desde la hoja solo se marca Enviada, Rechazada o Vencida (Aceptada se hace en la cotización: genera la requisición).'
                     : ($quote->status === 'accepted' ? 'La cotización ya está aceptada.' : null),
                 default => null,
             };

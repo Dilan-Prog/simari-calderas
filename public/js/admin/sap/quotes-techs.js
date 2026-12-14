@@ -33,7 +33,8 @@
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
     function status(msg, tone) { if (SAP.status) SAP.status(msg, tone); }
     function code(id) { var s = String(id); while (s.length < 4) s = '0' + s; return 'U-' + s; }
-    function dtxt(iso) { return SAP.datepicker && iso ? SAP.datepicker.format(iso) : (iso || ''); }
+    // Fechas visibles DD/MM/AAAA.
+    function dtxt(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m ? m[3] + '/' + m[2] + '/' + m[1] : (iso || ''); }
     function has(id) { return sel.indexOf(Number(id)) > -1; }
 
     // ---------- estado inicial (servidor) ----------

@@ -50,10 +50,11 @@
     var STATUS = {};
     (cfg.statuses || []).forEach(function (s) { STATUS[s.value] = s; });
     var FOLLOW = { pending: ['Pendiente', 'warn'], today: ['Hoy', 'brand'], ok: ['Al día', 'ok'], none: ['—', 'neu'] };
-    var MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+    // Fechas visibles DD/MM/AAAA (+ « HH:MM» si el valor trae hora distinta de 00:00).
     function fmtDate(v) {
-        var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || ''));
-        return m ? m[3] + ' ' + MONTHS[+m[2] - 1] + ' ' + m[1] : String(v || '');
+        var m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(String(v || ''));
+        if (!m) return String(v || '');
+        return m[3] + '/' + m[2] + '/' + m[1] + (m[4] && (m[4] + m[5]) !== '0000' ? ' ' + m[4] + ':' + m[5] : '');
     }
 
     /** Filtros de campo (pop-up «Columna o campo», como el diseño). */
@@ -956,7 +957,7 @@
         var wrap = document.createElement('div');
         wrap.innerHTML = '<ul class="sap-help-list">' +
             '<li><b>Editar:</b> doble clic, F2 o empieza a teclear en Receptor, Empresa, Válido hasta (AAAA-MM-DD) o Estado. Enter baja, Tab a la derecha, Esc cancela.</li>' +
-            '<li><b>Estado:</b> desde la hoja solo se marca Enviada, Rechazada o Vencida; «Aceptada» se hace en la cotización porque genera el pedido.</li>' +
+            '<li><b>Estado:</b> desde la hoja solo se marca Enviada, Rechazada o Vencida; «Aceptada» se hace en la cotización porque genera la requisición.</li>' +
             '<li><b>Seleccionar:</b> clic en una celda; Shift+clic o Shift+flechas para un rango; clic en el número de fila para la fila completa; Ctrl+clic agrega filas sueltas.</li>' +
             '<li><b>Copiar:</b> Ctrl+C copia la selección para pegarla en Excel.</li>' +
             '<li><b>Guardar:</b> «Guardar» aplica los cambios marcados. Ctrl+Z / Ctrl+Y deshacen y rehacen.</li>' +
