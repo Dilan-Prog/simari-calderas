@@ -1,5 +1,5 @@
 {{-- Negocios v2 · «Agendar tarea» (FICHA). Expone DealsV2.openTaskDialog(dealId, {onDone}) — deals-task.js.
-     Campos: Título*, Vence (fecha + hora), Prioridad, Responsable (F4 de usuarios), Descripción. Crea una tarea del
+     Campos: Título*, Vence (fecha SAP DD/MM/AAAA + hora), Prioridad, Responsable (F4 de usuarios), Descripción. Crea una tarea del
      módulo Tareas ligada al negocio (POST admin.deals-v2.tasks.store). Quien incluye este parcial no necesita nada más:
      trae su configuración, su CSS y su JS (deals-task.js se protege contra cargas dobles). --}}
 @once
@@ -29,6 +29,9 @@
         .dv2t__owner button { position: absolute; right: 1px; top: 1px; bottom: 1px; width: 30px; border: 0; border-left: 1px solid #e6e8eb; border-radius: 0 7px 7px 0; background: #f8f9fa; color: #4b5563; display: flex; align-items: center; justify-content: center; cursor: pointer; }
         .dv2t__in.is-err { border: 2px solid #b91c1c; }
         .dv2t__msg { font-size: 12px; font-weight: 500; color: #b91c1c; }
+        /* Vence: campo de fecha SAP (data-sap-date → sap-datepicker.js), DD/MM/AAAA con calendario. */
+        .dv2t .sap-dp__display { height: 38px; border: 1px solid #d4d7dc; border-radius: 8px; font: 400 13.5px Inter, sans-serif; }
+        .dv2t .sap-dp__btn { width: 30px; border-radius: 0 7px 7px 0; }
     </style>
 @endonce
 @once

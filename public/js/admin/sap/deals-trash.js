@@ -26,16 +26,16 @@
     var rows = [];
     var selected = {};
     var timer = null;
-    var MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
     var RESTORE = 'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5';
 
     function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
-    function day(d) { return (d.getDate() < 10 ? '0' : '') + d.getDate() + ' ' + MES[d.getMonth()] + ' ' + d.getFullYear(); }
+    // Fechas DD/MM/AAAA de la capa SAP (SAP.date.format); «Hoy · H:MM» se queda como tiempo relativo.
+    function day(iso) { return iso ? SAP.date.format(iso, { time: false }) : ''; }
     function hm(d) { return d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes(); }
     function fmtWhen(iso) {
         if (!iso) return '—';
         var d = new Date(iso);
-        return (d.toDateString() === new Date().toDateString() ? 'Hoy' : day(d)) + ' · ' + hm(d);
+        return d.toDateString() === new Date().toDateString() ? 'Hoy · ' + hm(d) : SAP.date.format(iso);
     }
     function shortName(n) {
         if (!n) return '—';
@@ -92,7 +92,7 @@
                 '<td class="dvt-num">' + esc(money(r.amount, r.currency)) + '</td>' +
                 '<td>' + esc(fmtWhen(r.deleted_at)) + '</td>' +
                 '<td title="' + esc(r.deleted_by || '') + '">' + esc(shortName(r.deleted_by)) + '</td>' +
-                '<td class="dvt-left' + (r.days_left <= 3 ? ' dvt-left--soon' : '') + '" title="Se guarda hasta el ' + esc(r.keep_until ? day(new Date(r.keep_until + 'T12:00:00')) : '') + '">' + esc(leftTxt(r)) + '</td>' +
+                '<td class="dvt-left' + (r.days_left <= 3 ? ' dvt-left--soon' : '') + '" title="Se guarda hasta el ' + esc(r.keep_until ? day(r.keep_until) : '') + '">' + esc(leftTxt(r)) + '</td>' +
                 '<td><span class="dvt-acts">' +
                 (cfg.canRestore ? '<button type="button" class="dvt-btn" data-restore="' + r.id + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + RESTORE + '"></path></svg>Restaurar</button>' : '') +
                 (cfg.canPurge ? '<button type="button" class="dvt-btn dvt-btn--red" data-purge="' + r.id + '">Eliminar definitivamente</button>' : '') +

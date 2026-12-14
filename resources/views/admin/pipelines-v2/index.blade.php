@@ -12,7 +12,7 @@
     /*
      * Pipelines v2 — Vista general «Índice de pipelines», portada de VentasCRM-pipeline.dc.html (pantalla
      * listado, motor «hoja ALV» igual al de Productos y Clientes). Contrato: contratos-negocios-pipelines-sap.md
-     * (agente PIPE). Barra del diseño: sin Exportar ni Importar; «Flujo de documentos» en gris.
+     * (agente PIPE). Barra del diseño: sin Exportar ni Importar; «Plantillas» entre Actualizar e Imprimir; «Flujo de documentos» en gris.
      */
     $u = $gridConfig['urls'];
     $actions = [
@@ -25,11 +25,13 @@
         ['id' => 'undo', 'label' => 'Deshacer', 'icon' => 'undo', 'group' => 2, 'enabled' => false, 'shortcut' => 'Ctrl+Z', 'permission' => ['pipeline', 'edit'], 'tooltip' => 'Deshacer la última edición'],
         ['id' => 'redo', 'label' => 'Rehacer', 'icon' => 'redo', 'group' => 2, 'enabled' => false, 'shortcut' => 'Ctrl+Y', 'permission' => ['pipeline', 'edit'], 'tooltip' => 'Rehacer'],
         ['id' => 'delete', 'label' => 'Eliminar', 'icon' => 'delete', 'danger' => true, 'group' => 3, 'enabled' => 'any', 'shortcut' => 'Supr', 'permission' => ['pipeline', 'delete'], 'tooltip' => 'Eliminar (pide confirmación; selecciona una o más filas)'],
-        ['id' => 'search', 'label' => 'Buscar', 'icon' => 'search', 'group' => 4, 'shortcut' => 'Ctrl+F', 'tooltip' => 'Buscar pipeline o etapa'],
+        ['id' => 'search', 'label' => 'Buscar', 'icon' => 'search', 'group' => 4, 'shortcut' => 'Ctrl+F', 'tooltip' => 'Buscar en pipelines'],
         ['id' => 'refresh', 'label' => 'Actualizar', 'icon' => 'refresh', 'group' => 4, 'shortcut' => 'F5', 'tooltip' => 'Actualizar datos'],
-        ['id' => 'print', 'label' => 'Imprimir', 'icon' => 'print', 'group' => 5, 'shortcut' => 'Ctrl+P', 'tooltip' => 'Imprimir'],
-        ['id' => 'preview', 'label' => 'Vista previa', 'icon' => 'preview', 'group' => 5, 'enabled' => 'one', 'shortcut' => 'Ctrl+Shift+P', 'tooltip' => 'Vista previa: Kanban de negocios (selecciona una sola fila)'],
-        ['id' => 'flow', 'label' => 'Flujo de documentos', 'icon' => 'flow', 'group' => 6, 'enabled' => false, 'shortcut' => 'Ctrl+Shift+F', 'tooltip' => 'Flujo de documentos: no aplica en Pipelines'],
+        // «Plantillas» (M.importN del diseño) va en la barra, entre Actualizar e Imprimir: la pantalla no importa ni exporta.
+        ['id' => 'templates', 'label' => 'Plantillas', 'icon' => 'import', 'group' => 4, 'permission' => ['pipeline', 'create'], 'tooltip' => 'Empezar con una plantilla de pipeline'],
+        ['id' => 'print', 'label' => 'Imprimir', 'icon' => 'print', 'group' => 4, 'shortcut' => 'Ctrl+P', 'tooltip' => 'Imprimir'],
+        ['id' => 'preview', 'label' => 'Vista previa', 'icon' => 'preview', 'group' => 4, 'enabled' => 'one', 'shortcut' => 'Ctrl+Shift+P', 'tooltip' => 'Vista previa en el sitio: Kanban de negocios (selecciona una sola fila)'],
+        ['id' => 'flow', 'label' => 'Flujo de documentos', 'icon' => 'flow', 'group' => 6, 'enabled' => false, 'shortcut' => 'Ctrl+Shift+F', 'tooltip' => 'Flujo de documentos: no aplica en Pipelines (es para cotizaciones, requisiciones…)'],
     ];
 
     // Íconos del diseño (lucide). $svg(nombre, tamaño, color, grosor).
@@ -117,11 +119,6 @@
                         <button type="button" class="pl-mbtn2 pl-show__apply" data-per-other-apply>Aplicar</button>
                     </span>
                 </div>
-                @if ($gridConfig['canCreate'])
-                    <div class="pl-card__right">
-                        <button type="button" class="pl-gbtn" data-templates title="Empezar con una plantilla de pipeline">{!! $svg('layers', 15) !!} Plantillas</button>
-                    </div>
-                @endif
             </div>
 
             {{-- Acciones en lote (2 o más filas seleccionadas) --}}

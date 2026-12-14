@@ -54,13 +54,10 @@ class PipelineHistory
         return $out;
     }
 
-    /** «03 dic 2026 · 10:42» */
+    /** Formato único de la capa SAP: «03/12/2026 10:42» (App\Support\SapDate::dt). */
     public static function dateLabel($dt): string
     {
-        $m = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-        $d = \Illuminate\Support\Carbon::parse($dt);
-
-        return $d->format('d') . ' ' . $m[$d->month - 1] . ' ' . $d->format('Y') . ' · ' . $d->format('H:i');
+        return \App\Support\SapDate::dt($dt);
     }
 
     private static function stageNames(Collection $logs): array

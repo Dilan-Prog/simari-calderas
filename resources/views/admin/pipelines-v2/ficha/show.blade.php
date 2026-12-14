@@ -34,38 +34,48 @@
     }
 
     $printMenu = [['print', 'Imprimir', 'Ctrl+P']];
+    // Barras del diseño: Crear y Editar terminan con las acciones que no aplican, en gris (greyTail del motor).
+    $grey = function (array $ids, string $where, int $group) {
+        $map = ['create' => ['Crear', 'plus'], 'copy' => ['Copiar', 'copy'], 'delete' => ['Eliminar', 'trash'],
+            'export' => ['Exportar', 'export'], 'import' => ['Importar', 'import'], 'print' => ['Imprimir', 'printer']];
+
+        return array_map(fn ($id) => ['id' => 'x-' . $id, 'label' => $map[$id][0], 'icon' => $map[$id][1], 'group' => $group, 'enabled' => false,
+            'tooltip' => $map[$id][0] . ': no aplica en ' . $where, 'danger' => $id === 'delete'], $ids);
+    };
     if ($isCreate) {
-        $actions = [
-            ['id' => 'back', 'label' => 'Atrás', 'icon' => 'back', 'group' => 1, 'shortcut' => 'Alt+←'],
-            ['id' => 'save', 'label' => 'Guardar', 'icon' => 'save', 'group' => 2, 'shortcut' => 'Ctrl+S', 'tooltip' => 'Guardar: revisa todas las pestañas'],
-            ['id' => 'save-new', 'label' => 'Guardar y crear otro', 'icon' => 'copy-plus', 'group' => 2, 'shortcut' => 'Ctrl+Shift+S'],
-            ['id' => 'cancel', 'label' => 'Cancelar', 'icon' => 'x', 'group' => 2, 'shortcut' => 'Esc'],
-            ['id' => 'undo', 'label' => 'Deshacer', 'icon' => 'undo', 'group' => 3, 'shortcut' => 'Ctrl+Z', 'enabled' => false],
-            ['id' => 'redo', 'label' => 'Rehacer', 'icon' => 'redo', 'group' => 3, 'shortcut' => 'Ctrl+Y', 'enabled' => false],
-            ['id' => 'templates', 'label' => 'Plantillas', 'icon' => 'copy', 'group' => 4, 'tooltip' => 'Empezar con una plantilla de pipeline'],
-            ['id' => 'copy', 'label' => 'Copiar', 'icon' => 'copy', 'group' => 5, 'enabled' => false, 'tooltip' => 'Disponible después de crear el pipeline'],
-            ['id' => 'delete', 'label' => 'Eliminar', 'icon' => 'trash', 'group' => 5, 'enabled' => false, 'tooltip' => 'Disponible después de crear el pipeline', 'permission' => ['pipeline', 'delete']],
-            ['id' => 'print', 'label' => 'Imprimir', 'icon' => 'printer', 'group' => 6, 'enabled' => false, 'iconOnly' => true],
-        ];
+        $actions = array_merge([
+            ['id' => 'back', 'label' => 'Atrás', 'icon' => 'back', 'group' => 1, 'shortcut' => 'Alt+←', 'tooltip' => 'Atrás: regresa al listado de Pipelines'],
+            ['id' => 'save', 'label' => 'Guardar', 'icon' => 'save', 'group' => 2, 'shortcut' => 'Ctrl+S', 'tooltip' => 'Guardar pipeline (revisa todas las pestañas)'],
+            ['id' => 'save-new', 'label' => 'Guardar y crear otro', 'icon' => 'plus', 'group' => 2, 'shortcut' => 'Ctrl+Shift+S', 'tooltip' => 'Guarda y deja un formulario limpio para el siguiente'],
+            ['id' => 'cancel', 'label' => 'Cancelar', 'icon' => 'discard', 'group' => 2, 'shortcut' => 'Esc', 'tooltip' => 'Cancelar: salir sin guardar'],
+            ['id' => 'undo', 'label' => 'Deshacer', 'icon' => 'undo', 'group' => 3, 'shortcut' => 'Ctrl+Z', 'enabled' => false, 'tooltip' => 'Deshacer la última edición'],
+            ['id' => 'redo', 'label' => 'Rehacer', 'icon' => 'redo', 'group' => 3, 'shortcut' => 'Ctrl+Y', 'enabled' => false, 'tooltip' => 'Rehacer'],
+        ], $grey(['copy', 'delete', 'export', 'import', 'print'], 'Crear', 4));
+    } elseif ($isEdit) {
+        $actions = array_merge([
+            ['id' => 'back', 'label' => 'Atrás', 'icon' => 'back', 'group' => 1, 'shortcut' => 'Alt+←', 'tooltip' => 'Atrás: regresa a la ficha'],
+            ['id' => 'save', 'label' => 'Guardar', 'icon' => 'save', 'group' => 2, 'shortcut' => 'Ctrl+S', 'permission' => ['pipeline', 'edit'], 'tooltip' => 'Guardar cambios (revisa todas las pestañas)'],
+            ['id' => 'cancel', 'label' => 'Cancelar', 'icon' => 'discard', 'group' => 2, 'shortcut' => 'Esc', 'tooltip' => 'Cancelar: descarta los cambios y regresa a la ficha'],
+            ['id' => 'undo', 'label' => 'Deshacer', 'icon' => 'undo', 'group' => 3, 'shortcut' => 'Ctrl+Z', 'enabled' => false, 'tooltip' => 'Deshacer la última edición'],
+            ['id' => 'redo', 'label' => 'Rehacer', 'icon' => 'redo', 'group' => 3, 'shortcut' => 'Ctrl+Y', 'enabled' => false, 'tooltip' => 'Rehacer'],
+        ], $grey(['create', 'copy', 'delete', 'export', 'print'], 'Editar', 4));
     } else {
         $actions = [
-            ['id' => 'back', 'label' => 'Atrás', 'icon' => 'back', 'group' => 1, 'shortcut' => 'Alt+←'],
-            ['id' => 'create', 'label' => 'Crear', 'icon' => 'plus', 'group' => 2, 'href' => $createUrl, 'permission' => ['pipeline', 'create'], 'enabled' => $isView, 'tooltip' => 'Nuevo pipeline (vacío o desde plantilla)'],
-            ['id' => 'view', 'label' => 'Ver', 'icon' => 'view', 'group' => 2, 'href' => $showUrl, 'shortcut' => 'Ctrl+E'],
-            ['id' => 'edit', 'label' => 'Editar', 'icon' => 'edit', 'group' => 2, 'href' => $editUrl, 'permission' => ['pipeline', 'edit'], 'shortcut' => 'Ctrl+E'],
-            ['id' => 'copy', 'label' => 'Copiar', 'icon' => 'copy', 'group' => 2, 'permission' => ['pipeline', 'create'], 'enabled' => $isView, 'shortcut' => 'Ctrl+D', 'tooltip' => 'Duplicar el pipeline con sus etapas (la copia nace inactiva)'],
-            ['id' => 'save', 'label' => 'Guardar', 'icon' => 'save', 'group' => 2, 'shortcut' => 'Ctrl+S', 'permission' => ['pipeline', 'edit'], 'enabled' => $isEdit, 'tooltip' => $isEdit ? 'Guardar: revisa todas las pestañas' : 'Abre Editar para cambiar datos'],
-            $isEdit
-                ? ['id' => 'cancel', 'label' => 'Cancelar', 'icon' => 'x', 'group' => 2, 'shortcut' => 'Esc']
-                : ['id' => 'discard', 'label' => 'Descartar', 'icon' => 'x', 'group' => 2, 'enabled' => false, 'permission' => ['pipeline', 'edit']],
-            ['id' => 'undo', 'label' => 'Deshacer', 'icon' => 'undo', 'group' => 3, 'shortcut' => 'Ctrl+Z', 'enabled' => false],
-            ['id' => 'redo', 'label' => 'Rehacer', 'icon' => 'redo', 'group' => 3, 'shortcut' => 'Ctrl+Y', 'enabled' => false],
-            ['id' => 'delete', 'label' => 'Eliminar', 'icon' => 'trash', 'group' => 4, 'danger' => true, 'permission' => ['pipeline', 'delete'], 'enabled' => $isView, 'shortcut' => 'Supr'],
-            ['id' => 'search', 'label' => 'Buscar', 'icon' => 'search', 'group' => 5, 'href' => $listUrl, 'tooltip' => 'Buscar: regresa al índice de pipelines'],
-            ['id' => 'refresh', 'label' => 'Actualizar', 'icon' => 'refresh', 'group' => 5, 'shortcut' => 'F5'],
-            ['id' => 'more', 'label' => 'Más', 'icon' => 'more', 'group' => 5, 'menu' => $printMenu],
-            ['id' => 'preview', 'label' => 'Vista previa', 'icon' => 'external', 'group' => 6, 'shortcut' => 'Ctrl+Shift+P', 'tooltip' => 'Vista previa: Kanban de negocios'],
-            ['id' => 'flow', 'label' => 'Flujo', 'icon' => 'flow', 'group' => 6, 'enabled' => false, 'tooltip' => 'Flujo de documentos: no aplica en Pipelines'],
+            ['id' => 'back', 'label' => 'Atrás', 'icon' => 'back', 'group' => 1, 'shortcut' => 'Alt+←', 'tooltip' => 'Atrás: regresa al listado de Pipelines'],
+            ['id' => 'create', 'label' => 'Crear', 'icon' => 'plus', 'group' => 2, 'href' => $createUrl, 'permission' => ['pipeline', 'create'], 'shortcut' => 'Ctrl+N', 'tooltip' => 'Nuevo pipeline (vacío o desde plantilla)'],
+            ['id' => 'view', 'label' => 'Ver', 'icon' => 'view', 'group' => 2, 'href' => $showUrl, 'shortcut' => 'Ctrl+Shift+V', 'tooltip' => 'Ver (solo lectura)'],
+            ['id' => 'edit', 'label' => 'Editar', 'icon' => 'edit', 'group' => 2, 'href' => $editUrl, 'permission' => ['pipeline', 'edit'], 'shortcut' => 'Ctrl+E', 'tooltip' => 'Editar'],
+            ['id' => 'copy', 'label' => 'Copiar', 'icon' => 'copy', 'group' => 2, 'permission' => ['pipeline', 'create'], 'shortcut' => 'Ctrl+D', 'tooltip' => 'Copiar / duplicar el pipeline con sus etapas (la copia nace inactiva)'],
+            ['id' => 'save', 'label' => 'Guardar', 'icon' => 'save', 'group' => 2, 'shortcut' => 'Ctrl+S', 'permission' => ['pipeline', 'edit'], 'enabled' => false, 'tooltip' => 'Guardar: cambia a Editar'],
+            ['id' => 'discard', 'label' => 'Descartar', 'icon' => 'discard', 'group' => 2, 'enabled' => false, 'permission' => ['pipeline', 'edit'], 'shortcut' => 'Ctrl+Shift+Z', 'tooltip' => 'Descartar cambios: regresa al último guardado'],
+            ['id' => 'undo', 'label' => 'Deshacer', 'icon' => 'undo', 'group' => 3, 'shortcut' => 'Ctrl+Z', 'enabled' => false, 'tooltip' => 'Deshacer la última edición'],
+            ['id' => 'redo', 'label' => 'Rehacer', 'icon' => 'redo', 'group' => 3, 'shortcut' => 'Ctrl+Y', 'enabled' => false, 'tooltip' => 'Rehacer'],
+            ['id' => 'delete', 'label' => 'Eliminar', 'icon' => 'trash', 'group' => 4, 'danger' => true, 'permission' => ['pipeline', 'delete'], 'shortcut' => 'Supr', 'tooltip' => 'Eliminar (pide confirmación)'],
+            ['id' => 'search', 'label' => 'Buscar', 'icon' => 'search', 'group' => 5, 'href' => $listUrl, 'shortcut' => 'Ctrl+F', 'tooltip' => 'Buscar en pipelines: regresa al índice'],
+            ['id' => 'refresh', 'label' => 'Actualizar', 'icon' => 'refresh', 'group' => 5, 'shortcut' => 'F5', 'tooltip' => 'Actualizar datos'],
+            ['id' => 'more', 'label' => 'Más', 'icon' => 'more', 'group' => 6, 'menu' => $printMenu, 'tooltip' => 'Más acciones: Imprimir'],
+            ['id' => 'preview', 'label' => 'Vista previa', 'icon' => 'external', 'group' => 6, 'shortcut' => 'Ctrl+Shift+P', 'tooltip' => 'Vista previa en el sitio: Kanban de negocios'],
+            ['id' => 'flow', 'label' => 'Flujo de documentos', 'icon' => 'flow', 'group' => 7, 'enabled' => false, 'shortcut' => 'Ctrl+Shift+F', 'tooltip' => 'Flujo de documentos: no aplica en Pipelines (es para cotizaciones, requisiciones…)'],
         ];
     }
 
@@ -249,40 +259,38 @@
                 </div>
             </div>
 
-            @unless ($isCreate)
-                {{-- Negocios en curso --}}
-                <div class="pvf-panel" data-sap-tab-panel="negocios" @if ($activeTab !== 'negocios') hidden @endif>
-                    <div class="pvf-secs">
-                        <section class="pvf-sec pvf-sec--tables is-main">
-                            <x-sap.mini-table :table="$deals + ['action' => $config['kanbanUrl'] ? ['label' => 'Ver en Kanban', 'url' => $config['kanbanUrl']] : null]" />
-                        </section>
-                    </div>
+            {{-- Negocios en curso (en Crear, vacía: el diseño muestra las 6 pestañas) --}}
+            <div class="pvf-panel" data-sap-tab-panel="negocios" @if ($activeTab !== 'negocios') hidden @endif>
+                <div class="pvf-secs">
+                    <section class="pvf-sec pvf-sec--tables is-main">
+                        <x-sap.mini-table :table="$deals + ['action' => $config['kanbanUrl'] ? ['label' => 'Ver en Kanban', 'url' => $config['kanbanUrl']] : null]" />
+                    </section>
                 </div>
+            </div>
 
-                {{-- Historial de cambios (Auditoría) --}}
-                <div class="pvf-panel" data-sap-tab-panel="historial" @if ($activeTab !== 'historial') hidden @endif>
-                    <div class="pvf-secs">
-                        <section class="pvf-sec is-main">
-                            <div class="pvf-sec__head"><span class="pvf-sec__t">Historial de cambios</span><span class="pvf-sec__meta">Desde Auditoría</span></div>
-                            @if ($historyItems)
-                                <ol class="pvf-tl">
-                                    @foreach ($historyItems as $i => $h)
-                                        <li class="pvf-tl__item">
-                                            <span class="pvf-tl__rail"><span class="pvf-tl__dot" style="background: {{ $h['dot'] }}"></span>@if (! $loop->last)<span class="pvf-tl__line"></span>@endif</span>
-                                            <span class="pvf-tl__body">
-                                                <span class="pvf-tl__what">{{ $h['what'] }}</span>
-                                                <span class="pvf-tl__who">{{ $h['when_label'] }} · {{ $h['who'] }}</span>
-                                            </span>
-                                        </li>
-                                    @endforeach
-                                </ol>
-                            @else
-                                <div class="pvf-sec__empty">Sin cambios registrados todavía.</div>
-                            @endif
-                        </section>
-                    </div>
+            {{-- Historial de cambios (Auditoría) --}}
+            <div class="pvf-panel" data-sap-tab-panel="historial" @if ($activeTab !== 'historial') hidden @endif>
+                <div class="pvf-secs">
+                    <section class="pvf-sec is-main">
+                        <div class="pvf-sec__head"><span class="pvf-sec__t">Historial de cambios</span><span class="pvf-sec__meta">Desde Auditoría</span></div>
+                        @if ($historyItems)
+                            <ol class="pvf-tl">
+                                @foreach ($historyItems as $i => $h)
+                                    <li class="pvf-tl__item">
+                                        <span class="pvf-tl__rail"><span class="pvf-tl__dot" style="background: {{ $h['dot'] }}"></span>@if (! $loop->last)<span class="pvf-tl__line"></span>@endif</span>
+                                        <span class="pvf-tl__body">
+                                            <span class="pvf-tl__what">{{ $h['what'] }}</span>
+                                            <span class="pvf-tl__who">{{ $h['when_label'] }} · {{ $h['who'] }}</span>
+                                        </span>
+                                    </li>
+                                @endforeach
+                            </ol>
+                        @else
+                            <div class="pvf-sec__empty">Sin cambios registrados todavía.</div>
+                        @endif
+                    </section>
                 </div>
-            @endunless
+            </div>
         </div>
     </div>
 </x-sap.page>

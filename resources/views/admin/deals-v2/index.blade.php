@@ -120,10 +120,10 @@
                     <select data-f4 class="dv2-adv__in dv2-adv__in--w170" data-fl="tag"><option value="">Todas las etiquetas</option></select>
                 </label>
                 <label class="dv2-adv__f">Cierre desde
-                    <input type="date" class="dv2-adv__in dv2-adv__in--w150" data-fl="from">
+                    <input type="date" class="dv2-adv__in dv2-adv__in--w150" data-fl="from" data-sap-date data-title="Cierre desde">
                 </label>
                 <label class="dv2-adv__f">Cierre hasta
-                    <input type="date" class="dv2-adv__in dv2-adv__in--w150" data-fl="to">
+                    <input type="date" class="dv2-adv__in dv2-adv__in--w150" data-fl="to" data-sap-date data-title="Cierre hasta">
                 </label>
                 <label class="dv2-adv__f">Valor mín. (MXN)
                     <input type="number" class="dv2-fld dv2-adv__in dv2-adv__in--w120" data-fl="min" placeholder="0">

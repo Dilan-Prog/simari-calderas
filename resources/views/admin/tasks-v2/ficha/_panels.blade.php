@@ -20,7 +20,7 @@
                         </div>
                     </li>
                 @empty
-                    <li class="tv2f-empty" id="tv2fNotesEmpty">{{ $canNote ? 'Aún no hay notas. Escribe una en «Agregar nota».' : 'Aún no hay notas.' }}</li>
+                    <li class="tv2f-empty" id="tv2fNotesEmpty">{{ $canNote ? 'Aún no hay notas. Escribe una en «Agregar nota».' : ($isEdit ? 'Aún no hay notas. Escribe una en «Agregar nota» (pestaña General).' : 'Aún no hay notas.') }}</li>
                 @endforelse
             </ol>
             <p class="tv2f-foot">Las notas son internas (no las ve el cliente) y no se pueden editar ni borrar.</p>
@@ -88,7 +88,7 @@
             <div class="tv2f-card__h"><span class="tv2f-card__t">Otras tareas {{ $relWord }}</span><span class="tv2f-card__meta"><span class="tv2f-count-pill">{{ count($others) }}</span></span></div>
             <div class="tv2f-card__b">
                 <div class="tv2f-alv" role="table" aria-label="Otras tareas {{ $relWord }}">
-                    <div class="tv2f-alv__h tv2f-alv--others" role="row"><span role="columnheader">Folio</span><span role="columnheader">Título</span><span role="columnheader">Estado</span><span role="columnheader">Vence</span></div>
+                    <div class="tv2f-alv__h tv2f-alv--others" role="row"><span role="columnheader">Folio</span><span role="columnheader">Tarea</span><span role="columnheader">Estado</span><span role="columnheader">Vence</span></div>
                     @foreach ($others as $o)
                         <div class="tv2f-alv__r tv2f-alv--others {{ $o['current'] ? 'is-cur' : '' }}" role="row">
                             <a role="cell" class="tv2f-lnk tv2f-mono" href="{{ $o['url'] }}">{{ $o['folio'] }}</a>

@@ -339,3 +339,8 @@
     .dv2-bulk, .dv2-drw, .dv2-scrim, .dv2-qa, .dv2-adv { display: none !important; }
     .dv2-board { height: auto !important; }
 }
+
+/* Cierre desde / hasta: campo de fecha SAP (sap-datepicker.js) del alto de los filtros. */
+.dv2-adv .sap-dp { width: 150px; }
+.dv2-adv .sap-dp__display { height: 34px; border: 1px solid #d4d7dc; border-radius: 8px; font: 400 13px Inter, sans-serif; }
+.dv2-adv .sap-dp__btn { width: 28px; border-radius: 0 7px 7px 0; }

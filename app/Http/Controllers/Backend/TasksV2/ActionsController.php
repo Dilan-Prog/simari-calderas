@@ -214,6 +214,8 @@ class ActionsController extends Controller
             'message' => $message,
             'changed' => $changed,
             'task' => TaskRow::make($fresh, TaskRow::emailTaskIds(collect([$fresh]))),
+            // Para el control optimista de la ficha en Editar (Completar / Reabrir sin salir del formulario).
+            'updated_at' => $fresh->updated_at?->toIso8601String(),
         ]);
     }
 }

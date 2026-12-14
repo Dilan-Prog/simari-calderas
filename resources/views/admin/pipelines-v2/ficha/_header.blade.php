@@ -60,7 +60,6 @@
         <div class="pvf-tabs" role="tablist" aria-label="Secciones del registro" data-sap-tabs data-active="{{ $activeTab }}" data-page-key="pipelines-ficha"
              data-from-url="{{ $isCreate || (request()->filled('tab') && array_key_exists(request('tab'), $tabs)) ? '1' : '0' }}">
             @foreach ($tabs as $slug => [$label, $icon])
-                @continue($isCreate && in_array($slug, ['negocios', 'historial'], true))
                 @php $cnt = (int) ($counts[$slug] ?? 0); @endphp
                 <button type="button" class="pvf-tab" role="tab" id="sap-tab-{{ $slug }}" data-sap-tab="{{ $slug }}"
                         aria-selected="{{ $slug === $activeTab ? 'true' : 'false' }}" tabindex="{{ $slug === $activeTab ? '0' : '-1' }}">
