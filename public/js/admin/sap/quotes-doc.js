@@ -60,7 +60,7 @@
         return cur === 'USD' ? s + ' USD' : s;
     }
     // Fechas visibles DD/MM/AAAA.
-    function dtxt(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m ? m[3] + '/' + m[2] + '/' + m[1] : (iso || ''); }
+    function dtxt(iso) { if (window.SAP && SAP.date && SAP.date.format) return SAP.date.format(iso, { time: false }); var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m ? m[3] + '/' + m[2] + '/' + m[1] : (iso || ''); }
     function today() { return DOC.today || (SAP.datepicker ? SAP.datepicker.today() : new Date().toISOString().slice(0, 10)); }
     function hhmm() { return SAP.util && SAP.util.hhmm ? SAP.util.hhmm() : ''; }
     function status(msg, tone, opts) { if (SAP.status) SAP.status(msg, tone, opts); }

@@ -6,7 +6,7 @@
     $contact = $q['contact'] ?? null;
     $custParams = $cust ? ['customer_id' => $cust['id']] : [];
     $docDate = $q['created_at'] ?? $doc['today'];
-    $docDateTxt = \Carbon\Carbon::parse($docDate)->format('d/m/Y');
+    $docDateTxt = \App\Support\SapDate::d($docDate);
     $sellerName = $isCreate ? $doc['seller']['name'] : ($q['created_by']['name'] ?? '—');
 
     [$chipText, $chipTone] = $isCreate ? ['Borrador sin guardar', 'warn'] : [($q['status_label'] ?? $status), ($q['status_tone'] ?? 'neu')];

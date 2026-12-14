@@ -34,7 +34,7 @@
     function status(msg, tone) { if (SAP.status) SAP.status(msg, tone); }
     function code(id) { var s = String(id); while (s.length < 4) s = '0' + s; return 'U-' + s; }
     // Fechas visibles DD/MM/AAAA.
-    function dtxt(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m ? m[3] + '/' + m[2] + '/' + m[1] : (iso || ''); }
+    function dtxt(iso) { if (window.SAP && SAP.date && SAP.date.format) return SAP.date.format(iso, { time: false }); var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m ? m[3] + '/' + m[2] + '/' + m[1] : (iso || ''); }
     function has(id) { return sel.indexOf(Number(id)) > -1; }
 
     // ---------- estado inicial (servidor) ----------
