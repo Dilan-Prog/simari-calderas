@@ -194,13 +194,16 @@ class QuickReplyListController extends Controller
         return route('admin.leads-inbox.index');
     }
 
-    /** «06 dic 2026» */
+    /** «30/12/2026» (fechas DD/MM/AAAA en todas las pantallas v2). */
     public static function dateLabel($dt): string
     {
-        $m = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-        $d = \Illuminate\Support\Carbon::parse($dt);
+        return \App\Support\SapDate::d($dt);
+    }
 
-        return $d->format('d') . ' ' . $m[$d->month - 1] . ' ' . $d->format('Y');
+    /** «30/12/2026 14:05» */
+    public static function dateTimeLabel($dt): string
+    {
+        return \App\Support\SapDate::dt($dt);
     }
 
     public static function norm(string $s): string

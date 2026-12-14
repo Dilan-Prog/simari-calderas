@@ -256,7 +256,13 @@ class InboxDataController extends Controller
                 'b' => $n->body,
                 'meta' => ($n->author ? (trim($n->author->first_name . ' ' . $n->author->last_name) ?: $n->author->email) : 'Sistema') . ' · ' . $n->created_at?->format('d/m/Y H:i'),
             ])->all(),
-            'tasks' => collect($d['openTasks'] ?? [])->values()->map(fn ($t) => [
+            // Tareas sin terminar: las «Abierto» de la bandeja clásica más las «Pendiente» / «En Proceso»
+            // (el diálogo «Nueva tarea del lead» del diseño deja elegir esos tres estados).
+            'tasks' => collect($d['openTasks'] ?? [])
+                ->concat($sel->relationLoaded('tasks') ? $sel->tasks->whereIn('status', ['pending', 'in_progress']) : [])
+                ->unique('id')
+                ->sortBy(fn ($t) => [$t->due_at ? 0 : 1, $t->due_at?->timestamp ?? 0, $t->id])
+                ->values()->map(fn ($t) => [
                 't' => $t->title, 'due' => $t->due_at ? $t->due_at->format('d/m/Y H:i') : 'sin fecha',
                 'late' => (bool) ($t->due_at && $t->due_at->isPast()), 'who' => $t->assignee?->first_name ?? 'Sin responsable',
                 'url' => Route::has('admin.tasks.show') ? route('admin.tasks.show', $t) : null,

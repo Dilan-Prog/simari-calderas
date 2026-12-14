@@ -14,7 +14,7 @@
 
     var $ = function (id) { return document.getElementById(id); };
     var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
-    var hhmm = function () { var d = new Date(); return d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
+    var hhmm = function () { var d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
     var form = $('fvcForm');
     var FIELDS = ['name', 'company', 'phone', 'email', 'product', 'stage', 'value', 'agent', 'acct', 'next', 'nextDate', 'msg', 'template'];
     var TAB_OF = { name: 'lead', company: 'lead', phone: 'lead', email: 'lead', product: 'lead',
@@ -49,7 +49,30 @@
             }
         });
         renderParams();
+        paintDateTimes();
     }
+    // ---------- Fecha y hora (calendario SAP + HH:MM) → hidden fld-{k} «aaaa-mm-ddTHH:MM» ----------
+    function paintDateTimes() {
+        document.querySelectorAll('[data-dt-for]').forEach(function (w) {
+            var k = w.getAttribute('data-dt-for'), v = String(vals[k] || ''), d = $('fld-' + k + '-d'), t = $('fld-' + k + '-t');
+            if (d && d.value !== v.slice(0, 10)) d.value = v.slice(0, 10);
+            if (t && document.activeElement !== t && t.value !== v.slice(11, 16)) t.value = v.slice(11, 16);
+        });
+    }
+    document.querySelectorAll('[data-dt-for]').forEach(function (w) {
+        var k = w.getAttribute('data-dt-for'), h = $('fld-' + k), d = $('fld-' + k + '-d'), t = $('fld-' + k + '-t');
+        if (!h || !d || !t) return;
+        var sync = function () {
+            var hm = t.value.trim().replace(/^(\d{1,2})(\d{2})$/, '$1:$2'), m = /^(\d{1,2}):(\d{2})$/.exec(hm);
+            // Hora vacía = 10:00; hora mal escrita se manda tal cual para que el servidor la marque.
+            var time = !hm ? '10:00' : (m && +m[1] < 24 && +m[2] < 60 ? String(m[1]).padStart(2, '0') + ':' + m[2] : hm);
+            var nv = d.value ? d.value + 'T' + time : '';
+            if (h.value !== nv) { h.value = nv; h.dispatchEvent(new Event('input', { bubbles: true })); }
+        };
+        d.addEventListener('change', sync);
+        t.addEventListener('input', sync);
+        t.addEventListener('change', sync);
+    });
     function write(v) { vals = JSON.parse(JSON.stringify(v)); paint(); afterChange(true); }
 
     FIELDS.forEach(function (k) {
@@ -138,6 +161,9 @@
         set('fvcHeadStage', st ? st.name + ' · ' + st.prob + ' %' : '—');
         set('fvcHeadAgent', ag ? ag.name : 'Sin asignar');
         set('fvcHeadWin', paintKind());
+        var v = Number(String(vals.value || '').replace(/[,$\s]/g, '')) || 0;
+        set('fvcHeadValue', v ? '$' + v.toLocaleString('es-MX') : '—');
+        set('fvcHeadWeighted', '$' + Math.round(v * (st ? Number(st.prob) || 0 : 0) / 100).toLocaleString('es-MX'));
     }
     function missing(tab) { return (REQ[tab] || []).filter(function (k) { return !String(vals[k] || '').trim(); }); }
     function paintProgress() {
@@ -175,6 +201,7 @@
         if (!vals.stage) e.push({ k: 'stage', msg: 'Etapa es obligatorio.' });
         if (value !== '' && !(Number(value.replace(/[,$\s]/g, '')) >= 0)) e.push({ k: 'value', msg: 'El valor debe ser un número en MXN.' });
         if (vals.next.trim() && !vals.nextDate.trim()) e.push({ k: 'nextDate', msg: 'La próxima actividad necesita fecha y hora.' });
+        else if (vals.nextDate.trim() && !/^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/.test(vals.nextDate.trim())) e.push({ k: 'nextDate', msg: 'La fecha y hora no es válida: DD/MM/AAAA y HH:MM en 24 h.' });
         var k = kind();
         if (k === 'qr' && !vals.msg.trim()) e.push({ k: 'msg', msg: 'Escribe el primer mensaje: WhatsApp QR no usa plantillas.' });
         if (k === 'api') {
@@ -198,7 +225,7 @@
             if (f) f.classList.add('has-err');
             var m = $('msg-' + er.k);
             if (m) { m.textContent = er.msg; m.hidden = false; }
-            var el = $('fld-' + er.k); if (el) el.setAttribute('aria-invalid', 'true');
+            var el = $('fld-' + er.k); if (el && el.type === 'hidden') el = $('fld-' + er.k + '-d__dp') || $('fld-' + er.k + '-d'); if (el) el.setAttribute('aria-invalid', 'true');
         });
         TAB_ORDER.forEach(function (slug) {
             var b = document.querySelector('[data-sap-tab="' + slug + '"] [data-tab-err]');

@@ -17,7 +17,8 @@
      */
     $u = $config['urls'];
     $hasBoard = $pipeline && $stages->isNotEmpty();
-    $agentMenu = $agentsMenu->map(fn ($a) => [(string) $a['id'], $a['name'], $a['load'] . ' abiertos'])->values()->all();
+    $meId = auth()->id();
+    $agentMenu = $agentsMenu->map(fn ($a) => [(string) $a['id'], $a['name'] . ((int) $a['id'] === (int) $meId ? ' (yo)' : ''), $a['load'] . ' abiertos'])->values()->all();
     $agentMenu[] = ['none', 'Sin asignar', ''];
     $actions = [
         ['id' => 'new-chat', 'label' => 'Nuevo chat', 'icon' => 'create', 'group' => 0, 'primary' => true, 'shortcut' => 'N',
@@ -28,7 +29,7 @@
         ['id' => 'assign', 'label' => 'Asignar', 'icon' => 'create', 'group' => 1, 'enabled' => false, 'tooltip' => 'Abre una tarjeta primero', 'menu' => $agentMenu],
         ['id' => 'settings', 'label' => 'Configuración', 'icon' => 'settings', 'group' => 2, 'permission' => ['sales-funnel', 'edit'],
             'tooltip' => 'Configuración del embudo: WhatsApp y correo'],
-        ['id' => 'refresh', 'label' => 'Actualizar', 'icon' => 'refresh', 'group' => 3, 'shortcut' => 'F5', 'tooltip' => 'Actualizar'],
+        ['id' => 'refresh', 'label' => 'Actualizar', 'icon' => 'refresh', 'group' => 3, 'iconOnly' => true, 'shortcut' => 'F5', 'tooltip' => 'Actualizar'],
         ['id' => 'export', 'label' => 'Exportar', 'icon' => 'download', 'group' => 3, 'iconOnly' => true, 'tooltip' => 'Exportar'],
         ['id' => 'print', 'label' => 'Imprimir', 'icon' => 'print', 'group' => 3, 'iconOnly' => true, 'tooltip' => 'Imprimir'],
     ];

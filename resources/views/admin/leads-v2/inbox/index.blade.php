@@ -59,6 +59,8 @@
     <script src="{{ asset('js/admin/sap/sap-shell.js') }}?v={{ @filemtime(public_path('js/admin/sap/sap-shell.js')) }}"></script>
     {{-- Lupa F4 compartida para los select[data-f4-select] (filtros, plantilla, etapa, responsable, tarea). --}}
     <script src="{{ asset('js/admin/sap/sap-f4.js') }}?v={{ @filemtime(public_path('js/admin/sap/sap-f4.js')) }}"></script>
+    {{-- Calendario SAP compartido (DD/MM/AAAA) para input[data-sap-date] («Vence» de la tarea). --}}
+    <script src="{{ asset('js/admin/sap/sap-datepicker.js') }}?v={{ @filemtime(public_path('js/admin/sap/sap-datepicker.js')) }}"></script>
     @unless ($embed)
         <script src="{{ asset('js/admin/sap/sap-stb.js') }}?v={{ @filemtime(public_path('js/admin/sap/sap-stb.js')) }}"></script>
     @endunless

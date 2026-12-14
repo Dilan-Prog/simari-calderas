@@ -43,9 +43,22 @@ class ListController extends Controller
             ? route('admin.leads-v2.quick-replies.index')
             : (Route::has('admin.leads-inbox.quick-replies.index') ? route('admin.leads-inbox.quick-replies.index') : null);
 
+        // M.subs del diseño: «Administrar inbox de correo / inbox de entrada / respuestas rápidas» (ligas del encabezado
+        // de la tarjeta). Solo las pantallas v2 encendidas para el usuario.
+        $subs = [];
+        foreach ([Lead::INBOX_CORREO => 'Inbox de correo', Lead::INBOX_ENTRADA => 'Inbox de entrada'] as $box => $n) {
+            if (Route::has('admin.leads-v2.inbox') && SapLeadsUi::inboxEnabled($box, $user)) {
+                $subs[] = ['n' => $n, 'href' => route('admin.leads-v2.inbox', ['box' => $box])];
+            }
+        }
+        if ($repliesUrl) {
+            $subs[] = ['n' => 'Respuestas rápidas', 'href' => $repliesUrl];
+        }
+
         return view('admin.leads-v2.index', [
             'kpis' => $kpis,
             'repliesUrl' => $repliesUrl,
+            'subs' => $subs,
             'gridConfig' => [
                 'gridKey' => self::GRID_KEY,
                 'columns' => $this->columns(),
