@@ -97,7 +97,7 @@ class ErpNavigation
         return [
             ['key' => 'O2C', 'label' => 'Order-to-Cash', 'caption' => 'documentos en cada paso · ventas', 'steps' => [
                 ['label' => 'Cotización', 'count' => $c($M . 'Quote', fn ($q) => $q->whereIn('status', ['draft', 'sent']))],
-                ['label' => 'Pedido', 'count' => $c($M . 'SalesOrder', fn ($q) => $q->whereIn('status', ['pendiente', 'en_preparacion']))],
+                ['label' => 'Requisición', 'count' => $c($M . 'SalesOrder', fn ($q) => $q->whereIn('status', ['pendiente', 'en_preparacion', 'aprobado', 'en_orden_compra']))],
                 ['label' => 'Entrega', 'count' => $c($M . 'Shipment', fn ($q) => $q->whereNotIn('status', ['entregado', 'cancelado']))],
                 ['label' => 'Factura', 'count' => $c($M . 'Receivable', fn ($q) => $q->whereIn('status', ['pendiente', 'parcial', 'vencida']))],
                 ['label' => 'Cobro', 'count' => $c($M . 'Payment', fn ($q) => $q->where('direction', 'in')->where('status', 'pendiente'))],

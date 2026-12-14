@@ -5,16 +5,16 @@
     $tot = $it['total'] ?? null;
 @endphp
 <div class="ov-grid">
-    <section class="ov-box ov-s12" aria-label="Partidas del pedido">
+    <section class="ov-box ov-s12" aria-label="Partidas de la requisición">
         <div class="ov-box__hd">
-            <span class="ov-box__t">Partidas del pedido</span>
+            <span class="ov-box__t">Partidas de la requisición</span>
             <span class="ov-box__r"><span class="ov-count">{{ count($rows) }}</span></span>
         </div>
         <div class="ov-box__bd">
-            <div class="ov-alv ov-alv--scroll" role="table" aria-label="Partidas del pedido">
+            <div class="ov-alv ov-alv--scroll" role="table" aria-label="Partidas de la requisición">
                 <div class="ov-alv__hd ov-cols-it" role="row">
                     <span class="ov-c r" role="columnheader">Pos</span><span class="ov-c" role="columnheader">Material</span><span class="ov-c" role="columnheader">Descripción</span>
-                    <span class="ov-c r" role="columnheader" title="Cantidad pedida">Cant. pedida</span><span class="ov-c r" role="columnheader">Entregada</span><span class="ov-c r" role="columnheader">Pendiente</span>
+                    <span class="ov-c r" role="columnheader" title="Cantidad requerida">Requerida</span><span class="ov-c r" role="columnheader">Entregada</span><span class="ov-c r" role="columnheader">Pendiente</span>
                     <span class="ov-c" role="columnheader" title="Unidad de medida">UM</span><span class="ov-c" role="columnheader">Almacén</span><span class="ov-c" role="columnheader">Avance</span>
                     <span class="ov-c" role="columnheader">Fecha de entrega</span><span class="ov-c r" role="columnheader">Precio</span><span class="ov-c r" role="columnheader">Importe</span>
                     <span class="ov-c" role="columnheader" title="Libre utilización · Revisar con almacén · Sin inventario · Entregada">Situación</span>
@@ -57,7 +57,7 @@
                         </span>
                     </div>
                 @empty
-                    <div class="ov-alv__empty">El pedido no tiene partidas.</div>
+                    <div class="ov-alv__empty">La requisición no tiene partidas.</div>
                 @endforelse
                 @if ($rows && $tot)
                     <div class="ov-alv__row ov-cols-it is-total" role="row">

@@ -17,8 +17,105 @@ use Illuminate\Validation\ValidationException;
 
 class SalesOrderService
 {
-    /** Estados que se eligen a mano (los de entrega se recalculan solos). */
-    public const MANUAL_STATUSES = ['pendiente', 'en_preparacion', 'cancelado'];
+    /**
+     * Estados que se eligen a mano en «Cambiar estado» (Requisiciones v2): regresar a Revisión (pendiente) o
+     * Cancelar (con motivo). Aprobada / Rechazada van por approve() / reject(); En orden de compra la pone la OC
+     * y los de entrega se recalculan solos.
+     */
+    public const MANUAL_STATUSES = ['pendiente', 'cancelado'];
+
+    /** Motivos de rechazo (ayuda F4 del diálogo «Rechazar…»): clave → texto. */
+    public const REJECT_REASONS = [
+        '01' => 'Precio o margen fuera de política',
+        '02' => 'El cliente canceló o pospuso la compra',
+        '03' => 'Datos de la cotización incorrectos',
+        '04' => 'Material sin proveedor disponible',
+        '05' => 'Requisición duplicada',
+        '06' => 'Crédito del cliente bloqueado',
+    ];
+
+    private static ?bool $reqCols = null;
+
+    /** ¿Ya corrió la migración 2026_12_14_100000 (flujo de la requisición)? */
+    public static function hasRequisitionColumns(): bool
+    {
+        return self::$reqCols ??= Schema::hasColumn('sales_orders', 'reject_reason');
+    }
+
+    /** ¿Tiene orden de compra ligada (purchase_orders.sales_order_id)? */
+    public static function hasPurchaseOrder(SalesOrder $order): bool
+    {
+        return Schema::hasColumn('purchase_orders', 'sales_order_id')
+            && DB::table('purchase_orders')->where('sales_order_id', $order->id)->exists();
+    }
+
+    /**
+     * Aprobar: solo una requisición en Revisión (pendiente) pasa a Aprobada.
+     * @throws ValidationException si no está en Revisión.
+     */
+    public function approve(SalesOrder $order): SalesOrder
+    {
+        return DB::transaction(function () use ($order) {
+            $order = SalesOrder::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            if (! $order->isRevision() || ($order->is_draft ?? false)) {
+                throw ValidationException::withMessages(['status' => "Solo se aprueba una requisición en Revisión ({$order->order_number} está en " . \App\Services\Orders\OrderPresenter::statusChip(\App\Services\Orders\OrderPresenter::displayStatus($order))[0] . ').']);
+            }
+            $attrs = ['status' => SalesOrder::ST_APPROVED];
+            if (self::hasRequisitionColumns()) {
+                $attrs += ['approved_at' => now(), 'approved_by_user_id' => auth()->user() instanceof User ? auth()->id() : null, 'reject_reason' => null];
+            }
+            $order->update($attrs);
+
+            return $order->fresh();
+        });
+    }
+
+    /**
+     * «Aprobar (n)» de la lista: aprueba las que están en Revisión y omite el resto con su motivo.
+     * @return array{approved: SalesOrder[], skipped: array<int, array{id:int, order_number:string, reason:string}>}
+     */
+    public function approveMany(array $ids): array
+    {
+        $out = ['approved' => [], 'skipped' => []];
+        $orders = SalesOrder::whereIn('id', array_map('intval', $ids))->orderBy('id')->get();
+        foreach ($orders as $o) {
+            if (! $o->isRevision() || ($o->is_draft ?? false)) {
+                $st = \App\Services\Orders\OrderPresenter::displayStatus($o);
+                $out['skipped'][] = ['id' => $o->id, 'order_number' => $o->order_number,
+                    'reason' => $o->isApproved() ? 'ya aprobada' : mb_strtolower(\App\Services\Orders\OrderPresenter::statusChip($st)[0])];
+                continue;
+            }
+            $out['approved'][] = $this->approve($o);
+        }
+
+        return $out;
+    }
+
+    /**
+     * Rechazar: solo desde Revisión, con motivo del catálogo (F4) y comentario opcional → Rechazada.
+     * Se guarda en reject_reason como «01 · Precio o margen fuera de política — comentario».
+     */
+    public function reject(SalesOrder $order, string $code, ?string $comment = null): SalesOrder
+    {
+        if (! isset(self::REJECT_REASONS[$code])) {
+            throw ValidationException::withMessages(['reason_code' => 'Elige el motivo de rechazo (F4).']);
+        }
+
+        return DB::transaction(function () use ($order, $code, $comment) {
+            $order = SalesOrder::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            if (! $order->isRevision()) {
+                throw ValidationException::withMessages(['status' => "Solo se rechaza una requisición en Revisión ({$order->order_number})."]);
+            }
+            $text = $code . ' · ' . self::REJECT_REASONS[$code] . (trim((string) $comment) !== '' ? ' — ' . trim((string) $comment) : '');
+            $attrs = ['status' => SalesOrder::ST_REJECTED];
+            if (self::hasRequisitionColumns()) {
+                $attrs['reject_reason'] = mb_substr($text, 0, 2000);
+            }
+            $order->update($attrs);
+
+            return $order->fresh();
+        });
+    }
 
     private static ?bool $v2 = null;
 
@@ -41,6 +138,7 @@ class SalesOrderService
     {
         self::$v2 = null;
         self::$techCols = null;
+        self::$reqCols = null;
     }
 
     /** Lista de ids de técnicos normalizada (enteros, sin repetir, sin vacíos). */
@@ -507,12 +605,73 @@ class SalesOrderService
                     'warehouse_id' => $warehouseId,
                     'notes' => $options['notes'] ?? null,
                     'user_id' => auth()->user() instanceof User ? auth()->id() : null,
-                ]);
+                ] + (! empty($options['delivery_number']) && self::hasRequisitionColumns() ? ['delivery_number' => $options['delivery_number']] : []));
             }
 
             $item->salesOrder->recalculateStatus();
 
             return $delivery;
+        });
+    }
+
+    /** Folio de la siguiente entrega de la requisición: ENT-AAAA-NNNN-n (n = consecutivo dentro de la requisición). */
+    public static function nextDeliveryNumber(SalesOrder $order): string
+    {
+        $base = preg_replace('/^[A-Z]+-/', 'ENT-', (string) $order->order_number);
+        $n = (int) SalesOrderDelivery::whereIn('sales_order_item_id', $order->items()->pluck('id'))
+            ->whereNotNull('delivery_number')->distinct()->count('delivery_number');
+
+        return $base . '-' . ($n + 1);
+    }
+
+    /**
+     * «Crear entrega (parcial)» de Requisiciones v2: una entrega con varias posiciones (cantidad ≤ pendiente cada una),
+     * misma fecha, almacén de salida y remisión. Solo con orden de compra (En orden de compra / Entregada
+     * parcialmente). Registra cada línea con registerDelivery (inventario y estado recalculado) bajo un mismo folio.
+     *
+     * @param  array<int, array{item_id:int, quantity:int}>  $lines
+     * @return string folio de la entrega
+     */
+    public function createDelivery(SalesOrder $order, array $lines, array $options): string
+    {
+        return DB::transaction(function () use ($order, $lines, $options) {
+            $order = SalesOrder::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            if (! $order->canDeliver()) {
+                throw ValidationException::withMessages(['lines' => 'Crear entrega: disponible cuando la requisición ya tiene su orden de compra.']);
+            }
+            $ids = $order->items()->pluck('id')->map(fn ($id) => (int) $id)->all();
+            $errors = [];
+            $todo = [];
+            foreach (array_values($lines) as $k => $l) {
+                $qty = (int) ($l['quantity'] ?? 0);
+                if ($qty <= 0) {
+                    continue;
+                }
+                $idx = array_search((int) ($l['item_id'] ?? 0), $ids, true);
+                if ($idx === false) {
+                    $errors["lines.$k.item_id"][] = 'La posición ya no pertenece a esta requisición.';
+                    continue;
+                }
+                $pos = ($idx + 1) * 10;
+                $item = SalesOrderItem::whereKey($ids[$idx])->lockForUpdate()->firstOrFail();
+                if ($qty > $item->pending) {
+                    $errors["lines.$k.quantity"][] = "Pos. $pos: la cantidad ($qty) no puede ser mayor a la pendiente ({$item->pending}).";
+                    continue;
+                }
+                $todo[] = [$item, $qty];
+            }
+            if (! $errors && ! $todo) {
+                $errors['lines'][] = 'Escribe la cantidad a entregar de al menos una posición.';
+            }
+            if ($errors) {
+                throw ValidationException::withMessages($errors);
+            }
+            $number = self::nextDeliveryNumber($order);
+            foreach ($todo as [$item, $qty]) {
+                $this->registerDelivery($item, $qty, $options + ['delivery_number' => $number]);
+            }
+
+            return $number;
         });
     }
 
@@ -530,8 +689,20 @@ class SalesOrderService
             throw ValidationException::withMessages(['reason' => 'Escribe el motivo de la cancelación.']);
         }
 
+        if ($status === SalesOrder::ST_REVISION) {
+            if (! in_array($order->status, [SalesOrder::ST_APPROVED, SalesOrder::ST_LEGACY_APPROVED, SalesOrder::ST_REJECTED, SalesOrder::ST_CANCELLED, SalesOrder::ST_REVISION], true)) {
+                throw ValidationException::withMessages(['status' => 'Solo regresa a Revisión una requisición Aprobada, Rechazada o Cancelada sin orden de compra ni entregas.']);
+            }
+            if (self::hasPurchaseOrder($order) || $order->items()->where('quantity_delivered', '>', 0)->exists()) {
+                throw ValidationException::withMessages(['status' => 'La requisición ya tiene orden de compra o entregas; no regresa a Revisión.']);
+            }
+        }
+
         return DB::transaction(function () use ($order, $status, $reason) {
             $attrs = ['status' => $status];
+            if ($status === SalesOrder::ST_REVISION && self::hasRequisitionColumns()) {
+                $attrs += ['reject_reason' => null, 'approved_at' => null, 'approved_by_user_id' => null];
+            }
             if (self::hasV2Columns()) {
                 $attrs['cancel_reason'] = $status === 'cancelado' ? $reason : null;
             }

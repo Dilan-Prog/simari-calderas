@@ -194,3 +194,37 @@
 .sap-actionbar .sap-actionbar__crumbs .ov-ro { flex-shrink: 0; }
 .sap-actionbar .sap-actionbar__crumbs .sap-crumbs { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; flex: 0 1 auto; }
 .sap-actionbar .sap-actionbar__buttons { flex-shrink: 0; }
+
+/* ── Requisiciones (dic 2026): flujo de documentos, Órdenes de compra, entregas por folio ENT ── */
+.ov-cols-ent { grid-template-columns: 150px minmax(0, 1fr) 62px 90px 110px 104px; }
+.ov-cols-po { grid-template-columns: 130px minmax(0, 1fr) 92px 92px 130px 110px 120px; }
+.ov-cols-pol { grid-template-columns: 120px 44px 110px minmax(0, 1fr) 70px 100px 110px; }
+.ov-cols-ent .ov-sub { display: block; }
+.ov-flow { border: 1px solid #eef0f2; border-radius: 8px; padding: 8px 10px 10px; background: #fbfbfc; display: flex; flex-direction: column; gap: 8px; }
+.ov-flow__hd { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ov-flow__t { font: 700 10.5px Inter, sans-serif; letter-spacing: .05em; text-transform: uppercase; color: #6b7280; }
+.ov-flow__steps { display: flex; gap: 4px; list-style: none; margin: 0; padding: 0; flex-wrap: wrap; }
+.ov-flow__step { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 9px; border: 1px solid #e3e6ea; border-radius: 999px;
+    font: 500 11.5px/20px Inter, sans-serif; color: #9ca3af; background: #fff; }
+.ov-flow__step.is-done { color: #15803d; border-color: #bbe3c6; background: #f1faf3; }
+.ov-flow__step.is-cur { font-weight: 700; }
+.ov-flow__note { margin-left: auto; font: 600 12px Inter, sans-serif; color: #c2410c; }
+.ov-flow__cards { display: flex; align-items: stretch; gap: 6px; overflow-x: auto; }
+.ov-flow__arrow { align-self: center; color: #9ca3af; font-size: 15px; }
+.ov-flow__card { flex: 1 1 0; min-width: 170px; display: flex; flex-direction: column; gap: 3px; padding: 7px 10px; border: 1px solid #e6e8eb; border-radius: 8px; background: #fff; }
+.ov-flow__card.is-cur { border-color: #ff6213; box-shadow: 0 0 0 1px #ff621333; }
+.ov-flow__k { font: 600 10.5px Inter, sans-serif; letter-spacing: .03em; text-transform: uppercase; color: #6b7280; }
+.ov-flow__f { font: 700 13px 'JetBrains Mono', ui-monospace, monospace; color: #111827; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
+b.ov-flow__f { cursor: default; }
+.ov-flow__card .ov-pill { align-self: flex-start; }
+.ov-flow__d { font: 400 11.5px Inter, sans-serif; color: #6b7280; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sap-actionbar .sap-btn[data-sap-action="ov-po"], .sap-actionbar .sap-btn[data-sap-action="ov-po"]:not([disabled]):hover { background: #ff6213; border-color: #ff6213; color: #fff; }
+.ov-rj__lbl { display: block; margin: 10px 0 4px; font: 600 12px Inter, sans-serif; color: #374151; }
+.ov-rj__f4 { display: flex; gap: 6px; }
+.ov-rj__f4 input { flex: 1 1 auto; }
+.ov-rj__err { display: block; margin-top: 6px; color: #b91c1c; font: 500 12px Inter, sans-serif; }
+.ov-dl2 { display: grid; grid-template-columns: 160px 1fr 160px; gap: 10px; margin-bottom: 10px; }
+.ov-dl2 label { display: flex; flex-direction: column; gap: 4px; font: 600 12px Inter, sans-serif; color: #374151; }
+.ov-dl2__wh { display: flex; gap: 6px; }
+.ov-dl2__wh input { flex: 1 1 auto; min-width: 0; }
+.ov-cols-dlq { grid-template-columns: 44px 110px minmax(0, 1fr) 72px 72px 72px 110px; }

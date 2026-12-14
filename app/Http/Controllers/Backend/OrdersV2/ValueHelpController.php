@@ -78,8 +78,8 @@ class ValueHelpController extends Controller
                 'order' => $order?->order_number,
                 'order_id' => $order?->id,
                 'inactive' => $order !== null,
-                'note' => $order ? 'Ya tiene el pedido ' . $order->order_number . '.' : null,
-                'status' => $order ? 'Con pedido' : 'Sin pedido',
+                'note' => $order ? 'Ya tiene la requisición ' . $order->order_number . '.' : null,
+                'status' => $order ? 'Con requisición' : 'Sin requisición',
             ];
         })->values();
 
@@ -89,7 +89,7 @@ class ValueHelpController extends Controller
                 ['key' => 'customer', 'label' => 'Cliente'],
                 ['key' => 'accepted_at', 'label' => 'Aceptada', 'width' => '110px'],
                 ['key' => 'total', 'label' => 'Total', 'type' => 'number', 'width' => '120px'],
-                ['key' => 'order', 'label' => 'Pedido', 'mono' => true, 'width' => '130px'],
+                ['key' => 'order', 'label' => 'Requisición', 'mono' => true, 'width' => '130px'],
                 ['key' => 'status', 'label' => 'Estatus', 'status' => true, 'width' => '100px'],
             ],
             'rows' => $rows,

@@ -31,6 +31,10 @@ class DeliveryStatusTest extends TestCase
         [$l1, $l2] = $order->items()->get()->all();
         $url = fn ($item) => route('admin.orders-v2.delivery', ['order' => $order->id, 'item' => $item->id]);
 
+        // Requisición en Revisión: todavía no se entrega (primero Aprobada y con orden de compra).
+        $this->postJson($url($l1), ['quantity' => 1, 'delivered_on' => today()->toDateString()])->assertStatus(422);
+        $order->update(['status' => SalesOrder::ST_PURCHASE]);
+
         $this->postJson($url($l1), ['quantity' => 3, 'delivered_on' => today()->toDateString()])
             ->assertStatus(422)->assertJsonPath('errors.quantity.0', fn ($m) => str_contains($m, 'pendiente (2)'));
         $this->postJson($url($l1), ['quantity' => 1, 'delivered_on' => today()->addDay()->toDateString()])
@@ -105,7 +109,9 @@ class DeliveryStatusTest extends TestCase
 
         $this->postJson($url, ['status' => 'cancelado'])->assertStatus(422)->assertJsonValidationErrors(['reason']);
         $this->postJson($url, ['status' => 'entregado'])->assertStatus(422)->assertJsonValidationErrors(['status']);
-        $this->postJson($url, ['status' => 'en_preparacion'])->assertOk()->assertJsonPath('status', 'en_preparacion');
+        $this->postJson($url, ['status' => 'en_preparacion'])->assertStatus(422)->assertJsonValidationErrors(['status']);
+        $this->postJson(route('admin.orders-v2.approve', $order))->assertOk()->assertJsonPath('status', 'aprobado');
+        $this->postJson($url, ['status' => 'pendiente'])->assertOk()->assertJsonPath('status', 'pendiente')->assertJsonPath('status_label', 'Revisión');
         $this->postJson($url, ['status' => 'cancelado', 'reason' => 'El cliente canceló la compra'])->assertOk()->assertJsonPath('status', 'cancelado');
         $order->refresh();
         $this->assertSame('cancelado', $order->status);

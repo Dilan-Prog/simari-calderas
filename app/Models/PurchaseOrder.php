@@ -21,6 +21,8 @@ class PurchaseOrder extends Model
         'internal_reference', 'notes', 'currency', 'exchange_rate',
         'subtotal', 'discount_total', 'tax_rate',
         'tax_total', 'total',
+        // Requisición de origen, almacén de recepción y condiciones de pago (migración 2026_12_14_100000).
+        'sales_order_id', 'warehouse_id', 'payment_terms',
     ];
 
     protected $casts = [
@@ -45,6 +47,11 @@ class PurchaseOrder extends Model
             return true;
         }
         return $this->status === 'pending';
+    }
+
+    public function salesOrder()
+    {
+        return $this->belongsTo(SalesOrder::class);
     }
 
     public function createdBy()

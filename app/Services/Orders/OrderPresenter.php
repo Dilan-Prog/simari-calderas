@@ -24,15 +24,27 @@ use Illuminate\Support\Facades\Schema;
  */
 class OrderPresenter
 {
-    /** Estado mostrado → [etiqueta, tono]. «borrador» no está en el enum: sale de is_draft. */
+    /**
+     * Estado mostrado de la requisición → [etiqueta, tono] (orden del flujo). «borrador» no está en el enum: sale
+     * de is_draft (solo registros viejos). en_preparacion (valor viejo) se muestra como «aprobado».
+     * Colores del diseño: Revisión ámbar, Aprobada verde, Rechazada roja, En orden de compra azul.
+     */
     public const STATUS = [
+        'pendiente' => ['Revisión', 'warn'],
+        'aprobado' => ['Aprobada', 'ok'],
+        'rechazado' => ['Rechazada', 'bad'],
+        'en_orden_compra' => ['En orden de compra', 'info'],
+        'parcialmente_entregado' => ['Entregada parcialmente', 'brand'],
+        'entregado' => ['Entregada', 'ok'],
+        'cancelado' => ['Cancelada', 'bad'],
         'borrador' => ['Borrador', 'neu'],
-        'pendiente' => ['Pendiente', 'neu'],
-        'en_preparacion' => ['En preparación', 'info'],
-        'parcialmente_entregado' => ['Parcialmente entregado', 'warn'],
-        'entregado' => ['Entregado', 'ok'],
-        'cancelado' => ['Cancelado', 'bad'],
     ];
+
+    /** Valores guardados que caen en cada estado mostrado (filtros). */
+    public static function storedStatuses(string $display): array
+    {
+        return $display === 'aprobado' ? ['aprobado', 'en_preparacion'] : [$display];
+    }
 
     /** Situación de la posición → [etiqueta, tono]. */
     public const SITUATION = [
@@ -45,12 +57,16 @@ class OrderPresenter
 
     public static function statuses(): array
     {
-        return collect(self::STATUS)->map(fn ($v, $k) => ['key' => $k, 'label' => $v[0], 'tone' => $v[1]])->values()->all();
+        return collect(self::STATUS)->except('borrador')->map(fn ($v, $k) => ['key' => $k, 'label' => $v[0], 'tone' => $v[1]])->values()->all();
     }
 
     public static function displayStatus(SalesOrder $o): string
     {
-        return ($o->is_draft ?? false) && $o->status !== 'cancelado' ? 'borrador' : (string) $o->status;
+        if (($o->is_draft ?? false) && $o->status !== 'cancelado') {
+            return 'borrador';
+        }
+
+        return $o->status === 'en_preparacion' ? 'aprobado' : (string) $o->status;
     }
 
     public static function statusChip(string $key): array
@@ -167,7 +183,7 @@ class OrderPresenter
 
     public static function situation(SalesOrderItem $i, SalesOrder $o): array
     {
-        $key = $o->status === 'cancelado' ? 'cancelado'
+        $key = in_array($o->status, ['cancelado', 'rechazado'], true) ? 'cancelado'
             : ($i->quantity_delivered >= $i->quantity_ordered ? 'completo'
                 : ($i->delivery_date && $i->delivery_date->lt(today()) ? 'atrasado'
                     : ($i->quantity_delivered > 0 ? 'parcial' : 'pendiente')));
@@ -206,7 +222,61 @@ class OrderPresenter
             'total' => $totals['total'],
             'currency' => $o->currency ?: ($o->quote?->currency ?: 'MXN'),
             'created_by' => $o->createdBy ? QuoteV2Presenter::userName($o->createdBy) : null,
+            'purchase_order' => self::purchaseOrderChip($o),
         ];
+    }
+
+    /** Órdenes de compra ligadas a la requisición (purchase_orders.sales_order_id), si ya corrió la migración. */
+    public static function purchaseOrders(SalesOrder $o): \Illuminate\Support\Collection
+    {
+        if (! SalesOrderService::hasRequisitionColumns() || ! Schema::hasColumn('purchase_orders', 'sales_order_id')) {
+            return collect();
+        }
+
+        return $o->relationLoaded('purchaseOrders') ? $o->purchaseOrders : $o->purchaseOrders()->with(['supplier', 'items'])->get();
+    }
+
+    /** Primera OC de la requisición para la columna «Orden de compra»: {id, number, count}. */
+    public static function purchaseOrderChip(SalesOrder $o): ?array
+    {
+        $pos = self::purchaseOrders($o);
+        if ($pos->isEmpty()) {
+            return null;
+        }
+        $first = $pos->first();
+
+        return ['id' => $first->id, 'number' => $first->po_number, 'count' => $pos->count()];
+    }
+
+    public const PO_STATUS = ['pending' => ['Pendiente', 'warn'], 'accepted' => ['Aceptada', 'ok'], 'rejected' => ['Rechazada', 'bad']];
+
+    /** OC para la pestaña «Órdenes de compra» de la ficha. */
+    public static function purchaseOrderRows(SalesOrder $o): array
+    {
+        $href = \Illuminate\Support\Facades\Route::has('admin.purchase-orders.show');
+
+        return self::purchaseOrders($o)->map(function ($po) use ($href) {
+            $po->loadMissing(['supplier', 'items']);
+            [$label, $tone] = self::PO_STATUS[$po->status] ?? [$po->status, 'neu'];
+
+            return [
+                'id' => $po->id, 'number' => $po->po_number,
+                'supplier' => $po->supplier ? ($po->supplier->company_name ?: $po->supplier->contact_name) : null,
+                'supplier_id' => $po->supplier_id,
+                'order_date' => $po->order_date?->format('Y-m-d'),
+                'expected_date' => $po->expected_delivery_date?->format('Y-m-d'),
+                'status' => $po->status, 'status_label' => $label, 'status_tone' => $tone,
+                'total' => (float) $po->total, 'currency' => $po->currency,
+                'payment_terms' => $po->payment_terms ?? null,
+                'reference' => $po->internal_reference,
+                'href' => $href ? route('admin.purchase-orders.show', $po->id) : null,
+                'items' => $po->items->map(fn ($x) => [
+                    'pos' => ((int) $x->sort_order + 1) * 10, 'sku' => $x->product_sku, 'name' => $x->product_name,
+                    'quantity' => (int) $x->quantity, 'unit_price' => (float) $x->unit_price, 'amount' => (float) $x->line_total,
+                    'sales_order_item_id' => $x->sales_order_item_id ?? null,
+                ])->values()->all(),
+            ];
+        })->values()->all();
     }
 
     /** Posición del documento (Crear/Editar/Ver). */
@@ -236,6 +306,7 @@ class OrderPresenter
             'situation' => self::situation($i, $o),
             'deliveries' => $deliveries->map(fn ($d) => [
                 'id' => $d->id,
+                'number' => $d->delivery_number ?? null,
                 'quantity' => (int) $d->quantity,
                 'delivered_on' => $d->delivered_on?->format('Y-m-d'),
                 'remision' => $d->remision,
@@ -271,6 +342,9 @@ class OrderPresenter
             'status_tone' => $tone,
             'is_draft' => (bool) $o->is_draft,
             'cancel_reason' => $o->cancel_reason,
+            'reject_reason' => $o->reject_reason ?? null,
+            'approved_at' => ($o->approved_at ?? null) ? $o->approved_at->format('Y-m-d H:i') : null,
+            'purchase_orders' => self::purchaseOrderRows($o),
             'created_at' => $o->created_at?->format('Y-m-d'),
             'updated_at' => $o->updated_at?->toIso8601String(),
             'created_by' => ['id' => $o->created_by_user_id, 'name' => $o->createdBy ? QuoteV2Presenter::userName($o->createdBy) : null],

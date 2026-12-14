@@ -1,6 +1,6 @@
 @extends('admin.layouts.master')
 
-@section('title', 'Pedidos · Vista general')
+@section('title', 'Requisiciones · Vista general')
 
 @push('styles')
     {{-- La hoja ALV (SAP.Grid) y la barra de la hoja usan los estilos de la Vista general de Productos v2 (pl-*, sap-grid__*). --}}
@@ -10,11 +10,12 @@
 
 @php
     /*
-     * Pedidos v2 — Vista general («Índice de pedidos»), portada de VentasCRM-sales-orders.dc.html (screen = listado).
+     * Requisiciones v2 (antes Pedidos) — Vista general («Índice de requisiciones»), VentasCRM-sales-orders.dc.html.
      * Datos: ListController@data ({rows, total, page, last_page, totals, kpis}). La hoja es SAP.Grid; lógica en orders-list.js.
-     * Configuración: window.QV2_ORDERS_LIST = {urls:{data, create, edit, show, status, f4}, can:{create, edit}, statuses:[{key,label,tone}]}.
-     * El controlador la pasa como $list (o $config); lo que falte se completa aquí con las rutas admin.orders-v2.*.
-     * Eliminar del diseño = «Cancelar pedido» (un pedido no se borra: pasa a Cancelado con motivo, vía urls.status).
+     * Configuración: window.QV2_ORDERS_LIST = {urls:{data, show, status, approve, purchaseOrder, quotes, f4}, can:{edit, purchase}, statuses}.
+     * Sin Crear ni Editar: las requisiciones se generan desde una cotización aceptada. «Aprobar (n)» aprueba en lote las que
+     * están en Revisión; «Crear Orden de Compra» aparece con una sola fila Aprobada seleccionada.
+     * Eliminar del diseño = «Cancelar requisición» (no se borra: pasa a Cancelada con motivo, vía urls.status).
      */
     $cfg = (array) ($list ?? $config ?? $ordersList ?? []);
     $R = \Illuminate\Support\Facades\Route::class;
@@ -24,13 +25,11 @@
     };
     $user = auth()->user();
     $can = array_merge([
-        'create' => $user ? $user->hasPermission('sales-orders', 'create') : false,
         'edit' => $user ? $user->hasPermission('sales-orders', 'edit') : false,
+        'purchase' => $user ? $user->hasPermission('purchase-orders', 'create') : false,
     ], (array) ($cfg['can'] ?? []));
     $urls = array_merge([
         'data' => $routeOr('admin.orders-v2.data'),
-        'create' => $routeOr('admin.orders-v2.create'),
-        'edit' => $routeOr('admin.orders-v2.edit', ['order' => '__ID__']),
         'show' => $routeOr('admin.orders-v2.show', ['order' => '__ID__']),
         'status' => $routeOr('admin.orders-v2.status', ['order' => '__ID__']),
         'f4' => null,
@@ -42,12 +41,13 @@
     $urls['layouts'] = $urls['layouts'] ?? $routeOr('admin.orders-v2.layouts.index');
 
     $statuses = $cfg['statuses'] ?? [
-        ['key' => 'borrador', 'label' => 'Borrador', 'tone' => 'neu'],
-        ['key' => 'pendiente', 'label' => 'Pendiente', 'tone' => 'neu'],
-        ['key' => 'en_preparacion', 'label' => 'En preparación', 'tone' => 'info'],
-        ['key' => 'parcialmente_entregado', 'label' => 'Parcialmente entregado', 'tone' => 'warn'],
-        ['key' => 'entregado', 'label' => 'Entregado', 'tone' => 'ok'],
-        ['key' => 'cancelado', 'label' => 'Cancelado', 'tone' => 'bad'],
+        ['key' => 'pendiente', 'label' => 'Revisión', 'tone' => 'warn'],
+        ['key' => 'aprobado', 'label' => 'Aprobada', 'tone' => 'ok'],
+        ['key' => 'rechazado', 'label' => 'Rechazada', 'tone' => 'bad'],
+        ['key' => 'en_orden_compra', 'label' => 'En orden de compra', 'tone' => 'info'],
+        ['key' => 'parcialmente_entregado', 'label' => 'Entregada parcialmente', 'tone' => 'brand'],
+        ['key' => 'entregado', 'label' => 'Entregada', 'tone' => 'ok'],
+        ['key' => 'cancelado', 'label' => 'Cancelada', 'tone' => 'bad'],
     ];
     $listCfg = [
         'urls' => $urls,
@@ -58,11 +58,13 @@
     ];
 
     $actions = [
-        ['id' => 'create', 'label' => 'Crear', 'icon' => 'create', 'group' => 0, 'shortcut' => 'Ctrl+N', 'permission' => ['sales-orders', 'create'], 'href' => $urls['create'], 'tooltip' => 'Crear pedido (abre Pedidos · Crear): con referencia a una cotización aceptada'],
-        ['id' => 'view', 'label' => 'Ver', 'icon' => 'view', 'group' => 1, 'enabled' => 'one', 'tooltip' => 'Ver el pedido (elige una fila)'],
-        ['id' => 'edit', 'label' => 'Editar', 'icon' => 'edit', 'group' => 1, 'enabled' => 'one', 'permission' => ['sales-orders', 'edit'], 'tooltip' => 'Editar el pedido (elige una fila)'],
-        ['id' => 'delete', 'label' => 'Eliminar', 'icon' => 'delete', 'danger' => true, 'group' => 3, 'enabled' => 'any', 'shortcut' => 'Supr', 'permission' => ['sales-orders', 'edit'], 'tooltip' => 'Eliminar (pide confirmación): un pedido no se borra, pasa a «Cancelado» con motivo'],
-        ['id' => 'search', 'label' => 'Buscar', 'icon' => 'search', 'group' => 4, 'shortcut' => 'Ctrl+Shift+F', 'tooltip' => 'Buscar por folio, cliente o cotización'],
+        ['id' => 'view', 'label' => 'Ver', 'icon' => 'view', 'group' => 1, 'enabled' => 'one', 'tooltip' => 'Ver la requisición (elige una fila)'],
+        ['id' => 'rq-approve', 'label' => 'Aprobar', 'icon' => 'check', 'group' => 2, 'enabled' => 'any', 'permission' => ['sales-orders', 'edit'],
+            'tooltip' => 'Aprobar: marca una o varias requisiciones (casillas o Mayús+clic) y apruébalas de un clic; las que no están en Revisión se omiten'],
+        ['id' => 'rq-po', 'label' => 'Crear Orden de Compra', 'icon' => 'package', 'group' => 2, 'primary' => true, 'enabled' => false, 'permission' => ['purchase-orders', 'create'],
+            'tooltip' => 'Crear Orden de Compra: aparece con una sola requisición Aprobada seleccionada · abre la pantalla de la OC'],
+        ['id' => 'delete', 'label' => 'Eliminar', 'icon' => 'delete', 'danger' => true, 'group' => 3, 'enabled' => 'any', 'shortcut' => 'Supr', 'permission' => ['sales-orders', 'edit'], 'tooltip' => 'Eliminar (pide confirmación): una requisición no se borra, pasa a «Cancelada» con motivo'],
+        ['id' => 'search', 'label' => 'Buscar', 'icon' => 'search', 'group' => 4, 'shortcut' => 'Ctrl+Shift+F', 'tooltip' => 'Buscar por folio, cliente, cotización u orden de compra'],
         ['id' => 'refresh', 'label' => 'Actualizar', 'icon' => 'refresh', 'group' => 4, 'shortcut' => 'F5', 'tooltip' => 'Actualizar datos'],
         ['id' => 'print', 'label' => 'Imprimir', 'icon' => 'print', 'group' => 5, 'shortcut' => 'Ctrl+P', 'tooltip' => 'Imprimir la hoja'],
     ];
@@ -110,27 +112,34 @@
 
 @section('content')
 <x-sap.page
-    title="Pedidos"
+    title="Requisiciones"
     :breadcrumb="[
         ['label' => 'Ventas y CRM', 'url' => null],
-        ['label' => 'Pedidos', 'url' => $routeOr('admin.orders-v2.index')],
+        ['label' => 'Requisiciones', 'url' => $routeOr('admin.orders-v2.index')],
         ['label' => 'Vista general', 'url' => null],
     ]"
     :actions="$actions"
-    module="Ventas y CRM › Pedidos"
+    module="Ventas y CRM › Requisiciones"
     :classic-url="$urls['classic'] ? strtok($urls['classic'], '?') : null">
 
     <script>window.QV2_ORDERS_LIST = {!! json_encode($listCfg, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!};</script>
 
     <div class="pl ol" data-orders-list>
 
+        {{-- Aviso del diseño: las requisiciones no se crean ni se editan a mano. --}}
+        <div class="ol-note" role="note">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM12 16v-4M12 8h.01"></path></svg>
+            <span>Las requisiciones se generan desde una cotización aceptada; aquí no se crean ni se editan a mano. Marca varias en Revisión y usa <b>Aprobar (n)</b>; con una Aprobada seleccionada aparece <b>Crear Orden de Compra</b>.</span>
+            @if (! empty($urls['quotes']))<a class="ol-note__lnk" href="{{ $urls['quotes'] }}">Ir a Cotizaciones</a>@endif
+        </div>
+
         {{-- Indicadores (solo si el servidor manda kpis): clic = filtro rápido por estado; otro clic lo quita --}}
-        <div class="pl-kpis ol-kpis" role="group" aria-label="Indicadores de Pedidos (clic para filtrar)" data-kpis hidden></div>
+        <div class="pl-kpis ol-kpis" role="group" aria-label="Indicadores de Requisiciones (clic para filtrar)" data-kpis hidden></div>
 
         {{-- Tabla (List Report · hoja ALV) --}}
-        <section class="pl-card" aria-label="Índice de Pedidos">
+        <section class="pl-card" aria-label="Índice de requisiciones">
             <div class="pl-card__head">
-                <h2 class="pl-card__title">Índice de pedidos</h2>
+                <h2 class="pl-card__title">Índice de requisiciones</h2>
                 <div class="pl-show" role="group" aria-label="Filas a mostrar en la hoja">
                     <span id="ol-n-l">Mostrar:</span>
                     <select data-f4-select class="pl-fld pl-show__sel" data-per-page aria-labelledby="ol-n-l">
@@ -152,7 +161,7 @@
             <div class="pl-batch" role="toolbar" aria-label="Acciones en lote" data-batch hidden>
                 <span class="pl-batch__n">{!! $svg('check', 16, 'currentColor', '2.4') !!} <span data-batch-n></span></span>
                 @if ($can['edit'])
-                    <button type="button" class="pl-gbtn pl-gbtn--batch pl-gbtn--danger" data-batch-act="cancel" title="Los pedidos no se borran: pasan a «Cancelado» con el motivo que escribas">{!! $svg('ban', 15) !!} Cancelar pedidos</button>
+                    <button type="button" class="pl-gbtn pl-gbtn--batch pl-gbtn--danger" data-batch-act="cancel" title="Las requisiciones no se borran: pasan a «Cancelada» con el motivo que escribas">{!! $svg('ban', 15) !!} Cancelar requisiciones</button>
                 @endif
                 <button type="button" class="pl-crumb pl-batch__clear" data-batch-act="clear">Quitar selección</button>
             </div>
@@ -160,9 +169,9 @@
             {{-- Hoja (Excel) · barra tipo SAP ALV --}}
             <div class="pl-alv" role="toolbar" aria-label="Barra de la hoja (ALV)">
                 <div class="pl-rel">
-                    <button type="button" class="pl-alv__btn" data-alv="detail" aria-label="Detalle: abrir el pedido de la fila activa">
+                    <button type="button" class="pl-alv__btn" data-alv="detail" aria-label="Detalle: abrir la requisición de la fila activa">
                         {!! $svg('detalle') !!}
-                        <span class="pl-tip" role="tooltip"><span class="pl-tip__t">Detalle</span><span class="pl-tip__d" data-detail-tip>Abre el pedido de la fila activa. También: clic en el folio o doble clic en la fila.</span></span>
+                        <span class="pl-tip" role="tooltip"><span class="pl-tip__t">Detalle</span><span class="pl-tip__d" data-detail-tip>Abre la ficha de la requisición de la fila activa. También: clic en el folio o doble clic en la fila.</span></span>
                     </button>
                 </div>
                 @foreach ($alv as [$id, $label, $icon, $tip, $how, $sep])
@@ -178,7 +187,7 @@
                 <div class="pl-rel" data-rowmenu-wrap>
                     <button type="button" class="pl-alv__btn" data-alv="row-actions" aria-label="Acciones de la fila" aria-haspopup="menu" aria-expanded="false">
                         {!! $svg('rowacts') !!}
-                        <span class="pl-tip" role="tooltip"><span class="pl-tip__t">Acciones de la fila</span><span class="pl-tip__d">Ver, Editar, Registrar entrega, Cancelar pedido</span><span class="pl-tip__how">También: clic derecho en la fila</span></span>
+                        <span class="pl-tip" role="tooltip"><span class="pl-tip__t">Acciones de la fila</span><span class="pl-tip__d">Ver, Aprobar, Crear Orden de Compra, Cancelar requisición</span><span class="pl-tip__how">También: clic derecho en la fila</span></span>
                     </button>
                 </div>
             </div>

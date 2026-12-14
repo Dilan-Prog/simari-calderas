@@ -14,7 +14,7 @@
 return [
     'quote'                => ['model' => \App\Models\Quote::class,                  'label' => 'Cotización',          'number' => 'quote_number',   'status' => 'status', 'route' => 'admin.quotes.show',                   'stage' => 10],
     'project'              => ['model' => \App\Models\Project::class,                'label' => 'Proyecto',            'number' => 'project_number', 'status' => 'status', 'route' => 'admin.projects.show',                 'stage' => 20],
-    'sales_order'          => ['model' => \App\Models\SalesOrder::class,             'label' => 'Pedido',              'number' => 'order_number',   'status' => 'status', 'route' => 'admin.sales-orders.show',             'stage' => 30],
+    'sales_order'          => ['model' => \App\Models\SalesOrder::class,             'label' => 'Requisición',         'number' => 'order_number',   'status' => 'status', 'route' => 'admin.sales-orders.show',             'stage' => 30],
     'material_requirement' => ['model' => \App\Models\MaterialRequirement::class,    'label' => 'Requerimiento',       'number' => 'number',         'status' => 'status', 'route' => 'admin.mrp.show',                      'stage' => 40],
     'production_order'     => ['model' => \App\Models\ProductionOrder::class,        'label' => 'Orden de producción', 'number' => 'number',         'status' => 'status', 'route' => 'admin.production-orders.show',        'stage' => 45],
     'purchase_order'       => ['model' => \App\Models\PurchaseOrder::class,          'label' => 'Orden de compra',     'number' => 'po_number',      'status' => 'status', 'route' => 'admin.purchase-orders.show',                'stage' => 50],

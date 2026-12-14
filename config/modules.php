@@ -113,7 +113,7 @@ return [
         'order' => 8,
     ],
     'sales-orders' => [
-        'name'  => 'Pedidos',
+        'name'  => 'Requisiciones',
         'icon'  => 'shopping-bag',
         'route' => 'admin.sales-orders.index',
         'order' => 8,
@@ -121,7 +121,7 @@ return [
     // Rediseño SAP de Pedidos (13 dic 2026): interruptor por rol de la vista nueva (/admin/pedidos-v2),
     // que además exige el setting ui.sap_orders = 1. Ver App\Support\SapOrdersUi.
     'orders-v2' => [
-        'name'  => 'Pedidos (vista SAP)',
+        'name'  => 'Requisiciones (vista SAP)',
         'icon'  => 'shopping-bag',
         'route' => 'admin.orders-v2.index',
         'order' => 8,

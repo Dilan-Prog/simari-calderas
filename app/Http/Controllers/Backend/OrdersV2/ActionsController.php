@@ -106,7 +106,7 @@ class ActionsController extends Controller
                 'url' => route('admin.orders-v2.actions.mrp', $order),
             ],
             'receivable' => $action('receivables', $rcv ? "Ya tiene la cuenta por cobrar {$rcv->number}"
-                : ($preview['total'] === null ? 'El pedido no tiene precios ni cotización con monto' : null)) + [
+                : ($preview['total'] === null ? 'La requisición no tiene precios ni cotización con monto' : null)) + [
                 'existing' => $rcv ? $this->receivableRow($rcv) : null,
                 'preview' => $preview,
                 'url' => route('admin.orders-v2.actions.receivable', $order),
@@ -123,7 +123,7 @@ class ActionsController extends Controller
         $open = collect($this->shipments($order))->firstWhere('open', true);
         if ($open && ! $request->boolean('force')) {
             return response()->json([
-                'message' => "El pedido ya tiene el envío abierto {$open['label']}. Confirma para registrar otro envío (parcial).",
+                'message' => "La requisición ya tiene el envío abierto {$open['label']}. Confirma para registrar otro envío (parcial).",
                 'existing' => $open,
             ], 409);
         }
@@ -146,7 +146,7 @@ class ActionsController extends Controller
         return response()->json([
             'ok' => true, 'id' => $shipment->id, 'number' => $shipment->guia,
             'href' => route('admin.shipments.show', $shipment),
-            'message' => "Envío {$shipment->guia} registrado para el pedido {$order->order_number}.",
+            'message' => "Envío {$shipment->guia} registrado para la requisición {$order->order_number}.",
         ]);
     }
 
@@ -159,13 +159,13 @@ class ActionsController extends Controller
         $open = collect($this->pickups($order))->firstWhere('open', true);
         if ($open && ! $request->boolean('force')) {
             return response()->json([
-                'message' => "El pedido ya está en la recolección abierta {$open['label']}. Confirma para programar otra.",
+                'message' => "La requisición ya está en la recolección abierta {$open['label']}. Confirma para programar otra.",
                 'existing' => $open,
             ], 409);
         }
 
         $pk = $this->pickupPayload($order);
-        $items = $pk['items'] ?: [['description' => 'Pedido ' . $order->order_number, 'quantity' => 1, 'unit' => 'pedido', 'sales_order_id' => $order->id]];
+        $items = $pk['items'] ?: [['description' => 'Requisición ' . $order->order_number, 'quantity' => 1, 'unit' => 'pedido', 'sales_order_id' => $order->id]];
         $payload = array_merge(
             ['contact_name' => $pk['contact_name'], 'contact_phone' => $pk['contact_phone'], 'address' => $pk['address']],
             array_filter($request->only(['contact_name', 'contact_phone', 'address', 'scheduled_date', 'time_window',
@@ -179,7 +179,7 @@ class ActionsController extends Controller
         return response()->json([
             'ok' => true, 'id' => $pickup->id, 'number' => $pickup->number,
             'href' => route('admin.pickups.show', $pickup),
-            'message' => "Recolección {$pickup->number} programada para el pedido {$order->order_number}.",
+            'message' => "Recolección {$pickup->number} programada para la requisición {$order->order_number}.",
         ]);
     }
 
@@ -197,7 +197,7 @@ class ActionsController extends Controller
             'ok' => true, 'id' => $req->id, 'number' => $req->number, 'href' => $row['href'], 'created' => ! $had,
             'requirement' => $row,
             'message' => ($had ? "Requerimiento {$req->number} recalculado" : "Requerimiento {$req->number} calculado")
-                . " para el pedido {$order->order_number}.",
+                . " para la requisición {$order->order_number}.",
         ]);
     }
 
@@ -210,7 +210,7 @@ class ActionsController extends Controller
         }
         if ($existing = $this->activeReceivable($order)) {
             return response()->json([
-                'message' => "El pedido ya tiene la cuenta por cobrar {$existing->number}.",
+                'message' => "La requisición ya tiene la cuenta por cobrar {$existing->number}.",
                 'existing' => $this->receivableRow($existing),
             ], 409);
         }
@@ -247,10 +247,10 @@ class ActionsController extends Controller
     private function blockReason(SalesOrder $order): ?string
     {
         if ($order->status === 'cancelado') {
-            return 'El pedido está cancelado';
+            return 'La requisición está cancelada';
         }
         if ($order->is_draft) {
-            return 'El pedido está en borrador';
+            return 'La requisición está en borrador';
         }
 
         return null;

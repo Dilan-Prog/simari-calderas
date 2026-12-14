@@ -13,6 +13,8 @@ class PurchaseOrderItem extends Model
         'purchase_order_id', 'product_id', 'product_name',
         'product_sku', 'comment', 'quantity',
         'unit_price', 'discount_percent', 'line_total', 'sort_order',
+        // Posición de la requisición que surte (migración 2026_12_14_100000).
+        'sales_order_item_id',
     ];
 
     protected $casts = [
