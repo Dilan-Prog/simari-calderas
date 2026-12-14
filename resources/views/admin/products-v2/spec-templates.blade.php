@@ -31,7 +31,7 @@
 @endpush
 
 @section('content')
-<x-sap.page title="Plantillas de especificaciones" :breadcrumb="$breadcrumb" :actions="$actions" module="Ecommerce › Productos" :back="$listUrl">
+<x-sap.page :f4-selects="true" title="Plantillas de especificaciones" :breadcrumb="$breadcrumb" :actions="$actions" module="Ecommerce › Productos" :back="$listUrl">
     <div class="sapst" id="sapSpecTpl">
         <aside class="sapst-cats sapf-card">
             <label class="sapst-search">

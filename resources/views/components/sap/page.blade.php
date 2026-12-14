@@ -12,6 +12,7 @@
     'statusTone' => 'ok',
     'statusMeta' => null,
     'findScope' => 'en esta pantalla',
+    'f4Selects' => false,   // true: todo <select> de la página se pinta con lupa F4 (SAP.f4.select), ver sap-f4.js
 ])
 @php
     /*
@@ -123,6 +124,11 @@
     $modeLabel = ['ver' => 'Ver', 'editar' => 'Editar', 'crear' => 'Crear'][$mode] ?? null;
     $segChecked = ['view' => $mode === 'ver', 'edit' => $mode === 'editar'];
 @endphp
+@if ($f4Selects)
+    @push('styles')
+        <meta name="sap-f4-selects" content="1">
+    @endpush
+@endif
 @once
     @push('styles')
         <link rel="stylesheet" href="{{ asset('css/admin/sap/sap.css') }}?v={{ @filemtime(public_path('css/admin/sap/sap.css')) }}">
