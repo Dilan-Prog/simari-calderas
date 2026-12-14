@@ -18,7 +18,6 @@
     if (!root || !form) return;
 
     var MODE = C.mode, EDITING = MODE !== 'ver', CREATE = MODE === 'crear';
-    var MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
     var STATUS = { open: ['Abierto', '#1d4ed8', '#e8effd', '#2563eb'], won: ['Ganado', '#15803d', '#e6f4ea', '#16a34a'], lost: ['Perdido', '#b91c1c', '#fde8e8', '#dc2626'] };
     var TONE = { ok: ['#15803d', '#e6f4ea'], bad: ['#b91c1c', '#fde8e8'], warn: ['#a16207', '#fef3c7'], info: ['#1d4ed8', '#e8effd'], neu: ['#4b5563', '#f0f1f3'] };
     // Campo del servidor → id del campo del diseño
@@ -34,10 +33,8 @@
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
     function f4url(entity) { return C.f4Url.replace('__ENTITY__', entity); }
     function money(n) { return '$' + Math.round(Number(n) || 0).toLocaleString('en-US'); }
-    function shortDate(iso) {
-        var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
-        return m ? m[3] + ' ' + MONTHS[+m[2] - 1] + ' ' + m[1] : '—';
-    }
+    // DD/MM/AAAA de la capa SAP (sap-datepicker.js).
+    function shortDate(iso) { return iso && SAP.date ? SAP.date.format(iso, { time: false }) : (iso || '—'); }
     function hhmm() { var d = new Date(); return (d.getHours() < 10 ? '0' : '') + d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes(); }
     function fld(fid) { return root.querySelector('.dv2f-fld[data-fid="' + fid + '"]'); }
     function f4w(fid) { var f = fld(fid); return f && f.querySelector('[data-sap-f4]'); }
@@ -95,11 +92,26 @@
             status(r.data.message, 'ok', { timeout: 6000 });
         });
     });
+    // «+ Nueva cotización» en Crear (el diseño la muestra siempre): primero hay que guardar el negocio.
+    document.addEventListener('sap:minitable-action', function (e) {
+        if (e.detail && e.detail.event === 'dv2-quote-unsaved') status('Guarda el negocio para ligarle cotizaciones.', 'warn');
+    });
     var newTask = $('#dv2fNewTask');
     if (newTask) newTask.addEventListener('click', openTask);
 
     document.addEventListener('sap:action', function (e) {
         var id = e.detail.id;
+        if (id === 'more') {
+            // Menú «Más» de la ficha (diseño): Exportar a Excel / CSV e Imprimir.
+            var mid = e.detail.menuId;
+            if (mid === 'print') { e.preventDefault(); window.print(); }
+            else if (mid === 'export-xlsx' || mid === 'export-csv') {
+                e.preventDefault();
+                if (window.DealsV2 && typeof DealsV2.openExport === 'function') DealsV2.openExport({ scope: 'seleccionados', ids: [C.dealId], format: mid === 'export-xlsx' ? 'xlsx' : 'csv' });
+                else status('Exportar no está disponible en esta pantalla.', 'warn');
+            }
+            return;
+        }
         if (id === 'task') { e.preventDefault(); openTask(); }
         else if (id === 'won' || id === 'lost') {
             e.preventDefault();
@@ -329,6 +341,8 @@
     }
     function save(another) {
         if (saving || done) return Promise.resolve(false);
+        // Fecha estimada de cierre: campo de fecha SAP (DD/MM/AAAA); un texto que no es fecha no se guarda.
+        if (SAP.date && SAP.date.check && SAP.date.check(form)) { SAP.tabs && SAP.tabs.show('detalle'); status('No se guardó: revisa la fecha (DD/MM/AAAA)', 'bad'); return Promise.resolve(false); }
         if (!validate(true)) { status('No se guardó', 'bad'); return Promise.resolve(false); }
         saving = true;
         SAP.actions.setEnabled('save', false);
@@ -492,5 +506,5 @@
 
     refresh();
     if (CREATE && SAP.tabs) SAP.tabs.show('detalle', { silentUrl: true });
-    status(CREATE ? 'Nuevo negocio: llena los campos obligatorios (*) y guarda' : 'Modo editar: campos habilitados en todas las pestañas', 'info');
+    status(CREATE ? (C.copyOf ? 'Copia creada desde ' + C.copyOf + ': revisa y guarda' : 'Nuevo negocio: llena los campos obligatorios (*) y guarda') : 'Modo editar: campos habilitados en todas las pestañas', 'info');
 })();

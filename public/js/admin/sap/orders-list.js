@@ -1,11 +1,13 @@
 /*
- * Pedidos v2 — Vista general («Índice de pedidos»), portada de VentasCRM-sales-orders.dc.html (screen = listado).
+ * Requisiciones v2 (antes Pedidos) — Vista general («Índice de requisiciones»), VentasCRM-sales-orders.dc.html.
+ * Sin Crear ni Editar (se generan desde una cotización aceptada). «Aprobar (n)» (POST urls.approve {ids}) aprueba las que
+ * están en Revisión y omite el resto; «Crear Orden de Compra» (#ff6213) aparece con UNA sola fila Aprobada seleccionada.
  * Adapta la Vista general de Cotizaciones v2 (quotes-list.js) con SAP.Grid: indicadores (solo si el servidor
  * manda kpis), «Mostrar» con «Otro…», barra de la hoja (detalle, orden, filtro por columna o campo —Buscar,
  * Estado—, Σ, columnas, variantes fijas del diseño + guardadas (sap_grid_layouts, grid=orders-v2), Excel, imprimir, acciones de la fila), chips «Filtros:»,
  * pie con paginación, acciones en lote y menú de fila.
- * Eliminar del diseño = «Cancelar pedido»: un pedido no se borra; pasa a Cancelado con motivo (POST urls.status).
- * Config: window.QV2_ORDERS_LIST = {urls:{data, create, edit, show, status, f4, layouts?, tableExport?}, can:{create, edit},
+ * Eliminar del diseño = «Cancelar requisición»: no se borra; pasa a Cancelada con motivo (POST urls.status).
+ * Config: window.QV2_ORDERS_LIST = {urls:{data, show, status, approve, purchaseOrder, f4, layouts?, tableExport?}, can:{edit, purchase},
  * statuses:[{key,label,tone}], kpis?, query?}.
  * Expone window.SAP_LIST = { grid, reload(), selectedIds(), clearSelection(), rowById(id) }.
  */
@@ -40,6 +42,8 @@
         pencil: 'M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5zM15 5l4 4',
         truck: 'M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2M15 18H9M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14M7 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM17 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z',
         ban: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM4.9 4.9l14.2 14.2',
+        check: 'M20 6 9 17l-5-5',
+        cart: 'M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4ZM3 6h18M16 10a4 4 0 0 1-8 0',
         kpi: 'M3 3v16a2 2 0 0 0 2 2h16M7 14l4-4 3 3 5-6',
         empty: 'm13.5 8.5-5 5M8.5 8.5l5 5M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM21 21l-4.3-4.3',
         reset: 'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5'
@@ -50,15 +54,15 @@
     (cfg.statuses || []).forEach(function (s) { STATUS[s.key] = s; });
     if (!STATUS.borrador) STATUS.borrador = { key: 'borrador', label: 'Borrador', tone: 'neu' };
     var TONE_COLOR = { ok: '#15803d', bad: '#b91c1c', warn: '#a16207', info: '#1d4ed8', neu: '#374151', brand: '#c2410c' };
-    var MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+    /** Fechas DD/MM/AAAA (como todo Ventas y CRM). */
     function fmtDate(v) {
         var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || ''));
-        return m ? m[3] + ' ' + MONTHS[+m[2] - 1] + ' ' + m[1] : String(v || '');
+        return m ? m[3] + '/' + m[2] + '/' + m[1] : String(v || '');
     }
 
     /** Filtros de campo del diseño (Buscar, Estado). */
     var FIELDS = [
-        { k: 'q', l: 'Buscar', search: true, ph: 'Buscar por folio, cliente o cotización…' },
+        { k: 'q', l: 'Buscar', search: true, ph: 'Buscar por folio o cliente…' },
         { k: 'status', l: 'Estado', all: 'Todos los estados', opts: (cfg.statuses || []).map(function (s) { return [s.key, s.label]; }) }
     ];
     var QUERY_KEYS = ['q', 'status', 'kpi', 'period'];
@@ -68,13 +72,13 @@
         var o = (f.opts || []).filter(function (x) { return String(x[0]) === String(v); })[0];
         return f.l + ': ' + (o ? o[1] : v);
     }
-    var KPI_NAMES = { total: 'Total', por_entregar: 'Por entregar', atrasados: 'Atrasados' };
+    var KPI_NAMES = { total: 'Total', por_entregar: 'Por entregar', atrasados: 'Atrasadas', pendiente: 'En revisión', aprobado: 'Aprobadas', en_orden_compra: 'En orden de compra', parcialmente_entregado: 'Entregas parciales' };
     var KPI_TONE = { por_entregar: 'info', atrasados: 'bad' };
-    // Indicadores que se pintan (en este orden) si el servidor los manda; los demás conteos por estado se omiten.
-    var KPI_SHOW = ['por_entregar', 'parcialmente_entregado', 'atrasados', 'borrador', 'entregado', 'total'];
+    // Indicadores del diseño (en este orden): En revisión · Aprobadas · En orden de compra · Entregas parciales.
+    var KPI_SHOW = ['pendiente', 'aprobado', 'en_orden_compra', 'parcialmente_entregado', 'atrasados', 'total'];
     function kpiLabel(k) { return KPI_NAMES[k] || (STATUS[k] ? STATUS[k].label : String(k).replace(/_/g, ' ')); }
 
-    // ── Columnas de la hoja (del diseño: Folio, Cliente, Cotización, Productos, Total —oculta—, Estado, Fecha) ──
+    // ── Columnas de la hoja (del diseño: Folio, Cliente, Cotización, Productos, Total —oculta—, Estado, Orden de compra, Fecha) ──
     // Ordenables y filtrables solo las que el servidor atiende (ListController: SORTABLE y cf[...]).
     var columns = [
         { key: 'order_number', label: 'Folio', title: 'Folio', type: 'text', frozen: true, link: true, width: 130, sortable: true, filterable: true },
@@ -86,10 +90,11 @@
             key: 'status', label: 'Estado', title: 'Estado', type: 'enum', width: 170, sortable: true, filterable: true, labelKey: 'status_label',
             options: Object.keys(STATUS).map(function (k) { return { value: k, label: STATUS[k].label }; })
         },
-        { key: 'created_at', label: 'Fecha', title: 'Fecha del pedido', type: 'date', width: 104, sortable: true },
+        { key: 'purchase_order', label: 'Orden de compra', title: 'Orden de compra (proveedor)', type: 'text', width: 140, filterable: true },
+        { key: 'created_at', label: 'Fecha', title: 'Fecha de la requisición', type: 'date', width: 104, sortable: true },
         // Columnas extra (ocultas; se muestran en «Elegir columnas»)
         { key: 'progress_pct', label: 'Avance', title: 'Avance de entrega (%)', type: 'int', width: 120, visible: false },
-        { key: 'qty_ordered', label: 'Pedido', title: 'Cantidad pedida', type: 'int', sum: true, width: 90, visible: false },
+        { key: 'qty_ordered', label: 'Requerido', title: 'Cantidad requerida', type: 'int', sum: true, width: 90, visible: false },
         { key: 'qty_delivered', label: 'Entregado', title: 'Cantidad entregada', type: 'int', sum: true, width: 96, visible: false },
         { key: 'qty_pending', label: 'Pendiente', title: 'Cantidad pendiente', type: 'int', sum: true, width: 96, visible: false },
         { key: 'delivery_date', label: 'Entrega', title: 'Fecha de entrega', type: 'date', width: 104, sortable: true, visible: false },
@@ -108,15 +113,15 @@
         query: initialQuery(),
         onLink: function (row) { go(row.url); },
         onStatus: function (m, t) { status(m, t); },
-        onData: function (d) { renderFooter(d); renderKpis(d.kpis); syncUrl(); },
-        onCheck: function (ids) { renderBatch(ids); renderToolTips(); },
-        onSelectionInfo: function (txt) { $('[data-sel-info]').textContent = txt; renderToolTips(); },
+        onData: function (d) { renderFooter(d); renderKpis(d.kpis); syncUrl(); syncRqActions(); },
+        onCheck: function (ids) { renderBatch(ids); renderToolTips(); syncRqActions(); },
+        onSelectionInfo: function (txt) { $('[data-sel-info]').textContent = txt; renderToolTips(); syncRqActions(); },
         onFiltersChange: function () { renderChips(); },
         onLayoutChange: function () { markVariantDirty(); syncAlvPressed(); },
         onContextMenu: function (row, x, y) { openRowMenu(row, x, y); },
         emptyHtml: emptyHtml
     });
-    grid.table.setAttribute('aria-label', 'Hoja de Pedidos: flechas para moverte, Shift para seleccionar un rango, clic en el folio o doble clic en la fila abre el pedido');
+    grid.table.setAttribute('aria-label', 'Hoja de Requisiciones: flechas para moverte, Shift para seleccionar un rango, clic en el folio o doble clic en la fila abre la requisición');
 
     /*
      * La hoja compartida pinta texto plano: aquí se aplanan las filas (cliente, cotización, estado «borrador» si
@@ -137,6 +142,8 @@
         r.customer_ref = r.customer && typeof r.customer === 'object' ? r.customer : null;
         r.quote_ref = r.quote && typeof r.quote === 'object' ? r.quote : null;
         r.customer = r.customer_ref ? (r.customer_ref.name || '') : (r.customer || '');
+        r.po_ref = r.purchase_order && typeof r.purchase_order === 'object' ? r.purchase_order : null;
+        r.purchase_order = r.po_ref ? (r.po_ref.number || '') + (r.po_ref.count > 1 ? ' +' + (r.po_ref.count - 1) : '') : (r.purchase_order || '');
         r.quote = r.quote_ref ? (r.quote_ref.number || '') : (r.quote || '');
         r.customer_name = r.customer;
         // El servidor ya manda el estado mostrado (borrador si is_draft); por si no, se deriva aquí.
@@ -159,7 +166,9 @@
             var cell = function (k) { return idx[k] === undefined ? null : tr.querySelector('td[data-ci="' + idx[k] + '"]'); };
             var span = function (td) { return td ? td.querySelector(':scope > span:not(.sap-grid__chg), :scope > a') : null; };
 
-            ['order_number', 'quote'].forEach(function (k) { var t = cell(k); if (t) t.classList.add('sap-grid__mono'); });
+            ['order_number', 'quote', 'purchase_order'].forEach(function (k) { var t = cell(k); if (t) t.classList.add('sap-grid__mono'); });
+            var tpo = cell('purchase_order'), spo = span(tpo);
+            if (spo && !row.po_ref) spo.textContent = '—';
 
             var td = cell('status');
             var s = span(td);
@@ -179,7 +188,7 @@
                 s.textContent = '$' + s.textContent;
                 if (row.currency && row.currency !== 'MXN') {
                     s.insertAdjacentHTML('afterbegin', '<span class="ol-cur">' + esc(row.currency) + '</span>');
-                    if (!td.title) td.title = 'Pedido en ' + row.currency + ': ' + money(row.total, row.currency);
+                    if (!td.title) td.title = 'Requisición en ' + row.currency + ': ' + money(row.total, row.currency);
                 }
             }
             td = cell('progress_pct');
@@ -204,7 +213,6 @@
     };
 
     function go(url) { if (!url) return; if (SAP.navigate) SAP.navigate(url); else window.location.href = url; }
-    function editUrl(row) { return idUrl(urls.edit, row.id); }
     function initialQuery() {
         var q = {};
         var src = cfg.query || {};
@@ -258,7 +266,7 @@
         var patch = STATUS[kind] ? { status: on ? kind : null, kpi: null } : { kpi: on ? kind : null, status: null };
         grid.setQuery(patch).then(function () {
             syncKpiPressed(); renderChips();
-            status(on ? 'Filtro rápido: ' + kpiLabel(kind).toLowerCase() + ' · ' + plural(grid.total, 'pedido', 'pedidos') : 'Filtro rápido quitado', 'info');
+            status(on ? 'Filtro rápido: ' + kpiLabel(kind).toLowerCase() + ' · ' + plural(grid.total, 'requisición', 'requisiciones') : 'Filtro rápido quitado', 'info');
         });
         markVariantDirty();
     });
@@ -312,8 +320,10 @@
 
     // ── Variantes: las fijas del diseño + las guardadas por el usuario (sap_grid_layouts, grid=orders-v2) ──
     var BUILTIN = [
-        { id: '', name: 'Estándar', d: 'Todos los pedidos', q: {} },
-        { id: 'b:por-entregar', name: 'Por entregar', d: 'Pendientes de surtir', q: { status: 'pendiente' } },
+        { id: '', name: 'Estándar', d: 'Todas las requisiciones', q: {} },
+        { id: 'b:en-revision', name: 'En revisión', d: 'Por aprobar (Aprobar (n) en lote)', q: { status: 'pendiente' } },
+        { id: 'b:aprobadas', name: 'Aprobadas', d: 'Listas para crear la orden de compra', q: { status: 'aprobado' } },
+        { id: 'b:en-oc', name: 'En orden de compra', d: 'Con orden de compra, sin entregas', q: { status: 'en_orden_compra' } },
         { id: 'b:parciales', name: 'Entregas parciales', d: 'Falta material por entregar', q: { status: 'parcialmente_entregado' } }
     ];
     var GRID = 'orders-v2';
@@ -368,11 +378,11 @@
         var setTip = function (id, txt) { var b = alvBtn(id); if (b) b.querySelector('[data-tip-d]').textContent = txt; };
         setTip('sort-asc', 'Orden ascendente por ' + colName);
         setTip('sort-desc', 'Orden descendente por ' + colName);
-        setTip('sums', 'Σ Total: suma ' + (col && col.sum ? colName : 'la columna activa (Productos, Total, Pedido, Entregado, Pendiente)'));
+        setTip('sums', 'Σ Total: suma ' + (col && col.sum ? colName : 'la columna activa (Productos, Total, Requerido, Entregado, Pendiente)'));
         var nf = Object.keys(grid.filters).length + FIELDS.filter(function (f) { return grid.query[f.k]; }).length;
         setTip('filter', 'Filtro por columna o campo' + (nf ? ' (' + nf + ' activo' + (nf > 1 ? 's' : '') + ')' : ''));
-        $('[data-detail-tip]').textContent = row ? 'Abre el pedido «' + row.order_number + '». También: clic en el folio o doble clic en la fila.' : 'Elige una fila para abrir su pedido. También: clic en el folio.';
-        alvBtn('detail').setAttribute('aria-label', 'Detalle: abrir el pedido ' + (row ? row.order_number : 'de la fila activa'));
+        $('[data-detail-tip]').textContent = row ? 'Abre la ficha de «' + row.order_number + '». También: clic en la liga de la columna clave o Enter.' : 'Elige una fila para abrir su requisición. También: clic en el folio.';
+        alvBtn('detail').setAttribute('aria-label', 'Detalle: abrir la requisición ' + (row ? row.order_number : 'de la fila activa'));
     }
 
     root.addEventListener('click', function (e) {
@@ -483,7 +493,7 @@
                 if (val && t.f.k === 'status') patch.kpi = null;
                 grid.setQuery(patch).then(function () {
                     syncKpiPressed(); renderChips();
-                    status(val ? 'Filtro «' + t.f.l + '»: ' + plural(grid.total, 'pedido', 'pedidos') : 'Filtro «' + t.f.l + '» quitado', val && !grid.total ? 'warn' : (val ? 'ok' : 'info'));
+                    status(val ? 'Filtro «' + t.f.l + '»: ' + plural(grid.total, 'requisición', 'requisiciones') : 'Filtro «' + t.f.l + '» quitado', val && !grid.total ? 'warn' : (val ? 'ok' : 'info'));
                 });
                 markVariantDirty();
                 return;
@@ -550,7 +560,7 @@
     function emptyHtml() {
         var hasCol = Object.keys(grid.filters).length > 0;
         var other = hasFieldFilters() || !!grid.query.kpi;
-        if (!hasCol && !other) return 'Aún no hay pedidos. Se generan al aceptar una cotización' + (can.create ? ' o con «Crear».' : '.');
+        if (!hasCol && !other) return 'Aún no hay requisiciones. Se generan al aceptar una cotización.';
         if (hasCol && !other) return 'Ninguna fila cumple los filtros de columna. <button type="button" class="pl-btn2" data-alv="clear-filters">Quitar filtros de columna</button>';
         var why = [];
         if (grid.query.kpi) why.push(kpiLabel(grid.query.kpi).toLowerCase());
@@ -558,7 +568,7 @@
         Object.keys(grid.filters).forEach(function (k) { why.push(k + ': ' + grid.filters[k]); });
         return '<div class="pl-noresults"><span class="pl-noresults__ic">' + svg(I.empty, 30, ' stroke-width="1.8"') + '</span>' +
             '<h3>Sin resultados con estos filtros</h3>' +
-            '<p>Ningún pedido cumple con ' + esc(why.join(', ')) + '. Quita algún filtro o vuelve a la variante.</p>' +
+            '<p>Ninguna requisición cumple con ' + esc(why.join(', ')) + '. Quita algún filtro o vuelve a la variante.</p>' +
             '<div class="pl-noresults__btns"><button type="button" class="pl-btn2" data-alv="clear-all">Quitar todos los filtros</button>' +
             '<button type="button" class="pl-btnp" data-alv="reset">' + svg(I.reset, 15) + ' Restablecer</button></div></div>';
     }
@@ -604,7 +614,7 @@
         }
         syncStatusMeta();
     }
-    if (SAP.statusHint) SAP.statusHint('Hoja (Excel) · clic en una celda; Shift+clic o Shift+flechas seleccionan un rango; doble clic abre el pedido');
+    if (SAP.statusHint) SAP.statusHint('Hoja (Excel) · clic en una celda; Shift+clic o Shift+flechas seleccionan un rango; doble clic abre la requisición');
     function syncStatusMeta() {
         if (SAP.statusMeta) SAP.statusMeta('Hoja · Variante «' + variantName() + '»' + (variantDirty ? ' (modificada)' : ''));
     }
@@ -633,45 +643,45 @@
         }
     });
 
-    // ── Cancelar pedido (= «Eliminar» del diseño) ─────────────────────────
+    // ── Cancelar requisición (= «Eliminar» del diseño) ─────────────────────────
     function isCancelled(r) { return !!r && r.status === 'cancelado'; }
     function openCancel(ids) {
-        if (!can.edit) { status('Tu rol no puede cancelar pedidos.', 'warn'); return; }
-        if (!urls.status) { status('Cancelar pedido: falta la ruta de cambio de estado.', 'bad'); return; }
+        if (!can.edit) { status('Tu rol no puede cancelar requisiciones.', 'warn'); return; }
+        if (!urls.status) { status('Cancelar requisición: falta la ruta de cambio de estado.', 'bad'); return; }
         var rows = (ids || []).map(function (id) { return grid.rowById(id); }).filter(Boolean);
-        if (!rows.length) { status('Elige uno o más pedidos para cancelar.', 'warn'); return; }
+        if (!rows.length) { status('Elige una o más requisiciones para cancelar.', 'warn'); return; }
         var ok = rows.filter(function (r) { return !isCancelled(r); });
         var skip = rows.filter(isCancelled);
-        if (!ok.length) { status(rows.length === 1 ? '«' + rows[0].order_number + '» ya está cancelado.' : 'Los pedidos elegidos ya están cancelados.', 'warn'); return; }
+        if (!ok.length) { status(rows.length === 1 ? '«' + rows[0].order_number + '» ya está cancelada.' : 'Las requisiciones elegidas ya están canceladas.', 'warn'); return; }
         var many = ok.length > 1;
         var withDeliveries = ok.filter(function (r) { return +r.qty_delivered > 0; });
         var wrap = document.createElement('div');
         wrap.className = 'ol-cancel';
         wrap.innerHTML =
             '<p class="ol-cancel__lead">' + (many
-                ? plural(ok.length, 'pedido pasará', 'pedidos pasarán') + ' a <b>Cancelado</b>.'
-                : 'El pedido <b class="ol-mono">' + esc(ok[0].order_number) + '</b>' + (ok[0].customer_name ? ' de ' + esc(ok[0].customer_name) : '') + ' pasará a <b>Cancelado</b>.') + '</p>' +
+                ? plural(ok.length, 'requisición pasará', 'requisiciones pasarán') + ' a <b>Cancelada</b>.'
+                : 'La requisición <b class="ol-mono">' + esc(ok[0].order_number) + '</b>' + (ok[0].customer_name ? ' de ' + esc(ok[0].customer_name) : '') + ' pasará a <b>Cancelada</b>.') + '</p>' +
             (many ? '<ul class="ol-cancel__list">' + ok.map(function (r) {
                 var st = statusOf(r);
                 return '<li><span class="ol-mono">' + esc(r.order_number) + '</span><span class="ol-cancel__cust">' + esc(r.customer_name || '—') + '</span><span class="ol-chip ol-chip--' + st.tone + '"><span class="ol-chip__dot"></span>' + esc(st.label) + '</span></li>';
             }).join('') + '</ul>' : '') +
             '<ul class="ol-cancel__notes">' +
-            '<li>Un pedido no se borra: queda en la lista como «Cancelado» y conserva su historial.</li>' +
-            (withDeliveries.length ? '<li class="is-warn">' + (many ? plural(withDeliveries.length, 'pedido tiene', 'pedidos tienen') + ' entregas registradas' : 'Tiene entregas registradas') + ': no se revierten ni regresan al inventario.</li>' : '') +
+            '<li>Una requisición no se borra: queda en la lista como «Cancelada» y conserva su historial.</li>' +
+            (withDeliveries.length ? '<li class="is-warn">' + (many ? plural(withDeliveries.length, 'requisición tiene', 'requisiciones tienen') + ' entregas registradas' : 'Tiene entregas registradas') + ': no se revierten ni regresan al inventario.</li>' : '') +
             '<li>Si hay una cuenta por cobrar ligada, sigue abierta y se cancela en Finanzas.</li>' +
             '</ul>' +
-            (skip.length ? '<p class="ol-cancel__skip">Se omiten ' + plural(skip.length, 'pedido ya cancelado', 'pedidos ya cancelados') + ': ' + esc(skip.map(function (r) { return r.order_number; }).join(', ')) + '.</p>' : '') +
+            (skip.length ? '<p class="ol-cancel__skip">Se omiten ' + plural(skip.length, 'requisición ya cancelada', 'requisiciones ya canceladas') + ': ' + esc(skip.map(function (r) { return r.order_number; }).join(', ')) + '.</p>' : '') +
             '<label class="ol-cancel__lbl" for="ol-cancel-reason">Motivo de la cancelación <span aria-hidden="true">*</span></label>' +
             '<textarea id="ol-cancel-reason" class="sap-input ol-cancel__reason" rows="3" maxlength="500" required autofocus placeholder="Ej. El cliente canceló la compra"></textarea>' +
             '<span class="ol-cancel__err" role="alert" data-c-err hidden></span>';
         var reason = wrap.querySelector('textarea');
         var err = wrap.querySelector('[data-c-err]');
         var h = SAP.dialog.open({
-            title: many ? 'Cancelar ' + plural(ok.length, 'pedido', 'pedidos') : 'Cancelar pedido',
+            title: many ? 'Cancelar ' + plural(ok.length, 'requisición', 'requisiciones') : 'Cancelar requisición',
             content: wrap, width: 560, layer: 'confirm', className: 'ol-cancel-dlg',
             buttons: [
                 { id: 'no', label: 'No cancelar' },
-                { id: 'ok', label: many ? 'Cancelar ' + plural(ok.length, 'pedido', 'pedidos') : 'Cancelar pedido', primary: true, danger: true, disabled: true, onClick: function () { return run(); } }
+                { id: 'ok', label: many ? 'Cancelar ' + plural(ok.length, 'requisición', 'requisiciones') : 'Cancelar requisición', primary: true, danger: true, disabled: true, onClick: function () { return run(); } }
             ]
         });
         reason.addEventListener('input', function () { h.buttons.ok.disabled = !reason.value.trim(); err.hidden = true; });
@@ -696,11 +706,85 @@
                     err.hidden = false;
                     return false;
                 }
-                status(plural(done, 'pedido cancelado', 'pedidos cancelados') + (fail.length ? ' · ' + fail.length + ' con error: ' + fail.join(' · ') : ''), fail.length ? 'warn' : 'ok');
+                status(plural(done, 'requisición cancelada', 'requisiciones canceladas') + (fail.length ? ' · ' + fail.length + ' con error: ' + fail.join(' · ') : ''), fail.length ? 'warn' : 'ok');
                 grid.setChecked([]);
                 grid.reload();
                 return true;
             });
+        }
+    }
+
+    // ── Aprobar (n) y Crear Orden de Compra ───────────────────────────────
+    /** Fila Aprobada para «Crear Orden de Compra»: exactamente una seleccionada (o la activa si no hay casillas). */
+    function poRow() {
+        if (!grid) return null;
+        var ids = targetRows();
+        if (ids.length !== 1) return null;
+        var r = grid.rowById(ids[0]);
+        return r && r.status === 'aprobado' ? r : null;
+    }
+    function actionBtns(id) { return Array.prototype.slice.call(document.querySelectorAll('[data-sap-action="' + id + '"]')); }
+    function syncRqActions() {
+        if (!grid) return;
+        var n = targetRows().length;
+        var checked = grid.checkedIds().length;
+        actionBtns('rq-approve').forEach(function (b) {
+            var lbl = b.querySelector('.sap-btn__label');
+            if (lbl) lbl.textContent = checked ? 'Aprobar (' + checked + ')' : 'Aprobar';
+            b.setAttribute('aria-label', lbl ? lbl.textContent : 'Aprobar');
+        });
+        if (SAP.actions) SAP.actions.setEnabled('rq-approve', !!can.edit && n > 0);
+        var show = !!(can.purchase && urls.purchaseOrder && poRow());
+        actionBtns('rq-po').forEach(function (b) { b.hidden = !show; b.classList.add('ol-po-btn'); });
+        if (SAP.actions) SAP.actions.setEnabled('rq-po', show);
+        if (window.SAP_ORDERS_FIT) window.SAP_ORDERS_FIT();
+    }
+    /** Confirmación del diseño «Aprobar en lote»: folio, cliente, estado actual y resultado; Enter aprueba. */
+    function openApprove(ids) {
+        if (!can.edit) { status('Tu rol no puede aprobar requisiciones.', 'warn'); return; }
+        if (!urls.approve) { status('Aprobar: falta la ruta.', 'bad'); return; }
+        var rows = (ids || []).map(function (id) { return grid.rowById(id); }).filter(Boolean);
+        if (!rows.length) { status('Aprobar: marca una o varias requisiciones (casillas o Mayús+clic) y apruébalas de un clic', 'warn'); return; }
+        var ok = rows.filter(function (r) { return r.status === 'pendiente'; });
+        var skip = rows.filter(function (r) { return r.status !== 'pendiente'; });
+        var res = function (r) { return r.status === 'pendiente' ? '<b class="ol-res ol-res--ok">Se aprueba</b>' : '<span class="ol-res">Se omite · ' + esc(r.status === 'aprobado' ? 'ya aprobada' : statusOf(r).label.toLowerCase()) + '</span>'; };
+        var wrap = document.createElement('div');
+        wrap.className = 'ol-cancel ol-approve';
+        wrap.innerHTML = '<p class="ol-cancel__lead">' + (ok.length
+            ? plural(ok.length, 'requisición pasa', 'requisiciones pasan') + ' de <b>Revisión</b> a <b>Aprobada</b>' + (skip.length ? '; ' + plural(skip.length, 'se omite', 'se omiten') + ' porque no está' + (skip.length > 1 ? 'n' : '') + ' en Revisión.' : '.')
+            : 'Ninguna de las elegidas está en Revisión: no hay nada que aprobar.') + '</p>' +
+            '<div class="ol-apr" role="table" aria-label="Requisiciones a aprobar"><div class="ol-apr__hd" role="row"><span>Folio</span><span>Cliente</span><span>Estado actual</span><span>Resultado</span></div>' +
+            rows.map(function (r) {
+                var st = statusOf(r);
+                return '<div class="ol-apr__row" role="row"><span class="ol-mono">' + esc(r.order_number) + '</span><span class="ol-cancel__cust">' + esc(r.customer_name || '—') + '</span>' +
+                    '<span><span class="ol-chip ol-chip--' + st.tone + '"><span class="ol-chip__dot"></span>' + esc(st.label) + '</span></span><span>' + res(r) + '</span></div>';
+            }).join('') + '</div>' +
+            '<span class="ol-cancel__err" role="alert" data-a-err hidden></span>' +
+            '<span class="ol-apr__hint">Enter aprueba · Esc cancela</span>';
+        var err = wrap.querySelector('[data-a-err]');
+        var h = SAP.dialog.open({
+            title: rows.length === 1 ? 'Aprobar requisición' : 'Aprobar ' + plural(rows.length, 'requisición', 'requisiciones'),
+            content: wrap, width: 620, layer: 'confirm', className: 'ol-cancel-dlg',
+            buttons: [
+                { id: 'no', label: 'Cancelar' },
+                { id: 'ok', label: ok.length ? 'Aprobar' + (ok.length > 1 ? ' ' + ok.length : '') : 'Aprobar', primary: true, disabled: !ok.length, onClick: function () { return run(); } }
+            ]
+        });
+        wrap.addEventListener('keydown', function (e) { if (e.key === 'Enter' && h.buttons.ok && !h.buttons.ok.disabled) { e.preventDefault(); h.buttons.ok.click(); } });
+        setTimeout(function () { if (h.buttons.ok && !h.buttons.ok.disabled) h.buttons.ok.focus(); }, 30);
+        function run() {
+            return fetchJson(urls.approve, { method: 'POST', body: { ids: rows.map(function (r) { return r.id; }) } }).then(function (r) {
+                var d = r.data || {};
+                if (!r.ok || d.ok === false) {
+                    err.textContent = (d.errors && d.errors[Object.keys(d.errors)[0]][0]) || d.message || 'No se aprobó.';
+                    err.hidden = false;
+                    return false;
+                }
+                status(d.message || 'Aprobadas', d.tone || 'ok', { timeout: 8000 });
+                grid.setChecked([]);
+                grid.reload().then(syncRqActions);
+                return true;
+            }, function () { err.textContent = 'Sin conexión: no se aprobó.'; err.hidden = false; return false; });
         }
     }
 
@@ -720,9 +804,9 @@
         rowMenu.setAttribute('aria-label', 'Acciones de ' + row.order_number);
         rowMenu.innerHTML =
             '<a role="menuitem" class="pl-mi" href="' + esc(row.url) + '" data-rm="view">' + svg(I.eye) + ' Ver</a>' +
-            (can.edit && urls.edit ? '<a role="menuitem" class="pl-mi" href="' + esc(editUrl(row)) + '" data-rm="edit">' + svg(I.pencil) + ' Editar</a>' : '') +
-            (can.edit ? item('delivery', I.truck, 'Registrar entrega', '', cancelled ? 'El pedido está cancelado' : (row.is_draft ? 'Es un borrador' : (+row.qty_pending <= 0 && row.qty_pending != null ? 'No tiene cantidades pendientes' : ''))) : '') +
-            (can.edit ? item('cancel', I.ban, many ? 'Cancelar ' + plural(n, 'pedido', 'pedidos') : 'Cancelar pedido', ' pl-mi--danger', !many && cancelled ? 'Ya está cancelado' : '') : '');
+            (can.edit ? item('approve', I.check, many ? 'Aprobar (' + n + ')' : 'Aprobar', '', !many && row.status !== 'pendiente' ? 'Solo una requisición en Revisión' : '') : '') +
+            (can.purchase && urls.purchaseOrder ? item('po', I.cart, 'Crear Orden de Compra', '', many || row.status !== 'aprobado' ? 'Solo con una requisición Aprobada' : '') : '') +
+            (can.edit ? item('cancel', I.ban, many ? 'Cancelar ' + plural(n, 'requisición', 'requisiciones') : 'Cancelar requisición', ' pl-mi--danger', !many && cancelled ? 'Ya está cancelada' : '') : '');
         document.body.appendChild(rowMenu);
         var w = rowMenu.offsetWidth, h = rowMenu.offsetHeight;
         rowMenu.style.left = Math.max(8, Math.min(x, window.innerWidth - w - 8)) + 'px';
@@ -731,10 +815,10 @@
             var it = e.target.closest('[data-rm]');
             if (!it || it.disabled) return;
             var k = it.getAttribute('data-rm');
-            if (k === 'view' || k === 'edit') { if (!e.ctrlKey && !e.metaKey) { e.preventDefault(); go(it.getAttribute('href')); } closeRowMenu(); return; }
+            if (k === 'view') { if (!e.ctrlKey && !e.metaKey) { e.preventDefault(); go(it.getAttribute('href')); } closeRowMenu(); return; }
             closeRowMenu();
-            // Registrar entrega se hace en Ver (pestaña Entregas / partidas).
-            if (k === 'delivery') { status('Registra la entrega desde la partida en el pedido «' + row.order_number + '».', 'info'); go(row.url + '#entregas'); }
+            if (k === 'approve') openApprove(many ? grid.checkedIds() : [row.id]);
+            if (k === 'po') go(idUrl(urls.purchaseOrder, row.id));
             if (k === 'cancel') openCancel(many ? grid.checkedIds() : [row.id]);
         });
         rowMenu.addEventListener('keydown', function (e) {
@@ -862,7 +946,7 @@
             html: '<div class="pl-dlg__head"><h2 id="ol-sl-t" class="pl-dlg__title">Guardar layout como variante</h2></div>' +
                 '<div class="pl-dlg__body"><label class="pl-lbl"><span>Nombre de la variante</span>' +
                 '<input class="pl-in" type="text" maxlength="60" data-l-name autofocus placeholder="Ej. Mis pendientes" value="' + esc(cur ? cur.name : '') + '"></label>' +
-                '<label class="pl-chk"><input type="checkbox" data-l-default' + (cur && cur.is_default ? ' checked' : '') + '> Usar como predeterminada al abrir Pedidos</label>' +
+                '<label class="pl-chk"><input type="checkbox" data-l-default' + (cur && cur.is_default ? ' checked' : '') + '> Usar como predeterminada al abrir Requisiciones</label>' +
                 '<p class="pl-note">Se guarda: ' + esc(laySummary()) + '. Si ya tienes una variante con ese nombre, se reemplaza.</p><span class="pl-err" data-l-error hidden></span></div>' +
                 '<div class="pl-dlg__foot">' + (cur ? '<button type="button" class="pl-btn2 pl-btn2--lg pl-btn2--danger" data-l-del>Borrar «' + esc(cur.name) + '»</button>' : '') +
                 '<button type="button" class="pl-btn2 pl-btn2--lg" data-dlg-close>Cancelar</button>' +
@@ -894,7 +978,7 @@
                 var id = same ? same.id : res.data.id;
                 h.close();
                 loadLayouts(id).then(function () { currentVariant = String(id); variantDirty = false; syncStatusMeta(); });
-                status('Variante «' + n + '» guardada en tus variantes de Pedidos', 'ok');
+                status('Variante «' + n + '» guardada en tus variantes de Requisiciones', 'ok');
             });
         };
         name.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); save(); } });
@@ -916,10 +1000,10 @@
         var cur = grid.query.q || '';
         var h = modal({
             labelId: 'ol-bs-t', width: 460, top: 160,
-            html: '<div class="pl-dlg__head"><h2 id="ol-bs-t" class="pl-dlg__title">Buscar pedidos</h2></div>' +
+            html: '<div class="pl-dlg__head"><h2 id="ol-bs-t" class="pl-dlg__title">Buscar requisiciones</h2></div>' +
                 '<div class="pl-dlg__body"><label class="pl-lbl"><span>Folio, cliente o cotización</span>' +
                 '<input class="pl-in" type="search" data-s-q autofocus autocomplete="off" placeholder="Buscar por folio, cliente o cotización…" value="' + esc(cur) + '"></label>' +
-                '<p class="pl-note">Busca en todos los pedidos; se suma a los demás filtros activos.</p></div>' +
+                '<p class="pl-note">Busca en todas las requisiciones; se suma a los demás filtros activos.</p></div>' +
                 '<div class="pl-dlg__foot"><button type="button" class="pl-btn2 pl-btn2--lg" data-dlg-close>Cancelar</button>' +
                 (cur ? '<button type="button" class="pl-btn2 pl-btn2--lg" data-s-clear>Quitar búsqueda</button>' : '') +
                 '<button type="button" class="pl-btnp pl-btnp--lg" data-s-go>Buscar</button></div>'
@@ -929,7 +1013,7 @@
             h.close();
             grid.setQuery({ q: t || null }).then(function () {
                 renderChips();
-                if (t) status(grid.total ? plural(grid.total, 'pedido encontrado', 'pedidos encontrados') : 'Sin resultados con estos filtros', grid.total ? 'ok' : 'warn');
+                if (t) status(grid.total ? plural(grid.total, 'requisición encontrada', 'requisiciones encontradas') : 'Sin resultados con estos filtros', grid.total ? 'ok' : 'warn');
             });
         };
         q.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); run(q.value.trim()); } });
@@ -953,7 +1037,7 @@
         if (!urls.tableExport) {
             var blob = new Blob([grid.toCsv()], { type: 'text/csv;charset=utf-8' });
             var a = document.createElement('a');
-            a.href = URL.createObjectURL(blob); a.download = 'pedidos_hoja.csv';
+            a.href = URL.createObjectURL(blob); a.download = 'requisiciones_hoja.csv';
             document.body.appendChild(a); a.click(); a.remove();
             setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
             status('Hoja descargada (.csv): filas de esta página con las columnas visibles.', 'ok');
@@ -963,7 +1047,7 @@
         f.method = 'POST'; f.action = urls.tableExport; f.style.display = 'none';
         var add = function (n, v) { var i = document.createElement('input'); i.type = 'hidden'; i.name = n; i.value = v; f.appendChild(i); };
         add('_token', csrf());
-        add('title', 'Pedidos hoja');
+        add('title', 'Requisiciones hoja');
         add('payload', JSON.stringify({ columns: cols.map(function (c) { return c.title || c.label; }), rows: rows }));
         document.body.appendChild(f); f.submit(); f.remove();
         status('Exportando a Excel: ' + plural(rows.length, 'fila', 'filas') + ' con el layout actual.', 'ok');
@@ -980,8 +1064,14 @@
         var ids = targetRows();
         var one = ids.length === 1 ? grid.rowById(ids[0]) : null;
         switch (id) {
-            case 'view': if (one) go(one.url); else status('Elige una sola fila para ver el pedido.', 'warn'); break;
-            case 'edit': if (one && can.edit) go(editUrl(one)); else if (!one) status('Elige una sola fila para editar el pedido.', 'warn'); break;
+            case 'view': if (one) go(one.url); else status('Elige una sola fila para ver la requisición.', 'warn'); break;
+            case 'rq-approve': openApprove(ids); break;
+            case 'rq-po': {
+                var apr = poRow();
+                if (apr) { status('Abriendo «Crear orden de compra» con ' + apr.order_number, 'info'); go(idUrl(urls.purchaseOrder, apr.id)); }
+                else status('Crear Orden de Compra: selecciona una sola requisición Aprobada.', 'warn');
+                break;
+            }
             case 'delete': openCancel(ids); break;
             case 'search': openSearch(); break;
             case 'refresh': grid.reload().then(function () { status('Datos actualizados · ' + (SAP.util ? SAP.util.hhmm() : ''), 'ok'); }); break;
@@ -995,7 +1085,7 @@
     renderChips();
     renderKpis(cfg.kpis);
     syncStatusMeta();
-    if (!urls.data) { status('Pedidos: falta la ruta de datos de la hoja.', 'bad'); return; }
+    if (!urls.data) { status('Requisiciones: falta la ruta de datos de la hoja.', 'bad'); return; }
     // Variante predeterminada del usuario (si la hay y la URL no trae filtros); si falla la carga, la hoja abre en Estándar.
     loadLayouts().then(function (ls) {
         var def = ls.filter(function (l) { return l.is_default; })[0];

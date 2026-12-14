@@ -80,12 +80,12 @@ class ExportTest extends TestCase
         $this->assertStringContainsString('mis_tareas.xlsx', $res->headers->get('Content-Disposition'));
         $rows = $this->sheetRows($res);
         $this->assertSame(['Folio', 'Estado', 'Cerrada el', 'Origen'], $rows[0]);
-        $this->assertSame([$b->folio, 'Cerrada', '11 dic 2026 09:30', 'Manual'], $rows[1]);
+        $this->assertSame([$b->folio, 'Cerrada', '11/12/2026 09:30', 'Manual'], $rows[1]);
 
         $rows = $this->sheetRows($this->post(route('admin.tasks-v2.export'), [
             'scope' => 'filtrados', 'format' => 'xlsx', 'filters' => ['view' => 'vencidas'], 'columns' => ['title', 'due_at'],
         ])->assertOk());
-        $this->assertSame([['Título', 'Vence'], ['Vencida', '12 dic 2026 10:00']], $rows);
+        $this->assertSame([['Título', 'Vence'], ['Vencida', '12/12/2026 10:00']], $rows);
     }
 
     public function test_validaciones(): void

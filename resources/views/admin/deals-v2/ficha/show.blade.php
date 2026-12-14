@@ -16,6 +16,9 @@
     $editUrl = $did ? route('admin.deals-v2.edit', $did) : null;
     $createUrl = route('admin.deals-v2.create', array_filter(['pipeline_id' => $deal->pipeline_id]));
     $quoteUrl = $did ? route('admin.quotes.create', ['deal_id' => $did]) : null;
+    $copyUrl = $did ? route('admin.deals-v2.create', ['copiar' => $did]) : null;
+    $previewUrl = $did && R::has('admin.deals-v2.index') ? route('admin.deals-v2.index', array_filter(['pipeline_id' => $deal->pipeline_id, 'deal' => $did])) : null;
+    $copyOf = $copyOf ?? null;
 
     $title = $isCreate ? 'Nuevo negocio' : $deal->name;
     $breadcrumb = [
@@ -62,18 +65,35 @@
         ], $grey(['create', 'copy', 'delete', 'export', 'print'], 'Editar', 4));
     } else {
         $closed = in_array($deal->status, ['won', 'lost'], true);
+        $closedTip = 'El negocio ya está cerrado; cambia el Estado desde Editar';
+        // Orden de la barra de la ficha en modo ver del diseño (VentasCRM-deals): Atrás | Crear · Ver|Editar · Copiar ·
+        // Guardar · Descartar | Deshacer · Rehacer | (acciones del negocio) | Eliminar | Buscar · Actualizar · Más |
+        // Vista previa · Flujo de documentos. En la ficha, Exportar e Imprimir van dentro de «Más».
         $actions = [
             ['id' => 'back', 'label' => 'Atrás', 'icon' => 'back', 'shortcut' => 'Alt+←', 'group' => 1, 'href' => $indexUrl, 'tooltip' => 'Atrás: regresa al listado de Negocios'],
             ['id' => 'create', 'label' => 'Crear', 'icon' => 'plus', 'shortcut' => 'Ctrl+N', 'group' => 2, 'href' => $createUrl, 'tooltip' => 'Nuevo negocio (Ctrl+N)', 'permission' => ['deals', 'create']],
             ['id' => 'edit', 'label' => 'Editar', 'icon' => 'pencil', 'shortcut' => 'Ctrl+E', 'group' => 2, 'href' => $editUrl, 'tooltip' => 'Editar · Ctrl+E', 'permission' => ['deals', 'edit']],
-            ['id' => 'quote', 'label' => 'Crear cotización', 'icon' => 'file', 'group' => 3, 'href' => $quoteUrl, 'enabled' => ! $closed,
+            ['id' => 'copy', 'label' => 'Copiar', 'icon' => 'copy', 'iconOnly' => true, 'shortcut' => 'Ctrl+D', 'group' => 2, 'href' => $copyUrl, 'tooltip' => 'Copiar / duplicar (Ctrl+D)', 'permission' => ['deals', 'create']],
+            ['id' => 'save', 'label' => 'Guardar', 'icon' => 'save', 'iconOnly' => true, 'shortcut' => 'Ctrl+S', 'group' => 2, 'enabled' => false, 'tooltip' => 'Guardar: cambia a Editar', 'permission' => ['deals', 'edit']],
+            ['id' => 'discard', 'label' => 'Descartar', 'icon' => 'discard', 'iconOnly' => true, 'shortcut' => 'Ctrl+Shift+Z', 'group' => 2, 'enabled' => false, 'tooltip' => 'Descartar cambios: regresa al último guardado', 'permission' => ['deals', 'edit']],
+            ['id' => 'undo', 'label' => 'Deshacer', 'icon' => 'undo', 'shortcut' => 'Ctrl+Z', 'group' => 3, 'enabled' => false, 'tooltip' => 'Deshacer la última edición (Ctrl+Z)'],
+            ['id' => 'redo', 'label' => 'Rehacer', 'icon' => 'redo', 'shortcut' => 'Ctrl+Y', 'group' => 3, 'enabled' => false, 'tooltip' => 'Rehacer (Ctrl+Y)'],
+            ['id' => 'quote', 'label' => 'Crear cotización', 'icon' => 'file', 'group' => 4, 'href' => $quoteUrl, 'enabled' => ! $closed,
                 'tooltip' => $closed ? 'Crear cotización: el negocio está cerrado' : 'Nueva cotización con este negocio ligado; al guardarla, su total pasa a ser el monto del negocio'],
-            ['id' => 'task', 'label' => 'Agendar tarea', 'icon' => 'okc', 'group' => 3, 'tooltip' => 'Agendar una tarea ligada a este negocio', 'permission' => ['deals', 'edit']],
-            ['id' => 'won', 'label' => 'Ganado', 'icon' => 'check', 'group' => 3, 'enabled' => ($deal->status ?: 'open') === 'open', 'tooltip' => in_array($deal->status, ['won', 'lost'], true) ? 'El negocio ya está cerrado; cambia el Estado desde Editar' : 'Marcar como ganado', 'permission' => ['deals', 'edit']],
-            ['id' => 'lost', 'label' => 'Perdido', 'icon' => 'x', 'group' => 3, 'enabled' => ($deal->status ?: 'open') === 'open', 'tooltip' => in_array($deal->status, ['won', 'lost'], true) ? 'El negocio ya está cerrado; cambia el Estado desde Editar' : 'Marcar como perdido (pide el motivo)', 'permission' => ['deals', 'edit']],
-            ['id' => 'delete', 'label' => 'Eliminar', 'icon' => 'trash', 'shortcut' => 'Supr', 'group' => 4, 'danger' => true, 'tooltip' => 'Eliminar (pide confirmación)', 'permission' => ['deals', 'delete']],
-            ['id' => 'refresh', 'label' => 'Actualizar', 'icon' => 'refresh', 'shortcut' => 'F5', 'group' => 5, 'tooltip' => 'Actualizar datos (F5)'],
-            ['id' => 'print', 'label' => 'Imprimir', 'icon' => 'printer', 'shortcut' => 'Ctrl+P', 'group' => 5, 'tooltip' => 'Imprimir (Ctrl+P)'],
+            ['id' => 'task', 'label' => 'Agendar tarea', 'icon' => 'okc', 'group' => 4, 'tooltip' => 'Agendar una tarea ligada a este negocio', 'permission' => ['deals', 'edit']],
+            ['id' => 'won', 'label' => 'Ganado', 'icon' => 'check', 'group' => 4, 'enabled' => ! $closed, 'tooltip' => $closed ? $closedTip : 'Marcar como ganado', 'permission' => ['deals', 'edit']],
+            ['id' => 'lost', 'label' => 'Perdido', 'icon' => 'x', 'group' => 4, 'enabled' => ! $closed, 'tooltip' => $closed ? $closedTip : 'Marcar como perdido (pide el motivo)', 'permission' => ['deals', 'edit']],
+            ['id' => 'delete', 'label' => 'Eliminar', 'icon' => 'trash', 'shortcut' => 'Supr', 'group' => 5, 'danger' => true, 'tooltip' => 'Eliminar (pide confirmación)', 'permission' => ['deals', 'delete']],
+            ['id' => 'search', 'label' => 'Buscar', 'icon' => 'search', 'iconOnly' => true, 'group' => 6, 'href' => $indexUrl, 'tooltip' => 'Buscar en negocios: regresa al listado'],
+            ['id' => 'refresh', 'label' => 'Actualizar', 'icon' => 'refresh', 'shortcut' => 'F5', 'group' => 6, 'tooltip' => 'Actualizar datos (F5)'],
+            ['id' => 'more', 'label' => 'Más', 'icon' => 'more', 'group' => 6, 'tooltip' => 'Más acciones: Exportar, Imprimir', 'menu' => [
+                ['export-xlsx', 'Exportar a Excel (.xlsx)', ''],
+                ['export-csv', 'Exportar a CSV', ''],
+                ['print', 'Imprimir', 'Ctrl+P'],
+            ]],
+            ['id' => 'preview', 'label' => 'Vista previa', 'icon' => 'view', 'iconOnly' => true, 'shortcut' => 'Ctrl+Shift+P', 'group' => 7, 'href' => $previewUrl, 'tooltip' => 'Vista previa: la tarjeta del negocio en el Kanban (Ctrl+Shift+P)'],
+            ['id' => 'flow', 'label' => 'Flujo de documentos', 'icon' => 'flow', 'shortcut' => 'Ctrl+Shift+F', 'group' => 7, 'enabled' => false, 'iconOnly' => true,
+                'tooltip' => 'Flujo de documentos: no aplica en Negocios (es para cotizaciones, requisiciones…)'],
         ];
     }
 
@@ -110,6 +130,7 @@
         'counts' => $counts,
         'tabs' => $tabs,
         'canEdit' => $canEdit,
+        'copyOf' => $copyOf ? $copyOf->folio . ' · ' . $copyOf->name : null,
     ];
     $f = fn ($k, $d = null) => old($k, $deal->{$k} ?? $d);
 @endphp
@@ -224,7 +245,7 @@
                 'meta' => $isCreate ? 'Guarda el negocio para ligarle cotizaciones' : null,
                 'columns' => [['label' => 'FOLIO'], ['label' => 'FECHA', 'type' => 'date'], ['label' => 'ESTADO'], ['label' => 'TOTAL', 'right' => true, 'type' => 'money']],
                 'rows' => $quoteRows,
-                'action' => $quoteUrl ? ['label' => '+ Nueva cotización', 'url' => $quoteUrl] : null,
+                'action' => $quoteUrl ? ['label' => '+ Nueva cotización', 'url' => $quoteUrl] : ['label' => '+ Nueva cotización', 'event' => 'dv2-quote-unsaved'],
             ]" />
         </div>
 
@@ -289,6 +310,7 @@
 @unless ($isCreate)
     @includeIf('admin.deals-v2.partials.close-dialog')
     @include('admin.deals-v2.partials.delete-dialog')
+    @include('admin.deals-v2.partials.export-panel')
 @endunless
 
 <script>window.DV2F_CONFIG = @json($config);</script>

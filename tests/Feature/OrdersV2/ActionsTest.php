@@ -155,7 +155,7 @@ class ActionsTest extends TestCase
         $state = $this->getJson(route('admin.orders-v2.actions', $order))->assertOk()->json();
         foreach (['shipment', 'pickup', 'mrp', 'receivable'] as $k) {
             $this->assertFalse($state[$k]['enabled'], $k);
-            $this->assertSame('El pedido está cancelado', $state[$k]['reason']);
+            $this->assertSame('La requisición está cancelada', $state[$k]['reason']);
         }
         $this->postJson(route('admin.orders-v2.actions.shipment', $order), ['guia' => 'X'])->assertStatus(409);
         $this->postJson(route('admin.orders-v2.actions.pickup', $order))->assertStatus(409);

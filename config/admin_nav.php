@@ -101,7 +101,7 @@ return [
                 ['key' => 'sales-products', 'label' => 'Listado de Productos', 'icon' => 'clipboard-list', 'permission' => 'sales-products', 'route' => 'admin.sales-products.index',
                     'summary' => 'Lista de precios interna para vender y cotizar: equipos, refacciones y servicios con su precio de lista y descuentos.'],
                 ['key' => 'quotes', 'label' => 'Cotizaciones', 'icon' => 'file-signature', 'permission' => 'quotes', 'route' => 'admin.quotes.index',
-                    'summary' => 'Cotizaciones a clientes con partidas, tiempo de entrega y seguimiento hasta convertirse en pedido.',
+                    'summary' => 'Cotizaciones a clientes con partidas, tiempo de entrega y seguimiento hasta convertirse en requisición.',
                     'actions' => [
                         ['key' => 'create', 'route' => 'admin.quotes.create'],
                     ],
@@ -112,8 +112,8 @@ return [
                             ['key' => 'create', 'route' => 'admin.quotes-v2.create', 'permission' => ['quotes', 'create'], 'optional' => true],
                         ],
                     ]],
-                ['key' => 'sales-orders', 'label' => 'Pedidos', 'icon' => 'shopping-bag', 'permission' => 'sales-orders', 'route' => 'admin.sales-orders.index',
-                    'summary' => 'Pedidos de clientes que salen de una cotización aceptada.',
+                ['key' => 'sales-orders', 'label' => 'Requisiciones', 'icon' => 'shopping-bag', 'permission' => 'sales-orders', 'route' => 'admin.sales-orders.index',
+                    'summary' => 'Requisiciones de clientes que salen de una cotización aceptada: aprobación, orden de compra y entregas.',
                     'sap' => [
                         'switch' => \App\Support\SapOrdersUi::class,
                         'route' => 'admin.orders-v2.index',

@@ -72,6 +72,15 @@ class ListAndDeleteTest extends TestCase
         $this->assertFalse($r->json('results.2.ok'));
         $this->assertSame('Nueva Razón SA', $q->fresh()->guest_company);
         $this->assertSame('draft', $q->fresh()->status);
+
+        // Válido hasta: DD/MM/AAAA (30/12/2026 no es mes 30); texto inválido da error por celda.
+        $r = $this->actingAs($admin)->postJson(route('admin.quotes-v2.cells'), ['changes' => [
+            ['id' => $q->id, 'field' => 'valid_until', 'value' => '30/12/2026'],
+            ['id' => $q->id, 'field' => 'valid_until', 'value' => '31/02/2026'],
+        ]])->assertOk();
+        $this->assertTrue($r->json('results.0.ok'));
+        $this->assertStringContainsString('DD/MM/AAAA', $r->json('results.1.error'));
+        $this->assertSame('2026-12-30', $q->fresh()->valid_until->toDateString());
     }
 
     public function test_lote_marca_enviada_y_salta_aceptadas(): void

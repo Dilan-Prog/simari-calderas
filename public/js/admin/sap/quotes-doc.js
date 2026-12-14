@@ -19,11 +19,10 @@
     var P = DOC.permissions || {};
     var MODE = DOC.mode;
     var isCreate = MODE === 'crear', isView = MODE === 'ver', isEdit = MODE === 'editar';
-    var MON = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
     var RFC_RE = /^([A-ZÑ&]{3,4})\d{6}[A-Z0-9]{3}$/;
     var TAB_NAMES = {
         line: 'Cabecera', items: 'Partidas', condiciones: 'Condiciones comerciales', facturacion: 'Facturación (CFDI)', cxc: 'Cuentas por cobrar',
-        envio: 'Envío / Dirección', interlocutor: 'Interlocutor / Contacto', pedido: 'Pedido y entrega', servicio: 'Servicio técnico',
+        envio: 'Envío / Dirección', interlocutor: 'Interlocutor / Contacto', pedido: 'Requisición y entrega', servicio: 'Servicio técnico',
         proyecto: 'Proyecto', seguimiento: 'Seguimiento', aprobacion: 'Aprobación', status: 'Status', documentos: 'Documentos', historial: 'Historial'
     };
     var FIELD_LBL = {
@@ -60,7 +59,8 @@
         var s = '$' + (Number(n) || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         return cur === 'USD' ? s + ' USD' : s;
     }
-    function dtxt(iso) { return SAP.datepicker ? SAP.datepicker.format(iso) : (iso || ''); }
+    // Fechas visibles DD/MM/AAAA.
+    function dtxt(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m ? m[3] + '/' + m[2] + '/' + m[1] : (iso || ''); }
     function today() { return DOC.today || (SAP.datepicker ? SAP.datepicker.today() : new Date().toISOString().slice(0, 10)); }
     function hhmm() { return SAP.util && SAP.util.hhmm ? SAP.util.hhmm() : ''; }
     function status(msg, tone, opts) { if (SAP.status) SAP.status(msg, tone, opts); }
@@ -466,7 +466,7 @@
             var v = Number(A[b[0]]) || 0;
             return '<div class="qd-age' + (i && v > 0 ? ' is-late' : '') + '"><span>' + esc(b[1]) + '</span><i style="width:' + Math.round(v / max * 100) + '%"></i><b>' + esc(money(v)) + '</b></div>';
         }).join('');
-        k('msg').textContent = over > 0 ? 'El cliente tiene ' + money(over) + ' vencido. Finanzas puede retener el pedido hasta regularizar.'
+        k('msg').textContent = over > 0 ? 'El cliente tiene ' + money(over) + ' vencido. Finanzas puede retener la requisición hasta regularizar.'
             : (R.balance > 0 ? 'Al corriente · saldo por cobrar ' + money(R.balance) + '.' : 'Sin saldo por cobrar.');
         k('msg').classList.toggle('is-bad', over > 0);
         if (icon) {
@@ -529,7 +529,7 @@
         ['Dispon.', 'r', 'Libre utilización: existencia que se puede surtir hoy en el almacén de la posición'],
         ['Reserva', 'r', 'Piezas que se apartan para esta cotización al aceptarla: lo menor entre necesidad y libre utilización'],
         ['Calidad', 'r', 'Existencia en inspección de calidad: está en almacén pero todavía no se puede surtir'],
-        ['Bloqueado', 'r', 'Existencia bloqueada (dañada, en reclamo o apartada para otro pedido): no se puede surtir'],
+        ['Bloqueado', 'r', 'Existencia bloqueada (dañada, en reclamo o apartada para otra requisición): no se puede surtir'],
         ['Necesidad', 'r', 'Piezas que faltan por entregar de la posición: cantidad menos lo ya entregado'],
         ['Situación', '', 'Libre utilización: la libre alcanza · Revisar con almacén: calidad + bloqueado + necesidad superan la libre · Sin inventario: la libre no alcanza y el MRP genera la compra'],
         ['Fecha entrega', '', 'Fecha de entrega de la posición; vacía toma el tiempo de entrega general de Condiciones']
@@ -571,11 +571,11 @@
             var ls = lines();
             var svc = ls.filter(function (l) { return l.kind === 'servicio' || l.service_page_id; }).length;
             if (ot) ot.textContent = ids.length
-                ? 'Al aceptar, las partidas con producto generan el pedido.' + (svc ? ' ' + svc + (svc === 1 ? ' servicio no entra' : ' servicios no entran') + ' al pedido: van a Servicio técnico.' : '')
-                : 'Sin partidas de producto: al aceptar no se generará pedido.';
+                ? 'Al aceptar, las partidas con producto generan la requisición.' + (svc ? ' ' + svc + (svc === 1 ? ' servicio no entra' : ' servicios no entran') + ' a la requisición: van a Servicio técnico.' : '')
+                : 'Sin partidas de producto: al aceptar no se generará requisición.';
             if (!ids.length) {
                 tbl.querySelector('thead').innerHTML = '';
-                tbl.querySelector('tbody').innerHTML = '<tr><td class="qd-muted">Sin partidas de producto: al aceptar no se generará pedido.</td></tr>';
+                tbl.querySelector('tbody').innerHTML = '<tr><td class="qd-muted">Sin partidas de producto: al aceptar no se generará requisición.</td></tr>';
                 chip.setAttribute('data-tone', 'neu'); chip.querySelector('[data-text]').textContent = 'Sin productos';
                 availKey = '';
                 return;
@@ -706,12 +706,12 @@
             var ls = lines();
             var prod = ls.filter(function (l) { return l.product_id; }).length;
             var svc = ls.filter(function (l) { return l.kind === 'servicio' || l.service_page_id; }).length;
-            var so = (Q.sales_orders || []).map(function (o) { return o.number + ' (' + o.status + ')'; }).join(', ');
+            var so = (Q.sales_orders || []).map(function (o) { return o.number + ' (' + (o.status_label || o.status) + ')'; }).join(', ');
             var rows = [
                 ['Documento', isCreate ? 'Nueva · sin guardar' : (Q.status_label || Q.status) + (dirty ? ' · cambios sin guardar' : '')],
-                ['Pedido', so || (prod ? 'No iniciado · se generará al aceptar' : 'Sin productos: no habrá pedido')],
+                ['Requisición', so || (prod ? 'No iniciada · se generará al aceptar' : 'Sin productos: no habrá requisición')],
                 ['Servicio', svc ? svc + (svc === 1 ? ' servicio por programar' : ' servicios por programar') : 'Sin servicios en partidas'],
-                ['Facturación', 'Se factura desde el pedido'],
+                ['Facturación', 'Se factura desde la requisición'],
                 ['Integridad', done + ' de 5 secciones completas']
             ];
             g.innerHTML = rows.map(function (r) { return '<div class="qd-f"><span class="qd-f__l">' + esc(r[0]) + '</span><span class="qd-ro">' + esc(r[1]) + '</span></div>'; }).join('');
@@ -929,19 +929,19 @@
         if (isDirty()) { status('Guarda los cambios antes de cambiar el estado.', 'warn'); return; }
         var msgs = {
             sent: ['¿Marcar como enviada?', 'La cotización pasa a Enviada (no manda correo) y reinicia el seguimiento automático.'],
-            accepted: ['¿Marcar como aceptada?', 'Al aceptar se genera el pedido con las partidas de producto. No se puede deshacer.'],
+            accepted: ['¿Marcar como aceptada?', 'Al aceptar se genera la requisición con las partidas de producto, en estado Revisión (por aprobar). No se puede deshacer.'],
             rejected: ['¿Marcar como rechazada?', 'La cotización pasa a Rechazada y deja de editarse.'],
             expired: ['¿Marcar como vencida?', 'La cotización pasa a Vencida.']
         };
         var m = msgs[st];
         if (!m) return;
-        SAP.confirm({ title: m[0], message: m[1], confirmLabel: st === 'accepted' ? 'Aceptar y generar pedido' : 'Cambiar estado', danger: st === 'rejected' }).then(function (ok) {
+        SAP.confirm({ title: m[0], message: m[1], confirmLabel: st === 'accepted' ? 'Aceptar y generar requisición' : 'Cambiar estado', danger: st === 'rejected' }).then(function (ok) {
             if (!ok) return;
             status('Cambiando el estado…', 'info');
             SAP.fetchJson(U.status, { method: 'PATCH', body: { status: st } }).then(function (r) {
                 if (!r.ok) { status((r.data && r.data.message) || 'No se pudo cambiar el estado.', 'bad'); return; }
                 var so = (r.data.sales_orders || []).map(function (o) { return o.number; });
-                flash((r.data.message || 'Estado actualizado.') + (st === 'accepted' && so.length ? ' Pedido generado: ' + so.join(', ') + '.' : ''));
+                flash((r.data.message || 'Estado actualizado.') + (st === 'accepted' && so.length ? (so.length === 1 ? ' Requisición ' + so[0] + ' generada' : ' Requisiciones ' + so.join(', ') + ' generadas') + ' · estado Revisión (por aprobar).' : ''));
                 leave(U.show || window.location.href);
             });
         });

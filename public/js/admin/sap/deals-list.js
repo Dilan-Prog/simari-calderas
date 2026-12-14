@@ -65,10 +65,9 @@
     function plural(n, a, b) { return fmtInt.format(n) + ' ' + (n === 1 ? a : b); }
     function toD(s) { var p = String(s).slice(0, 10).split('-'); return Date.UTC(+p[0], +p[1] - 1, +p[2]); }
     function diffD(a, b) { return Math.round((toD(a) - toD(b)) / 86400000); }
-    function yearOf(s) { return String(s).slice(0, 4); }
-    function fd(s) { if (!s) return '—'; var p = String(s).slice(0, 10).split('-'); return (+p[2]) + ' ' + MES[+p[1] - 1] + (p[0] !== yearOf(TODAY()) ? ' ' + p[0] : ''); }
-    function fds(s) { if (!s) return '—'; var p = String(s).slice(0, 10).split('-'); return (+p[2]) + ' ' + MES[+p[1] - 1] + (p[0] !== yearOf(TODAY()) ? ' ’' + p[0].slice(2) : ''); }
-    function fdl(s) { if (!s) return '—'; var p = String(s).slice(0, 10).split('-'); return (+p[2]) + ' ' + MES[+p[1] - 1] + ' ' + p[0]; }
+    // Fechas: DD/MM/AAAA de la capa SAP (SAP.date.format, sap-datepicker.js). fd/fds/fdl quedan como alias.
+    function fd(s) { if (!s) return '—'; return SAP.date ? SAP.date.format(String(s).slice(0, 10), { time: false }) : String(s).slice(0, 10); }
+    var fds = fd, fdl = fd;
     function hhmm(s) { return s && s.length > 15 ? s.slice(11, 16) : ''; }
     function amt(d) { return d && +d.amount > 0 ? +d.amount : null; }
     function avColors(id) { return AV[(+id || 0) % AV.length]; }

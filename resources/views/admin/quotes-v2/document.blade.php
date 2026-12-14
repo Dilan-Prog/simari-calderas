@@ -67,7 +67,7 @@
 
     // Cambiar estado (PATCH admin.quotes.update-status): [id, texto, atajo, ícono, deshabilitada]
     $statusMenu = [];
-    foreach (['sent' => 'Marcar como enviada', 'accepted' => 'Aceptada · generar pedido', 'rejected' => 'Rechazada', 'expired' => 'Vencida'] as $sk => $sl) {
+    foreach (['sent' => 'Marcar como enviada', 'accepted' => 'Aceptada · generar requisición', 'rejected' => 'Rechazada', 'expired' => 'Vencida'] as $sk => $sl) {
         $statusMenu[] = [$sk, $sl, null, null, $sk === $status];
     }
     $deleteHref = $qid ? ($u['index'] . '?eliminar=' . $qid) : null;
@@ -130,7 +130,7 @@
         ['cxc', 'Cuentas por cobrar', 'M2 7h20v10H2zM12 12h.01M6 12h.01M18 12h.01'],
         ['envio', 'Envío / Dirección', 'M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2M15 18H9M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14M7 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM17 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z'],
         ['interlocutor', 'Interlocutor / Contacto', 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75'],
-        ['pedido', 'Pedido y entrega', 'M16.5 9.4 7.55 4.24M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16ZM3.27 6.96 12 12.01l8.73-5.05M12 22.08V12'],
+        ['pedido', 'Requisición y entrega', 'M16.5 9.4 7.55 4.24M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16ZM3.27 6.96 12 12.01l8.73-5.05M12 22.08V12'],
         ['servicio', 'Servicio técnico', 'M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z'],
         ['proyecto', 'Proyecto', 'M3 3v18h18M7 16l4-4 4 4 5-5'],
         ['seguimiento', 'Seguimiento', 'M22 12h-4l-3 9L9 3l-3 9H2'],

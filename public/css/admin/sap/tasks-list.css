@@ -24,7 +24,8 @@
 .tl-search__in:focus, .tl-search__in:focus-visible { outline: none !important; }
 .tl-search:focus-within { outline: 2px solid #c2410c; outline-offset: 2px; }
 
-.tl-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.tl-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tl-chips__lbl { font-size: 11px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: #6b7280; margin-right: 2px; }
 .tl-chip { height: 30px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; border-radius: 999px; border: 1px solid #d4d7dc; background: #ffffff; color: #374151;
     font: 600 12.5px Inter, sans-serif; cursor: pointer; white-space: nowrap; }
 .tl-chip:hover { border-color: #f97316; }
@@ -127,3 +128,8 @@
     .tl-bulk, .tl-head .tl-adv, .pl-alv, .pl-pager { display: none !important; }
     .tl-board { height: auto; overflow: visible; }
 }
+
+/* Barra de acciones: los botones tienen prioridad; la ruta se recorta con «…» (como Pedidos v2 Ver). */
+.sap-actionbar .sap-actionbar__buttons { flex-shrink: 0; }
+.sap-actionbar .sap-actionbar__crumbs { flex-shrink: 20; min-width: 0; overflow: hidden; }
+.sap-actionbar .sap-actionbar__crumbs .sap-crumbs { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; flex: 0 1 auto; }

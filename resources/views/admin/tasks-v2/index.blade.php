@@ -12,28 +12,30 @@
     /*
      * Tareas v2 — Vista general (VentasCRM-tasks.dc.html): hoja ALV / Tablero por estado, chips rápidos con
      * conteo, filtros, acciones en lote, menú de fila y panel Exportar. Contrato: contratos-tareas-sap.md (LIST).
-     * Barra del diseño: Crear | Ver · Editar | Completar · Reasignar · Posponer | Eliminar | Exportar · Actualizar ·
-     * Imprimir | Automatizaciones | Lista · Tablero. Sin Importar (el diseño no lo tiene).
+     * Barra del diseño: Crear | Ver · Editar | Completar · Reasignar · Posponer | Copiar | Eliminar | Actualizar |
+     * Exportar · Automatizaciones · Imprimir | Lista · Tablero. Sin Importar (el diseño no lo tiene). La hoja es de
+     * solo lectura: Guardar / Deshacer / Rehacer del motor genérico no aplican y no se pintan.
      */
     $u = $config['urls'];
     $actions = [
         ['id' => 'create', 'label' => 'Crear', 'icon' => 'create', 'group' => 0, 'shortcut' => 'Ctrl+N', 'href' => $u['create'], 'tooltip' => 'Nueva tarea manual (Ctrl+N)'],
         ['id' => 'view', 'label' => 'Ver', 'icon' => 'view', 'group' => 1, 'enabled' => 'one', 'tooltip' => 'Abrir la tarea en modo ver (selecciona una fila) · doble clic también la abre'],
         ['id' => 'edit', 'label' => 'Editar', 'icon' => 'edit', 'group' => 1, 'enabled' => 'one', 'shortcut' => 'Ctrl+E', 'tooltip' => 'Abrir la tarea en modo editar (selecciona una fila)'],
-        ['id' => 'complete', 'label' => 'Completar', 'icon' => 'check', 'group' => 2, 'enabled' => 'any', 'tooltip' => 'Completar: pasa la(s) tarea(s) a «Cerrada» y registra la fecha de cierre'],
+        ['id' => 'complete', 'label' => 'Completar', 'icon' => 'check', 'group' => 2, 'enabled' => 'any', 'primary' => true, 'tooltip' => 'Completar: pasa la(s) tarea(s) a «Cerrada» y registra la fecha de cierre'],
         ['id' => 'reassign', 'label' => 'Reasignar', 'icon' => 'user', 'group' => 2, 'enabled' => 'any', 'tooltip' => 'Reasignar: cambia el responsable (queda en el historial)'],
         ['id' => 'postpone', 'label' => 'Posponer', 'icon' => 'clock', 'group' => 2, 'enabled' => 'any', 'tooltip' => 'Posponer: mueve la fecha límite (+1 día, +3 días, +1 semana)',
             'menu' => [['1d', '+1 día'], ['3d', '+3 días'], ['1w', '+1 semana']]],
-        ['id' => 'delete', 'label' => 'Eliminar', 'icon' => 'delete', 'danger' => true, 'group' => 3, 'enabled' => 'any', 'shortcut' => 'Supr', 'tooltip' => 'Eliminar (borrado lógico: queda en «Todas» como eliminada)'],
-        ['id' => 'export', 'label' => 'Exportar', 'icon' => 'export', 'group' => 4, 'shortcut' => 'Ctrl+Shift+E', 'tooltip' => 'Exportar tareas (Ctrl+Shift+E)'],
-        ['id' => 'refresh', 'label' => 'Actualizar', 'icon' => 'refresh', 'group' => 4, 'shortcut' => 'F5', 'tooltip' => 'Actualizar (F5)'],
-        ['id' => 'print', 'label' => 'Imprimir', 'icon' => 'print', 'group' => 4, 'iconOnly' => true, 'shortcut' => 'Ctrl+P', 'tooltip' => 'Imprimir (Ctrl+P)'],
+        ['id' => 'copy', 'label' => 'Copiar', 'icon' => 'copy', 'group' => 3, 'enabled' => 'one', 'shortcut' => 'Ctrl+D', 'tooltip' => 'Copiar / duplicar: abre «Nueva tarea» con los datos de la fila (Ctrl+D)'],
+        ['id' => 'delete', 'label' => 'Eliminar', 'icon' => 'delete', 'danger' => true, 'group' => 4, 'enabled' => 'any', 'shortcut' => 'Supr', 'tooltip' => 'Eliminar (borrado lógico: queda en «Todas» como eliminada)'],
+        ['id' => 'refresh', 'label' => 'Actualizar', 'icon' => 'refresh', 'group' => 5, 'shortcut' => 'F5', 'tooltip' => 'Actualizar (F5)'],
+        ['id' => 'export', 'label' => 'Exportar', 'icon' => 'export', 'group' => 6, 'shortcut' => 'Ctrl+Shift+E', 'tooltip' => 'Exportar: alcance, formato y columnas (Ctrl+Shift+E)'],
     ];
     if ($u['workflows']) {
-        $actions[] = ['id' => 'automations', 'label' => 'Automatizaciones', 'icon' => 'flow', 'group' => 5, 'href' => $u['workflows'], 'tooltip' => 'Ver las automatizaciones que crean tareas'];
+        $actions[] = ['id' => 'automations', 'label' => 'Automatizaciones', 'icon' => 'flow', 'group' => 6, 'href' => $u['workflows'], 'tooltip' => 'Ver las automatizaciones que crean tareas'];
     }
-    $actions[] = ['id' => 'view-lista', 'label' => 'Lista', 'icon' => 'rows', 'group' => 6, 'segment' => 'Vista', 'tooltip' => 'Lista (hoja)'];
-    $actions[] = ['id' => 'view-tablero', 'label' => 'Tablero', 'icon' => 'columns', 'group' => 6, 'segment' => 'Vista', 'tooltip' => 'Tablero por estado'];
+    $actions[] = ['id' => 'print', 'label' => 'Imprimir', 'icon' => 'print', 'group' => 6, 'iconOnly' => true, 'shortcut' => 'Ctrl+P', 'tooltip' => 'Imprimir (Ctrl+P)'];
+    $actions[] = ['id' => 'view-lista', 'label' => 'Lista', 'icon' => 'rows', 'group' => 7, 'segment' => 'Vista', 'tooltip' => 'Lista (hoja)'];
+    $actions[] = ['id' => 'view-tablero', 'label' => 'Tablero', 'icon' => 'columns', 'group' => 7, 'segment' => 'Vista', 'tooltip' => 'Tablero por estado'];
 
     $paths = [
         'search' => 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM21 21l-4.3-4.3',
@@ -64,7 +66,7 @@
     $alv = [
         ['sort-asc', 'Orden ascendente', 'asc', 'Orden ascendente por la columna activa', false],
         ['sort-desc', 'Orden descendente', 'desc', 'Orden descendente por la columna activa', false],
-        ['filter', 'Filtrar', 'filter', 'Filtro por campo: estado, prioridad, responsable, origen o relacionado', true],
+        ['filter', 'Filtro por columna', 'filter', 'Filtro por columna o por campo: estado, prioridad, responsable, origen o relacionado', true],
         ['columns', 'Elegir columnas / layout', 'cols', 'Muestra, oculta y ordena columnas (Tipo está oculta)', true],
         ['save-layout', 'Guardar layout como variante', 'saveLay', 'Guarda columnas, orden, filtros y chip', false],
         ['excel', 'Exportar a Excel', 'excel', 'Exportar a Excel (.xlsx) las filas de la hoja con el layout actual', true],
@@ -107,6 +109,7 @@
                     <input class="pl-fld tl-search__in" type="search" data-q aria-label="Buscar por tarea, folio o registro relacionado" placeholder="Buscar por tarea, folio o registro relacionado…" autocomplete="off">
                 </label>
                 <div class="tl-chips" role="radiogroup" aria-label="Filtros rápidos">
+                    <span class="tl-chips__lbl" aria-hidden="true">Filtro rápido</span>
                     @foreach ($config['views'] as $v)
                         <button type="button" class="tl-chip {{ $tones[$v['tone']] ?? '' }}" role="radio" data-view="{{ $v['key'] }}" aria-checked="{{ $v['key'] === 'todas' ? 'true' : 'false' }}" title="{{ $v['desc'] }}">
                             {{ $v['name'] }}<span class="tl-chip__n" data-view-n="{{ $v['key'] }}">{{ $counts[$v['key']] ?? 0 }}</span>

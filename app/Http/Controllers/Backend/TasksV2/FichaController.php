@@ -13,6 +13,7 @@ use App\Models\Task;
 use App\Models\User;
 use App\Services\Tasks\TaskActions;
 use App\Support\LeadStages;
+use App\Support\SapDate;
 use App\Support\TasksV2\TaskRow;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -43,7 +44,6 @@ class FichaController extends Controller
 
     public const FORM_TABS = ['general' => 'General', 'notas' => 'Notas', 'relacionado' => 'Relacionado', 'registro' => 'Registro'];
 
-    private const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
     /** Colores de pastilla [texto, fondo, punto]. */
     public const STATUS_PILL = [
@@ -68,7 +68,7 @@ class FichaController extends Controller
 
     // ------------------------------------------------------------------ formatos
 
-    /** «12 dic 2026 18:00». */
+    /** «12/12/2026 18:00» (formato único de la capa SAP: App\Support\SapDate). */
     public static function dateLabel($d): string
     {
         if (! $d) {
@@ -76,10 +76,10 @@ class FichaController extends Controller
         }
         $d = $d instanceof Carbon ? $d : Carbon::parse($d);
 
-        return $d->format('d') . ' ' . self::MONTHS[$d->month - 1] . ' ' . $d->format('Y H:i');
+        return SapDate::dt($d, '—');
     }
 
-    /** «12 dic · 18:00». */
+    /** Antes «12 dic · 18:00»; hoy «12/12/2026 18:00» como toda la capa SAP. */
     public static function shortLabel($d): string
     {
         if (! $d) {
@@ -87,10 +87,10 @@ class FichaController extends Controller
         }
         $d = $d instanceof Carbon ? $d : Carbon::parse($d);
 
-        return $d->format('d') . ' ' . self::MONTHS[$d->month - 1] . ' · ' . $d->format('H:i');
+        return SapDate::dt($d, '—');
     }
 
-    /** «12 dic 2026». */
+    /** «12/12/2026». */
     public static function dayLabel($d): string
     {
         if (! $d) {
@@ -98,7 +98,7 @@ class FichaController extends Controller
         }
         $d = $d instanceof Carbon ? $d : Carbon::parse($d);
 
-        return $d->format('d') . ' ' . self::MONTHS[$d->month - 1] . ' ' . $d->format('Y');
+        return SapDate::d($d, '—');
     }
 
     /** Lapso legible: «25 min», «16 h», «3 días». */
@@ -122,13 +122,34 @@ class FichaController extends Controller
     public function create(Request $request)
     {
         $task = new Task(['status' => 'open', 'priority' => 'media', 'remind_via' => 'panel', 'assigned_to' => $request->user()?->id]);
-        if ($rel = ValueHelpController::resolveRelated((string) $request->query('related', ''))) {
+        // Copiar (Ctrl+D en la vista general): mismos datos, título «… (copia)» y estado Abierto (M.copy del diseño).
+        $copyFrom = ctype_digit((string) $request->query('copy', '')) ? Task::withTrashed()->find((int) $request->query('copy')) : null;
+        if ($copyFrom) {
+            $task->fill([
+                'title' => $copyFrom->title . ' (copia)',
+                'type' => $copyFrom->type,
+                'priority' => $copyFrom->priority ?: 'media',
+                'due_at' => $copyFrom->due_at,
+                'assigned_to' => $copyFrom->assigned_to,
+                'description' => $copyFrom->description,
+                'related_reference' => $copyFrom->related_reference,
+                'remind_offset' => $copyFrom->remind_offset,
+                'remind_via' => $copyFrom->remind_via ?: 'panel',
+            ]);
+            if ($copyFrom->taskable_type && $copyFrom->taskable_id && TaskRow::relatedKey($copyFrom->taskable_type) !== 'carrito' && $copyFrom->taskable) {
+                $task->taskable_type = $copyFrom->taskable_type;
+                $task->taskable_id = $copyFrom->taskable_id;
+                $task->setRelation('taskable', $copyFrom->taskable);
+            }
+        }
+        if ($rel =ValueHelpController::resolveRelated((string) $request->query('related', ''))) {
             $task->taskable_type = TaskRow::RELATED[$rel[0]][0];
             $task->taskable_id = $rel[1]->getKey();
             $task->setRelation('taskable', $rel[1]);
         }
 
-        return view('admin.tasks-v2.ficha.show', $this->viewData($task, 'crear', $request));
+        return view('admin.tasks-v2.ficha.show', $this->viewData($task, 'crear', $request)
+            + ['copyOf' => $copyFrom ? $copyFrom->folio . ' · ' . $copyFrom->title : null]);
     }
 
     public function show(Request $request, Task $task)
@@ -626,15 +647,19 @@ class FichaController extends Controller
             $url = $wf && Route::has('admin.workflows.show') ? route('admin.workflows.show', $wf->id) : (Route::has('admin.workflows.index') ? route('admin.workflows.index') : null);
             $trigger = $wf ? (trim((string) $wf->description) ?: (is_array($wf->enrollment_trigger) ? (string) ($wf->enrollment_trigger['type'] ?? $wf->enrollment_trigger['event'] ?? '') : '')) : '';
 
+            // Filas del diseño (whyRows): Automatización, Disparador, Canal del lead, Se cierra sola; después el estado del flujo.
+            $lead = $task->taskable instanceof Lead ? $task->taskable : null;
+            $close = $this->autoCloseRow($task) ?: [self::kv('Se cierra sola', 'No · se cierra con «Completar»')];
+
             return [
                 'text' => 'La automatización «' . $name . '» (workflow #' . $origin['workflow_id'] . ') creó esta tarea el ' . self::dateLabel($task->created_at) . '.',
                 'link' => $url ? ['label' => 'Ver automatización', 'url' => $url] : null,
                 'rows' => [
                     self::kv('Automatización', $name . ' (#' . $origin['workflow_id'] . ')', $url ? ['href' => $url] : []),
                     self::kv('Disparador', $trigger),
+                    self::kv('Canal del lead', $lead ? $lead->source_label : ''),
+                    ...$close,
                     self::kv('Estado del flujo', $wf ? ($wf->is_active ? 'Activo' : 'Pausado') : 'Eliminado'),
-                    self::kv('Creada', self::dateLabel($task->created_at)),
-                    ...$this->autoCloseRow($task),
                 ],
             ];
         }
@@ -738,7 +763,6 @@ class FichaController extends Controller
 
         return [
             self::kv('ID', (string) $task->id, ['mono' => true]),
-            self::kv('Folio', $task->folio, ['mono' => true]),
             self::kv('Creada', self::dateLabel($task->created_at)),
             self::kv('Creada por', $by),
             self::kv('Modificada', self::dateLabel($task->updated_at) . ($last ? ' · ' . ($last->actor?->full_name ?? 'Sistema') : '')),
@@ -803,6 +827,9 @@ class FichaController extends Controller
                 ];
                 if ($funnel) {
                     $actions[] = ['label' => 'Ver en el Embudo', 'url' => $funnel];
+                }
+                if (Route::has('admin.leads-inbox.index')) {
+                    $actions[] = ['label' => 'Bandeja de leads', 'url' => route('admin.leads-inbox.index', ['lead' => $m->id])];
                 }
                 $note = 'En el Embudo de Venta y en la Bandeja de leads las tareas abiertas del lead se muestran en su tarjeta y, si pasan su fecha límite, suman al contador «Tareas vencidas».';
 

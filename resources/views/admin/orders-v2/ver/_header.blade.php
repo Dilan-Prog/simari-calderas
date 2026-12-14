@@ -1,4 +1,4 @@
-{{-- Encabezado del pedido (modo ver): ícono PED, folio + estado + «Modo ver», Cliente/Clase/OC/Almacén, 6 datos clave y pestañas. --}}
+{{-- Encabezado de la requisición (modo ver): ícono REQ, folio + estado + «Modo ver», Cliente/Clase/OC/Almacén, 6 datos clave y pestañas. --}}
 @php
     $st = $h['status'] ?? null;
     $stLabel = (string) ($st['label'] ?? '');
@@ -11,19 +11,19 @@
     $toneCls = ['ok' => ' is-good', 'good' => ' is-good', 'warn' => ' is-warn', 'bad' => ' is-bad', 'info' => ' is-info', 'link' => ' is-link'];
     $barC = function ($p) { return (float) $p >= 100 ? '#16a34a' : '#f59e0b'; };
 @endphp
-<section class="ov-head" aria-label="Encabezado del pedido">
+<section class="ov-head" aria-label="Encabezado de la requisición">
     <div class="ov-head__grid">
         <div class="ov-id">
             <button type="button" class="ov-badge" data-ov-goto="resumen"
                     aria-label="Cliente: {{ $cust['name'] ?? 'sin cliente' }}. Abrir Resumen" title="{{ $cust['name'] ?? 'Resumen' }}">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ $fi['cart'] }}"></path></svg>
-                <span>PED</span>
+                <span>REQ</span>
             </button>
             <div class="ov-id__txt">
                 <div class="ov-id__line">
-                    <h1 class="ov-h1" title="Pedido {{ $number }}">{{ $number !== '' ? $number : '—' }}</h1>
+                    <h1 class="ov-h1" title="Requisición {{ $number }}">{{ $number !== '' ? $number : '—' }}</h1>
                     @if ($stLabel !== '')
-                        <span class="ov-stpill" title="Estado del pedido · se recalcula con las entregas" style="color: {{ $stP['fg'] }}; background: {{ $stP['bg'] }};"><i style="background: {{ $stP['dot'] }};"></i>{{ $stLabel }}</span>
+                        <span class="ov-stpill" title="Estado de la requisición · Revisión → Aprobada → En orden de compra → entregas" style="color: {{ $stP['fg'] }}; background: {{ $stP['bg'] }};"><i style="background: {{ $stP['dot'] }};"></i>{{ $stLabel }}</span>
                     @endif
                     <span class="ov-modechip" title="Modo ver: solo lectura"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ $fi['eye'] }}"></path></svg>Modo ver</span>
                 </div>
@@ -39,7 +39,7 @@
                         <span class="ov-empty" title="Sin dato">—</span>
                     @endif
                     <span class="ov-idgrid__l">Clase</span>
-                    <span class="ov-idgrid__v"><b class="ov-cls">PED</b> · Pedido estándar · OC
+                    <span class="ov-idgrid__v"><b class="ov-cls">REQ</b> · Requisición estándar · OC
                         @if (! empty($po['number']))
                             @if (! empty($po['href']))<a class="lnk" href="{{ $po['href'] }}" target="_blank" rel="noopener" title="Abrir la orden de compra del cliente">{{ $po['number'] }}</a>@else<span class="ov-mono">{{ $po['number'] }}</span>@endif
                         @else<span class="ov-empty" title="Sin OC del cliente">—</span>@endif
@@ -88,8 +88,11 @@
             @endforeach
         </div>
     </div>
+    @if (! empty($flow))
+        @include('admin.orders-v2.ver._flow', ['flow' => $flow])
+    @endif
     <div class="ov-tabsrow">
-        <div class="ov-tabs" role="tablist" aria-label="Secciones del pedido">
+        <div class="ov-tabs" role="tablist" aria-label="Secciones de la requisición">
             @foreach ($tabs as $t)
                 @php
                     $on = $t['key'] === $activeTab;

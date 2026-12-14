@@ -118,7 +118,10 @@ class VariantsAndClassicCancelTest extends TestCase
         $admin = $this->makeAdmin();
         $order = $this->order();
 
-        $this->actingAs($admin)->patchJson(route('admin.sales-orders.update-status', $order), ['status' => 'en_preparacion'])
+        // «En preparación» ya no se pone a mano (flujo de Requisición); regresar a Revisión no pide motivo.
+        $this->actingAs($admin)->patchJson(route('admin.sales-orders.update-status', $order), ['status' => 'en_preparacion'])->assertStatus(422);
+        $order->update(['status' => 'aprobado']);
+        $this->actingAs($admin)->patchJson(route('admin.sales-orders.update-status', $order), ['status' => 'pendiente'])
             ->assertOk()->assertJsonPath('success', true);
         $this->assertNull($order->fresh()->cancel_reason);
         $this->actingAs($admin)->patchJson(route('admin.sales-orders.update-status', $order), ['status' => 'entregado'])

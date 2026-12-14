@@ -1,7 +1,9 @@
 @extends('admin.layouts.master')
 
 {{--
-    Pedido en modo ver — objeto SAP de solo lectura (PedidoVer.dc.html).
+    Requisición (antes Pedido) en modo ver — objeto SAP de solo lectura (PedidoVer.dc.html).
+    Barra por estado: Aprobar / Rechazar… (Revisión) · Crear Orden de Compra (Aprobada, naranja) · Crear entrega (parcial)
+    (con OC y pendiente) · Cambiar estado · Generar servicio. Debajo del encabezado va el «Flujo de documentos» ($page['flow']).
     Solo pinta $page (App\Services\Orders\OrderObjectPage::build); no lleva lógica de negocio.
     Estilos: css/admin/sap/orders-ver.css · comportamiento: js/admin/sap/orders-ver.js
 
@@ -22,12 +24,14 @@
         'warehouse' => ['code', 'name'] | null,
         'updated', 'updatedBy', 'currency' => 'MXN',
       ],
-      'urls' => ['index', 'edit'|null, 'delivery' => '…/partidas/__ITEM__/entrega'|null, 'status'|null, 'history'|null, 'print'|null],
-      'perm' => ['canEdit' => bool, 'canCreate' => bool],
+      'urls' => ['index', 'delivery' => POST entregas|null, 'status'|null, 'approve'|null, 'reject'|null, 'purchaseOrder'|null, 'history'|null, 'print'|null],
+      'perm' => ['canEdit' => bool, 'canPurchase' => bool],
+      'flow' => ['steps' => [[key, label, tone, done, current]], 'cards' => [[k, t, f, st, tone, d, href?, tab?]], 'note'],
+      'purchase' => ['rows' => [[id, number, supplier, order_date_txt, expected_txt, status_label, status_tone, total, href, items]], 'lines' => [...]],
       'today' => 'Y-m-d' (opcional),
       'tiles' => [ ['l', 'v', 's', 'tone'?(ok|warn|bad|info|link), 'bar'?(0..100), 'tab'?, 'href'?] ×6 ],
          // Total · Partidas · Avance de entrega · Pendiente por entregar · Fecha de entrega · Cotización origen
-      'tabs' => [ ['key' => resumen|partidas|entregas|documentos|servicio|registro, 'label', 'count'?] ],
+      'tabs' => [ ['key' => resumen|partidas|ordenes|entregas|documentos|servicio|registro, 'label', 'count'?] ],
       'summary' => ['general' => [ROW], 'customer' => [ROW], 'delivery' => [ROW], 'totals' => [ROW]],
       'items' => [
         'rows' => [[ 'id', 'pos', 'sku', 'name', 'unit', 'is_service', 'qty_ordered', 'qty_delivered', 'qty_pending',
@@ -63,6 +67,7 @@
         'bad'  => ['fg' => '#b91c1c', 'bg' => '#fde8e8', 'dot' => '#dc2626'],
         'info' => ['fg' => '#1d4ed8', 'bg' => '#e8effd', 'dot' => '#2563eb'],
         'neu'  => ['fg' => '#4b5563', 'bg' => '#f0f1f3', 'dot' => '#9ca3af'],
+        'brand' => ['fg' => '#c2410c', 'bg' => '#ffedd5', 'dot' => '#ea580c'],
     ];
     $toneAlias = ['good' => 'ok', 'success' => 'ok', 'warning' => 'warn', 'danger' => 'bad', 'error' => 'bad',
         'neutral' => 'neu', 'muted' => 'neu', 'default' => 'neu', 'blue' => 'info', 'primary' => 'info'];
@@ -99,11 +104,11 @@
         'order' => 'M16 3h5v5M8 3H3v5M12 22v-8.3a4 4 0 0 0-1.172-2.872L3 3M15 9l6-6',
         'cart'  => 'M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4ZM3 6h18M16 10a4 4 0 0 1-8 0',
     ];
-    $tabIcon = ['resumen' => 'info', 'partidas' => 'list', 'entregas' => 'truck', 'documentos' => 'doc', 'servicio' => 'svc', 'registro' => 'clock'];
+    $tabIcon = ['resumen' => 'info', 'partidas' => 'list', 'ordenes' => 'cart', 'entregas' => 'truck', 'documentos' => 'doc', 'servicio' => 'svc', 'registro' => 'clock'];
 
     $defaultTabs = [
         ['key' => 'resumen', 'label' => 'Resumen'], ['key' => 'partidas', 'label' => 'Partidas'],
-        ['key' => 'entregas', 'label' => 'Entregas'], ['key' => 'documentos', 'label' => 'Documentos'],
+        ['key' => 'ordenes', 'label' => 'Órdenes de compra'], ['key' => 'entregas', 'label' => 'Entregas'], ['key' => 'documentos', 'label' => 'Documentos'],
         ['key' => 'servicio', 'label' => 'Servicio técnico'], ['key' => 'registro', 'label' => 'Registro'],
     ];
     $tabs = ! empty($page['tabs']) ? $page['tabs'] : $defaultTabs;
@@ -112,54 +117,62 @@
     if (! in_array($activeTab, $tabKeys, true)) $activeTab = $tabKeys[0] ?? 'resumen';
 
     $listUrl = $urls['index'] ?? (R::has('admin.orders-v2.index') ? route('admin.orders-v2.index') : url('/admin/pedidos-v2'));
-    $editUrl = $urls['edit'] ?? null;
     $canEdit = ! empty($perm['canEdit']);
+    $flow = $page['flow'] ?? null;
 
     // Estado / entregas para las acciones
     $stKey = (string) ($h['status']['key'] ?? '');
-    $isCancelled = in_array($stKey, ['cancelado', 'cancelled', 'canceled'], true);
+    $isCancelled = in_array($stKey, ['cancelado', 'cancelled', 'canceled', 'rechazado'], true);
     $dl = $page['deliveries'] ?? [];
     $itemRows = $page['items']['rows'] ?? [];
     $pendingItems = collect($itemRows)->filter(fn ($i) => empty($i['is_service']) && (float) ($i['qty_pending'] ?? 0) > 0)->values();
     $canRegister = array_key_exists('canRegister', $dl) ? (bool) $dl['canRegister'] : (! $isCancelled && $pendingItems->isNotEmpty());
     $statuses = $page['statuses'] ?? [];
 
-    // Barra de acciones del diseño: Atrás | Editar · Registrar entrega… · Cambiar estado | Historial | Actualizar · Imprimir
+    // Barra de acciones del diseño (PedidoVer): Atrás | Aprobar · Rechazar… · Crear Orden de Compra · Crear entrega (parcial) ·
+    // Cambiar estado · Generar servicio | Historial | Actualizar · Imprimir. Sin Editar: la requisición viene de la cotización.
     $actions = [
         ['id' => 'back', 'label' => 'Atrás', 'icon' => 'arrow-left', 'shortcut' => 'Alt+←', 'group' => 1, 'href' => $listUrl,
-            'iconOnly' => true, 'tooltip' => 'Atrás: regresa a la vista general de Pedidos'],
+            'iconOnly' => true, 'tooltip' => 'Atrás: regresa a la vista general de Requisiciones'],
     ];
-    if ($canEdit && $editUrl) {
-        // id propio (no «edit») para que la página no lo convierta en el segmentado Ver | Editar.
-        $actions[] = ['id' => 'ov-edit', 'label' => 'Editar', 'icon' => 'pencil', 'shortcut' => 'Ctrl+E', 'group' => 2, 'primary' => true,
-            'href' => $editUrl, 'tooltip' => 'Editar: abre el pedido para cambiarlo'];
+    if ($canEdit && ! empty($urls['approve'])) {
+        $actions[] = ['id' => 'ov-approve', 'label' => 'Aprobar', 'icon' => 'check', 'group' => 2, 'primary' => true,
+            'tooltip' => 'Aprobar: pasa la requisición de Revisión a Aprobada'];
+    }
+    if ($canEdit && ! empty($urls['reject'])) {
+        $actions[] = ['id' => 'ov-reject', 'label' => 'Rechazar…', 'icon' => 'close', 'group' => 2,
+            'tooltip' => 'Rechazar: pide el motivo (ayuda de búsqueda F4)'];
+    }
+    if (! empty($urls['purchaseOrder'])) {
+        $actions[] = ['id' => 'ov-po', 'label' => 'Crear Orden de Compra', 'icon' => 'package', 'group' => 2,
+            'tooltip' => 'Crear Orden de Compra: abre la pantalla de la OC con las posiciones pendientes de esta requisición'];
     }
     if ($canEdit) {
-        $actions[] = ['id' => 'ov-delivery', 'label' => 'Registrar entrega…', 'icon' => 'package', 'group' => 2,
+        $actions[] = ['id' => 'ov-delivery', 'label' => 'Crear entrega (parcial)', 'icon' => 'package', 'group' => 2,
             'enabled' => $canRegister,
-            'tooltip' => $canRegister ? 'Registrar entrega de las posiciones con pendiente'
-                : ($isCancelled ? 'Registrar entrega: el pedido está cancelado' : 'No hay material pendiente de entregar')];
+            'tooltip' => $canRegister ? 'Crear entrega (parcial): elige cuánto entregar de cada posición con pendiente'
+                : ($dl['why'] ?? ($isCancelled ? 'La requisición está ' . mb_strtolower($h['status']['label'] ?? 'cancelada') : 'No hay material pendiente de entregar'))];
         $actions[] = ['id' => 'ov-status', 'label' => 'Cambiar estado', 'icon' => 'flow', 'group' => 2,
-            'tooltip' => 'Pendiente → En preparación → … · Cancelar pide motivo'];
+            'tooltip' => 'Cambiar estado: Revisión o Cancelada a mano; los demás los pone el flujo'];
     }
     if ($canEdit && ! empty($urls['service'])) {
         $svcNum = $page['service']['number'] ?? null;
         $actions[] = ['id' => 'ov-service', 'label' => 'Generar servicio', 'icon' => 'settings', 'group' => 2,
-            'tooltip' => $svcNum ? 'El pedido ya tiene el servicio técnico ' . $svcNum . ' · lo muestra en la pestaña Servicio técnico'
-                : 'Generar servicio: crea la orden de servicio técnico del pedido con sus técnicos'];
+            'tooltip' => $svcNum ? 'La requisición ya tiene el servicio técnico ' . $svcNum . ' · lo muestra en la pestaña Servicio técnico'
+                : 'Generar servicio: crea la orden de servicio técnico de la requisición con sus técnicos'];
     }
     if (! empty($urls['history'])) {
         $actions[] = ['id' => 'history', 'label' => 'Historial', 'icon' => 'history', 'group' => 3,
-            'href' => $urls['history'], 'tooltip' => 'Historial: todos los cambios del pedido'];
+            'href' => $urls['history'], 'tooltip' => 'Historial: todos los cambios de la requisición'];
     }
     $actions[] = ['id' => 'refresh', 'label' => 'Actualizar', 'icon' => 'refresh', 'shortcut' => 'F5', 'group' => 4, 'iconOnly' => true,
-        'tooltip' => 'Actualizar: vuelve a leer el pedido'];
+        'tooltip' => 'Actualizar: vuelve a leer la requisición'];
     $actions[] = ['id' => 'print', 'label' => 'Imprimir', 'icon' => 'printer', 'shortcut' => 'Ctrl+P', 'group' => 4, 'iconOnly' => true,
-        'tooltip' => 'Imprimir / PDF del pedido (Ctrl+P)'];
+        'tooltip' => 'Imprimir / PDF de la requisición (Ctrl+P)'];
 
     $breadcrumb = [
         ['label' => 'Ventas y CRM', 'url' => null],
-        ['label' => 'Pedidos', 'url' => $listUrl],
+        ['label' => 'Requisiciones', 'url' => $listUrl],
         ['label' => $number !== '' ? $number : '—', 'url' => null],
     ];
 
@@ -169,8 +182,11 @@
         'status'   => $h['status'] ?? null,
         'today'    => $page['today'] ?? null,
         'urls'     => [
-            'edit'     => $editUrl,
             'delivery' => $urls['delivery'] ?? null,
+            'approve'  => $urls['approve'] ?? null,
+            'reject'   => $urls['reject'] ?? null,
+            'purchaseOrder' => $urls['purchaseOrder'] ?? null,
+            'f4'       => R::has('admin.sap.f4.search') ? route('admin.sap.f4.search') : null,
             'status'   => $urls['status'] ?? null,
             'service'  => $urls['service'] ?? null,
             'print'    => $urls['print'] ?? null,
@@ -178,6 +194,10 @@
         'canEdit'     => $canEdit,
         'canRegister' => $canRegister,
         'cancelled'   => $isCancelled,
+        'rejectReasons' => $page['rejectReasons'] ?? [],
+        'warehouses' => $page['warehouses'] ?? [],
+        'nextDelivery' => $dl['next'] ?? null,
+        'flash' => $page['flash'] ?? null,
         'pending'  => $pendingItems->map(fn ($i) => [
             'id' => $i['id'] ?? null, 'pos' => (string) ($i['pos'] ?? ''), 'sku' => (string) ($i['sku'] ?? ''),
             'name' => (string) ($i['name'] ?? ''), 'unit' => (string) ($i['unit'] ?? ''),
@@ -194,15 +214,15 @@
     ];
 @endphp
 
-@section('title', ($number !== '' ? 'Pedido ' . $number : 'Pedido') . ' · Pedidos')
+@section('title', ($number !== '' ? 'Requisición ' . $number : 'Requisición') . ' · Requisiciones')
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/admin/sap/orders-ver.css') }}?v={{ @filemtime(public_path('css/admin/sap/orders-ver.css')) }}">
 @endpush
 
 @section('content')
-<x-sap.page :title="'Pedido ' . $number" :breadcrumb="$breadcrumb" :actions="$actions" mode="ver" module="Ventas y CRM › Pedidos"
-            :back="$listUrl" :up="$listUrl" :status-meta="'?tab=' . $activeTab" find-scope="datos del pedido">
+<x-sap.page :title="'Requisición ' . $number" :breadcrumb="$breadcrumb" :actions="$actions" mode="ver" module="Ventas y CRM › Requisiciones"
+            :back="$listUrl" :up="$listUrl" :status-meta="'?tab=' . $activeTab" find-scope="datos de la requisición">
     <x-slot:header>
         @include('admin.orders-v2.ver._header')
     </x-slot:header>
@@ -218,7 +238,7 @@
 
     {{-- Chip «Solo lectura» de la barra de acciones: orders-ver.js lo pone junto a la ruta. --}}
     <template id="ovReadOnlyChip">
-        <span class="ov-ro" title="Solo lectura: usa «Editar» para cambiar el pedido"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ $fi['lock'] }}"></path></svg>Solo lectura</span>
+        <span class="ov-ro" title="Solo lectura: la requisición viene de una cotización aceptada; se cambia con Aprobar, Rechazar, la orden de compra y las entregas"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ $fi['lock'] }}"></path></svg>Solo lectura</span>
     </template>
 </x-sap.page>
 <script>window.SAP_ORDER_VER = @json($verConfig);</script>

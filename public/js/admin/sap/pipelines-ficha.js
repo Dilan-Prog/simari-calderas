@@ -346,9 +346,9 @@
         }).join('');
     }
 
-    // ---------- Validaciones (en vivo) ----------
+    // ---------- Validaciones (en vivo): las 3 filas del diseño (el nombre y las etapas los revisa Guardar) ----------
     function checks() {
-        var ok = '#15803d', warn = '#a16207', bad = '#b91c1c';
+        var ok = '#15803d', warn = '#a16207';
         var won = stages.filter(function (s) { return s.kind === 'won'; }).length;
         var lost = stages.filter(function (s) { return s.kind === 'lost'; }).length;
         var open = stages.filter(function (s) { return s.kind === 'open'; });
@@ -357,8 +357,6 @@
             if (+open[i].probability < +open[i - 1].probability) { desc = open[i - 1]; break; }
         }
         return [
-            ['Nombre del pipeline', vals.name.trim() ? 'Correcto' : 'El nombre es obligatorio.', vals.name.trim() ? ok : bad],
-            ['Al menos una etapa', stages.length ? 'Correcto' : 'Agrega una etapa', stages.length ? ok : bad],
             ['Una etapa ganada', won === 1 ? 'Correcto' : (won ? 'Hay ' + won + ' etapas ganadas' : 'Falta una etapa Ganada'), won === 1 ? ok : warn],
             ['Una etapa perdida', lost === 1 ? 'Correcto' : (lost ? 'Hay ' + lost + ' etapas perdidas' : 'Falta una etapa Perdida'), lost === 1 ? ok : warn],
             ['Probabilidades ascendentes', desc ? 'Revisar «' + desc.name + '» (' + desc.probability + ' %)' : 'Correcto', desc ? warn : ok]

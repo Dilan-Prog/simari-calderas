@@ -31,7 +31,8 @@
 
     $closed = $task->status === 'closed';
     $grey = function (array $ids, string $where, int $group) {
-        $map = ['create' => ['Crear', 'plus'], 'edit' => ['Editar', 'pencil'], 'copy' => ['Copiar', 'copy'], 'delete' => ['Eliminar', 'trash'], 'print' => ['Imprimir', 'printer']];
+        $map = ['create' => ['Crear', 'plus'], 'edit' => ['Editar', 'pencil'], 'copy' => ['Copiar', 'copy'], 'delete' => ['Eliminar', 'trash'],
+            'export' => ['Exportar', 'export'], 'import' => ['Importar', 'import'], 'print' => ['Imprimir', 'printer']];
         $out = [];
         foreach ($ids as $id) {
             $out[] = ['id' => 'x-' . $id, 'label' => $map[$id][0], 'icon' => $map[$id][1], 'group' => $group, 'enabled' => false,
@@ -49,15 +50,18 @@
             ['id' => 'cancel', 'label' => 'Cancelar', 'icon' => 'discard', 'group' => 2, 'tooltip' => 'Cancelar: salir sin guardar (Esc)'],
             ['id' => 'undo', 'label' => 'Deshacer', 'icon' => 'undo', 'shortcut' => 'Ctrl+Z', 'group' => 3, 'enabled' => false, 'tooltip' => 'Deshacer la última edición (Ctrl+Z)'],
             ['id' => 'redo', 'label' => 'Rehacer', 'icon' => 'redo', 'shortcut' => 'Ctrl+Y', 'group' => 3, 'enabled' => false, 'tooltip' => 'Rehacer (Ctrl+Y)'],
-        ], $grey(['copy', 'delete', 'print'], 'Crear', 4));
+        ], $grey(['copy', 'delete', 'export', 'import', 'print'], 'Crear', 4));
     } elseif ($isEdit) {
         $actions = array_merge([
             ['id' => 'back', 'label' => 'Atrás', 'icon' => 'back', 'shortcut' => 'Alt+←', 'group' => 1, 'href' => $showUrl, 'tooltip' => 'Atrás: regresa a la ficha'],
             ['id' => 'save', 'label' => 'Guardar', 'icon' => 'save', 'shortcut' => 'Ctrl+S', 'group' => 2, 'tooltip' => 'Guardar cambios (Ctrl+S)'],
             ['id' => 'cancel', 'label' => 'Cancelar', 'icon' => 'discard', 'group' => 2, 'tooltip' => 'Cancelar: descarta los cambios y regresa a la ficha (Esc)'],
+            // Diseño (Editar): Completar / Reabrir junto a Cancelar; se aplica al momento y no toca los demás cambios del formulario.
+            ['id' => 'edit-close', 'label' => $closed ? 'Reabrir' : 'Completar', 'icon' => 'check', 'shortcut' => 'Ctrl+Enter', 'group' => 3,
+                'tooltip' => $closed ? 'Reabrir: regresa la tarea a «Abierto»' : 'Completar: pasa la(s) tarea(s) a «Cerrada» y registra la fecha de cierre'],
             ['id' => 'undo', 'label' => 'Deshacer', 'icon' => 'undo', 'shortcut' => 'Ctrl+Z', 'group' => 3, 'enabled' => false, 'tooltip' => 'Deshacer la última edición (Ctrl+Z)'],
             ['id' => 'redo', 'label' => 'Rehacer', 'icon' => 'redo', 'shortcut' => 'Ctrl+Y', 'group' => 3, 'enabled' => false, 'tooltip' => 'Rehacer (Ctrl+Y)'],
-        ], $grey(['create', 'copy', 'delete', 'print'], 'Editar', 4));
+        ], $grey(['create', 'copy', 'delete', 'export', 'print'], 'Editar', 5));
     } elseif ($deleted) {
         $actions = [
             ['id' => 'back', 'label' => 'Atrás', 'icon' => 'back', 'shortcut' => 'Alt+←', 'group' => 1, 'href' => $indexUrl, 'tooltip' => 'Atrás: regresa a la vista general de Tareas'],
@@ -74,12 +78,12 @@
                 ? ['id' => 'reopen', 'label' => 'Reabrir', 'icon' => 'discard', 'group' => 2, 'tooltip' => 'Reabrir: regresa la tarea a «Abierto»']
                 : ['id' => 'complete', 'label' => 'Completar', 'icon' => 'check', 'shortcut' => 'Ctrl+Enter', 'group' => 2, 'primary' => true, 'tooltip' => 'Completar: pasa la tarea a «Cerrada» (Ctrl+Enter)'],
             ['id' => 'edit', 'label' => 'Editar', 'icon' => 'pencil', 'shortcut' => 'Ctrl+E', 'group' => 2, 'href' => $editUrl, 'tooltip' => 'Editar: abre la tarea para cambiarla (Ctrl+E)'],
-            ['id' => 'reassign', 'label' => 'Reasignar', 'icon' => 'user', 'group' => 3, 'tooltip' => 'Reasignar: cambiar el responsable (F4) · queda en el historial'],
-            ['id' => 'postpone', 'label' => 'Posponer', 'icon' => 'clock', 'group' => 3, 'enabled' => ! $closed,
+            ['id' => 'reassign', 'label' => 'Reasignar', 'icon' => 'user', 'group' => 2, 'tooltip' => 'Reasignar: cambiar el responsable (F4) · queda en el historial'],
+            ['id' => 'postpone', 'label' => 'Posponer', 'icon' => 'clock', 'group' => 2, 'enabled' => ! $closed,
                 'tooltip' => $closed ? 'Posponer: la tarea está cerrada' : 'Posponer la fecha límite: +1 día, +3 días o +1 semana',
                 'menu' => [['1d', '+1 día'], ['3d', '+3 días'], ['1w', '+1 semana']]],
             ['id' => 'note', 'label' => 'Agregar nota', 'icon' => 'note', 'group' => 3, 'tooltip' => 'Agregar una nota interna'],
-            ['id' => 'delete', 'label' => 'Eliminar', 'icon' => 'trash', 'shortcut' => 'Supr', 'group' => 4, 'danger' => true, 'tooltip' => 'Eliminar: borrado lógico, pide confirmación'],
+            ['id' => 'delete', 'label' => 'Eliminar', 'icon' => 'trash', 'shortcut' => 'Supr', 'group' => 3, 'danger' => true, 'tooltip' => 'Eliminar: borrado lógico, pide confirmación'],
             ['id' => 'refresh', 'label' => 'Actualizar', 'icon' => 'refresh', 'shortcut' => 'F5', 'group' => 5, 'tooltip' => 'Actualizar (F5)'],
             ['id' => 'print', 'label' => 'Imprimir', 'icon' => 'printer', 'shortcut' => 'Ctrl+P', 'group' => 5, 'tooltip' => 'Imprimir la ficha (Ctrl+P)'],
         ];
@@ -102,6 +106,7 @@
         'editUrl' => $editUrl,
         'indexUrl' => $indexUrl,
         'createUrl' => $createUrl,
+        'copyOf' => $copyOf ?? null,
         'f4Url' => url('/admin/tareas-v2/f4/__ENTITY__'),
         'urls' => $tid ? [
             'complete' => route('admin.tasks-v2.complete', $tid),
@@ -112,6 +117,7 @@
             'restore' => route('admin.tasks-v2.restore', $tid),
         ] : null,
         'updatedAt' => $task->updated_at?->toIso8601String(),
+        'closed' => $closed,
         'tabs' => $tabs,
         'reminders' => collect(Task::REMINDERS)->map(fn ($r) => $r[0])->all(),
         'types' => Task::TYPES,
@@ -219,7 +225,7 @@
                                 'value' => $task->type, 'display' => $task->type ? (Task::TYPES[$task->type] ?? $task->type) : null, 'placeholder' => 'Seleccionar tipo…', 'clearLabel' => 'Sin tipo'])
                             @include('admin.tasks-v2.ficha._field', ['fid' => 'priority', 'name' => 'priority', 'label' => 'Prioridad', 'type' => 'f4', 'tab' => 'general', 'entity' => 'priorities',
                                 'value' => $task->priority, 'display' => $task->priority ? (Task::PRIORITIES[$task->priority] ?? $task->priority) : null, 'placeholder' => 'Elegir…'])
-                            @include('admin.tasks-v2.ficha._field', ['fid' => 'dueD', 'name' => 'due_date', 'label' => 'Vence · fecha', 'type' => 'date', 'tab' => 'general', 'hint' => 'dd mmm aaaa',
+                            @include('admin.tasks-v2.ficha._field', ['fid' => 'dueD', 'name' => 'due_date', 'label' => 'Vence · fecha', 'type' => 'date', 'tab' => 'general', 'hint' => 'DD/MM/AAAA · calendario con F4',
                                 'value' => $task->due_at?->toDateString()])
                             @include('admin.tasks-v2.ficha._field', ['fid' => 'dueH', 'name' => 'due_time', 'label' => 'Vence · hora', 'tab' => 'general', 'hint' => '24 h, ej. 16:00',
                                 'value' => $task->due_at?->format('H:i'), 'placeholder' => 'HH:MM', 'maxlength' => 5, 'inputmode' => 'numeric', 'mono' => true])

@@ -154,6 +154,11 @@
         if (mode === 'editar' && !row.deleted) go(tpl(U.edit, row.id));
         else go(showUrl(row.id));
     }
+    /** Copiar (Ctrl+D): «Nueva tarea» con los datos de la fila (título + « (copia)», estado Abierto). */
+    function copyTask(row) {
+        if (!row) { status('Copiar: selecciona una sola tarea', 'warn'); return; }
+        go(withQuery(U.create, { copy: row.id }));
+    }
     function openRelated(row) {
         if (!row) return;
         if (row.related && row.related.url) go(row.related.url);
@@ -253,6 +258,14 @@
         $('[data-q]').value = '';
         setQuery(patch).then(function () { status('Se quitaron los filtros', 'info'); });
     }
+    /** Restablecer (estado vacío): chip «Todas» y sin filtros ni búsqueda. */
+    function resetView() {
+        var patch = { q: null, view: 'todas' };
+        FKEYS.forEach(function (k) { patch[k] = null; });
+        $('[data-q]').value = '';
+        clearSel();
+        setQuery(patch).then(function () { status('Vista restablecida: Todas · ' + plural(grid.total, 'tarea', 'tareas'), 'info'); });
+    }
     $('[data-clear-all]').addEventListener('click', clearFilters);
     $('[data-clear-adv]').addEventListener('click', clearFilters);
 
@@ -286,7 +299,8 @@
         return '<div class="pl-noresults"><span class="pl-noresults__ic">' + svg(I.empty, 28, 1.8) + '</span>' +
             '<h3>Sin resultados con estos filtros</h3>' +
             '<p>Ninguna tarea cumple con ' + esc(plural(n, 'filtro activo', 'filtros activos')) + (v !== 'todas' ? ' en «' + esc(VIEWS[v].name) + '»' : '') + '.</p>' +
-            '<div class="pl-noresults__btns"><button type="button" class="pl-btn2" data-alv="clear-all">Quitar todos los filtros</button></div></div>';
+            '<div class="pl-noresults__btns"><button type="button" class="pl-btn2" data-alv="clear-all">Quitar todos los filtros</button>' +
+            '<button type="button" class="pl-btn2" data-alv="reset-view" title="Vuelve a «Todas» sin filtros">Restablecer</button></div></div>';
     }
 
     // ── Pie, paginación y barra estándar ───────────────────────────────────
@@ -372,6 +386,7 @@
                 if (!grid.activeRow()) { status('Elige una fila para ver sus acciones.', 'warn'); return; }
                 openRowMenu(grid.activeRow(), null); return;
             case 'clear-all': clearFilters(); return;
+            case 'reset-view': resetView(); return;
         }
     });
 
@@ -1032,6 +1047,7 @@
         switch (id) {
             case 'view': if (one) openTask(one); else status('Ver: selecciona una sola tarea', 'warn'); break;
             case 'edit': if (one) openTask(one, 'editar'); else status('Editar: selecciona una sola tarea', 'warn'); break;
+            case 'copy': copyTask(one); break;
             case 'complete': runBulk('complete', liveIds(targetIds())); break;
             case 'reassign': reassign(targetIds()); break;
             case 'postpone':

@@ -51,7 +51,7 @@ class ServiceAndTechniciansTest extends TestCase
         return [$order->fresh(), $quote->fresh(), $type];
     }
 
-    public function test_create_from_quote_copia_los_tecnicos_y_editar_los_cambia(): void
+    public function test_create_from_quote_copia_los_tecnicos(): void
     {
         $admin = $this->makeAdmin();
         [$t1, $t2, $t3] = $this->techs(3);
@@ -63,31 +63,9 @@ class ServiceAndTechniciansTest extends TestCase
         // Prellenado desde cotización y documento Editar traen los técnicos.
         $state = \App\Services\Orders\OrderPresenter::fromQuoteState($quote);
         $this->assertSame([$t1->id, $t2->id], $state['service_technician_ids']);
-        $doc = $this->actingAs($admin)->get(route('admin.orders-v2.edit', $order))->assertOk()->viewData('doc');
-        $this->assertSame([$t1->id, $t2->id], $doc['order']['service_technician_ids']);
-        $this->assertSame('Téc0 Campo', $doc['order']['service_technicians'][0]['name']);
-        $this->assertStringContainsString('/servicio', $doc['urls']['service']);
-
-        // Guardar con otra lista: valida ids y guarda el primero en technician_user_id.
-        $items = $order->items->map(fn ($i) => ['id' => $i->id, 'product_id' => $i->product_id, 'name' => $i->product_name, 'qty_ordered' => $i->quantity_ordered,
-            'warehouse_id' => $i->warehouse_id, 'unit_price' => $i->unit_price])->all();
-        $base = ['customer_id' => $order->customer_id, 'quote_id' => $quote->id, 'items' => $items];
-
-        $this->actingAs($admin)->putJson(route('admin.orders-v2.update', $order), $base + ['technician_ids' => [$t3->id, 999999]])
-            ->assertStatus(422)->assertJsonValidationErrors(['technician_ids.1']);
-
-        $this->actingAs($admin)->putJson(route('admin.orders-v2.update', $order), $base + ['technician_ids' => [$t3->id, $t1->id]])->assertOk();
-        $order->refresh();
-        $this->assertSame([$t3->id, $t1->id], $order->service_technician_ids);
-        $this->assertSame($t3->id, (int) $order->technician_user_id);
-
-        // Sin la clave no se tocan; lista vacía = quitar todos (Ver ya no cae a los de la cotización).
-        $this->actingAs($admin)->putJson(route('admin.orders-v2.update', $order), $base)->assertOk();
-        $this->assertSame([$t3->id, $t1->id], $order->fresh()->service_technician_ids);
-        $this->actingAs($admin)->putJson(route('admin.orders-v2.update', $order), $base + ['technician_ids' => []])->assertOk();
-        $order->refresh();
-        $this->assertNull($order->service_technician_ids);
-        $this->assertNull($order->technician_user_id);
+        // Requisición: ya no se edita a mano (los técnicos vienen de la cotización); Ver los muestra.
+        $page = $this->actingAs($admin)->get(route('admin.orders-v2.show', $order))->assertOk()->viewData('page');
+        $this->assertNotNull($page['service']);
 
         // F4 de técnicos servida desde orders-v2.
         $rows = $this->actingAs($admin)->getJson(route('admin.orders-v2.f4', 'technicians'))->assertOk()->json('rows');
@@ -146,9 +124,6 @@ class ServiceAndTechniciansTest extends TestCase
         $this->assertNotNull($doc['href']);
         $this->actingAs($admin)->get(route('admin.orders-v2.show', ['order' => $order->id, 'tab' => 'servicio']))->assertOk()->assertSee($service->service_number);
 
-        // Editar: el estado trae el servicio generado.
-        $d = $this->actingAs($admin)->get(route('admin.orders-v2.edit', $order))->assertOk()->viewData('doc');
-        $this->assertSame($service->id, $d['order']['service']['id']);
     }
 
     public function test_generar_servicio_sin_cotizacion_usa_tipo_activo_y_respeta_permisos(): void

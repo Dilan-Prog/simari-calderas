@@ -10,7 +10,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 /**
- * Pedidos v2 — Vista general («Índice de pedidos», VentasCRM-sales-orders.dc.html).
+ * Requisiciones v2 (antes Pedidos) — Vista general («Índice de requisiciones», VentasCRM-sales-orders.dc.html).
+ * Las requisiciones solo nacen de una cotización aceptada: aquí no se crean ni se editan.
  *
  * GET index → pantalla (admin.orders-v2.index, $config = window.QV2_ORDERS_LIST);
  * GET data  → {rows, total, page, last_page, totals, kpis}. Filtros: q, status (uno o varios; «borrador» =
@@ -30,8 +31,10 @@ class ListController extends Controller
         $config = [
             'urls' => [
                 'data' => route('admin.orders-v2.data'),
-                'create' => route('admin.orders-v2.create'),
-                'edit' => route('admin.orders-v2.edit', ['order' => '__ID__']),
+                'quotes' => Route::has('admin.quotes-v2.index') ? route('admin.quotes-v2.index') : null,
+                'approve' => route('admin.orders-v2.approve-many'),
+                'purchaseOrder' => Route::has('admin.orders-v2.po.create') ? route('admin.orders-v2.po.create', ['order' => '__ID__']) : null,
+                'purchaseOrderShow' => Route::has('admin.purchase-orders.show') ? route('admin.purchase-orders.show', ['id' => '__ID__']) : null,
                 'show' => route('admin.orders-v2.show', ['order' => '__ID__']),
                 'status' => route('admin.orders-v2.status', ['order' => '__ID__']),
                 'f4' => route('admin.orders-v2.f4', ['entity' => '__ENTITY__']),
@@ -39,8 +42,8 @@ class ListController extends Controller
                 'tableExport' => Route::has('admin.sap.table-export') ? route('admin.sap.table-export') : null,
             ],
             'can' => [
-                'create' => $user->hasPermission('sales-orders', 'create'),
                 'edit' => $user->hasPermission('sales-orders', 'edit'),
+                'purchase' => $user->hasPermission('purchase-orders', 'create'),
             ],
             'statuses' => OrderPresenter::statuses(),
             'kpis' => $this->kpis(),
@@ -63,7 +66,8 @@ class ListController extends Controller
         $page = max(1, (int) $request->input('page', 1));
         $total = (clone $query)->count();
 
-        $orders = $query->with(['customer', 'quote:id,quote_number,currency,tax_rate', 'createdBy:id,first_name,last_name,email', 'customerPurchaseOrder:id,po_number', 'items'])
+        $orders = $query->with(['customer', 'quote:id,quote_number,currency,tax_rate', 'createdBy:id,first_name,last_name,email', 'customerPurchaseOrder:id,po_number', 'items']
+            + (\App\Services\SalesOrderService::hasRequisitionColumns() && \Illuminate\Support\Facades\Schema::hasColumn('purchase_orders', 'sales_order_id') ? ['purchaseOrders:id,sales_order_id,po_number'] : []))
             ->forPage($page, $perPage)->get();
         $legacy = OrderPresenter::legacyPrices($orders);
         $wh = OrderPresenter::warehouses($orders->pluck('warehouse_id')->filter()->unique()->values()->all());
@@ -95,6 +99,9 @@ class ListController extends Controller
                     ->orWhereHas('customer', fn ($c) => $c->where('company', 'like', $like)
                         ->orWhereRaw("CONCAT(first_name, ' ', last_name) like ?", [$like]))
                     ->orWhereHas('customerPurchaseOrder', fn ($p) => $p->where('po_number', 'like', $like));
+                if (\App\Services\SalesOrderService::hasRequisitionColumns() && \Illuminate\Support\Facades\Schema::hasColumn('purchase_orders', 'sales_order_id')) {
+                    $w->orWhereHas('purchaseOrders', fn ($p) => $p->where('po_number', 'like', $like));
+                }
             });
         }
         if ($status = $request->input('status')) {
@@ -131,6 +138,7 @@ class ListController extends Controller
                 'customer' => $query->whereHas('customer', fn ($c) => $c->where('company', 'like', $like)->orWhereRaw("CONCAT(first_name, ' ', last_name) like ?", [$like])),
                 'quote' => $query->whereHas('quote', fn ($x) => $x->where('quote_number', 'like', $like)),
                 'po_number' => $query->whereHas('customerPurchaseOrder', fn ($p) => $p->where('po_number', 'like', $like)),
+                'purchase_order' => $query->whereHas('purchaseOrders', fn ($p) => $p->where('po_number', 'like', $like)),
                 'status' => $this->statusFilter($query, collect(OrderPresenter::STATUS)->filter(fn ($v, $k) => str_contains(mb_strtolower($v[0]), mb_strtolower($expr)) || $k === $expr)->keys()->all() ?: ['__none__']),
                 'created_by' => $query->whereHas('createdBy', fn ($u) => $u->whereRaw("CONCAT(first_name, ' ', last_name) like ?", [$like])),
                 default => null,
@@ -150,7 +158,7 @@ class ListController extends Controller
                 } elseif ($s === 'cancelado') {
                     $w->orWhere('status', 'cancelado');
                 } else {
-                    $w->orWhere(fn ($x) => $x->where('status', $s)->where('is_draft', false));
+                    $w->orWhere(fn ($x) => $x->whereIn('status', OrderPresenter::storedStatuses($s))->where('is_draft', false));
                 }
             }
         });
@@ -161,7 +169,7 @@ class ListController extends Controller
         if (isset(OrderPresenter::STATUS[$kpi])) {
             $this->statusFilter($query, [$kpi]);
         } elseif ($kpi === 'por_entregar') {
-            $this->statusFilter($query, ['pendiente', 'en_preparacion', 'parcialmente_entregado']);
+            $this->statusFilter($query, ['en_orden_compra', 'parcialmente_entregado']);
         } elseif ($kpi === 'atrasados') {
             $query->where('status', '<>', 'cancelado')->where('is_draft', false)
                 ->whereHas('items', fn ($i) => $i->whereColumn('quantity_delivered', '<', 'quantity_ordered')
@@ -170,7 +178,7 @@ class ListController extends Controller
     }
 
     /**
-     * Indicadores: conteo por estado mostrado, «por entregar» (pendiente + en preparación + parcial) y
+     * Indicadores: conteo por estado mostrado, «por entregar» (en orden de compra + entregada parcialmente) y
      * «atrasados» (con alguna posición pendiente cuya fecha de entrega —la de la posición o la general— ya pasó).
      */
     public function kpis(): array
@@ -189,5 +197,29 @@ class ListController extends Controller
         $out['atrasados'] = $q->count();
 
         return $out;
+    }
+
+    /**
+     * «Aprobar (n)»: POST {ids:[…]} → aprueba las que están en Revisión y omite las demás con su motivo.
+     * {ok, approved:[{id, order_number}], skipped:[{id, order_number, reason}], message}
+     */
+    public function approveMany(Request $request, \App\Services\SalesOrderService $orders): JsonResponse
+    {
+        $data = $request->validate(['ids' => ['required', 'array', 'min:1', 'max:500'], 'ids.*' => ['integer']], [
+            'ids.required' => 'Marca una o varias requisiciones para aprobar.',
+        ]);
+        $res = $orders->approveMany($data['ids']);
+        $n = count($res['approved']);
+        $k = count($res['skipped']);
+        $why = collect($res['skipped'])->groupBy('reason')->map(fn ($g, $r) => ($k > 1 && collect($res['skipped'])->pluck('reason')->unique()->count() > 1 ? $g->count() . ' ' : '') . $r)->values()->implode(', ');
+        $msg = $n . ($n === 1 ? ' aprobada' : ' aprobadas') . ($k ? ', ' . $k . ($k === 1 ? ' omitida' : ' omitidas') . ' (' . $why . ')' : '') . '.';
+
+        return response()->json([
+            'ok' => true,
+            'approved' => collect($res['approved'])->map(fn ($o) => ['id' => $o->id, 'order_number' => $o->order_number])->values(),
+            'skipped' => $res['skipped'],
+            'message' => $msg,
+            'tone' => $n ? 'ok' : 'warn',
+        ]);
     }
 }

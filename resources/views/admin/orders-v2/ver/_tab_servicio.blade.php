@@ -17,12 +17,12 @@
                 @endif
                 @if (! empty($sv['href']))<a class="lnk" href="{{ $sv['href'] }}">Abrir servicio{{ ! empty($sv['number']) ? ' ' . $sv['number'] : '' }}</a>@endif
                 @if (! empty($sv['generateUrl']))
-                    <button type="button" class="lnk" data-ov-service title="Crea la orden de servicio técnico del pedido con sus técnicos">Generar servicio</button>
+                    <button type="button" class="lnk" data-ov-service title="Crea la orden de servicio técnico de la requisición con sus técnicos">Generar servicio</button>
                 @endif
             </span>
         </div>
         <div class="ov-box__bd">
-            @include('admin.orders-v2.ver._rows', ['rows' => $sv['rows'] ?? [], 'lw' => '160px', 'none' => 'Este pedido no tiene servicio técnico.' . (! empty($urls['service']) && $canEdit ? ' Usa «Generar servicio» para crear la orden de servicio.' : '')])
+            @include('admin.orders-v2.ver._rows', ['rows' => $sv['rows'] ?? [], 'lw' => '160px', 'none' => 'Esta requisición no tiene servicio técnico.' . (! empty($urls['service']) && $canEdit ? ' Usa «Generar servicio» para crear la orden de servicio.' : '')])
         </div>
     </section>
     <section class="ov-box ov-s6" aria-label="Partidas de servicio">

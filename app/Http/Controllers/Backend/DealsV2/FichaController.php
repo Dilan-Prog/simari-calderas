@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Services\DealCustomerRegistrar;
 use App\Services\DealService;
 use App\Support\DealsV2\DealRow;
+use App\Support\SapDate;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -44,20 +45,14 @@ class FichaController extends Controller
         'actividad' => 'Actividad',
     ];
 
-    private const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-
     public function __construct(private DealService $deals)
     {
     }
 
+    /** Fecha corta de la ficha: DD/MM/AAAA de la capa SAP (App\Support\SapDate), «—» si no hay. */
     public static function shortDate($d): string
     {
-        if (! $d) {
-            return '—';
-        }
-        $d = $d instanceof Carbon ? $d : Carbon::parse($d);
-
-        return $d->format('d') . ' ' . self::MONTHS[$d->month - 1] . ' ' . $d->format('Y');
+        return SapDate::d($d, '—');
     }
 
     // ------------------------------------------------------------------ pantallas
@@ -92,7 +87,24 @@ class FichaController extends Controller
         }
         $deal->owner_id = $request->user()->id;
 
-        return view('admin.deals-v2.ficha.show', $this->viewData($deal, 'crear', $request));
+        // «Copiar» (Ctrl+D) de la ficha: el diseño (M.copy) deja «<nombre> (copia)», Estado Abierto, la primera
+        // etapa abierta y sin motivo de pérdida; lo demás se copia. No hereda el lead (el lead apunta al original).
+        $copyOf = null;
+        if ($request->filled('copiar') && ($src = Deal::find((int) $request->query('copiar')))) {
+            $copyOf = $src;
+            $deal = new Deal($src->only([
+                'pipeline_id', 'amount', 'currency', 'expected_close_date', 'owner_id', 'customer_id', 'contact_id',
+                'company_snapshot', 'contact_snapshot_name', 'contact_snapshot_email', 'contact_snapshot_phone', 'source', 'notes',
+            ]));
+            $deal->name = $src->name . ' (copia)';
+            $deal->status = 'open';
+            $deal->lost_reason = null;
+            $deal->pipeline_stage_id = $src->pipeline_id
+                ? PipelineStage::where('pipeline_id', $src->pipeline_id)->where('is_won', false)->where('is_lost', false)->orderBy('order')->value('id')
+                : null;
+        }
+
+        return view('admin.deals-v2.ficha.show', $this->viewData($deal, 'crear', $request) + ['copyOf' => $copyOf]);
     }
 
     public function show(Request $request, Deal $deal)
@@ -490,7 +502,7 @@ class FichaController extends Controller
 
         usort($items, fn ($a, $b) => Carbon::parse($b['at'])->getTimestamp() <=> Carbon::parse($a['at'])->getTimestamp());
 
-        return array_map(fn ($i) => ['what' => $i['what'], 'who' => $i['who'], 'when' => self::shortDate($i['at']) . ' ' . Carbon::parse($i['at'])->format('H:i')], $items);
+        return array_map(fn ($i) => ['what' => $i['what'], 'who' => $i['who'], 'when' => SapDate::dt($i['at'], '—')], $items);
     }
 }
 

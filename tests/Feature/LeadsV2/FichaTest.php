@@ -35,6 +35,26 @@ class FichaTest extends TestCase
         $this->actingAs($admin)->get(route('admin.leads-v2.create', ['copiar' => $lead->id]))->assertOk()->assertSee('Patricia Gallardo (copia)');
     }
 
+    public function test_coincidencias_include_linked_customer_marked_ligado(): void
+    {
+        $this->enableLeadsV2();
+        $customer = new \App\Models\Customer();
+        $customer->forceFill([
+            'first_name' => 'Gabriela', 'last_name' => 'Ortiz', 'company' => 'Lácteos del Bajío',
+            'email' => 'c-' . uniqid() . '@example.com', 'phone' => '4771234567',
+            'document_type' => 'cfdi', 'source' => 'admin', 'status' => 'active',
+        ])->save();
+        $lead = $this->makeLead(['customer_id' => $customer->id, 'contact_company' => null]);
+
+        $this->actingAs($this->makeAdmin())->get(route('admin.leads-v2.show', $lead))
+            ->assertOk()->assertSee('Lácteos del Bajío')->assertSee('Cliente ligado')->assertSee('Ligado');
+
+        // La búsqueda compartida sin el parámetro sigue excluyendo al cliente ya ligado (Inbox clásico y v2).
+        $plain = \App\Http\Controllers\Backend\Crm\LeadContactLookupController::matchesFor($lead);
+        $this->assertArrayNotHasKey('Cliente ligado', $plain);
+        $this->assertNotContains($customer->id, collect($plain)->flatten(1)->where('type', 'cliente')->pluck('id')->all());
+    }
+
     public function test_show_renders_for_limited_role_with_empty_lead(): void
     {
         $this->enableLeadsV2();

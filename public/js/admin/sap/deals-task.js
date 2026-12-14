@@ -28,7 +28,7 @@
             '<input id="dv2tTitle" class="dv2t__in" maxlength="255" autocomplete="off" autofocus placeholder="Ej. Llamar para confirmar recepción de la propuesta">' +
             '<span class="dv2t__msg" data-msg="title" hidden></span></div>' +
             '<div class="dv2t__f"><span class="dv2t__l">Vence</span><div class="dv2t__row">' +
-            '<input type="date" class="dv2t__in" id="dv2tDate" aria-label="Fecha de vencimiento"><input type="time" class="dv2t__in" id="dv2tTime" aria-label="Hora" value="09:00"></div>' +
+            '<input type="date" class="dv2t__in" id="dv2tDate" aria-label="Fecha de vencimiento" data-sap-date data-title="Vence"><input type="time" class="dv2t__in" id="dv2tTime" aria-label="Hora" value="09:00"></div>' +
             '<span class="dv2t__msg" data-msg="due_date" hidden></span></div>' +
             '<div class="dv2t__f"><span class="dv2t__l" id="dv2tPrioL">Prioridad</span><div class="dv2t__seg" role="radiogroup" aria-labelledby="dv2tPrioL">' +
             Object.keys(pr).map(function (k) { return '<button type="button" role="radio" data-prio="' + esc(k) + '" aria-checked="' + (k === prio ? 'true' : 'false') + '">' + esc(pr[k]) + '</button>'; }).join('') +
@@ -83,6 +83,8 @@
                 { id: 'ok', label: 'Agendar tarea', primary: true, onClick: function () {
                     var title = wrap.querySelector('#dv2tTitle').value.trim();
                     if (!title) { showErrors({ title: ['Escribe el título de la tarea.'] }); wrap.querySelector('#dv2tTitle').focus(); return false; }
+                    // Fecha SAP (DD/MM/AAAA, sap-datepicker.js): un texto inválido no se envía.
+                    if (SAP.date && SAP.date.check && SAP.date.check(wrap)) return false;
                     var date = wrap.querySelector('#dv2tDate').value, time = wrap.querySelector('#dv2tTime').value;
                     var body = { title: title, priority: prio, description: wrap.querySelector('#dv2tDesc').value, assigned_to: owner ? owner.id : '' };
                     if (date) { body.due_date = date; if (time) body.due_time = time; }
