@@ -138,7 +138,8 @@
             // (Negocios) o serverSearch en la raíz de la respuesta (Cotizaciones); las dos valen.
             var params = Object.assign({}, o.params || {});
             if (serverSide() && state.q) params.q = state.q;
-            SAP.fetchJson(url + qs(params)).then(function (r) {
+            // o.data: lista local {columns, rows, meta} (p. ej. las opciones de un <select>), sin pedir nada al servidor.
+            (o.data ? Promise.resolve({ ok: true, status: 200, data: o.data }) : SAP.fetchJson(url + qs(params))).then(function (r) {
                 if (!r.ok) { body.innerHTML = '<div class="sap-vh__empty">No se pudo cargar la lista (' + r.status + ').</div>'; return; }
                 state.columns = r.data.columns || [];
                 state.rows = (r.data.rows || []).map(function (row) { row.id = String(row.id); return row; });
