@@ -121,7 +121,7 @@
                 @foreach ($config['filters'] as $f)
                     @continue(($f['type'] ?? '') === 'search')
                     <label class="tl-adv__f">{{ $f['label'] }}
-                        <select class="pl-fld tl-adv__in" data-fl="{{ $f['key'] }}">
+                        <select data-f4 class="pl-fld tl-adv__in" data-fl="{{ $f['key'] }}">
                             <option value="">{{ $f['all'] }}</option>
                             @foreach ($f['options'] as $o)
                                 <option value="{{ $o['value'] }}">{{ $o['label'] }}</option>
@@ -139,7 +139,7 @@
                 <h2 class="pl-card__title" data-list-title>Todas las tareas</h2>
                 <div class="pl-show" role="group" aria-label="Filas a mostrar en la hoja">
                     <span id="tl-n-l">Mostrar:</span>
-                    <select class="pl-fld pl-show__sel" data-per-page aria-labelledby="tl-n-l">
+                    <select data-f4 class="pl-fld pl-show__sel" data-per-page aria-labelledby="tl-n-l">
                         @foreach ($config['perPage'] as $n)
                             <option value="{{ $n }}" @selected($n === $config['perPageDefault'])>{{ $n }}</option>
                         @endforeach
@@ -206,13 +206,13 @@
             <b class="tl-bulk__n">{!! $svg('check', 16, '2.4') !!} <span data-bulk-n></span></b>
             <button type="button" class="tl-bbtn" data-b="complete">{!! $svg('check', 14) !!}Completar</button>
             <button type="button" class="tl-bbtn" data-b="reassign">{!! $svg('user', 14) !!}Reasignar…</button>
-            <select class="pl-fld tl-bulk__sel" data-b-postpone aria-label="Posponer">
+            <select data-f4 class="pl-fld tl-bulk__sel" data-b-postpone aria-label="Posponer">
                 <option value="">Posponer…</option>
                 <option value="1d">+1 día</option>
                 <option value="3d">+3 días</option>
                 <option value="1w">+1 semana</option>
             </select>
-            <select class="pl-fld tl-bulk__sel" data-b-priority aria-label="Cambiar prioridad">
+            <select data-f4 class="pl-fld tl-bulk__sel" data-b-priority aria-label="Cambiar prioridad">
                 <option value="">Cambiar prioridad…</option>
                 @foreach ($config['priorities'] as $p)
                     <option value="{{ $p['value'] }}">{{ $p['label'] }}</option>
