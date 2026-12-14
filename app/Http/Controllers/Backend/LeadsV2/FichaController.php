@@ -289,7 +289,7 @@ class FichaController extends Controller
             'row' => $exists ? LeadRow::make($lead) : null,
             'values' => $this->formValues($lead),
             'timeline' => $exists ? $this->timeline($lead) : [],
-            'matches' => $exists ? LeadContactLookupController::matchesFor($lead) : [],
+            'matches' => $exists ? LeadContactLookupController::matchesFor($lead, true) : [],
             'attribution' => $this->attribution($lead),
             'deal' => $exists && $lead->deal ? $lead->deal : null,
             'quotes' => $this->quotesTable($quotes, $lead),

@@ -252,6 +252,9 @@
                                                     @php $mt = LeadRow::TONES[$mc[1]]; @endphp
                                                     <span class="lvf-list__chip" style="color: {{ $mt[0] }}; background: {{ $mt[1] }};">{{ $mc[0] }}</span>
                                                 @endif
+                                                @if (! empty($m['linked']))
+                                                    <span class="lvf-list__right" style="margin-left: auto; font-size: 12px; font-weight: 700; color: #15803d;">Ligado</span>
+                                                @endif
                                             </li>
                                         @endforeach
                                     @endforeach

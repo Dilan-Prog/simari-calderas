@@ -110,6 +110,17 @@ class InboxTest extends TestCase
             ->assertRedirect(route('admin.leads-v2.inbox', ['box' => 'correo', 'lead' => $lead->id]));
     }
 
+    public function test_action_bar_matches_board_without_edit_or_delete(): void
+    {
+        $this->on();
+        $lead = $this->makeLead();
+        $this->actingAs($this->makeAdmin())->get(route('admin.leads-v2.inbox', ['box' => 'entrada', 'lead' => $lead->id]))
+            ->assertOk()
+            ->assertSee('data-lvi-act="new"', false)->assertSee('data-lvi-act="full"', false)
+            ->assertSee('data-lvi-act="replies"', false)->assertSee('data-lvi-act="dark"', false)
+            ->assertDontSee('data-lvi-act="edit"', false)->assertDontSee('data-lvi-act="delete"', false);
+    }
+
     public function test_embed_hides_standard_bar_and_action_bar(): void
     {
         $this->on();
