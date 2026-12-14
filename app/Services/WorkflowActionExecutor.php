@@ -166,11 +166,7 @@ class WorkflowActionExecutor
             return;
         }
 
-        $hasContact = $channel === 'whatsapp'
-            ? (bool) $this->resolveWhatsappConversation($enrollable)
-            : (bool) ($this->resolveEmailRecipient($enrollable) || !empty($enrollable->guest_email) || !empty($enrollable->contact_email));
-
-        if ($hasContact) {
+        if ($this->hasContactFor($enrollable, $channel)) {
             $this->logResult($enrollment, $step, 'flag_missing_contact', 'skipped', 'Sí tiene ese dato de contacto, no hace falta avisar.');
             return;
         }
@@ -212,12 +208,30 @@ class WorkflowActionExecutor
             'title'                  => $title,
             'description'            => $description,
             'created_by_workflow_id' => $enrollment->workflow_id,
+            // «Se cierra sola» (Tareas v2): TaskAutoClose la cierra cuando aparece el dato.
+            'auto_close_on'          => $channel === 'whatsapp' ? 'whatsapp' : 'email',
         ]);
 
         $task->taskable()->associate($enrollable);
         $task->save();
 
         $this->logResult($enrollment, $step, 'flag_missing_contact', 'success', "Tarea #{$task->id} creada: \"{$title}\".");
+    }
+
+    /**
+     * ¿El registro ya tiene el dato de contacto del canal ('email'|'whatsapp')? Mismo criterio que
+     * sendEmail()/sendWhatsappMessage() para decidir si omiten el envío. Lo usan flagMissingContact()
+     * y el cierre automático de Tareas v2 (App\Services\Tasks\TaskAutoClose).
+     */
+    public function hasContactFor($model, string $channel): bool
+    {
+        if (!$model) {
+            return false;
+        }
+
+        return $channel === 'whatsapp'
+            ? (bool) $this->resolveWhatsappConversation($model)
+            : (bool) ($this->resolveEmailRecipient($model) || !empty($model->guest_email) || !empty($model->contact_email));
     }
 
     private function notifyRep(WorkflowEnrollment $enrollment, WorkflowStep $step): void
