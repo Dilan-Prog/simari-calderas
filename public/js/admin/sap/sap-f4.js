@@ -62,7 +62,7 @@
 
     function open(o) {
         o = o || {};
-        var url = o.url || baseUrl(o.entity);
+        var url = o.data ? null : (o.url || baseUrl(o.entity));
         var multi = !!o.multi;
         var selected = (o.selected || []).map(String);
         var marked = {}; selected.forEach(function (id) { marked[id] = true; });
@@ -138,7 +138,9 @@
             // (Negocios) o serverSearch en la raíz de la respuesta (Cotizaciones); las dos valen.
             var params = Object.assign({}, o.params || {});
             if (serverSide() && state.q) params.q = state.q;
-            SAP.fetchJson(url + qs(params)).then(function (r) {
+            // o.data: lista fija ya armada ({columns, rows, meta}), sin pedirla al servidor (p. ej. un <select>).
+            var req = o.data ? Promise.resolve({ ok: true, status: 200, data: o.data }) : SAP.fetchJson(url + qs(params));
+            req.then(function (r) {
                 if (!r.ok) { body.innerHTML = '<div class="sap-vh__empty">No se pudo cargar la lista (' + r.status + ').</div>'; return; }
                 state.columns = r.data.columns || [];
                 state.rows = (r.data.rows || []).map(function (row) { row.id = String(row.id); return row; });
@@ -602,4 +604,175 @@
             else if (rows.length) setField(w, []);
         }
     });
+
+    /* ---------- <select> con lupa (SAP.f4.select) — 13 dic 2026 ----------
+     * Pone la ayuda F4 sobre un <select> nativo sin cambiar el código que lo usa: el <select> queda
+     * oculto dentro del envoltorio y sigue siendo la fuente del valor (.value, 'change', FormData).
+     * Un botón con el texto elegido y la lupa abre SAP.f4.open con la lista fija de sus <option>.
+     * Teclado: F4, Alt+↓, Enter o Espacio abren; ↑/↓ cambian a la opción anterior/siguiente; Supr vuelve a la
+     * opción vacía si la hay. Modo automático solo en páginas con <meta name="sap-f4-selects" content="1">
+     * (Clientes v2 y Productos v2); en las demás, opt-in con <select data-f4>. data-no-f4 lo excluye. */
+    var selCssDone = false;
+    function selCss() {
+        if (selCssDone) return; selCssDone = true;
+        var st = document.createElement('style');
+        st.setAttribute('data-sap-f4-select-css', '');
+        st.textContent =
+            '.sap-f4s{position:relative;display:inline-flex;vertical-align:middle;max-width:100%;min-width:0}' +
+            '.sap-f4s>select{display:none!important}' +
+            '.sap-f4s__disp{position:relative;display:flex;align-items:center;width:100%;min-width:64px;text-align:left;cursor:pointer;padding-right:34px!important;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;-webkit-appearance:none;appearance:none;background-image:none!important}' +
+            '.sap-f4s__txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 auto;min-width:0}' +
+            '.sap-f4s__txt.is-ph{color:#9ca3af}' +
+            '.sap-f4s__lupa{position:absolute;right:1px;top:1px;bottom:1px;width:28px;display:flex;align-items:center;justify-content:center;border-left:1px solid #e6e8eb;border-radius:0 6px 6px 0;background:#f8f9fa;color:#4b5563;pointer-events:none}' +
+            '.sap-f4s__disp:hover .sap-f4s__lupa{color:#c2410c}' +
+            '.sap-f4s__disp:disabled{cursor:not-allowed;opacity:.6}' +
+            '.sap-f4s.is-block{display:flex;width:100%}';
+        document.head.appendChild(st);
+    }
+    function selLabel(sel) {
+        var t = sel.getAttribute('aria-label') || sel.getAttribute('data-f4-label') || '';
+        if (!t && sel.getAttribute('aria-labelledby')) {
+            t = sel.getAttribute('aria-labelledby').split(/\s+/).map(function (id) { var x = document.getElementById(id); return x ? x.textContent : ''; }).join(' ');
+        }
+        if (!t && sel.labels && sel.labels[0]) {
+            var c = sel.labels[0].cloneNode(true);
+            Array.prototype.forEach.call(c.querySelectorAll('select,.sap-f4s,[data-msg],.clf-f__msg,.clf-f__req,.sap-label__req'), function (n) { n.remove(); });
+            t = c.textContent;
+        }
+        return String(t || '').replace(/\s+/g, ' ').replace(/[\s:*]+$/, '').trim();
+    }
+    var proto = window.HTMLSelectElement && HTMLSelectElement.prototype;
+    var dVal = proto && Object.getOwnPropertyDescriptor(proto, 'value');
+    var dIdx = proto && Object.getOwnPropertyDescriptor(proto, 'selectedIndex');
+    function enhanceSelect(sel, opts) {
+        if (!sel || sel.tagName !== 'SELECT' || sel.multiple || sel.__sapF4) return sel && sel.__sapF4;
+        opts = opts || {};
+        selCss();
+        var wrap = document.createElement('span');
+        wrap.className = 'sap-f4s';
+        wrap.setAttribute('data-sap-f4-select', '');
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        // El botón toma las clases del <select> para verse como los demás campos del módulo.
+        btn.className = (sel.className ? sel.className + ' ' : '') + 'sap-f4s__disp';
+        btn.innerHTML = '<span class="sap-f4s__txt"></span><span class="sap-f4s__lupa">' + svg(IC.search, 14, 2.2) + '</span>';
+        var w0 = sel.style.width || '';
+        if (w0) wrap.style.width = w0;
+        if (/(^|\s)(fld|io-fld)(\s|$)/.test(sel.className) || sel.hasAttribute('data-f4-block')) wrap.classList.add('is-block');
+        sel.parentNode.insertBefore(wrap, sel);
+        // El <select> va primero: un <label> que lo envuelve (o con for=) lo sigue apuntando a él, no al botón.
+        wrap.appendChild(sel);
+        wrap.appendChild(btn);
+        var txt = btn.querySelector('.sap-f4s__txt');
+
+        function current() { return sel.options[sel.selectedIndex] || null; }
+        function emptyOpt() {
+            for (var i = 0; i < sel.options.length; i++) if (sel.options[i].value === '') return sel.options[i];
+            return null;
+        }
+        function paint() {
+            var o = current();
+            var label = selLabel(sel);
+            var t = o ? o.textContent.trim() : '';
+            var ph = !o || (o.value === '' && !t);
+            txt.textContent = ph ? (sel.getAttribute('data-placeholder') || 'Seleccionar… (F4)') : t;
+            txt.classList.toggle('is-ph', ph || (o && o.value === ''));
+            btn.disabled = !!sel.disabled;
+            btn.title = (label ? label + ': ' : '') + (t || 'sin elegir') + ' · F4 abre la ayuda';
+            btn.setAttribute('aria-label', (label || 'Campo') + ': ' + (t || 'sin elegir') + '. F4 o Enter abre la ayuda de valores.');
+            btn.setAttribute('aria-haspopup', 'dialog');
+            ['is-off', 'is-dup', 'is-err', 'has-err'].forEach(function (c) { btn.classList.toggle(c, sel.classList.contains(c)); });
+        }
+        function choose(value) {
+            if (dVal.get.call(sel) === value) { paint(); return; }
+            dVal.set.call(sel, value);
+            paint();
+            sel.dispatchEvent(new Event('input', { bubbles: true }));
+            sel.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        function rowsData() {
+            var rows = [], hasGroup = false, empty = emptyOpt();
+            Array.prototype.forEach.call(sel.options, function (o) {
+                if (o === empty || o.hidden) return;
+                var g = o.parentNode && o.parentNode.tagName === 'OPTGROUP' ? o.parentNode.label : '';
+                if (g) hasGroup = true;
+                rows.push({ id: '\u0001' + o.index, value: o.value, label: o.textContent.trim(), group: g, inactive: !!(o.disabled || (g && o.parentNode.disabled)) });
+            });
+            var label = selLabel(sel) || 'Opción';
+            var cols = [{ key: 'label', label: label }];
+            if (hasGroup) cols.push({ key: 'group', label: 'Grupo', width: '160px' });
+            return { columns: cols, rows: rows, meta: { noun: ['opción', 'opciones'], placeholder: 'Buscar en ' + label.toLowerCase() + '…' } };
+        }
+        function openHelp() {
+            if (sel.disabled) return;
+            var data = rowsData();
+            var o = current();
+            var empty = emptyOpt();
+            var label = selLabel(sel);
+            open({
+                title: opts.title || sel.getAttribute('data-f4-title') || ('Seleccionar ' + (label ? label.charAt(0).toLowerCase() + label.slice(1) : 'opción')),
+                data: data,
+                selected: o && o !== empty ? ['\u0001' + o.index] : [],
+                clearLabel: empty ? (empty.textContent.trim() ? 'Usar «' + empty.textContent.trim() + '»' : 'Limpiar') : null,
+                onClear: empty ? function () { choose(''); } : null,
+                onSelect: function (rows) {
+                    var r = rows && rows[0];
+                    if (!r) return;
+                    var idx = parseInt(String(r.id).slice(1), 10);
+                    var opt = sel.options[idx];
+                    if (opt) choose(opt.value);
+                },
+                onClose: function () { try { btn.focus(); } catch (e) {} }
+            });
+        }
+        function step(d) {
+            var i = sel.selectedIndex;
+            for (var k = i + d; k >= 0 && k < sel.options.length; k += d) {
+                var o = sel.options[k];
+                if (!o.disabled && !o.hidden) { choose(o.value); return; }
+            }
+        }
+        btn.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); openHelp(); });
+        btn.addEventListener('keydown', function (e) {
+            if (e.key === 'F4' || (e.altKey && e.key === 'ArrowDown') || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); openHelp(); return; }
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); step(e.key === 'ArrowDown' ? 1 : -1); return; }
+            if ((e.key === 'Delete' || e.key === 'Backspace') && emptyOpt()) { e.preventDefault(); choose(''); }
+        });
+        // Si el código cambia .value / .selectedIndex / las opciones, el botón se repinta solo.
+        try {
+            if (dVal) Object.defineProperty(sel, 'value', { configurable: true, get: function () { return dVal.get.call(sel); }, set: function (v) { dVal.set.call(sel, v); paint(); } });
+            if (dIdx) Object.defineProperty(sel, 'selectedIndex', { configurable: true, get: function () { return dIdx.get.call(sel); }, set: function (v) { dIdx.set.call(sel, v); paint(); } });
+        } catch (e) {}
+        sel.focus = function () { try { btn.focus(); } catch (e) {} };
+        sel.addEventListener('change', paint);
+        if (window.MutationObserver) {
+            new MutationObserver(paint).observe(sel, { childList: true, subtree: true, attributes: true, characterData: true, attributeFilter: ['disabled', 'class', 'selected', 'label'] });
+        }
+        var api = { el: wrap, button: btn, select: sel, open: openHelp, refresh: paint };
+        sel.__sapF4 = api;
+        paint();
+        return api;
+    }
+    function autoOn() { return !!document.querySelector('meta[name="sap-f4-selects"][content="1"]'); }
+    function enhanceIn(root) {
+        if (!root || !root.querySelectorAll) return;
+        var sels = root.tagName === 'SELECT' ? [root] : root.querySelectorAll('select');
+        var auto = autoOn();
+        Array.prototype.forEach.call(sels, function (s) {
+            if (s.__sapF4 || s.multiple || s.hasAttribute('data-no-f4') || s.closest('[data-no-f4]')) return;
+            if (auto || s.hasAttribute('data-f4')) enhanceSelect(s);
+        });
+    }
+    SAP.f4.select = enhanceSelect;
+    SAP.f4.enhance = enhanceIn;
+    function bootSelects() {
+        enhanceIn(document);
+        if (!window.MutationObserver || !document.body) return;
+        new MutationObserver(function (muts) {
+            muts.forEach(function (m) {
+                Array.prototype.forEach.call(m.addedNodes, function (n) { if (n.nodeType === 1 && !(n.classList && n.classList.contains('sap-f4s'))) enhanceIn(n); });
+            });
+        }).observe(document.body, { childList: true, subtree: true });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootSelects); else bootSelects();
 })();

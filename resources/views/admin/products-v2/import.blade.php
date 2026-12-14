@@ -76,7 +76,7 @@
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/admin/sap/products-io.css') }}?v={{ @filemtime(public_path('css/admin/sap/products-io.css')) }}">
 @endpush
-<x-sap.page title="Importar productos" :breadcrumb="$breadcrumb" :actions="$actions" module="Ecommerce › Productos › Importar" :back="$listUrl">
+<x-sap.page :f4-selects="true" title="Importar productos" :breadcrumb="$breadcrumb" :actions="$actions" module="Ecommerce › Productos › Importar" :back="$listUrl">
     <div class="io-main" id="sapImport" data-default-mode="{{ $defaultMode }}">
         <script type="application/json" id="sapImportConfig">@json($config)</script>
 

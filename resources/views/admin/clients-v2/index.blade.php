@@ -73,7 +73,7 @@
 @endphp
 
 @section('content')
-<x-sap.page
+<x-sap.page :f4-selects="true"
     title="Clientes"
     :breadcrumb="[
         ['label' => 'Ventas y CRM', 'url' => null],

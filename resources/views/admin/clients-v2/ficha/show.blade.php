@@ -117,7 +117,7 @@
 @endpush
 
 @section('content')
-<x-sap.page :title="$title" :breadcrumb="$breadcrumb" :actions="$actions" :mode="$isCreate ? 'crear' : $mode" module="Ventas y CRM › Clientes"
+<x-sap.page :f4-selects="true" :title="$title" :breadcrumb="$breadcrumb" :actions="$actions" :mode="$isCreate ? 'crear' : $mode" module="Ventas y CRM › Clientes"
             :back="$isEdit ? $showUrl : $listUrl" :up="$listUrl" :status="$statusMsg" status-tone="info"
             :classic-url="$cid ? route('admin.clients.information', $cid) : route('admin.clients.index')" find-scope="campos del cliente">
     <x-slot:header>
