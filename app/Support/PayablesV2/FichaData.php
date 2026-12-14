@@ -2,6 +2,8 @@
 
 namespace App\Support\PayablesV2;
 
+use App\Models\FinanceAttachment;
+use App\Models\FinanceCfdi;
 use App\Models\Payable;
 use App\Models\Payment;
 use App\Models\PaymentApplication;
@@ -10,7 +12,9 @@ use App\Models\Supplier;
 use App\Models\SystemLog;
 use App\Models\User;
 use App\Services\Erp\DocumentFlow;
+use App\Services\Finance\FinanceAttachmentService;
 use App\Services\FinanceService;
+use App\Support\Cfdi\CfdiXml;
 use App\Support\FinanceOriginOptions;
 use App\Support\SapDate;
 use Illuminate\Support\Carbon;
@@ -48,8 +52,6 @@ class FichaData
         'supplier_id' => 'Proveedor', 'purchase_order_id' => 'Orden de compra', 'supplier_invoice' => 'Folio de factura del proveedor',
         'notes' => 'Notas', 'issue_date' => 'Fecha de emisión', 'credit_days' => 'Días de crédito', 'due_date' => 'Vencimiento',
         'currency' => 'Moneda', 'exchange_rate' => 'Tipo de cambio', 'subtotal' => 'Subtotal', 'tax_total' => 'Impuestos (IVA)', 'total' => 'Total',
-        'cfdi_uuid' => 'Folio fiscal (UUID)', 'cfdi_series_folio' => 'Serie y folio', 'cfdi_date' => 'Fecha de emisión del CFDI',
-        'cfdi_rfc_emisor' => 'RFC emisor', 'cfdi_total' => 'Total del CFDI',
     ];
 
     public static function money($n): string
@@ -218,11 +220,13 @@ class FichaData
 
         $flow = $exists ? self::flow($p) : [];
         $history = $exists ? self::history($p, $pays) : [];
+        $files = self::files($p);
+        $cfdi = self::cfdiState($p, $files['cf']);
 
         $tabs = [];
         $counts = [
             'pagos' => count($payRows), 'antiguedad' => count($agingDocs), 'flujo' => count($flow),
-            'factura' => 0, 'archivos' => 0,
+            'factura' => count($files['cf']), 'archivos' => count($files['docs']),
         ];
         foreach (self::TABS as $k => $l) {
             $badge = null;
@@ -260,7 +264,10 @@ class FichaData
                 ['l' => 'Saldo en MXN', 'v' => $mxnBalance, 'c' => '#17191c', 'k' => 'mxn'],
                 ['l' => 'Creado por', 'v' => $isCreate ? '—' : $createdBy, 'c' => '#17191c', 'k' => 'by'],
             ],
-            'cfdiWarn' => FichaValidator::cfdiMismatch($p->cfdi_total, $exists ? $p->total : null),
+            'cfdi' => $cfdi['values'],
+            'cfdiWarn' => $cfdi['warn'],
+            'cfRows' => $files['cf'],
+            'docRows' => $files['docs'],
             'open' => $open,
             'balance' => $balance,
             'paid' => $paid,
@@ -269,6 +276,69 @@ class FichaData
             'copyOf' => $extra['copyOf'] ?? null,
             'prefillNote' => $extra['prefillNote'] ?? null,
         ];
+    }
+
+    /**
+     * Archivos privados de la cuenta por pagar (FinanceAttachment::for('payable', id), filas de
+     * FinanceAttachmentService::rows): 'cf' = XML / PDF de la factura (kinds cfdi_xml / cfdi_pdf) con la validación
+     * del total del XML contra la cuenta por pagar; 'docs' = pestaña Archivos (otro y comprobantes de pago).
+     *
+     * @return array{cf: array, docs: array}
+     */
+    public static function files(Payable $p): array
+    {
+        if (! $p->exists) {
+            return ['cf' => [], 'docs' => []];
+        }
+        $atts = FinanceAttachment::for('payable', (int) $p->id)->with(['payment:id,number', 'uploadedBy'])->orderBy('id')->get();
+        $total = (float) $p->total;
+        $cf = [];
+        $docs = [];
+        foreach (FinanceAttachmentService::rows($atts) as $row) {
+            if (in_array($row['kind'], ['cfdi_xml', 'cfdi_pdf'], true)) {
+                $row['match'] = $row['cfdi_total'] !== null ? CfdiXml::totalMatches(['total' => (float) $row['cfdi_total']], $total) : null;
+                $cf[] = $row;
+            } else {
+                $docs[] = $row;
+            }
+        }
+
+        return ['cf' => $cf, 'docs' => $docs];
+    }
+
+    /**
+     * CFDI del proveedor (FinanceCfdi::for('payable', id)): valores de los campos de «Factura del proveedor» y aviso
+     * del diseño — total del XML distinto (CfdiXml::totalWarning) y/o total capturado distinto (cfdiMismatch).
+     *
+     * @return array{values: array<string,mixed>, warn: ?string}
+     */
+    public static function cfdiState(Payable $p, ?array $cfRows = null): array
+    {
+        $c = $p->exists ? FinanceCfdi::for('payable', (int) $p->id) : null;
+        $values = [
+            'pv_uuid' => $c?->uuid ?? '',
+            'pv_series_folio' => $c ? $c->seriesFolio() : '',
+            'pv_issue_date' => $c?->issue_date?->toDateString(),
+            'pv_issuer_rfc' => $c?->issuer_rfc ?? '',
+            'pv_total' => $c && $c->total !== null ? number_format((float) $c->total, 2, '.', '') : '',
+        ];
+        if (! $p->exists) {
+            return ['values' => $values, 'warn' => null];
+        }
+        $cfRows ??= self::files($p)['cf'];
+        $xml = null;
+        foreach (array_reverse($cfRows) as $r) {
+            if ($r['kind'] === 'cfdi_xml' && $r['cfdi_total'] !== null && (! $c || ! $c->xml_attachment_id || (int) $c->xml_attachment_id === (int) $r['id'])) {
+                $xml = $r;
+                break;
+            }
+        }
+        $warn = array_filter([
+            $xml ? CfdiXml::totalWarning(['total' => (float) $xml['cfdi_total']], (float) $p->total, 'la cuenta por pagar') : null,
+            FichaValidator::cfdiMismatch($c?->total, $p->total),
+        ]);
+
+        return ['values' => $values, 'warn' => $warn ? implode(' ', $warn) : null];
     }
 
     /** Flujo de documentos real (DocumentFlow): OC → esta CxP → pagos. */

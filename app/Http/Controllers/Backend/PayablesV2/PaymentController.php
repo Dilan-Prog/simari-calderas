@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Backend\PayablesV2;
 use App\Http\Controllers\Controller;
 use App\Models\Payable;
 use App\Models\PaymentMethod;
+use App\Services\Finance\FinanceAttachmentService;
 use App\Services\FinanceService;
 use App\Support\PayablesV2\FichaData;
 use App\Support\PayablesV2\FichaValidator;
@@ -20,6 +21,11 @@ use Illuminate\Http\UploadedFile;
  *
  * «Cuenta / banco»: payments no tiene columna de cuenta y el formulario clásico no ofrece catálogo de cuentas;
  * se elige de los datos bancarios del catálogo de métodos de pago y se guarda en las notas del pago.
+ *
+ * Comprobante (SAP.files.picker en el diálogo): se guarda como archivo privado compartido de Finanzas
+ * (FinanceAttachmentService::store, attachable payable = esta cuenta, kind comprobante, payment_id = el pago nuevo),
+ * que es lo que lista la pestaña «Archivos». Además se le pasa una copia a FinanceService::registerPayment, que la
+ * deja en payments.proof_path: así el módulo de Pagos (ficha del pago, «Ver comprobante») la sigue mostrando.
  */
 class PaymentController extends Controller
 {
@@ -27,7 +33,7 @@ class PaymentController extends Controller
 
     private const TYPES = ['pdf' => 'PDF', 'jpg' => 'JPG', 'jpeg' => 'JPG', 'png' => 'PNG', 'xml' => 'XML'];
 
-    public function __construct(private FinanceService $finance)
+    public function __construct(private FinanceService $finance, private FinanceAttachmentService $files)
     {
     }
 
@@ -94,6 +100,8 @@ class PaymentController extends Controller
         }
 
         $amount = round($amount, 2);
+        // Copia para el módulo de Pagos (registerPayment mueve el archivo que recibe); el original va a FinanceAttachment.
+        $paymentsCopy = $file instanceof UploadedFile ? $this->copyOf($file) : null;
         try {
             $payment = $this->finance->registerPayment([
                 'direction' => 'out',
@@ -105,15 +113,28 @@ class PaymentController extends Controller
                 'payment_method_id' => $method !== '' ? (int) $method : null,
                 'reference' => $reference !== '' ? $reference : null,
                 'notes' => $account !== '' ? 'Cuenta / banco: ' . $account : null,
-            ], $file instanceof UploadedFile ? $file : null, [['id' => $payable->id, 'amount' => $amount]], auth()->id());
+            ], $paymentsCopy, [['id' => $payable->id, 'amount' => $amount]], auth()->id());
         } catch (DomainException $ex) {
             return response()->json(['message' => $ex->getMessage()], 422);
+        } finally {
+            if ($paymentsCopy && is_file($paymentsCopy->getPathname())) {
+                @unlink($paymentsCopy->getPathname()); // registerPayment no la usó (error) o ya la movió
+            }
+        }
+
+        $proofNote = '';
+        if ($file instanceof UploadedFile) {
+            try {
+                $this->files->store($file, 'payable', (int) $payable->id, 'comprobante', (int) $payment->id, auth()->id());
+            } catch (DomainException $ex) {
+                $proofNote = ' · el comprobante no se adjuntó: ' . $ex->getMessage();
+            }
         }
 
         $payable->refresh();
         $left = round((float) $payable->balance, 2);
         $message = 'Pago ' . $payment->number . ' por ' . FichaValidator::money($amount) . ' aplicado a ' . $payable->number
-            . ' · saldo ' . FichaValidator::money($left) . ($left <= 0 ? ' · Pagada' : ' · Parcial');
+            . ' · saldo ' . FichaValidator::money($left) . ($left <= 0 ? ' · Pagada' : ' · Parcial') . $proofNote;
 
         return response()->json([
             'message' => $message,
@@ -121,6 +142,17 @@ class PaymentController extends Controller
             'payable' => ['id' => $payable->id, 'balance' => $left, 'paid' => (float) $payable->paid_amount, 'status' => $payable->status],
             'redirect' => route('admin.payables-v2.show', $payable) . '?tab=pagos',
         ], 201);
+    }
+
+    /** Copia temporal del archivo subido (UploadedFile en modo prueba: move() la renombra sin is_uploaded_file). */
+    private function copyOf(UploadedFile $file): ?UploadedFile
+    {
+        $tmp = tempnam(sys_get_temp_dir(), 'cxp');
+        if (! $tmp || ! @copy($file->getRealPath(), $tmp)) {
+            return null;
+        }
+
+        return new UploadedFile($tmp, $file->getClientOriginalName(), $file->getClientMimeType(), null, true);
     }
 
     /** cxChk del diseño. */

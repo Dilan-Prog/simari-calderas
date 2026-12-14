@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Backend\PayablesV2;
 
 use App\Http\Controllers\Controller;
 use App\Models\DocumentLink;
+use App\Models\FinanceCfdi;
 use App\Models\Payable;
 use App\Models\PurchaseOrder;
 use App\Models\Supplier;
@@ -22,7 +23,8 @@ use Illuminate\Validation\ValidationException;
  * Cuentas por pagar v2 · Ficha (Crear / Ver / Editar). Porte de la ficha de Finanzas-payables.dc.html (M.head,
  * M.tabs, M.validate, M.copy) con la lógica del clásico (PayableController / FinanceDocumentController):
  * alta con FinanceService::createPayable + DocumentFlow::link con la OC, edición con updateDocument y cancelación
- * con cancelDocument. Los datos del CFDI del proveedor (pestaña «Factura del proveedor») se guardan con Editar.
+ * con cancelDocument. Los datos del CFDI del proveedor (pestaña «Factura del proveedor», campos pv_*) se guardan con
+ * Crear / Editar en la tabla compartida finance_cfdis (FinanceCfdi::for('payable', id)).
  * Guardar responde JSON (payables-ficha.js); sin JSON redirige como un formulario normal.
  */
 class FichaController extends Controller
@@ -94,14 +96,15 @@ class FichaController extends Controller
 
     public function store(Request $request)
     {
-        $data = $this->validated($request, null);
+        [$data, $cfdi] = $this->validated($request, null);
 
         try {
-            $doc = DB::transaction(function () use ($data) {
+            $doc = DB::transaction(function () use ($data, $cfdi) {
                 $doc = $this->finance->createPayable($data, auth()->id());
                 if ($doc->purchase_order_id && $doc->purchaseOrder) {
                     DocumentFlow::link($doc->purchaseOrder, $doc);
                 }
+                $this->saveCfdi($doc, $cfdi);
 
                 return $doc;
             });
@@ -125,16 +128,16 @@ class FichaController extends Controller
         if ($conflict = $this->staleConflict($payable, $request)) {
             return $conflict;
         }
-        $data = $this->validated($request, $payable);
+        [$data, $cfdi] = $this->validated($request, $payable);
         $oldPo = $payable->purchase_order_id;
 
         try {
-            $doc = DB::transaction(function () use ($payable, $data, $oldPo) {
-                // Campos que updateDocument no limpia (descarta los null): proveedor, OC, factura y CFDI.
+            $doc = DB::transaction(function () use ($payable, $data, $cfdi, $oldPo) {
+                // Campos que updateDocument no limpia (descarta los null): proveedor, OC y factura.
                 $payable->fill(array_intersect_key($data, array_flip([
                     'supplier_id', 'purchase_order_id', 'supplier_invoice',
-                    'cfdi_uuid', 'cfdi_series_folio', 'cfdi_date', 'cfdi_rfc_emisor', 'cfdi_total',
                 ])))->save();
+                $this->saveCfdi($payable, $cfdi);
 
                 $doc = $this->finance->updateDocument($payable, array_intersect_key($data, array_flip([
                     'issue_date', 'due_date', 'credit_days', 'currency', 'exchange_rate', 'subtotal', 'tax_total', 'total', 'notes',
@@ -186,6 +189,7 @@ class FichaController extends Controller
 
     // ------------------------------------------------------------------ apoyo
 
+    /** @return array{0: array, 1: array} datos para FinanceService y datos del CFDI (FinanceCfdi) */
     private function validated(Request $request, ?Payable $doc): array
     {
         $r = FichaValidator::validate($request->all(), $doc);
@@ -200,7 +204,20 @@ class FichaController extends Controller
             ], 422));
         }
 
-        return $r['data'];
+        return [$r['data'], $r['cfdi']];
+    }
+
+    /**
+     * CFDI del proveedor en la tabla compartida (FinanceCfdi, cfdiable_type = payable): sin registro y sin datos no
+     * crea nada; con registro, vaciar un campo lo limpia (los XML / PDF ligados no cambian).
+     */
+    private function saveCfdi(Payable $doc, array $cfdi): void
+    {
+        $existing = FinanceCfdi::for('payable', (int) $doc->id);
+        if (! $existing && ! array_filter($cfdi, fn ($v) => $v !== null)) {
+            return;
+        }
+        ($existing ?? FinanceCfdi::forOrNew('payable', (int) $doc->id))->fill($cfdi)->save();
     }
 
     /** Errores del servicio (FinanceService) como error de campo cuando se puede. */

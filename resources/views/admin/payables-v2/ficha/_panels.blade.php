@@ -140,7 +140,7 @@
 {{-- ===== Programación de pago (Próximamente: sin campos editables) ===== --}}
 <div class="pyf-secs" data-sap-tab-panel="programacion" hidden>
     <section class="pyf-sec pyf-sec--side pyf-sec--soon" aria-label="Pago programado" data-pyf-soon>
-        <div class="pyf-sec__h"><span class="pyf-sec__t">Pago programado</span>&nbsp;<span class="pyf-soon">Próximamente</span></div>
+        <div class="pyf-sec__h"><span class="pyf-sec__t">Pago programado</span><span class="sap-soon">Próximamente</span></div>
         @include('admin.payables-v2.ficha._kv', ['idp' => null, 'rows' => [
             ['l' => 'Fecha programada', 'v' => '—', 'c' => '#9ca3af'], ['l' => 'Monto a pagar', 'v' => '—', 'c' => '#9ca3af'],
             ['l' => 'Cuenta de origen', 'v' => '—', 'c' => '#9ca3af'], ['l' => 'Autoriza', 'v' => '—', 'c' => '#9ca3af'],
@@ -150,7 +150,15 @@
     </section>
 </div>
 
-{{-- ===== Factura del proveedor ===== --}}
+{{-- ===== Factura del proveedor =====
+     Campos pv_* → FinanceCfdi::for('payable', id) (se guardan con Crear / Editar). Tabla XML / PDF → FinanceAttachment
+     kinds cfdi_xml / cfdi_pdf: la pinta payables-ficha.js con PYF_CONFIG.cfRows; adjuntar va a payables-v2.cfdi.store
+     (llena los campos desde el XML), Ver / Quitar con SAP.files. Solo con permiso payables·edit se adjunta o quita. --}}
+@php
+    $cfDis = ! $pid ? 'Guarda la cuenta por pagar para adjuntar el XML o el PDF de la factura'
+        : (! $canFiles ? 'Tu rol no puede adjuntar archivos a cuentas por pagar' : ($cancelled ? $p->number . ' está cancelada: no admite cambios' : null));
+    $docDis = ! $pid ? 'Guarda la cuenta por pagar para subir documentos' : (! $canFiles ? 'Tu rol no puede subir archivos a cuentas por pagar' : null);
+@endphp
 <div class="pyf-secs" data-sap-tab-panel="factura" hidden>
     <section class="pyf-sec pyf-sec--main" aria-label="CFDI recibido del proveedor">
         <div class="pyf-sec__h"><span class="pyf-sec__t">CFDI recibido del proveedor</span></div>
@@ -159,45 +167,68 @@
             <span id="pyfCfdiWarnText">{{ $cfdiWarn }}</span>
         </div>
         <div class="pyf-grid">
-            @include('admin.payables-v2.ficha._field', ['fid' => 'cfdi_uuid', 'label' => 'Folio fiscal (UUID)', 'mono' => true, 'full' => true, 'tab' => 'factura',
-                'hint' => '36 caracteres · se llena solo al adjuntar el XML', 'value' => $p->cfdi_uuid, 'maxlength' => 36])
-            @include('admin.payables-v2.ficha._field', ['fid' => 'cfdi_series_folio', 'label' => 'Serie y folio', 'mono' => true, 'tab' => 'factura', 'value' => $p->cfdi_series_folio, 'maxlength' => 60])
-            @include('admin.payables-v2.ficha._field', ['fid' => 'cfdi_date', 'label' => 'Fecha de emisión del CFDI', 'type' => 'date', 'tab' => 'factura',
-                'hint' => 'DD/MM/AAAA · F4 abre el calendario', 'value' => $p->cfdi_date])
-            @include('admin.payables-v2.ficha._field', ['fid' => 'cfdi_rfc_emisor', 'label' => 'RFC emisor', 'mono' => true, 'tab' => 'factura', 'hint' => '12 o 13 caracteres',
-                'value' => $p->cfdi_rfc_emisor, 'maxlength' => 13])
-            @include('admin.payables-v2.ficha._field', ['fid' => 'cfdi_total', 'label' => 'Total del CFDI', 'mono' => true, 'tab' => 'factura', 'hint' => 'Debe coincidir con el total de la cuenta por pagar',
-                'value' => $p->cfdi_total !== null ? number_format((float) $p->cfdi_total, 2, '.', '') : '', 'inputmode' => 'decimal'])
+            @include('admin.payables-v2.ficha._field', ['fid' => 'pv_uuid', 'label' => 'Folio fiscal (UUID)', 'mono' => true, 'full' => true, 'tab' => 'factura',
+                'hint' => '36 caracteres · se llena solo al adjuntar el XML', 'value' => $cfdi['pv_uuid'], 'maxlength' => 36])
+            @include('admin.payables-v2.ficha._field', ['fid' => 'pv_series_folio', 'label' => 'Serie y folio', 'mono' => true, 'tab' => 'factura', 'value' => $cfdi['pv_series_folio'], 'maxlength' => 60])
+            @include('admin.payables-v2.ficha._field', ['fid' => 'pv_issue_date', 'label' => 'Fecha de emisión del CFDI', 'type' => 'date', 'tab' => 'factura',
+                'hint' => 'DD/MM/AAAA · F4 abre el calendario', 'value' => $cfdi['pv_issue_date']])
+            @include('admin.payables-v2.ficha._field', ['fid' => 'pv_issuer_rfc', 'label' => 'RFC emisor', 'mono' => true, 'tab' => 'factura', 'hint' => '12 o 13 caracteres',
+                'value' => $cfdi['pv_issuer_rfc'], 'maxlength' => 13])
+            @include('admin.payables-v2.ficha._field', ['fid' => 'pv_total', 'label' => 'Total del CFDI', 'mono' => true, 'tab' => 'factura', 'hint' => 'Debe coincidir con el total de la cuenta por pagar',
+                'value' => $cfdi['pv_total'], 'inputmode' => 'decimal'])
         </div>
     </section>
-    <section class="pyf-sec pyf-sec--main" aria-label="XML y PDF de la factura">
+    <section class="pyf-sec pyf-sec--main" aria-label="XML y PDF de la factura" data-pyf-files="cf">
         <div class="pyf-sec__h">
             <span class="pyf-sec__t">XML y PDF de la factura</span>
             <span class="pyf-sec__meta">XML timbrado y su PDF · máx. 10 MB</span>
+            <span class="pyf-ftools" role="toolbar" aria-label="Archivos de la factura">
+                <button type="button" class="pyf-act pyf-act--ic" data-pyf-ftool="view" title="Vista previa del XML o PDF elegido.">Ver</button>
+                @if ($canFiles)
+                    <button type="button" class="pyf-act pyf-act--ic" data-pyf-ftool="remove" title="Quita el archivo elegido de la factura (pide confirmación).">Quitar</button>
+                @endif
+            </span>
+            @if ($canFiles)
+                <button type="button" class="pyf-act" data-pyf-ftool="add" title="{{ $cfDis ?: 'Adjuntar el XML timbrado (llena los datos del CFDI) o su PDF' }}" @disabled($cfDis)>+ Adjuntar XML / PDF</button>
+            @endif
         </div>
-        {{-- PENDIENTE (piezas compartidas de la sesión de Clientes / CxC): tabla de adjuntos XML/PDF (FinanceAttachment +
-             componente de archivos) y lectura del XML (CfdiXml) que llena UUID, serie y folio, fecha, RFC emisor y total.
-             Se conectan aquí cuando se integren; esta ficha no sube archivos por su cuenta. --}}
-        <div class="pyf-slot" data-attachments-slot="cfdi" data-attachable-type="payable" data-attachable-id="{{ $pid }}" data-types="XML,PDF">
-            @includeIf('admin.finance.attachments.cfdi', ['attachable' => $p, 'readonly' => $isView])
-            <p class="pyf-empty">Sin XML ni PDF. Adjunta el XML timbrado del proveedor: llena UUID, serie y folio, fecha, RFC emisor y total, y valida el total contra la cuenta por pagar.</p>
+        <div class="pyf-tbl-wrap">
+            <table class="pyf-tbl pyf-tbl--files" aria-label="XML y PDF de la factura">
+                <thead><tr><th>ARCHIVO</th><th>TIPO</th><th class="is-r">TOTAL DEL XML</th><th>VALIDACIÓN</th><th>FECHA</th><th>SUBIDO POR</th><th class="is-r">TAMAÑO</th></tr></thead>
+                <tbody data-pyf-rows></tbody>
+            </table>
         </div>
+        <p class="pyf-empty" data-pyf-empty>{{ $pid ? 'Sin XML ni PDF. Adjunta el XML timbrado del proveedor: llena UUID, serie y folio, fecha, RFC emisor y total, y valida el total contra la cuenta por pagar.' : 'Guarda la cuenta por pagar para adjuntar el XML timbrado y su PDF.' }}</p>
+        <p class="pyf-note" data-pyf-xmlnote hidden></p>
     </section>
 </div>
 
-{{-- ===== Archivos ===== --}}
+{{-- ===== Archivos =====
+     FinanceAttachment::for('payable', id) que no son del CFDI (otro y comprobantes de pago). «+ Subir documento» con
+     SAP.files.upload (kind otro) a admin.finance-attachments.store; Ver / Descargar / Eliminar con SAP.files. --}}
 <div class="pyf-secs" data-sap-tab-panel="archivos" hidden>
-    <section class="pyf-sec pyf-sec--wide" aria-label="Documentos de la cuenta por pagar">
+    <section class="pyf-sec pyf-sec--wide" aria-label="Documentos de la cuenta por pagar" data-pyf-files="docs">
         <div class="pyf-sec__h">
             <span class="pyf-sec__t">Documentos de {{ $p->number ?: 'la cuenta por pagar' }}</span>
-            <span class="pyf-sec__meta">PDF, XML, JPG, PNG o XLSX · máx. 10 MB por archivo</span>
+            <span class="pyf-sec__meta">PDF, XML, JPG o PNG · máx. 10 MB por archivo</span>
+            <span class="pyf-ftools" role="toolbar" aria-label="Documentos">
+                <button type="button" class="pyf-act pyf-act--ic" data-pyf-ftool="view" title="Vista previa del documento elegido (también: doble clic o clic en el nombre).">Ver</button>
+                <button type="button" class="pyf-act pyf-act--ic" data-pyf-ftool="download" title="Descarga el documento elegido.">Descargar</button>
+                @if ($canFiles)
+                    <button type="button" class="pyf-act pyf-act--ic" data-pyf-ftool="remove" title="Quita el documento elegido (pide confirmación).">Eliminar</button>
+                @endif
+            </span>
+            @if ($canFiles)
+                <button type="button" class="pyf-act" data-pyf-ftool="add" title="{{ $docDis ?: 'Subir un documento: orden de compra, remisión, conciliación, etc.' }}" @disabled($docDis)>+ Subir documento</button>
+            @endif
         </div>
-        {{-- PENDIENTE (pieza compartida): componente de archivos de FinanceAttachment (subir / arrastrar, tabla archivo, tipo,
-             fecha, subido por, tamaño; Ver / Descargar / Eliminar). --}}
-        <div class="pyf-slot" data-attachments-slot="files" data-attachable-type="payable" data-attachable-id="{{ $pid }}" data-types="PDF,XML,JPG,PNG,XLSX">
-            @includeIf('admin.finance.attachments.files', ['attachable' => $p, 'readonly' => $isView])
-            <p class="pyf-empty">Sin documentos. Arrastra un archivo a «+ Subir documento»: orden de compra, remisión, conciliación, etc.</p>
+        <div class="pyf-tbl-wrap">
+            <table class="pyf-tbl pyf-tbl--files" aria-label="Documentos">
+                <thead><tr><th>ARCHIVO</th><th>TIPO</th><th>FECHA</th><th>SUBIDO POR</th><th class="is-r">TAMAÑO</th></tr></thead>
+                <tbody data-pyf-rows></tbody>
+            </table>
         </div>
+        <p class="pyf-empty" data-pyf-empty>{{ $pid ? 'Sin documentos. Arrastra un archivo a «+ Subir documento»: orden de compra, remisión, conciliación, etc.' : 'Guarda la cuenta por pagar para subir documentos: la tabla queda vacía hasta entonces.' }}</p>
     </section>
 </div>
 

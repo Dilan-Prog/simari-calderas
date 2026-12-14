@@ -1,7 +1,8 @@
 /*
  * Cuentas por pagar v2 — Vista general «Índice de cuentas por pagar». La tarjeta, la barra ALV, la hoja (SAP.Grid),
  * el pie y los diálogos de la hoja usan products-list.css. Aquí solo lo propio de Finanzas-payables.dc.html:
- * indicadores (M.kpis), selector de variante, barra de lote, celdas por columna, menú de fila y fila vencida.
+ * indicadores (M.kpis), selector de variante, barra de lote, celdas por columna y menú de fila. La fila vencida es la
+ * compartida de sap.css (rowClass → «sap-row-late»).
  */
 
 /* Indicadores compactos: píldoras de 28 px; la activa en naranja claro */
@@ -44,14 +45,6 @@
 .pv-pill--warn { color: #a16207; background: #fef3c7; }
 .pv-pill--neu { color: #4b5563; background: #f0f1f3; }
 .pv-pill__dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-
-/*
- * Fila vencida (M.rowLate: abierta, con saldo y vencimiento pasado o estatus Vencida): toda la fila en rojo claro.
- * FALLBACK LOCAL — se reemplaza por el estilo compartido de fila vencida (sesión Clientes/CxC) cuando se integre.
- * La celda activa y la selección de la hoja siguen mandando (van después en products-list.css por especificidad).
- */
-.pv .sap-grid tr.pv-row--late > .sap-grid__td:not(.is-actrow):not(.is-selected):not(.is-active) { background: #fde2e2; }
-.pv .sap-grid tr.pv-row--late:hover > .sap-grid__td:not(.is-actrow):not(.is-selected):not(.is-active) { background: #f9caca; }
 
 /* Menú de la fila */
 .pv-rowmenu { min-width: 260px; top: 34px; }

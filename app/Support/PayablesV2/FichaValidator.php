@@ -2,29 +2,32 @@
 
 namespace App\Support\PayablesV2;
 
+use App\Models\FinanceCfdi;
 use App\Models\Payable;
 use App\Models\PurchaseOrder;
 use App\Models\Supplier;
 use App\Support\SapDate;
+use Illuminate\Support\Facades\Validator;
 
 /**
  * Cuentas por pagar v2 · validación de la ficha (Crear / Editar) con los mensajes exactos de M.validate del diseño
  * (Finanzas-payables.dc.html). La usan FichaController (servidor) y, con los mismos textos, payables-ficha.js.
- * Devuelve los datos normalizados para FinanceService (fechas aaaa-mm-dd, números sin «$» ni comas) y los errores
- * por campo del formulario.
+ * Devuelve los datos normalizados para FinanceService (fechas aaaa-mm-dd, números sin «$» ni comas), los del CFDI del
+ * proveedor para FinanceCfdi (pestaña «Factura del proveedor», campos pv_*) y los errores por campo del formulario.
  */
 class FichaValidator
 {
-    public const UUID_RE = '/^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$/i';
-
-    public const RFC_RE = '/^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/iu';
+    /** Campo del formulario (pestaña «Factura del proveedor») => clave de FinanceCfdi::rules(). */
+    public const CFDI_FIELDS = [
+        'pv_uuid' => 'uuid', 'pv_series_folio' => 'series_folio', 'pv_issue_date' => 'issue_date', 'pv_issuer_rfc' => 'issuer_rfc', 'pv_total' => 'total',
+    ];
 
     /** Pestaña de cada campo (para «No se guardó: 1 error en la pestaña …»). */
     public const TAB_OF = [
         'supplier_id' => 'resumen', 'purchase_order_id' => 'resumen', 'supplier_invoice' => 'resumen', 'notes' => 'resumen',
         'issue_date' => 'resumen', 'credit_days' => 'resumen', 'due_date' => 'resumen', 'currency' => 'resumen',
         'exchange_rate' => 'resumen', 'subtotal' => 'resumen', 'tax_total' => 'resumen', 'total' => 'resumen',
-        'cfdi_uuid' => 'factura', 'cfdi_series_folio' => 'factura', 'cfdi_date' => 'factura', 'cfdi_rfc_emisor' => 'factura', 'cfdi_total' => 'factura',
+        'pv_uuid' => 'factura', 'pv_series_folio' => 'factura', 'pv_issue_date' => 'factura', 'pv_issuer_rfc' => 'factura', 'pv_total' => 'factura',
     ];
 
     public static function money($n): string
@@ -124,29 +127,10 @@ class FichaValidator
             $e['total'] = 'El total no puede ser menor a lo ya pagado (' . self::money($paid) . ').';
         }
 
-        // Factura del proveedor (CFDI)
-        $cfDateRaw = self::str($in, 'cfdi_date');
-        $cfDate = $cfDateRaw !== '' ? SapDate::parse($cfDateRaw) : null;
-        if ($cfDateRaw !== '' && ! $cfDate) {
-            $e['cfdi_date'] = 'Fecha de emisión del CFDI: «' . $cfDateRaw . '» no es una fecha válida DD/MM/AAAA.';
-        }
-        $uuid = self::str($in, 'cfdi_uuid');
-        if ($uuid !== '' && ! preg_match(self::UUID_RE, $uuid)) {
-            $e['cfdi_uuid'] = 'El folio fiscal (UUID) debe tener 36 caracteres: 8-4-4-4-12.';
-        }
-        $serie = self::str($in, 'cfdi_series_folio');
-        if (mb_strlen($serie) > 60) {
-            $e['cfdi_series_folio'] = 'La serie y folio admiten hasta 60 caracteres.';
-        }
-        $rfc = self::str($in, 'cfdi_rfc_emisor');
-        if ($rfc !== '' && ! preg_match(self::RFC_RE, $rfc)) {
-            $e['cfdi_rfc_emisor'] = 'RFC emisor: «' . $rfc . '» no tiene el formato de RFC (12 o 13 caracteres).';
-        }
-        $cfTotRaw = self::str($in, 'cfdi_total');
-        $cfTot = self::num($cfTotRaw);
-        if ($cfTotRaw !== '' && (is_nan($cfTot) || $cfTot <= 0 || $cfTot > 999999999999)) {
-            $e['cfdi_total'] = 'El total del CFDI debe ser un número mayor a 0.';
-        }
+        // Factura del proveedor (CFDI): se guarda en la tabla compartida finance_cfdis (FinanceCfdi, cfdiable_type =
+        // payable). Las reglas son las compartidas (FinanceCfdi::rules); los textos, los exactos del diseño.
+        $cf = self::cfdi($in);
+        $e += $cf['errors'];
 
         $data = [
             'supplier_id'       => $sup !== '' && ctype_digit($sup) ? (int) $sup : null,
@@ -161,14 +145,85 @@ class FichaValidator
             'subtotal'          => is_nan($sub) ? 0 : round($sub, 2),
             'tax_total'         => is_nan($tax) ? 0 : round($tax, 2),
             'total'             => $totRaw !== '' && ! is_nan($total) ? round($total, 2) : null,
-            'cfdi_uuid'         => $uuid !== '' ? strtoupper($uuid) : null,
-            'cfdi_series_folio' => $serie !== '' ? $serie : null,
-            'cfdi_date'         => $cfDate,
-            'cfdi_rfc_emisor'   => $rfc !== '' ? mb_strtoupper($rfc) : null,
-            'cfdi_total'        => $cfTotRaw !== '' && ! is_nan($cfTot) ? round($cfTot, 2) : null,
         ];
 
-        return ['data' => $data, 'errors' => $e];
+        return ['data' => $data, 'cfdi' => $cf['data'], 'errors' => $e];
+    }
+
+    /**
+     * Campos pv_* de «Factura del proveedor» → valores de FinanceCfdi (uuid, series, folio, issue_date, issuer_rfc,
+     * total) validados con FinanceCfdi::rules(). Mensajes: los del diseño (M.validate), que difieren de los compartidos
+     * en serie y folio, fecha, RFC emisor y total.
+     *
+     * @return array{data: array<string,mixed>, errors: array<string,string>}
+     */
+    public static function cfdi(array $in): array
+    {
+        $uuid = self::str($in, 'pv_uuid');
+        $serie = self::str($in, 'pv_series_folio');
+        $dateRaw = self::str($in, 'pv_issue_date');
+        $date = $dateRaw !== '' ? SapDate::parse($dateRaw) : null;
+        $rfc = self::str($in, 'pv_issuer_rfc');
+        $totRaw = self::str($in, 'pv_total');
+        $tot = self::num($totRaw);
+
+        $values = [
+            'uuid' => $uuid !== '' ? $uuid : null,
+            'series_folio' => $serie !== '' ? $serie : null,
+            'issue_date' => $dateRaw !== '' ? ($date ?: 'x') : null,
+            'issuer_rfc' => $rfc !== '' ? $rfc : null,
+            'total' => $totRaw !== '' ? (is_nan($tot) ? $totRaw : $tot) : null,
+        ];
+        $rules = array_intersect_key(FinanceCfdi::rules(), $values);
+        $failed = Validator::make($values, $rules, FinanceCfdi::messages())->errors();
+
+        $design = [
+            'uuid' => fn () => 'El folio fiscal (UUID) debe tener 36 caracteres: 8-4-4-4-12.',
+            'series_folio' => fn () => 'La serie y folio admiten hasta 60 caracteres.',
+            'issue_date' => fn () => 'Fecha de emisión del CFDI: «' . $dateRaw . '» no es una fecha válida DD/MM/AAAA.',
+            'issuer_rfc' => fn () => 'RFC emisor: «' . $rfc . '» no tiene el formato de RFC (12 o 13 caracteres).',
+            'total' => fn () => 'El total del CFDI debe ser un número mayor a 0.',
+        ];
+        $e = [];
+        foreach (self::CFDI_FIELDS as $field => $key) {
+            if ($failed->has($key)) {
+                $e[$field] = $design[$key]();
+            }
+        }
+
+        [$series, $folio] = self::splitSeriesFolio($serie);
+
+        return ['errors' => $e, 'data' => [
+            'uuid' => $uuid !== '' ? strtoupper($uuid) : null,
+            'series' => $series,
+            'folio' => $folio,
+            'issue_date' => $date,
+            'issuer_rfc' => $rfc !== '' ? mb_strtoupper($rfc) : null,
+            'total' => $totRaw !== '' && ! is_nan($tot) ? round($tot, 2) : null,
+        ]];
+    }
+
+    /** «A-0012» → ['A', '0012']; «0012» → [null, '0012']. Respeta los anchos de finance_cfdis (serie 25, folio 40). */
+    public static function splitSeriesFolio(string $text): array
+    {
+        $text = trim($text);
+        if ($text === '') {
+            return [null, null];
+        }
+        $dash = mb_strpos($text, '-');
+        if ($dash !== false && $dash > 0) {
+            $s = mb_substr($text, 0, $dash);
+            $f = mb_substr($text, $dash + 1);
+            if ($f !== '' && mb_strlen($s) <= 25 && mb_strlen($f) <= 40) {
+                return [$s, $f];
+            }
+        }
+        if (mb_strlen($text) <= 40) {
+            return [null, $text];
+        }
+        $cut = mb_strlen($text) - 40;
+
+        return [mb_substr($text, 0, min($cut, 25)), mb_substr($text, min($cut, 25), 40)];
     }
 
     /** Aviso del diseño cuando el total capturado del CFDI no coincide con el de la cuenta por pagar (o null). */

@@ -4,7 +4,8 @@
  * diseño (M.variants) + layouts guardados (sap_grid_layouts, grid=payables-v2), barra de la hoja (detalle, orden,
  * filtro por columna o por campo, columnas, guardar layout, Excel, imprimir, acciones de la fila), chips de filtros,
  * pie con paginación y saldo en MXN equivalente, acciones en lote (M.bulk), menú de fila (M.rowMenu), panel Exportar
- * (M.exportar: CSV) y acciones de la barra SAP. Fila vencida en rojo (M.rowLate, row.late del servidor).
+ * (M.exportar: CSV) y acciones de la barra SAP. Fila vencida en rojo (M.rowLate, row.late del servidor) con el gancho
+ * compartido de la hoja: rowClass → «sap-row-late» (sap.css).
  * Eliminar: window.SAP.payablesDelete.open (payables-delete.js). Expone window.SAP_LIST = { grid, reload(), selectedIds(), clearSelection() }.
  */
 (function () {
@@ -58,6 +59,7 @@
         onFiltersChange: function () { renderChips(); },
         onLayoutChange: function () { markVariantDirty(); syncAlvPressed(); },
         onContextMenu: function (row, x, y) { openRowMenu(row, { x: x, y: y }); },
+        rowClass: function (row) { return row.late ? 'sap-row-late' : ''; },
         emptyHtml: emptyHtml
     });
     grid.table.setAttribute('aria-label', 'Hoja de cuentas por pagar: flechas para moverte, Shift para seleccionar un rango, Enter o doble clic abre la ficha');
@@ -82,15 +84,13 @@
 
     /**
      * Celdas del diseño: folio mono, importes con «$» (Total con su moneda), plazo y antigüedad con tono, estatus en
-     * píldora. Fila vencida: clase pv-row--late (sap-grid no tiene gancho de clase de fila; se pone aquí tras pintar).
+     * píldora. La fila vencida la pinta la hoja (cfg.rowClass).
      */
     function decorate() {
         var cols = grid.visibleColumns();
         $$('tr[data-ri]', grid.tbody).forEach(function (tr) {
             var row = grid.rows[+tr.getAttribute('data-ri')];
             if (!row) return;
-            tr.classList.toggle('pv-row--late', !!row.late);
-            if (row.late) tr.setAttribute('data-late', '1');
             $$('td[data-ci]', tr).forEach(function (td) {
                 var c = cols[+td.getAttribute('data-ci')];
                 if (!c) return;

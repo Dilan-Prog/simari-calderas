@@ -3,6 +3,7 @@
 namespace Tests\Feature\PayablesV2;
 
 use App\Models\DocumentLink;
+use App\Models\FinanceCfdi;
 use App\Models\Payable;
 use App\Services\FinanceService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -65,8 +66,13 @@ class FichaTest extends TestCase
                 $this->assertMatchesRegularExpression('/\sdata-f4(\s|>|=)/', $tag);
             }
         }
-        $this->assertStringContainsString('data-attachments-slot="cfdi"', $html);
-        $this->assertStringContainsString('data-attachments-slot="files"', $html);
+        // Factura del proveedor (campos pv_* → FinanceCfdi) y Archivos: tablas vacías hasta guardar.
+        $this->assertStringContainsString('name="pv_uuid"', $html);
+        $this->assertStringContainsString('name="pv_issue_date"', $html);
+        $this->assertStringContainsString('data-pyf-files="cf"', $html);
+        $this->assertStringContainsString('data-pyf-files="docs"', $html);
+        $this->assertStringContainsString('Guarda la cuenta por pagar para subir documentos', $html);
+        $this->assertStringContainsString('Guarda la cuenta por pagar para adjuntar el XML timbrado y su PDF.', $html);
     }
 
     public function test_no_plain_selects_in_ficha_views_and_js(): void
@@ -106,7 +112,8 @@ class FichaTest extends TestCase
 
         $r = $this->actingAs($admin)->postJson(route('admin.payables-v2.store'), $this->validInput($s, [
             'purchase_order_id' => $po->id, 'issue_date' => '01/12/2026', 'credit_days' => '15',
-            'cfdi_uuid' => 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d', 'cfdi_rfc_emisor' => 'ATC010101AB1', 'cfdi_total' => '1,160.00',
+            'pv_uuid' => 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d', 'pv_issuer_rfc' => 'atc010101ab1', 'pv_total' => '1,160.00',
+            'pv_series_folio' => 'A-0012', 'pv_issue_date' => '30/11/2026',
         ]))->assertCreated();
 
         $doc = Payable::findOrFail($r->json('payable.id'));
@@ -114,8 +121,14 @@ class FichaTest extends TestCase
         $this->assertSame('2026-12-16', $doc->due_date->toDateString());
         $this->assertSame(1160.0, (float) $doc->total);
         $this->assertSame($po->id, $doc->purchase_order_id);
-        $this->assertSame('A1B2C3D4-E5F6-4A7B-8C9D-0E1F2A3B4C5D', $doc->cfdi_uuid);
-        $this->assertSame(1160.0, (float) $doc->cfdi_total);
+        $cfdi = FinanceCfdi::for('payable', $doc->id);
+        $this->assertNotNull($cfdi);
+        $this->assertSame('A1B2C3D4-E5F6-4A7B-8C9D-0E1F2A3B4C5D', $cfdi->uuid);
+        $this->assertSame('ATC010101AB1', $cfdi->issuer_rfc);
+        $this->assertSame(['A', '0012'], [$cfdi->series, $cfdi->folio]);
+        $this->assertSame('A-0012', $cfdi->seriesFolio());
+        $this->assertSame('2026-11-30', $cfdi->issue_date->toDateString());
+        $this->assertSame(1160.0, (float) $cfdi->total);
         $this->assertStringContainsString('Cuenta por pagar creada: «' . $doc->number . '»', $r->json('message'));
         $this->assertSame(route('admin.payables-v2.show', $doc->id), $r->json('redirect'));
         $this->assertTrue(DocumentLink::where(['from_type' => 'purchase_order', 'from_id' => $po->id, 'to_type' => 'payable', 'to_id' => $doc->id])->exists());
@@ -128,7 +141,7 @@ class FichaTest extends TestCase
         $r = $this->actingAs($admin)->postJson(route('admin.payables-v2.store'), [
             'supplier_id' => '', 'issue_date' => '31/02/2026', 'credit_days' => '4000', 'due_date' => 'mañana',
             'currency' => 'USD', 'exchange_rate' => '', 'subtotal' => '-5', 'supplier_invoice' => str_repeat('x', 61),
-            'cfdi_uuid' => '123', 'cfdi_rfc_emisor' => 'XYZ', 'cfdi_total' => '0', 'cfdi_date' => '99/99/2026',
+            'pv_uuid' => '123', 'pv_issuer_rfc' => 'XYZ', 'pv_total' => '0', 'pv_issue_date' => '99/99/2026',
         ])->assertStatus(422);
 
         $e = $r->json('errors');
@@ -140,10 +153,10 @@ class FichaTest extends TestCase
         $this->assertSame('El subtotal es obligatorio y no puede ser negativo.', $e['subtotal'][0]);
         $this->assertSame('El total debe ser mayor a cero.', $e['total'][0]);
         $this->assertSame('El folio de factura admite hasta 60 caracteres.', $e['supplier_invoice'][0]);
-        $this->assertSame('El folio fiscal (UUID) debe tener 36 caracteres: 8-4-4-4-12.', $e['cfdi_uuid'][0]);
-        $this->assertSame('RFC emisor: «XYZ» no tiene el formato de RFC (12 o 13 caracteres).', $e['cfdi_rfc_emisor'][0]);
-        $this->assertSame('El total del CFDI debe ser un número mayor a 0.', $e['cfdi_total'][0]);
-        $this->assertSame('Fecha de emisión del CFDI: «99/99/2026» no es una fecha válida DD/MM/AAAA.', $e['cfdi_date'][0]);
+        $this->assertSame('El folio fiscal (UUID) debe tener 36 caracteres: 8-4-4-4-12.', $e['pv_uuid'][0]);
+        $this->assertSame('RFC emisor: «XYZ» no tiene el formato de RFC (12 o 13 caracteres).', $e['pv_issuer_rfc'][0]);
+        $this->assertSame('El total del CFDI debe ser un número mayor a 0.', $e['pv_total'][0]);
+        $this->assertSame('Fecha de emisión del CFDI: «99/99/2026» no es una fecha válida DD/MM/AAAA.', $e['pv_issue_date'][0]);
         $this->assertStringStartsWith('No se guardó: 12 errores en Resumen y Factura del proveedor', $r->json('message'));
 
         $r = $this->postJson(route('admin.payables-v2.store'), $this->validInput($s, ['issue_date' => '']))->assertStatus(422);
@@ -153,6 +166,19 @@ class FichaTest extends TestCase
         $r = $this->postJson(route('admin.payables-v2.store'), $this->validInput($s, ['issue_date' => '2026-12-10', 'due_date' => '2026-12-01']))->assertStatus(422);
         $this->assertSame('El vencimiento debe ser una fecha igual o posterior a la emisión.', $r->json('errors.due_date.0'));
         $this->assertSame(0, Payable::count());
+
+        // Serie y folio y total fuera de rango (reglas compartidas FinanceCfdi::rules, textos del diseño).
+        $r = $this->postJson(route('admin.payables-v2.store'), $this->validInput($s, ['pv_series_folio' => str_repeat('A', 61), 'pv_total' => 'abc']))->assertStatus(422);
+        $this->assertSame('La serie y folio admiten hasta 60 caracteres.', $r->json('errors.pv_series_folio.0'));
+        $this->assertSame('El total del CFDI debe ser un número mayor a 0.', $r->json('errors.pv_total.0'));
+        $this->assertSame(0, FinanceCfdi::count());
+    }
+
+    public function test_store_without_cfdi_data_creates_no_cfdi_record(): void
+    {
+        $s = $this->supplier();
+        $r = $this->actingAs($this->admin())->postJson(route('admin.payables-v2.store'), $this->validInput($s))->assertCreated();
+        $this->assertNull(FinanceCfdi::for('payable', $r->json('payable.id')));
     }
 
     public function test_show_renders_header_tabs_and_real_data(): void
@@ -193,7 +219,8 @@ class FichaTest extends TestCase
             $a = strpos($html, 'data-sap-tab-panel="programacion"');
             $panel = substr($html, $a, strpos($html, 'data-sap-tab-panel="factura"') - $a);
             $this->assertStringContainsString('Pago programado', $panel);
-            $this->assertStringContainsString('Próximamente', $panel);
+            $this->assertStringContainsString('<span class="sap-soon">Próximamente</span>', $panel);
+            $this->assertStringNotContainsString('class="pyf-soon"', $panel);
             $this->assertStringContainsString('Disponible próximamente: programación y autorización de pagos en corridas semanales.', $panel);
             $this->assertDoesNotMatchRegularExpression('/<(input|select|textarea)\b/i', $panel);
         }
@@ -203,11 +230,13 @@ class FichaTest extends TestCase
     {
         $s = $this->supplier();
         $doc = $this->payable($s);
-        $doc->update(['cfdi_total' => 1100]);
+        $cfdi = FinanceCfdi::forOrNew('payable', $doc->id);
+        $cfdi->fill(['total' => 1100])->save();
         $html = $this->actingAs($this->admin())->get(route('admin.payables-v2.show', $doc))->getContent();
         $this->assertStringContainsString('El total capturado del CFDI ($1,100.00) no coincide con el de la cuenta por pagar ($1,160.00).', $html);
+        $this->assertStringContainsString('value="1100.00"', $html);
 
-        $doc->update(['cfdi_total' => 1160]);
+        $cfdi->update(['total' => 1160]);
         $html = $this->get(route('admin.payables-v2.show', $doc))->getContent();
         $this->assertStringNotContainsString('El total capturado del CFDI', $html);
     }
@@ -217,21 +246,25 @@ class FichaTest extends TestCase
         $admin = $this->admin();
         $s = $this->supplier();
         $po = $this->purchaseOrder($s, $admin);
-        $doc = $this->payable($s, ['supplier_invoice' => 'OLD', 'cfdi_uuid' => 'A1B2C3D4-E5F6-4A7B-8C9D-0E1F2A3B4C5D']);
+        $doc = $this->payable($s, ['supplier_invoice' => 'OLD']);
+        FinanceCfdi::forOrNew('payable', $doc->id)->fill(['uuid' => 'A1B2C3D4-E5F6-4A7B-8C9D-0E1F2A3B4C5D', 'issuer_rfc' => 'ATC010101AB1'])->save();
 
         $this->actingAs($admin)->get(route('admin.payables-v2.edit', $doc))->assertOk()->assertSee('Editando: ' . $doc->number);
 
         $r = $this->putJson(route('admin.payables-v2.update', $doc), $this->validInput($s, [
             'purchase_order_id' => $po->id, 'supplier_invoice' => '', 'subtotal' => '2000', 'tax_total' => '320', 'credit_days' => '10',
-            'cfdi_uuid' => '', 'cfdi_series_folio' => 'B-99', 'cfdi_date' => '05/12/2026', 'cfdi_total' => '2320',
+            'pv_uuid' => '', 'pv_series_folio' => 'B-99', 'pv_issue_date' => '05/12/2026', 'pv_issuer_rfc' => 'ATC010101AB1', 'pv_total' => '2320',
         ]))->assertOk();
         $this->assertStringContainsString('Cuenta por pagar actualizada', $r->json('message'));
 
         $doc->refresh();
         $this->assertNull($doc->supplier_invoice);
-        $this->assertNull($doc->cfdi_uuid);
-        $this->assertSame('B-99', $doc->cfdi_series_folio);
-        $this->assertSame('2026-12-05', $doc->cfdi_date->toDateString());
+        $cfdi = FinanceCfdi::for('payable', $doc->id);
+        $this->assertNull($cfdi->uuid);
+        $this->assertSame('B-99', $cfdi->seriesFolio());
+        $this->assertSame('2026-12-05', $cfdi->issue_date->toDateString());
+        $this->assertSame(2320.0, (float) $cfdi->total);
+        $this->assertSame(1, FinanceCfdi::count());
         $this->assertSame(2320.0, (float) $doc->total);
         $this->assertSame(2320.0, (float) $doc->balance);
         $this->assertSame(10, $doc->credit_days);
@@ -288,7 +321,8 @@ class FichaTest extends TestCase
     public function test_copy_prefills_except_invoice_po_and_cfdi(): void
     {
         $s = $this->supplier();
-        $doc = $this->payable($s, ['supplier_invoice' => 'F-1', 'cfdi_uuid' => 'A1B2C3D4-E5F6-4A7B-8C9D-0E1F2A3B4C5D', 'notes' => 'Nota copiada']);
+        $doc = $this->payable($s, ['supplier_invoice' => 'F-1', 'notes' => 'Nota copiada']);
+        FinanceCfdi::forOrNew('payable', $doc->id)->fill(['uuid' => 'A1B2C3D4-E5F6-4A7B-8C9D-0E1F2A3B4C5D'])->save();
         $html = $this->actingAs($this->admin())->get(route('admin.payables-v2.create', ['copy' => $doc->id]))->assertOk()->getContent();
         $this->assertStringContainsString('Nota copiada', $html);
         $this->assertStringNotContainsString('A1B2C3D4-E5F6', $html);

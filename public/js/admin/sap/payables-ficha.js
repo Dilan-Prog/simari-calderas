@@ -2,11 +2,15 @@
  * Cuentas por pagar v2 · Ficha (Crear / Ver / Editar) — porte de la ficha de Finanzas-payables.dc.html.
  *
  *  - Ver: Registrar pago (diálogo «Registrar pago · CXP-…», espejo de «Registrar cobro» de CxC: fecha, monto ≤ saldo,
- *    método de pago F4, cuenta / banco F4, referencia y comprobante), Cancelar documento (confirmación), Eliminar
- *    (window.SAP.payablesDelete.open de payables-delete.js), Actualizar, Imprimir.
+ *    método de pago F4, cuenta / banco F4, referencia y comprobante con SAP.files.picker), Cancelar documento
+ *    (confirmación), Eliminar (window.SAP.payablesDelete.open → SAP.deleteDialog), Actualizar, Imprimir.
+ *  - Todos los modos: «Factura del proveedor» (tabla XML / PDF: FinanceAttachment cfdi_xml / cfdi_pdf; adjuntar con
+ *    SAP.files.upload a payables-v2.cfdi.store, que llena los campos del CFDI desde el XML; Ver / Quitar con SAP.files;
+ *    validación del total del XML) y «Archivos» (subir / ver / descargar / eliminar con SAP.files, kind otro). Subir y
+ *    quitar solo con payables·edit (C.canFiles); sin él, las tablas son de consulta.
  *  - Crear / Editar: cambios sin guardar, Deshacer / Rehacer, encabezado y «Saldo del documento» en vivo, AVANCE (Crear),
  *    validación con los mensajes de M.validate («No se guardó: …», «Ir al error →», «Siguiente error», contador rojo en
- *    la pestaña), aviso de total del CFDI distinto, Guardar (Ctrl+S), «Guardar y crear otra» (Ctrl+Shift+S),
+ *    la pestaña), aviso de total del CFDI / XML distinto, Guardar (Ctrl+S), «Guardar y crear otra» (Ctrl+Shift+S),
  *    Cancelar (Esc, «¿Salir sin guardar?»), 409 del control optimista.
  */
 (function () {
@@ -19,8 +23,10 @@
 
     var MODE = C.mode, EDITING = MODE !== 'ver', CREATE = MODE === 'crear';
     var TAB_LABEL = { resumen: 'Resumen', factura: 'Factura del proveedor' };
+    // Mismos patrones que CfdiXml::UUID_PATTERN / RFC_PATTERN (FinanceCfdi::rules).
     var UUID_RE = /^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$/i;
     var RFC_RE = /^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/i;
+    var PV = ['pv_uuid', 'pv_series_folio', 'pv_issue_date', 'pv_issuer_rfc', 'pv_total'];
 
     function $(s, r) { return (r || document).querySelector(s); }
     function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
@@ -117,7 +123,7 @@
             f('payment_method_id', 'Método de pago', methods.length > 0, '<select id="pay-payment_method_id" name="payment_method_id" class="pyf-in" data-f4 data-f4-block aria-label="Método de pago">' + opts(methods, methods.length ? 'Elige el método…' : 'Sin métodos en el catálogo') + '</select>') +
             f('account', 'Cuenta / banco', accounts.length > 0, '<select id="pay-account" name="account" class="pyf-in" data-f4 data-f4-block aria-label="Cuenta / banco">' + opts(accounts, accounts.length ? 'Elige la cuenta…' : 'Sin cuentas con datos bancarios') + '</select>') +
             f('reference', 'Referencia', false, '<input id="pay-reference" name="reference" class="pyf-in" maxlength="120" autocomplete="off" placeholder="Folio SPEI, número de cheque o autorización">', '', true) +
-            f('proof', 'Comprobante', false, '<label class="pyf-file" data-pyf-drop><input id="pay-proof" name="proof" type="file" accept=".pdf,.jpg,.jpeg,.png,.xml"><span data-pyf-fname>Arrastra el archivo aquí o elige uno · PDF, JPG, PNG o XML · máx. 10 MB</span></label>', '', true) +
+            f('proof', 'Comprobante', false, '<div data-pyf-proof></div>', 'Queda en «Archivos», ligado a este pago', true) +
             '</div></form>';
         var h = SAP.dialog.open({
             title: 'Registrar pago · ' + C.number, content: html, width: '560px', hint: 'Esc cancela · Enter guarda',
@@ -131,24 +137,21 @@
         if (SAP.f4 && SAP.f4.enhance) SAP.f4.enhance(body);
         if (methods.length === 1) { var ms = $('#pay-payment_method_id', body); ms.value = methods[0].id; }
         if (accounts.length === 1) { var as = $('#pay-account', body); as.value = accounts[0].id; }
-        var file = $('#pay-proof', body), drop = $('[data-pyf-drop]', body);
-        file.addEventListener('change', function () { $('[data-pyf-fname]', body).textContent = file.files[0] ? file.files[0].name : 'Sin archivo'; });
-        ['dragover', 'dragenter'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('is-over'); }); });
-        ['dragleave', 'drop'].forEach(function (ev) { drop.addEventListener(ev, function () { drop.classList.remove('is-over'); }); });
-        drop.addEventListener('drop', function (e) {
-            e.preventDefault();
-            if (e.dataTransfer && e.dataTransfer.files.length) { try { file.files = e.dataTransfer.files; } catch (er) {} file.dispatchEvent(new Event('change')); }
-        });
+        // Comprobante: zona compartida para soltar / elegir (SAP.files.picker: PDF, JPG, PNG o XML, máx. 10 MB, error en línea).
+        h.proof = SAP.files.picker({ accept: '.pdf,.jpg,.jpeg,.png,.xml', help: 'PDF, JPG, PNG o XML · máx. 10 MB' });
+        $('[data-pyf-proof]', body).appendChild(h.proof.el);
         body.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'file') { e.preventDefault(); h.buttons.ok.click(); } });
     }
-    function payErrors(body, errs) {
-        $$('[data-pfid]', body).forEach(function (w) {
-            var m = errs[w.getAttribute('data-pfid')];
+    function payErrors(h, errs) {
+        $('[data-pfid]', h.body).forEach(function (w) {
+            var k = w.getAttribute('data-pfid'), m = errs[k];
             w.classList.toggle('is-err', !!m);
+            if (k === 'proof') { h.proof.error(m || ''); return; }
             var el = $('.pyf-fld__msg', w); el.hidden = !m; el.textContent = m || '';
         });
     }
-    function payCheck(body) {
+    function payCheck(h) {
+        var body = h.body;
         var e = {};
         var dp = $('#pay-payment_date', body);
         var dw = dp && dp.closest('[data-sap-dp]');
@@ -162,27 +165,23 @@
         else if (m > bal + 0.001) e.amount = 'El monto no puede ser mayor al saldo (' + money(bal) + ').';
         if ((C.methods || []).length && !$('#pay-payment_method_id', body).value) e.payment_method_id = 'Elige el método de pago (F4).';
         if ((C.accounts || []).length && !$('#pay-account', body).value) e.account = 'Elige la cuenta o banco (F4).';
-        var fl = $('#pay-proof', body).files[0];
-        if (fl) {
-            var ext = (fl.name.split('.').pop() || '').toLowerCase();
-            if (['pdf', 'jpg', 'jpeg', 'png', 'xml'].indexOf(ext) < 0) e.proof = '«' + fl.name + '»: tipo no permitido. Usa PDF, JPG, PNG, XML.';
-            else if (!(fl.size > 0)) e.proof = '«' + fl.name + '» está vacío.';
-            else if (fl.size > 10 * 1024 * 1024) e.proof = '«' + fl.name + '» pesa ' + (fl.size / 1048576).toFixed(1) + ' MB: el máximo es 10 MB.';
-        }
+        var fl = h.proof.file();
+        if (fl && !(fl.size > 0)) e.proof = '«' + fl.name + '» está vacío.';
         return e;
     }
     function submitPay(h) {
-        var body = h.body, errs = payCheck(body);
-        payErrors(body, errs);
+        var body = h.body, errs = payCheck(h);
+        payErrors(h, errs);
         var n = Object.keys(errs).length;
         if (n) { status('Revisa el pago: ' + n + ' campo(s) con error', 'bad'); return false; }
         var fd = new FormData($('form', body));
         fd.set('amount', String(num(fd.get('amount'))));
+        if (h.proof.file()) fd.set('proof', h.proof.file());
         status('Guardando pago…', 'info');
         return SAP.fetchJson(C.payUrl, { method: 'POST', body: fd }).then(function (r) {
             if (r.status === 422 && r.data && r.data.errors) {
                 var e2 = {}; Object.keys(r.data.errors).forEach(function (k) { e2[k] = r.data.errors[k][0]; });
-                payErrors(body, e2); status(r.data.message, 'bad'); return false;
+                payErrors(h, e2); status(r.data.message, 'bad'); return false;
             }
             if (!r.ok) { status((r.data && r.data.message) || 'No se pudo registrar el pago (' + r.status + ').', 'bad'); return false; }
             flash(r.data.message, 'ok');
@@ -191,9 +190,146 @@
         });
     }
 
+    // ==================================================================== Factura del proveedor y Archivos
+    // Filas de FinanceAttachmentService::rows (PYF_CONFIG.cfRows / docRows). En Crear no hay documento: tablas vacías.
+    var FILES = { cf: (C.cfRows || []).slice(), docs: (C.docRows || []).slice() };
+    var picked = { cf: null, docs: null };
+    var liveTotal = function () { return Number(C.total) || 0; };
+    var fillCfdi = function (v) {
+        // Ver: los campos son de solo lectura (sin name); se actualiza lo que se ve.
+        PV.forEach(function (k) {
+            if (v[k] === undefined) return;
+            var i = document.getElementById('fld-' + k); if (!i) return;
+            i.value = k === 'pv_issue_date' ? (v[k] ? dmy(v[k]) : '') : (v[k] == null ? '' : v[k]);
+        });
+        cfdiWarn();
+    };
+    var XML_TOL = 0.01; // CfdiXml::TOLERANCE
+
+    function pvTotal() { var i = document.getElementById('fld-' + 'pv_total'); return i ? String(i.value || '').trim() : ''; }
+    function lastXml() { for (var i = FILES.cf.length - 1; i >= 0; i--) { if (FILES.cf[i].kind === 'cfdi_xml' && FILES.cf[i].cfdi_total != null) return FILES.cf[i]; } return null; }
+    /** Aviso del diseño: total del XML distinto (CfdiXml::totalWarning) y total capturado distinto (cfdiMismatch). */
+    function cfdiWarn() {
+        var tot = liveTotal(), x = lastXml(), out = [], xmlMsg = '';
+        if (x && Math.abs(Number(x.cfdi_total) - tot) > XML_TOL + 1e-9) {
+            xmlMsg = 'El total del XML (' + money(x.cfdi_total) + ') no coincide con el total de la cuenta por pagar (' + money(tot) + '): diferencia ' + money(Math.abs(Number(x.cfdi_total) - tot)) + '.';
+            out.push(xmlMsg);
+        }
+        var raw = pvTotal(), ft = num(raw);
+        if (raw !== '' && !isNaN(ft) && Math.abs(ft - tot) > 0.005) out.push('El total capturado del CFDI (' + money(ft) + ') no coincide con el de la cuenta por pagar (' + money(tot) + ').');
+        var w = document.getElementById('pyfCfdiWarn'), wt = document.getElementById('pyfCfdiWarnText');
+        if (w) { w.hidden = !out.length; if (wt) wt.textContent = out.join(' '); }
+        var note = $('[data-pyf-files="cf"] [data-pyf-xmlnote]');
+        if (note) { note.hidden = !xmlMsg; note.textContent = xmlMsg ? '⚠ ' + out.join(' ') : ''; }
+        renderFiles('cf');
+    }
+
+    function badge(tab, n) {
+        var b = document.querySelector('[data-sap-tab="' + tab + '"] [data-sap-tab-badge]');
+        if (!b) return;
+        b.hidden = !n; b.setAttribute('data-type', 'count'); b.textContent = n ? String(n) : '';
+    }
+    function pill(text, tone) {
+        var t = { ok: ['#15803d', '#e6f4ea'], bad: ['#b91c1c', '#fde8e8'] }[tone];
+        return '<span class="pyf-pill" style="color: ' + t[0] + '; background: ' + t[1] + ';">' + esc(text) + '</span>';
+    }
+    function renderFiles(key) {
+        var sec = $('[data-pyf-files="' + key + '"]'); if (!sec) return;
+        var list = FILES[key], tb = $('[data-pyf-rows]', sec), tot = liveTotal();
+        if (picked[key] && !list.some(function (r) { return r.id === picked[key]; })) picked[key] = null;
+        tb.innerHTML = list.map(function (r) {
+            var name = '<button type="button" class="pyf-fname" data-pyf-open tabindex="-1">' + esc(r.name) + '</button>' + (r.payment ? ' <span class="pyf-fld__hint">· pago ' + esc(r.payment) + '</span>' : '');
+            var cells = key === 'cf'
+                ? [name, esc(r.type), r.cfdi_total != null ? money(r.cfdi_total) : '', r.cfdi_total != null ? (Math.abs(Number(r.cfdi_total) - tot) > XML_TOL + 1e-9 ? pill('No coincide', 'bad') : pill('Coincide', 'ok')) : '—', esc(r.date || ''), esc(r.by || '—'), esc(r.size)]
+                : [name, esc(r.type), esc(r.date || ''), esc(r.by || '—'), esc(r.size)];
+            var right = key === 'cf' ? [2, 6] : [4];
+            return '<tr data-id="' + r.id + '" tabindex="0" aria-selected="' + (picked[key] === r.id) + '">' + cells.map(function (c, i) { return '<td' + (right.indexOf(i) >= 0 ? ' class="is-r"' : '') + '>' + c + '</td>'; }).join('') + '</tr>';
+        }).join('');
+        $('.pyf-tbl-wrap', sec).hidden = !list.length;
+        $('[data-pyf-empty]', sec).hidden = !!list.length;
+        badge(key === 'cf' ? 'factura' : 'archivos', list.length);
+    }
+    function rowOf(key, id) { return FILES[key].filter(function (r) { return r.id === id; })[0] || null; }
+    function chosen(key) {
+        var r = picked[key] ? rowOf(key, picked[key]) : (FILES[key].length === 1 ? FILES[key][0] : null);
+        if (!r) status(key === 'cf' ? 'Primero elige un archivo' : 'Primero elige un documento', 'warn');
+        return r;
+    }
+    function fileAdd(key) {
+        if (!C.canFiles) return;
+        if (key === 'cf') {
+            if (!C.cfdiUrl) return;
+            SAP.files.upload({
+                title: 'Adjuntar XML / PDF de la factura', lead: 'El XML llena los datos del CFDI y valida su total contra la cuenta por pagar',
+                url: C.cfdiUrl, data: {}, accept: '.xml,.pdf', help: 'XML timbrado o PDF · máx. 10 MB', okLabel: 'Adjuntar',
+                onDone: function (att, res) {
+                    FILES.cf = (res && res.rows) || FILES.cf.concat([att]);
+                    picked.cf = att ? att.id : null;
+                    if (res && res.cfdi && att && att.kind === 'cfdi_xml') fillCfdi(res.cfdi); else cfdiWarn();
+                    if (res && res.message) setTimeout(function () { status(res.message, res.tone || 'ok'); }, 0);
+                }
+            });
+            return;
+        }
+        SAP.files.upload({
+            title: 'Subir documento', lead: (C.number || 'Cuenta por pagar') + ' · PDF, JPG, PNG o XML · máx. 10 MB',
+            url: C.filesUrl, data: { attachable_type: 'payable', attachable_id: C.id, kind: 'otro' },
+            accept: '.pdf,.jpg,.jpeg,.png,.xml', help: 'PDF, JPG, PNG o XML · máx. 10 MB', okLabel: 'Subir',
+            onDone: function (att) {
+                if (!att) return;
+                FILES.docs.push(att); picked.docs = att.id; renderFiles('docs');
+                setTimeout(function () { status('Documento subido: ' + att.name, 'ok'); }, 0);
+            }
+        });
+    }
+    function fileRemove(key, r) {
+        if (!C.canFiles || !r) return;
+        SAP.files.remove(r, {
+            title: key === 'cf' ? '¿Quitar el archivo de la factura?' : '¿Eliminar el documento?',
+            onDone: function () {
+                FILES[key] = FILES[key].filter(function (x) { return x.id !== r.id; });
+                if (key === 'cf') cfdiWarn(); else renderFiles(key);
+                status((key === 'cf' ? 'Archivo quitado: ' : 'Documento eliminado: ') + r.name + (key === 'cf' ? ' · los datos capturados del CFDI se conservan' : ''), 'ok');
+            }
+        });
+    }
+    $('[data-pyf-files]').forEach(function (sec) {
+        var key = sec.getAttribute('data-pyf-files');
+        sec.addEventListener('click', function (e) {
+            var tool = e.target.closest('[data-pyf-ftool]');
+            if (tool) {
+                e.preventDefault();
+                if (tool.disabled) return;
+                var k = tool.getAttribute('data-pyf-ftool'), r;
+                if (k === 'add') fileAdd(key);
+                else if (k === 'view') { r = chosen(key); if (r) SAP.files.view(r); }
+                else if (k === 'download') { r = chosen(key); if (r) { window.location.href = r.download_url; status('Descargando: ' + r.name, 'info'); } }
+                else if (k === 'remove') { r = chosen(key); if (r) fileRemove(key, r); }
+                return;
+            }
+            var tr = e.target.closest('tr[data-id]'); if (!tr) return;
+            picked[key] = +tr.getAttribute('data-id');
+            $('tr[data-id]', sec).forEach(function (x) { x.setAttribute('aria-selected', String(x === tr)); });
+            if (e.target.closest('[data-pyf-open]')) SAP.files.view(rowOf(key, picked[key]));
+        });
+        sec.addEventListener('dblclick', function (e) { var tr = e.target.closest('tr[data-id]'); if (tr) SAP.files.view(rowOf(key, +tr.getAttribute('data-id'))); });
+        sec.addEventListener('keydown', function (e) {
+            var tr = e.target.closest && e.target.closest('tr[data-id]'); if (!tr) return;
+            var r = rowOf(key, +tr.getAttribute('data-id'));
+            if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); picked[key] = r.id; SAP.files.view(r); }
+            else if (e.key === 'Delete' && C.canFiles) { e.preventDefault(); e.stopPropagation(); fileRemove(key, r); }
+            else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); var n = e.key === 'ArrowDown' ? tr.nextElementSibling : tr.previousElementSibling; if (n) { n.focus(); n.click(); } }
+        });
+    });
+    // «Próximamente» de la pestaña Programación de pago: insignia compartida .sap-soon.
+    $('[data-sap-tab-badge][data-type="soon"]').forEach(function (b) { b.classList.add('sap-soon'); });
+    renderFiles('docs');
+    cfdiWarn();
+
     if (!EDITING) return;
 
     // ==================================================================== Crear / Editar
+
     var form = document.getElementById('pyfForm');
     if (!form) return;
     var hist = [], fut = [], lastK = '', errors = [], errIdx = 0, saving = false, done = false;
@@ -259,10 +395,8 @@
         t('pyfBal-total', money(tot) + ' ' + cur);
         var be = $('#pyfBal-balance'); if (be) { be.textContent = money(bal); be.style.color = bal > 0 ? '#b91c1c' : '#15803d'; }
         t('pyfBal-mxn', cur === 'USD' ? money(bal * (num(val('exchange_rate')) || 0)) : '—');
-        // Aviso de total del CFDI distinto (Factura del proveedor).
-        var ft = num(val('cfdi_total')), w = $('#pyfCfdiWarn');
-        var bad = val('cfdi_total').trim() !== '' && !isNaN(ft) && Math.abs(ft - tot) > 0.005;
-        if (w) { w.hidden = !bad; t('pyfCfdiWarnText', bad ? 'El total capturado del CFDI (' + money(ft) + ') no coincide con el de la cuenta por pagar (' + money(tot) + ').' : ''); }
+        // Aviso de total del XML / del CFDI capturado distinto (Factura del proveedor) y validación de la tabla XML / PDF.
+        cfdiWarn();
         var tc = fld('exchange_rate'); if (tc) tc.style.opacity = cur === 'USD' ? '1' : '0.6';
     }
 
@@ -292,10 +426,11 @@
         if (val('subtotal').trim() === '' || isNaN(num(val('subtotal'))) || num(val('subtotal')) < 0) add('subtotal', 'El subtotal es obligatorio y no puede ser negativo.');
         if (!(t > 0)) add('total', 'El total debe ser mayor a cero.');
         else if (t < paid) add('total', 'El total no puede ser menor a lo ya pagado (' + money(paid) + ').');
-        if (!val('cfdi_date') && shown('cfdi_date')) add('cfdi_date', 'Fecha de emisión del CFDI: «' + shown('cfdi_date') + '» no es una fecha válida DD/MM/AAAA.');
-        var u = val('cfdi_uuid').trim(); if (u && !UUID_RE.test(u)) add('cfdi_uuid', 'El folio fiscal (UUID) debe tener 36 caracteres: 8-4-4-4-12.');
-        var rf = val('cfdi_rfc_emisor').trim(); if (rf && !RFC_RE.test(rf)) add('cfdi_rfc_emisor', 'RFC emisor: «' + rf + '» no tiene el formato de RFC (12 o 13 caracteres).');
-        var ct = val('cfdi_total').trim(); if (ct !== '' && (isNaN(num(ct)) || num(ct) <= 0)) add('cfdi_total', 'El total del CFDI debe ser un número mayor a 0.');
+        var u = val('pv_uuid').trim(); if (u && !UUID_RE.test(u)) add('pv_uuid', 'El folio fiscal (UUID) debe tener 36 caracteres: 8-4-4-4-12.');
+        if (val('pv_series_folio').length > 60) add('pv_series_folio', 'La serie y folio admiten hasta 60 caracteres.');
+        if (!val('pv_issue_date') && shown('pv_issue_date')) add('pv_issue_date', 'Fecha de emisión del CFDI: «' + shown('pv_issue_date') + '» no es una fecha válida DD/MM/AAAA.');
+        var rf = val('pv_issuer_rfc').trim(); if (rf && !RFC_RE.test(rf)) add('pv_issuer_rfc', 'RFC emisor: «' + rf + '» no tiene el formato de RFC (12 o 13 caracteres).');
+        var ct = val('pv_total').trim(); if (ct !== '' && (isNaN(num(ct)) || num(ct) <= 0 || num(ct) > 99999999)) add('pv_total', 'El total del CFDI debe ser un número mayor a 0.');
         return out;
     }
     function paint(list) {
@@ -343,7 +478,7 @@
     function payload() {
         var o = {};
         new FormData(form).forEach(function (v, k) { o[k] = v; });
-        ['subtotal', 'tax_total', 'total', 'exchange_rate', 'cfdi_total'].forEach(function (k) { if (o[k] != null && String(o[k]).trim() !== '') o[k] = String(num(o[k])); });
+        ['subtotal', 'tax_total', 'total', 'exchange_rate', 'pv_total'].forEach(function (k) { if (o[k] != null && String(o[k]).trim() !== '') o[k] = String(num(o[k])); });
         if (!CREATE) o._method = 'PUT';
         return o;
     }
@@ -424,6 +559,19 @@
             if (CREATE) { e.preventDefault(); e.stopPropagation(); save(true); }
         } else if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); cancel(); }
     }, true);
+
+    // El XML adjunto llena los campos del CFDI en el formulario (como cambio deshacible).
+    liveTotal = function () { return total() || 0; };
+    fillCfdi = function (v) {
+        PV.forEach(function (k) {
+            if (v[k] === undefined) return;
+            var i = ctl(k); if (!i) return;
+            var x = v[k] == null ? '' : String(v[k]);
+            if (i.hasAttribute('data-dp-value')) { var w = i.closest('[data-sap-dp]'); if (w && SAP.date.set) SAP.date.set(w, x, true); else i.value = x; }
+            else i.value = x;
+        });
+        changed('pv-xml');
+    };
 
     refresh();
     if (CREATE) showTab('resumen');

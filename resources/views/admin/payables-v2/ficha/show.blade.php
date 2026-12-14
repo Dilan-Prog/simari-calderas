@@ -12,6 +12,8 @@
     $cancelled = $p->status === 'cancelada';
     $user = auth()->user();
     $can = fn ($m, $a) => $user && $user->hasPermission($m, $a);
+    // Archivos privados de Finanzas (XML / PDF del CFDI y pestaña Archivos): subir y quitar con payables·edit.
+    $canFiles = \App\Services\Finance\FinanceAttachmentService::can($user, 'payable', 'edit');
 
     $indexUrl = route('admin.payables-v2.index');
     $showUrl = $pid ? route('admin.payables-v2.show', $pid) : null;
@@ -106,6 +108,13 @@
         'methods' => collect($methods)->map(fn ($l, $id) => ['id' => (string) $id, 'label' => $l])->values(),
         'accounts' => array_values($accounts),
         'poParty' => collect($purchaseOrders)->mapWithKeys(fn ($o) => [$o['value'] => $o['party']]),
+        // Factura del proveedor y Archivos (piezas compartidas FinanceAttachment / FinanceCfdi / SAP.files).
+        'total' => (float) $p->total,
+        'canFiles' => $canFiles && (bool) $pid,
+        'cfdiUrl' => $pid ? route('admin.payables-v2.cfdi.store', $pid) : null,
+        'filesUrl' => route('admin.finance-attachments.store'),
+        'cfRows' => $cfRows,
+        'docRows' => $docRows,
     ];
 @endphp
 

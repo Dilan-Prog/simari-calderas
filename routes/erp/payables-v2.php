@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Backend\PayablesV2\CfdiController;
 use App\Http\Controllers\Backend\PayablesV2\DeleteController;
 use App\Http\Controllers\Backend\PayablesV2\ExportController;
 use App\Http\Controllers\Backend\PayablesV2\FichaController;
@@ -35,6 +36,10 @@ Route::prefix('cuentas-por-pagar-v2')->name('payables-v2.')->middleware(['permis
 
     // Registrar pago (pago saliente aplicado a esta cuenta), como «Registrar cobro» en CxC.
     Route::post('/{payable}/pagos', [PaymentController::class, 'store'])->name('payments.store')->whereNumber('payable')->middleware('permission:payments,create');
+
+    // «Factura del proveedor»: adjuntar XML / PDF del CFDI (archivo compartido FinanceAttachment + FinanceCfdi). Ver, descargar,
+    // quitar y los archivos de la pestaña «Archivos» usan las rutas compartidas admin.finance-attachments.*.
+    Route::post('/{payable}/cfdi', [CfdiController::class, 'store'])->name('cfdi.store')->whereNumber('payable')->middleware('permission:payables,edit');
 
     // Diálogo Eliminar (lo usan el listado y la ficha).
     Route::post('/eliminar/dependencias', [DeleteController::class, 'dependencies'])->name('delete.dependencies');

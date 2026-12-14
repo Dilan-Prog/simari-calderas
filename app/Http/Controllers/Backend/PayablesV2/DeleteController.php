@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Route;
 /**
  * Diálogo Eliminar de Cuentas por pagar v2 (diseño M.eliminar: modo «cancelar» con la alternativa «Eliminar
  * definitivamente: solo si el documento no tiene pagos aplicados»). Lo usan el listado y la ficha
- * (payables-delete.js). Mismas reglas que el clásico (FinanceDocumentController::destroy): con pagos
+ * (payables-delete.js → SAP.deleteDialog). Mismas reglas que el clásico (FinanceDocumentController::destroy): con pagos
  * aplicados no se elimina ni se cancela; al eliminar se desliga del flujo de documentos (DocumentFlow::unlinkAll).
  * Queda en Auditoría por LogsActivity del modelo.
  */

@@ -68,6 +68,32 @@ class DeleteDialogTest extends TestCase
     {
         $js = file_get_contents(public_path('js/admin/sap/payables-delete.js'));
         $this->assertStringContainsString('SAP.payablesDelete = { open: open }', $js);
-        $this->assertStringContainsString('Esc cancela · Enter confirma', $js);
+        // Diálogo compartido (sap-finance.js): pagos aplicados bloquean (block:true), OC y saldo avisan.
+        $this->assertStringContainsString('SAP.deleteDialog({', $js);
+        $this->assertStringContainsString('block: true', $js);
+        $this->assertStringNotContainsString('pvd-', $js);
+        $this->assertFileDoesNotExist(public_path('css/admin/sap/payables-delete.css'));
+
+        $partial = file_get_contents(resource_path('views/admin/payables-v2/partials/delete-dialog.blade.php'));
+        $this->assertStringNotContainsString('payables-delete.css', $partial);
+        $this->assertStringContainsString('data-url-destroy', $partial);
+    }
+
+    public function test_la_hoja_pinta_la_fila_vencida_con_el_gancho_compartido(): void
+    {
+        $js = file_get_contents(public_path('js/admin/sap/payables-list.js'));
+        $this->assertStringContainsString("rowClass: function (row) { return row.late ? 'sap-row-late' : ''; }", $js);
+        $this->assertStringNotContainsString('pv-row--late', $js);
+        $this->assertStringNotContainsString('pv-row--late', file_get_contents(public_path('css/admin/sap/payables-list.css')));
+        $this->assertStringContainsString('tr.sap-row-late', file_get_contents(public_path('css/admin/sap/sap.css')));
+
+        // El servidor marca late: abierta, con saldo y vencida.
+        $this->enablePayablesV2();
+        $s = $this->supplier();
+        $late = $this->payable($s, ['number' => 'CXP-2026-0201', 'issue_date' => now()->subDays(40)->toDateString(), 'due_date' => now()->subDays(5)->toDateString()]);
+        $ok = $this->payable($s, ['number' => 'CXP-2026-0202']);
+        $rows = collect($this->actingAs($this->adminUser())->getJson(route('admin.payables-v2.data', ['per_page' => 50]))->assertOk()->json('rows'))->keyBy('number');
+        $this->assertTrue($rows['CXP-2026-0201']['late']);
+        $this->assertFalse($rows['CXP-2026-0202']['late']);
     }
 }
