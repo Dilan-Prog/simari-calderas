@@ -255,7 +255,7 @@ class AudienceBuilder
             return null;
         }
 
-        $q = Lead::query();
+        $q = Lead::query()->notMerged(); // los leads unificados en otro son el mismo contacto
         $this->applyRules($q, $spec, 'leads');
         if (($s = trim($search)) !== '') {
             $like = '%' . $s . '%';

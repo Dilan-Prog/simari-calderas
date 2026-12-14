@@ -126,6 +126,14 @@ class WhatsappFunnelController extends Controller
                 $query->stale();
             }
 
+            // Chat que solo tiene leads unificados en otro (el conservado se quedó con su propio chat): fuera del tablero.
+            if (Lead::supportsMerge()) {
+                $leadOf = fn ($q) => $q->selectRaw('1')->from('leads')->whereColumn('leads.whatsapp_conversation_id', 'whatsapp_conversations.id');
+                $query->where(fn ($q) => $q
+                    ->whereNotExists(fn ($s) => $leadOf($s)->whereNotNull('leads.merged_into_id'))
+                    ->orWhereExists(fn ($s) => $leadOf($s)->whereNull('leads.merged_into_id')));
+            }
+
             $conversations = $query->orderByDesc('last_message_at')->get();
             $conversationsByStage = $conversations->groupBy('pipeline_stage_id');
 
@@ -133,6 +141,7 @@ class WhatsappFunnelController extends Controller
             // tiene agente propio (el responsable se asigna desde la bandeja de leads).
             $linkedLeads = Lead::with(['assignee', 'deal'])
                 ->whereIn('whatsapp_conversation_id', $conversations->pluck('id'))
+                ->notMerged()
                 ->get()
                 ->keyBy('whatsapp_conversation_id');
 
@@ -193,6 +202,7 @@ class WhatsappFunnelController extends Controller
         $stageIds = $stages->pluck('id')->all();
 
         $query = Lead::with(['assignee', 'customer', 'deal'])
+            ->notMerged()
             ->whereNull('whatsapp_conversation_id')
             ->where(function ($q) use ($stageIds, $isDefault) {
                 $q->whereIn('pipeline_stage_id', $stageIds);

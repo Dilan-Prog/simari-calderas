@@ -63,6 +63,21 @@ class Lead extends Model
         );
     }
 
+    private static ?bool $hasMerge = null;
+
+    /**
+     * «Unificar» duplicados (leads.merged_into_id / merged_at). En producción las migraciones no corren solas:
+     * mientras la columna no exista no se detectan duplicados ni se puede unificar, y nada se filtra.
+     */
+    public static function supportsMerge(): bool
+    {
+        return self::$hasMerge ??= (bool) Cache::remember(
+            'leads.has_merge',
+            600,
+            fn () => Schema::hasColumn('leads', 'merged_into_id')
+        );
+    }
+
     protected $fillable = [
         'source', 'status',
         'contact_name', 'contact_company', 'contact_position', 'contact_phone', 'phone_normalized', 'contact_whatsapp', 'whatsapp_normalized', 'contact_email', 'contact_website',
@@ -79,6 +94,7 @@ class Lead extends Model
         'last_activity_at' => 'datetime',
         'reply_pending_at' => 'datetime',
         'inbox_closed_at'  => 'datetime',
+        'merged_at'        => 'datetime',
         'first_click'      => 'array',
         'last_click'       => 'array',
     ];
@@ -161,9 +177,47 @@ class Lead extends Model
         return $this->hasMany(GoogleConversionUpload::class);
     }
 
+    /** Abiertos: estado vivo y que no se hayan unificado en otro lead (los unificados quedan archivados). */
     public function scopeOpen($query)
     {
-        return $query->whereIn('status', self::OPEN_STATUSES);
+        return $query->whereIn($this->qualifyColumn('status'), self::OPEN_STATUSES)->notMerged();
+    }
+
+    /** Leads que no se han unificado en otro (sin la columna aún, todos). */
+    public function scopeNotMerged($query)
+    {
+        return self::supportsMerge() ? $query->whereNull($this->qualifyColumn('merged_into_id')) : $query;
+    }
+
+    /** Lead en el que se unificó este (archivado por «Unificar»). */
+    public function mergedInto(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'merged_into_id');
+    }
+
+    public function isMerged(): bool
+    {
+        return self::supportsMerge() && $this->merged_into_id !== null;
+    }
+
+    /**
+     * Lead vigente: si este se unificó en otro, el lead conservado (siguiendo la cadena si el conservado
+     * también se unificó después). Sin unificar, él mismo.
+     */
+    public function mergeTarget(): self
+    {
+        $lead = $this;
+        $seen = [];
+        while ($lead->isMerged() && ! isset($seen[$lead->id])) {
+            $seen[$lead->id] = true;
+            $next = self::find($lead->merged_into_id);
+            if (! $next) {
+                break;
+            }
+            $lead = $next;
+        }
+
+        return $lead;
     }
 
     /**
@@ -172,6 +226,9 @@ class Lead extends Model
      */
     public function scopeInbox($query, string $inbox)
     {
+        // Los leads unificados en otro ya no están en ninguna bandeja (lista, conteos, KPIs).
+        $query->notMerged();
+
         return $inbox === self::INBOX_CORREO
             ? $query->where('source', 'correo')
             : $query->where(fn ($q) => $q->where('source', '!=', 'correo')->orWhereNull('source'));
