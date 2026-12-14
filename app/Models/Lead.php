@@ -204,6 +204,81 @@ class Lead extends Model
         return $source === 'correo' ? self::INBOX_CORREO : self::INBOX_ENTRADA;
     }
 
+    /** La otra bandeja: «correo» para un lead de entrada y «entrada» para uno de correo. */
+    public function otherInbox(): string
+    {
+        return self::inboxOf($this->source) === self::INBOX_CORREO ? self::INBOX_ENTRADA : self::INBOX_CORREO;
+    }
+
+    /**
+     * «También está en Correo / Entrada»: leads del mismo contacto en la OTRA bandeja (solo lectura, nunca fusiona).
+     * Coincide por mismo cliente, mismo correo (sin mayúsculas ni espacios) o mismo teléfono / WhatsApp por
+     * sus últimos 10 dígitos. Una sola consulta sobre columnas indexadas (customer_id, contact_email,
+     * phone_normalized, whatsapp_normalized): los teléfonos se comparan contra las formas E.164 que deja
+     * LeadService::normalizePhone para esos 10 dígitos (+52, +521 histórico, +1) en lugar de un LIKE '%…'.
+     * Para los de correo trae además el asunto del último correo, cuántos correos hay y cuándo fue el último.
+     * El más reciente primero.
+     *
+     * @return \Illuminate\Database\Eloquent\Collection<int, Lead>
+     */
+    public function crossInboxMatches(int $limit = 5): \Illuminate\Database\Eloquent\Collection
+    {
+        $customerId = $this->customer_id;
+        $email = mb_strtolower(trim((string) $this->contact_email));
+        $email = str_contains($email, '@') ? $email : '';
+
+        $phones = [];
+        foreach ([$this->phone_normalized, $this->whatsapp_normalized, $this->contact_phone, $this->contact_whatsapp] as $p) {
+            $digits = substr(preg_replace('/\D+/', '', (string) $p), -10);
+            if (strlen($digits) !== 10) {
+                continue;
+            }
+            foreach (['+52', '+521', '+1'] as $cc) {
+                $phones[] = $cc . $digits;
+            }
+            if ($p === $this->phone_normalized || $p === $this->whatsapp_normalized) {
+                $phones[] = (string) $p;
+            }
+        }
+        $phones = array_values(array_unique($phones));
+
+        if (! $customerId && $email === '' && ! $phones) {
+            return new \Illuminate\Database\Eloquent\Collection();
+        }
+
+        $other = $this->otherInbox();
+        $q = self::query()
+            ->inbox($other)
+            ->whereKeyNot($this->id)
+            ->where(function ($w) use ($customerId, $email, $phones) {
+                if ($customerId) {
+                    $w->orWhere('customer_id', $customerId);
+                }
+                if ($email !== '') {
+                    $w->orWhere('contact_email', $email);
+                }
+                if ($phones) {
+                    $w->orWhereIn('phone_normalized', $phones)->orWhereIn('whatsapp_normalized', $phones);
+                }
+            })
+            ->orderByDesc('last_activity_at')
+            ->orderByDesc('id')
+            ->limit($limit);
+
+        if ($other === self::INBOX_CORREO) {
+            $in = fn () => LeadInboundEmail::query()->whereColumn('lead_inbound_emails.lead_id', 'leads.id');
+            $out = fn () => LeadOutboundEmail::query()->whereColumn('lead_outbound_emails.lead_id', 'leads.id');
+            $q->select('leads.*')->addSelect([
+                'cross_in_subject'  => $in()->whereNotNull('subject')->select('subject')->orderByDesc('received_at')->orderByDesc('id')->limit(1),
+                'cross_out_subject' => $out()->whereNotNull('subject')->select('subject')->orderByDesc('sent_at')->orderByDesc('id')->limit(1),
+                'cross_in_count'    => $in()->selectRaw('COUNT(*)'),
+                'cross_out_count'   => $out()->selectRaw('COUNT(*)'),
+            ]);
+        }
+
+        return $q->get();
+    }
+
     public function isOpen(): bool
     {
         return in_array($this->status, self::OPEN_STATUSES, true);
