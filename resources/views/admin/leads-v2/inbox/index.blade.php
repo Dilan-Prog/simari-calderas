@@ -57,6 +57,8 @@
 
 @push('scripts')
     <script src="{{ asset('js/admin/sap/sap-shell.js') }}?v={{ @filemtime(public_path('js/admin/sap/sap-shell.js')) }}"></script>
+    {{-- Lupa F4 compartida para los select[data-f4-select] (filtros, plantilla, etapa, responsable, tarea). --}}
+    <script src="{{ asset('js/admin/sap/sap-f4.js') }}?v={{ @filemtime(public_path('js/admin/sap/sap-f4.js')) }}"></script>
     @unless ($embed)
         <script src="{{ asset('js/admin/sap/sap-stb.js') }}?v={{ @filemtime(public_path('js/admin/sap/sap-stb.js')) }}"></script>
     @endunless
