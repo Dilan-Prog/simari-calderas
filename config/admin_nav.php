@@ -141,6 +141,11 @@ return [
                     'sap' => [
                         'switch' => \App\Support\SapFunnelUi::class,
                         'route' => 'admin.funnel-v2.index',
+                        'actions' => [
+                            // Embudo · Crear v2 (nuevo chat o lead), con su propio interruptor ui.sap_funnel_create.
+                            ['key' => 'create', 'route' => 'admin.funnel-v2.create', 'permission' => ['sales-funnel', 'edit'],
+                                'switch' => [\App\Support\SapFunnelUi::class, 'createEnabled']],
+                        ],
                     ]],
                 ['key' => 'deals', 'label' => 'Negocios', 'icon' => 'handshake', 'permission' => 'deals', 'route' => 'admin.deals.index',
                     'summary' => 'Oportunidades de venta por etapa del pipeline, con responsable, monto y probabilidad de cierre.',

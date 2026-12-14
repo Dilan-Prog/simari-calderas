@@ -45,6 +45,7 @@ class BoardTest extends TestCase
         $this->assertStringContainsString('Ficha del lead', $html);
         $this->assertStringContainsString('funnel-board.js', $html);
         $cfg = $this->config($html);
+        $this->assertSame(['unansweredHours' => 48, 'redHours' => 48, 'rules' => ['sinresp' => true, 'vencidas' => true, 'ventana' => false, 'sin_responsable' => false]], $cfg['sla'], 'el tablero usa los tiempos de Configuración (48 h)');
         $this->assertCount(4, $cfg['stages']);
         $this->assertSame(10, $cfg['stages'][0]['prob']);
         $this->assertTrue($cfg['stages'][2]['won']);

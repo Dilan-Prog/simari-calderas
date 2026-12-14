@@ -60,9 +60,9 @@
         ['k' => 'mail', 'n' => 'Correo', 'icon' => $IC['mail']],
         ['k' => 'roles', 'n' => 'Roles y visibilidad', 'icon' => $IC['users']],
         ['k' => 'pipe', 'n' => 'Pipeline y etapas', 'icon' => $IC['board']],
-        ['k' => 'aten', 'n' => 'Atención', 'icon' => $IC['clock'], 'prop' => true],
+        ['k' => 'aten', 'n' => 'Atención', 'icon' => $IC['clock']],
     ];
-    $propTitle = 'Se guarda aquí; el tablero todavía cuenta «Sin responder» a las 24 h fijas y «Requieren atención» = sin responder + tareas vencidas';
+    $propTitle = 'Propuesta del diseño: todavía no cambia cómo funciona el embudo';
     $mailFields = [
         ['k' => 'from', 'id' => 'fld-from', 'l' => 'Correo desde el que se responde', 'type' => 'email', 'v' => $state['from'], 'ph' => $suggestion ?: 'administracion@tu-dominio.com', 'help' => 'Donde les llegan los correos a los clientes.'],
         ['k' => 'name', 'id' => 'fld-name', 'l' => 'Nombre que ve el cliente', 'type' => 'text', 'v' => $state['name'], 'ph' => config('app.name'), 'help' => 'Opcional.'],
@@ -313,16 +313,15 @@
                     </div>
                 </section>
 
-                {{-- ATENCIÓN (propuesta: se guarda en funnel.sla.*) --}}
+                {{-- ATENCIÓN: se guarda en funnel.sla.* y lo usa el tablero v2 --}}
                 <section class="fcfg-card fcfg-card--full" aria-labelledby="h-aten" data-sec="aten">
                     <div class="fcfg-card__h">
                         {!! $svg($IC['clock'], 15, '2', '#c2410c') !!}
                         <h2 id="h-aten" class="fcfg-card__t fcfg-card__t--auto">Tiempos de respuesta y «Requieren atención»</h2>
-                        <span class="fcfg-prop" title="{{ $propTitle }}">propuesta</span>
                     </div>
                     <div class="fcfg-card__b fcfg-aten">
                         <div class="fcfg-fields fcfg-fields--start">
-                            @foreach ([['slaH', 'fld-slah', 'Marcar «Sin responder» después de', 'Chip ámbar en la tarjeta. Hoy: 24 h fijas.'], ['slaRed', 'fld-slar', 'Pasar a rojo después de', 'Chip rojo y cuenta en «Requieren atención».']] as [$k, $id, $l, $help])
+                            @foreach ([['slaH', 'fld-slah', 'Marcar «Sin responder» después de', 'Cuenta en «Sin responder» y en «Requieren atención» del tablero.'], ['slaRed', 'fld-slar', 'Pasar a rojo después de', 'El chip «Sin responder» de la tarjeta se pone rojo.']] as [$k, $id, $l, $help])
                                 <div class="fcfg-field">
                                     <label for="{{ $id }}" class="fcfg-label" data-lbl="{{ $k }}">{{ $l }}</label>
                                     <span class="fcfg-hours"><input id="{{ $id }}" class="fcfg-fld fcfg-fld--num" type="number" min="1" max="168" value="{{ $state[$k] }}" data-f="{{ $k }}" aria-invalid="false" aria-describedby="msg-{{ $k }}"><span>horas</span></span>

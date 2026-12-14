@@ -16,6 +16,9 @@ use Illuminate\Support\Facades\DB;
  *     que tiene en X.
  *   - Módulos clásicos sin permiso propio (Tareas: cualquier usuario del panel la abre):
  *     todo rol que no es administrador recibe Ver, Crear, Editar y Eliminar en X-v2.
+ *   - Por uso (aprobado 13 dic 2026): los roles que usan la bandeja de leads (leads-inbox o
+ *     leads-inbox-v2) reciben Ver, Crear y Editar en audiences-v2 —para «Agregar a audiencia…»
+ *     desde el Inbox— y Eliminar solo si ya lo tienen en audiences.
  *
  * El administrador no necesita filas: hasPermission() ya le da todo.
  * Es idempotente; con --dry-run solo muestra lo que haría.
@@ -34,6 +37,11 @@ class MirrorV2Permissions extends Command
     /** Módulos v2 cuya pantalla clásica no tiene permiso propio: los abre todo el panel. */
     public const UNGATED = [
         'tasks-v2' => ['view', 'create', 'edit', 'delete'],
+    ];
+
+    /** Módulo v2 => [módulos que lo justifican (cualquier acción), acciones a dar, módulo cuyo Eliminar se copia]. */
+    public const BY_USE = [
+        'audiences-v2' => [['leads-inbox', 'leads-inbox-v2'], ['view', 'create', 'edit'], 'audiences'],
     ];
 
     public function handle(): int
@@ -65,6 +73,25 @@ class MirrorV2Permissions extends Command
             }
             foreach ($roles as $role) {
                 $added += $this->grant($role, $v2, $actions, 'la pantalla clásica no pide permiso', $dry);
+            }
+        }
+
+        foreach (self::BY_USE as $v2 => [$users, $actions, $deleteFrom]) {
+            if ($only && ! in_array($v2, $only, true)) {
+                continue;
+            }
+            foreach ($roles as $role) {
+                $has = fn (array $modules, ?string $action = null) => DB::table('role_permissions')
+                    ->join('permissions', 'permissions.id', '=', 'role_permissions.permission_id')
+                    ->where('role_permissions.role_id', $role->id)
+                    ->whereIn('permissions.module', $modules)
+                    ->when($action, fn ($q) => $q->where('permissions.action', $action))
+                    ->exists();
+                if (! $has($users)) {
+                    continue;
+                }
+                $give = $has([$deleteFrom], 'delete') ? array_merge($actions, ['delete']) : $actions;
+                $added += $this->grant($role, $v2, $give, 'usa la bandeja de leads', $dry);
             }
         }
 

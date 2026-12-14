@@ -57,6 +57,8 @@
 
 @push('scripts')
     <script src="{{ asset('js/admin/sap/sap-shell.js') }}?v={{ @filemtime(public_path('js/admin/sap/sap-shell.js')) }}"></script>
+    {{-- Lupa F4 compartida para los select[data-f4-select] (filtros, plantilla, etapa, responsable, tarea). --}}
+    <script src="{{ asset('js/admin/sap/sap-f4.js') }}?v={{ @filemtime(public_path('js/admin/sap/sap-f4.js')) }}"></script>
     @unless ($embed)
         <script src="{{ asset('js/admin/sap/sap-stb.js') }}?v={{ @filemtime(public_path('js/admin/sap/sap-stb.js')) }}"></script>
     @endunless
@@ -103,7 +105,7 @@
         <label class="lvi-lbl">Teléfono<input class="lw-f lvi-inp" name="phone" maxlength="40"></label>
         <label class="lvi-lbl">Correo<input class="lw-f lvi-inp" name="email" maxlength="150"></label>
         <label class="lvi-lbl">Origen
-            <select class="lw-f lvi-inp lvi-inp--sel" name="source">
+            <select data-f4-select class="lw-f lvi-inp lvi-inp--sel" name="source">
                 @foreach (\App\Models\Lead::SOURCES as $k => $label)
                     <option value="{{ $k }}" @selected($k === ($isCorreo ? 'correo' : 'manual'))>{{ $label }}</option>
                 @endforeach

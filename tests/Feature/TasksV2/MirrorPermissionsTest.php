@@ -57,4 +57,26 @@ class MirrorPermissionsTest extends TestCase
         $this->assertTrue($seller->role->permissions()->where('module', 'audiences-v2')->where('action', 'log')->exists());
         $this->assertSame(1, Permission::where('module', 'tasks-v2')->where('action', 'view')->count());
     }
+
+    public function test_roles_that_use_the_leads_inbox_get_audiences_v2_and_delete_only_if_they_had_it(): void
+    {
+        $inbox = $this->userWith([['leads-inbox', 'view']], 'Atención');
+        $inboxV2 = $this->userWith([['leads-inbox-v2', 'view'], ['audiences', 'delete']], 'Ventas mostrador');
+        $plain = $this->makeUser(Role::firstOrCreate(['name_role' => 'Almacén'], ['name_role_es' => 'Almacén']));
+
+        $this->artisan('permissions:mirror-v2 --module=audiences-v2')->assertSuccessful();
+        Cache::flush();
+
+        foreach (['view', 'create', 'edit'] as $a) {
+            $this->assertTrue($inbox->fresh()->hasPermission('audiences-v2', $a), "leads-inbox → audiences-v2.$a");
+            $this->assertTrue($inboxV2->fresh()->hasPermission('audiences-v2', $a), "leads-inbox-v2 → audiences-v2.$a");
+        }
+        $this->assertFalse($inbox->fresh()->hasPermission('audiences-v2', 'delete'), 'sin Eliminar en audiences no recibe Eliminar');
+        $this->assertTrue($inboxV2->fresh()->hasPermission('audiences-v2', 'delete'));
+        $this->assertFalse($plain->fresh()->hasPermission('audiences-v2', 'view'));
+
+        $count = $inbox->role->permissions()->count();
+        $this->artisan('permissions:mirror-v2 --module=audiences-v2')->assertSuccessful();
+        $this->assertSame($count, $inbox->role->permissions()->count(), 'idempotente');
+    }
 }

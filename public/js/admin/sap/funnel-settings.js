@@ -35,7 +35,7 @@
     var st0 = C.state || {};
     var saved = {
         wa: Number(st0.wa || 0), from: st0.from || '', name: st0.name || '', user: st0.user || '', pass: '', clear: false,
-        slaH: String(st0.slaH || '24'), slaRed: String(st0.slaRed || '48'), rules: Object.assign({}, st0.rules || {})
+        slaH: String(st0.slaH || '48'), slaRed: String(st0.slaRed || '48'), rules: Object.assign({}, st0.rules || {})
     };
     var tab = 'todo';
     var errors = {};
@@ -79,7 +79,7 @@
         var h = Number(f.slaH), r = Number(f.slaRed);
         if (!/^\d+$/.test(trim(f.slaH)) || h < 1 || h > 168) E.slaH = 'Usa un número entero de horas entre 1 y 168.';
         if (!/^\d+$/.test(trim(f.slaRed)) || r < 1 || r > 168) E.slaRed = 'Usa un número entero de horas entre 1 y 168.';
-        else if (!E.slaH && r <= h) E.slaRed = 'Debe ser mayor que «Sin responder» (' + h + ' h).';
+        else if (!E.slaH && r < h) E.slaRed = 'Debe ser igual o mayor que «Sin responder» (' + h + ' h).';
         if (!Object.keys(f.rules).some(function (k) { return f.rules[k]; })) E.rules = 'Elige al menos una regla; si no, el indicador siempre marcará 0.';
         return E;
     }

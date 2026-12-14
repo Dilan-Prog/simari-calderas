@@ -54,6 +54,12 @@ class BoardController extends Controller
             'pipelineName' => $pipeline?->name,
             'meId' => $user?->id,
             'canEdit' => $can('sales-funnel', 'edit'),
+            // Tiempos de Configuración del embudo v2 (funnel.sla.*).
+            'sla' => [
+                'unansweredHours' => SettingsController::slaHours(),
+                'redHours' => SettingsController::redHours(),
+                'rules' => SettingsController::rules(),
+            ],
             'canQuote' => $can('quotes', 'create'),
             'canLeadEdit' => $can('leads-inbox', 'edit'),
             'stages' => $data['stages'],
@@ -85,6 +91,10 @@ class BoardController extends Controller
                 'index' => route('admin.funnel-v2.index'),
                 'data' => route('admin.funnel-v2.data'),
                 'newChat' => route('admin.whatsapp-funnel.new-chat'),
+                // Embudo · Crear v2 (ui.sap_funnel_create): «Nuevo chat» abre esa pantalla en vez del diálogo.
+                'create' => \App\Support\SapFunnelUi::createEnabled($user) && Route::has('admin.funnel-v2.create')
+                    ? route('admin.funnel-v2.create', array_filter(['pipeline_id' => $pipeline?->id]))
+                    : null,
                 'convDeal' => route('admin.whatsapp-funnel.create-deal', ['conversation' => '__ID__']),
                 'convAssign' => route('admin.whatsapp-funnel.reassign-agent', ['conversation' => '__ID__']),
                 'leadDeal' => route('admin.funnel-v2.lead.deal', ['lead' => '__ID__']),

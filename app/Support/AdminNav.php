@@ -241,6 +241,10 @@ class AdminNav
             $actions[] = $this->actionNode($key, ['key' => 'view'], $url);
         }
         foreach ($actionsDef as $a) {
+            // Acción con interruptor propio (p. ej. la pantalla Crear v2 del Embudo): sin él encendido no se ofrece.
+            if (isset($a['switch']) && !call_user_func($a['switch'], $user)) {
+                continue;
+            }
             $permission = $a['permission'] ?? ($perm && $perm !== 'admin'
                 ? [$perm, self::ACTION_DEFAULTS[$a['key']]['perm'] ?? 'view']
                 : null);

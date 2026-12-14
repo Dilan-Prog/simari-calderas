@@ -353,7 +353,7 @@
         filterPop.setAttribute('role', 'dialog');
         filterPop.setAttribute('aria-label', 'Filtro por columna');
         filterPop.innerHTML = '<span class="pl-pop__t">Filtro por columna</span>' +
-            '<label>Columna o campo<select class="pl-fld" data-f-col>' + defs.map(function (d) {
+            '<label>Columna o campo<select data-f4-select class="pl-fld" data-f-col>' + defs.map(function (d) {
                 return '<option value="' + esc(d.v) + '"' + (d.v === k ? ' selected' : '') + '>' + esc(d.t) + '</option>';
             }).join('') + '</select></label>' +
             '<label data-f-box></label>' +
@@ -377,7 +377,7 @@
                 else { hint = grid.isNum(d.c) ? 'Número o rango' : 'Contiene el texto'; ph = (grid.isNum(d.c) ? 'Ej. >5, <=10 o 2-8' : 'Ej. Ventas'); }
             }
             if (opts) {
-                box.innerHTML = esc(hint) + '<select class="pl-fld" data-f-input>' + opts.map(function (o) {
+                box.innerHTML = esc(hint) + '<select data-f4-select class="pl-fld" data-f-input>' + opts.map(function (o) {
                     return '<option value="' + esc(o.value) + '"' + (String(cur) === String(o.value) ? ' selected' : '') + '>' + esc(o.label) + '</option>';
                 }).join('') + '</select>';
             } else {
@@ -824,7 +824,7 @@
             html: '<div class="pl-dlg__head"><div class="pl-dlg__titles"><h2 id="lv2-shc-t" class="pl-dlg__title">Elegir columnas y layout</h2>' +
                 '<span class="pl-dlg__sub">Contacto es la columna clave: siempre visible y fija a la izquierda.</span></div>' +
                 '<button type="button" class="pl-dlg__x" data-dlg-close aria-label="Cerrar elegir columnas">' + svg(I.x, 18) + '</button></div>' +
-                '<div class="pl-cols__bar"><label>Layout <select data-c-lay></select></label>' +
+                '<div class="pl-cols__bar"><label>Layout <select data-f4-select data-c-lay></select></label>' +
                 '<span class="pl-cols__count" data-c-count></span></div>' +
                 '<ul class="pl-cols" data-c-list></ul>' +
                 '<div class="pl-dlg__foot pl-dlg__foot--split"><div><button type="button" class="pl-btn2 pl-btn2--lg" data-c-reset>Restablecer layout</button>' +

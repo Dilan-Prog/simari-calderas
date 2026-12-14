@@ -72,7 +72,7 @@
                     <div class="fv2-head__line">
                         <h1 class="fv2-h1">Embudo de Venta</h1>
                         <label for="fv2-pipe" class="sap-sr-only">Embudo</label>
-                        <select id="fv2-pipe" class="fv2-fld fv2-pipe" data-pipeline>
+                        <select data-f4-select id="fv2-pipe" class="fv2-fld fv2-pipe" data-pipeline>
                             @forelse ($pipelines as $p)
                                 <option value="{{ $p->id }}" @selected($pipeline && $pipeline->id === $p->id)>{{ $p->name }}{{ $p->is_default ? ' (predeterminado)' : '' }}</option>
                             @empty
@@ -115,14 +115,14 @@
                     {!! $svg($I['search'], 15, '2', '#6b7280') !!}
                     <input class="fv2-fld" type="search" data-q aria-label="Buscar nombre, número, empresa o producto" placeholder="Buscar nombre, número, empresa o producto">
                 </label>
-                <select class="fv2-fld fv2-sel" data-agent aria-label="Responsable">
+                <select data-f4-select class="fv2-fld fv2-sel" data-agent aria-label="Responsable">
                     <option value="">Todos los responsables</option>
                     @foreach ($agentsMenu as $a)
                         <option value="{{ $a['id'] }}">{{ $a['name'] }}</option>
                     @endforeach
                     <option value="none">Sin asignar</option>
                 </select>
-                <select class="fv2-fld fv2-sel" data-sort aria-label="Ordenar">
+                <select data-f4-select class="fv2-fld fv2-sel" data-sort aria-label="Ordenar">
                     <option value="reciente">Más recientes</option>
                     <option value="valor">Mayor valor</option>
                     <option value="espera">Más tiempo sin respuesta</option>
@@ -193,17 +193,17 @@
                 <label class="fv2-lbl">Empresa<input class="fv2-fld fv2-in" data-f="company" placeholder="Ej.: Hotel Fiesta del Sol"></label>
                 <label class="fv2-lbl"><span>Número de WhatsApp <span class="fv2-req">*</span></span><input class="fv2-fld fv2-in" data-f="phone" placeholder="52 81 …"></label>
                 <label class="fv2-lbl"><span>Cuenta de WhatsApp <span class="fv2-req">*</span></span>
-                    <select class="fv2-fld fv2-in fv2-in--sel" data-f="account"></select>
+                    <select data-f4-select class="fv2-fld fv2-in fv2-in--sel" data-f="account"></select>
                 </label>
                 <label class="fv2-lbl"><span>Etapa <span class="fv2-req">*</span></span>
-                    <select class="fv2-fld fv2-in fv2-in--sel" data-f="stage"></select>
+                    <select data-f4-select class="fv2-fld fv2-in fv2-in--sel" data-f="stage"></select>
                 </label>
                 <label class="fv2-lbl">Responsable
-                    <select class="fv2-fld fv2-in fv2-in--sel" data-f="agent"></select>
+                    <select data-f4-select class="fv2-fld fv2-in fv2-in--sel" data-f="agent"></select>
                 </label>
                 <label class="fv2-lbl fv2-lbl--full" data-qr-only><span>Mensaje <span class="fv2-req">*</span></span><textarea class="fv2-fld fv2-ta" rows="3" data-f="text" placeholder="Escribe el primer mensaje…"></textarea><span class="fv2-hint">WhatsApp QR no usa plantillas ni ventana de 24 h.</span></label>
                 <label class="fv2-lbl fv2-lbl--full" data-api-only><span>Plantilla <span class="fv2-req">*</span></span>
-                    <select class="fv2-fld fv2-in fv2-in--sel" data-f="template"></select>
+                    <select data-f4-select class="fv2-fld fv2-in fv2-in--sel" data-f="template"></select>
                 </label>
                 <div class="fv2-params" data-api-only data-params></div>
                 <span class="fv2-preview" data-api-only data-tpl-preview></span>
@@ -223,7 +223,7 @@
                 <div class="fv2-mdl__err" role="alert" data-err hidden></div>
                 <label class="fv2-lbl fv2-lbl--full"><span>Nombre del negocio <span class="fv2-req">*</span></span><input class="fv2-fld fv2-in" data-f="name"></label>
                 <label class="fv2-lbl"><span>Embudo de Negocios <span class="fv2-req">*</span></span>
-                    <select class="fv2-fld fv2-in fv2-in--sel" data-f="pipeline"></select>
+                    <select data-f4-select class="fv2-fld fv2-in fv2-in--sel" data-f="pipeline"></select>
                 </label>
                 <label class="fv2-lbl">Monto estimado (MXN)<input class="fv2-fld fv2-in fv2-in--r" data-f="amount" inputmode="decimal"></label>
             </div>
@@ -245,7 +245,7 @@
                 <div class="fv2-mdl__err" role="alert" data-err hidden></div>
                 <div class="fv2-facts"><span>Cliente <b data-qt-company>—</b></span><span>Contacto <b data-qt-name>—</b></span></div>
                 <label class="fv2-lbl fv2-lbl--full">Negocio
-                    <select class="fv2-fld fv2-in fv2-in--sel" data-f="deal"></select>
+                    <select data-f4-select class="fv2-fld fv2-in fv2-in--sel" data-f="deal"></select>
                 </label>
                 <label class="fv2-lbl" title="Se captura en la cotización">Tiempo de entrega general<input class="fv2-fld fv2-in" data-f="lead" value="—" disabled></label>
                 <label class="fv2-lbl" title="Se captura en la cotización">Vigencia
@@ -271,7 +271,7 @@
                 <div class="fv2-cfg__sec">
                     <span class="fv2-cfg__st">WhatsApp</span>
                     <label for="fv2-cfg-acct" style="font-size: 12.5px; font-weight: 600; color: #374151;">WhatsApp para atender</label>
-                    <select id="fv2-cfg-acct" class="fv2-fld fv2-in fv2-in--sel" data-f="account">
+                    <select data-f4-select id="fv2-cfg-acct" class="fv2-fld fv2-in fv2-in--sel" data-f="account">
                         <option value="">Automático (la primera cuenta activa)</option>
                         @foreach ($config['accounts'] as $a)
                             <option value="{{ $a['id'] }}" @selected($a['preferred'])>{{ $a['name'] }}{{ $a['phone'] ? ' · ' . $a['phone'] : '' }} · {{ $a['label'] }}{{ $a['isQr'] ? ($a['canSend'] ? ' (conectado)' : ' (desconectado)') : '' }}</option>

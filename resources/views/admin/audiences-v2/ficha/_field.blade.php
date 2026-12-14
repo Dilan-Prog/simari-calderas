@@ -26,7 +26,7 @@
     @elseif ($type === 'area')
         <textarea id="fld-{{ $k }}" name="{{ $k }}" class="fld auf-in auf-area" rows="{{ $rows ?? 2 }}" @if ($ro) readonly @endif aria-describedby="msg-{{ $k }}" @isset($maxlength) maxlength="{{ $maxlength }}" @endisset>{{ $value }}</textarea>
     @elseif ($type === 'select')
-        <select id="fld-{{ $k }}" name="{{ $k }}" class="fld auf-in" @if ($ro || $prop) disabled @endif aria-describedby="msg-{{ $k }}" @if ($prop) title="Propuesta: hoy no existe" @endif>
+        <select data-f4-select id="fld-{{ $k }}" name="{{ $k }}" class="fld auf-in" @if ($ro || $prop) disabled @endif aria-describedby="msg-{{ $k }}" @if ($prop) title="Propuesta: hoy no existe" @endif>
             @foreach ($opts as [$ov, $ot])
                 <option value="{{ $ov }}" @selected((string) $value === (string) $ov)>{{ $ot }}</option>
             @endforeach
