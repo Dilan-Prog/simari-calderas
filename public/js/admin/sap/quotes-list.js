@@ -51,7 +51,9 @@
     (cfg.statuses || []).forEach(function (s) { STATUS[s.value] = s; });
     var FOLLOW = { pending: ['Pendiente', 'warn'], today: ['Hoy', 'brand'], ok: ['Al día', 'ok'], none: ['—', 'neu'] };
     // Fechas visibles DD/MM/AAAA (+ « HH:MM» si el valor trae hora distinta de 00:00).
+    /** Fechas: capa compartida SAP.date (DD/MM/AAAA y hora si la trae); el respaldo solo corre sin sap-datepicker.js. */
     function fmtDate(v) {
+        if (window.SAP && SAP.date && SAP.date.format) { var t = String(v || ''); return SAP.date.format(t, /[T ]00:00(:00)?/.test(t) ? { time: false } : undefined); }
         var m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(String(v || ''));
         if (!m) return String(v || '');
         return m[3] + '/' + m[2] + '/' + m[1] + (m[4] && (m[4] + m[5]) !== '0000' ? ' ' + m[4] + ':' + m[5] : '');

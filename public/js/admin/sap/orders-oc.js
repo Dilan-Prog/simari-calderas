@@ -28,13 +28,15 @@
     }
     function num(s) { var t = String(s == null ? '' : s).replace(/[$,\s]/g, ''); return t === '' ? NaN : Number(t); }
     function pad(n) { return (n < 10 ? '0' : '') + n; }
-    function isoToDmy(iso) { var p = String(iso || '').split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : ''; }
+    // Fechas con la capa compartida SAP.date (DD/MM/AAAA); los respaldos solo corren sin sap-datepicker.js.
+    function isoToDmy(iso) { if (SAP.date && SAP.date.format) return SAP.date.format(iso, { time: false }); var p = String(iso || '').split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : ''; }
     function today() { return (SAP.datepicker && SAP.datepicker.today) ? SAP.datepicker.today() : C.today; }
     function status(msg, tone) { if (SAP.status) SAP.status(msg, tone || 'info'); }
     function setDirty(v) { if (SAP.dirty) SAP.dirty.set(!!v); }
 
     /** DD/MM/AAAA → {iso, err: ''|'empty'|'fmt'|'nx'} */
     function chkDate(t) {
+        if (SAP.date && SAP.date.parse) { var r = SAP.date.parse(t) || {}; return { iso: r.err ? '' : (r.iso || ''), err: r.err || '' }; }
         var x = String(t || '').trim();
         if (!x) return { iso: '', err: 'empty' };
         var m = x.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
