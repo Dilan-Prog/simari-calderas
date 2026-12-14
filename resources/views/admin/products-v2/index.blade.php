@@ -96,7 +96,7 @@
 @endphp
 
 @section('content')
-<x-sap.page
+<x-sap.page :f4-selects="true"
     title="Productos"
     :breadcrumb="[
         ['label' => 'Ecommerce', 'url' => null],

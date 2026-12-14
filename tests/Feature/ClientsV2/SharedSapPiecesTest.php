@@ -51,4 +51,17 @@ class SharedSapPiecesTest extends TestCase
         $html = Blade::render('<x-sap.f4-field name="tipo" label="Tipo de persona" entity="tipo" url="/admin/clientes-v2/f4/tipo" />');
         $this->assertStringContainsString('data-url="/admin/clientes-v2/f4/tipo"', $html);
     }
+
+    public function test_f4_selects_solo_se_enciende_donde_la_pagina_lo_pide(): void
+    {
+        \App\Models\Setting::set(\App\Support\SapClientsUi::SETTING_KEY, '1');
+        $this->actingAs($this->makeAdmin())->get(route('admin.clients-v2.index'))
+            ->assertOk()->assertSee('<meta name="sap-f4-selects" content="1">', false);
+
+        // Sin la opción, x-sap.page no pide lupa en los <select> (los demás módulos no cambian).
+        $html = \Illuminate\Support\Facades\Blade::render('<x-sap.page title="X">contenido</x-sap.page>@stack(\'styles\')');
+        $this->assertStringNotContainsString('sap-f4-selects', $html);
+        $html = \Illuminate\Support\Facades\Blade::render('<x-sap.page :f4-selects="true" title="X">contenido</x-sap.page>@stack(\'styles\')');
+        $this->assertStringContainsString('<meta name="sap-f4-selects" content="1">', $html);
+    }
 }
