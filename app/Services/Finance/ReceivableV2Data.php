@@ -437,7 +437,7 @@ class ReceivableV2Data
                 'promise' => $prom ? $prom['promise'] . ($prom['promise_amount'] ? ' · $' . number_format($prom['promise_amount'], 2) : '') : '—',
                 'promise_status' => $promSt,
                 'last' => $activities ? $activities[0]['date'] . ' · ' . $activities[0]['type_label'] : '—',
-                'owner' => $r?->createdBy?->name ?? '—',
+                'owner' => $r?->createdBy?->name ?? ($activities[0]['by'] ?? '—'),
             ],
             'cfdi' => [
                 'uuid' => $cfdi?->uuid ?? '',

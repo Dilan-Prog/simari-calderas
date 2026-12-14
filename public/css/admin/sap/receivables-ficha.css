@@ -72,3 +72,9 @@
 .rf-dlg__lead { margin: 0 0 12px; font: 400 13px Inter, sans-serif; color: #374151; }
 
 @media print { .rf-side__btn, .rf-card__acts, .rf-soon { display: none !important; } .rf-panel[hidden] { display: grid !important; } }
+
+/* «Enviar recordatorio»: insignia gris «Próximamente» (no la naranja de conteo de la barra) */
+.sap-btn[data-sap-action="remind"] .sap-btn__badge { background: #eceef1; color: #4b5563; font-weight: 700; }
+
+/* La página SAP no se encoge dentro de .admin-main (flex): el fondo gris cubre todo el contenido al desplazarse. */
+.sap-page:has(.rf) { flex-shrink: 0; }

@@ -99,7 +99,7 @@
     ];
     $repTable = [
         'id' => 'reps', 'title' => 'Complementos de pago (REP)', 'meta' => 'Uno por cobro · factura PPD',
-        'columns' => [['label' => 'Folio REP'], ['label' => 'UUID'], ['label' => 'Fecha'], ['label' => 'Cobro'], ['label' => 'Parcialidad', 'right' => true, 'type' => 'number'], ['label' => 'Saldo anterior', 'right' => true], ['label' => 'Pagado', 'right' => true], ['label' => 'Saldo insoluto', 'right' => true], ['label' => 'Estatus']],
+        'columns' => [['label' => 'Folio REP'], ['label' => 'Folio fiscal (UUID)'], ['label' => 'Fecha'], ['label' => 'Cobro'], ['label' => 'Parcialidad', 'right' => true, 'type' => 'number'], ['label' => 'Saldo anterior', 'right' => true], ['label' => 'Pagado', 'right' => true], ['label' => 'Saldo insoluto', 'right' => true], ['label' => 'Estatus']],
         'rows' => array_map(fn ($r) => ['cells' => [
             ['v' => $r['folio'], 'mono' => true], $r['uuid'], $r['date'], $r['payment'], ['v' => (string) $r['parc'], 'n' => $r['parc']],
             ['v' => $money($r['before']), 'n' => $r['before']], ['v' => $money($r['paid']), 'n' => $r['paid']], ['v' => $money($r['after']), 'n' => $r['after']], ['v' => $r['status'], 'chip' => 'warn'],
@@ -217,18 +217,18 @@
                     <div class="rf-grid">
                         <div class="sap-field rf-f" data-f="subtotal">
                             <label class="sap-label" for="rf-sub">Subtotal<span class="sap-label__req">*</span></label>
-                            <input type="number" id="rf-sub" name="subtotal" class="sap-input rf-num-in" min="0" step="0.01" value="{{ $form['subtotal'] }}" {{ $dis }}>
+                            <input type="number" id="rf-sub" name="subtotal" class="sap-input rf-num-in" min="0" step="0.01" value="{{ $form['subtotal'] !== null ? number_format($form['subtotal'], 2, '.', '') : '' }}" {{ $dis }}>
                             <div class="rf-err" data-err="subtotal"></div>
                         </div>
                         <div class="sap-field rf-f" data-f="tax_total">
                             <label class="sap-label" for="rf-tax">IVA</label>
-                            <input type="number" id="rf-tax" name="tax_total" class="sap-input rf-num-in" min="0" step="0.01" value="{{ $form['tax_total'] }}" {{ $dis }}>
+                            <input type="number" id="rf-tax" name="tax_total" class="sap-input rf-num-in" min="0" step="0.01" value="{{ $form['tax_total'] !== null ? number_format($form['tax_total'], 2, '.', '') : '' }}" {{ $dis }}>
                             @if ($editing)<div class="sap-help"><button type="button" class="rf-link" data-iva16>Calcular 16 %</button></div>@endif
                             <div class="rf-err" data-err="tax_total"></div>
                         </div>
                         <div class="sap-field rf-f" data-f="total">
                             <label class="sap-label" for="rf-total">Total</label>
-                            <input type="number" id="rf-total" name="total" class="sap-input rf-num-in rf-num-in--total" min="0" step="0.01" value="{{ $form['total'] }}" {{ $dis }}>
+                            <input type="number" id="rf-total" name="total" class="sap-input rf-num-in rf-num-in--total" min="0" step="0.01" value="{{ $form['total'] !== null ? number_format($form['total'], 2, '.', '') : '' }}" {{ $dis }}>
                             <div class="sap-help">Vacío = subtotal + IVA.@if (! $isNew && $am['paid'] > 0) No puede ser menor a lo pagado ({{ $money($am['paid']) }}).@endif</div>
                             <div class="rf-err" data-err="total"></div>
                         </div>
@@ -334,14 +334,14 @@
                             <label class="sap-label" for="rf-uso">Uso CFDI</label>
                             <select id="rf-uso" name="cfdi_use" class="sap-input" @unless ($cfg['canEdit']) disabled @endunless>
                                 <option value="">Sin elegir</option>
-                                @foreach ($cfg['cfdiUse'] as $k => $v)<option value="{{ $k }}" @selected($cfdi['cfdi_use'] === $k)>{{ $k }} · {{ $v }}</option>@endforeach
+                                @foreach ($cfg['cfdiUse'] as $k => $v)<option value="{{ $k }}" @selected($cfdi['cfdi_use'] === $k)>{{ str_starts_with($v, $k) ? $v : $k . ' · ' . $v }}</option>@endforeach
                             </select>
                             <div class="rf-err" data-err="cfdi_use"></div>
                         </div>
                         <div class="sap-field rf-f" data-f="payment_method">
                             <label class="sap-label" for="rf-met">Método de pago</label>
                             <select id="rf-met" name="payment_method" class="sap-input" @unless ($cfg['canEdit']) disabled @endunless>
-                                @foreach ($cfg['cfdiMethod'] as $k => $v)<option value="{{ $k }}" @selected($cfdi['payment_method'] === $k)>{{ $k }} · {{ $v }}</option>@endforeach
+                                @foreach ($cfg['cfdiMethod'] as $k => $v)<option value="{{ $k }}" @selected($cfdi['payment_method'] === $k)>{{ str_starts_with($v, $k) ? $v : $k . ' · ' . $v }}</option>@endforeach
                             </select>
                             <div class="rf-err" data-err="payment_method"></div>
                         </div>
@@ -349,13 +349,13 @@
                             <label class="sap-label" for="rf-forma">Forma de pago</label>
                             <select id="rf-forma" name="payment_form" class="sap-input" @unless ($cfg['canEdit']) disabled @endunless>
                                 <option value="">Sin elegir</option>
-                                @foreach ($cfg['cfdiForm'] as $k => $v)<option value="{{ $k }}" @selected($cfdi['payment_form'] === $k)>{{ $k }} · {{ $v }}</option>@endforeach
+                                @foreach ($cfg['cfdiForm'] as $k => $v)<option value="{{ $k }}" @selected($cfdi['payment_form'] === $k)>{{ str_starts_with($v, $k) ? $v : $k . ' · ' . $v }}</option>@endforeach
                             </select>
                             <div class="rf-err" data-err="payment_form"></div>
                         </div>
                         <div class="sap-field rf-f" data-f="total">
                             <label class="sap-label" for="rf-cfdi-total">Total del CFDI</label>
-                            <input type="number" id="rf-cfdi-total" name="total" class="sap-input rf-num-in" min="0" step="0.01" value="{{ $cfdi['total'] }}" @unless ($cfg['canEdit']) disabled @endunless>
+                            <input type="number" id="rf-cfdi-total" name="total" class="sap-input rf-num-in" min="0" step="0.01" value="{{ $cfdi['total'] !== null ? number_format($cfdi['total'], 2, '.', '') : '' }}" @unless ($cfg['canEdit']) disabled @endunless>
                             <div class="sap-help">Cuenta por cobrar: {{ $money($am['total']) }}</div>
                             <div class="rf-err" data-err="total"></div>
                         </div>

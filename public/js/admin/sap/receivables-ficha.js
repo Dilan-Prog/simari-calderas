@@ -43,6 +43,16 @@
         });
         return first;
     }
+    /** Al corregir un campo se borra su error (input/change o fecha/F4 elegidos). */
+    function clearOnEdit(box) {
+        var clr = function (e) {
+            var fl = e.target.closest && e.target.closest('.sap-field');
+            if (!fl || !fl.classList.contains('is-invalid')) return;
+            fl.classList.remove('is-invalid');
+            var er = fl.querySelector('[data-err]'); if (er) er.textContent = '';
+        };
+        box.addEventListener('input', clr); box.addEventListener('change', clr); box.addEventListener('sap:date-change', clr);
+    }
     function firstError(errs) { var k = Object.keys(errs || {})[0]; return k ? [].concat(errs[k])[0] : ''; }
 
     // ── Formulario del documento ──────────────────────────────────────────
@@ -51,6 +61,7 @@
     var dirty = false;
     function markDirty() { if (!editing || dirty) return; dirty = true; if (SAP.dirty) SAP.dirty.set(true); }
     if (form && editing) {
+        clearOnEdit(form);
         form.addEventListener('input', markDirty);
         form.addEventListener('change', markDirty);
 
@@ -192,6 +203,7 @@
             '<input type="text" id="rc-ref" name="reference" class="sap-input" maxlength="120" placeholder="Ej. folio SPEI, número de cheque"><div class="rf-err" data-err="reference"></div></div>' +
             '<div class="sap-field rf-f rf-f--full" data-proof><span class="sap-label">Comprobante <span class="rf-opt">(opcional)</span></span><div class="rf-err" data-err="proof"></div></div>' +
             '</div>';
+        clearOnEdit(box);
         var pk = SAP.files.picker({ help: 'PDF, JPG, PNG o XML · hasta 10 MB' });
         box.querySelector('[data-proof]').insertBefore(pk.el, box.querySelector('[data-err="proof"]'));
         var h = SAP.dialog.open({
@@ -249,6 +261,7 @@
             '<div class="sap-field rf-f"><label class="sap-label" for="rg-pdate">Promesa de pago <span class="rf-opt">(opcional)</span></label><input type="date" id="rg-pdate" name="promise_date" class="sap-input" value="' + esc(g && g.promise_iso ? g.promise_iso : '') + '" data-title="Promesa de pago"><div class="rf-err" data-err="promise_date"></div></div>' +
             '<div class="sap-field rf-f"><label class="sap-label" for="rg-pamt">Monto prometido</label><input type="number" id="rg-pamt" name="promise_amount" class="sap-input rf-num-in" min="0.01" step="0.01" max="' + bal + '" value="' + (g && g.promise_amount != null ? g.promise_amount : '') + '"><div class="sap-help">Hasta el saldo (' + esc(money(bal)) + ')</div><div class="rf-err" data-err="promise_amount"></div></div>' +
             '</div>';
+        clearOnEdit(box);
         var buttons = [{ id: 'cancel', label: 'Cancelar' }, { id: 'ok', label: g ? 'Guardar gestión' : 'Registrar gestión', primary: true, onClick: function () { return submit(); } }];
         if (g) buttons.unshift({ id: 'del', label: 'Eliminar', danger: true, left: true, onClick: function () {
             SAP.deleteDialog({ title: 'Eliminar gestión', lead: 'Se eliminará la gestión:', items: [{ t: g.date + ' · ' + g.type_label, s: g.result }], okLabel: 'Eliminar', help: 'Enter elimina · Esc cancela',
@@ -333,6 +346,7 @@
         if (k === 'cfdi-pdf') uploadCfdi('pdf');
         if (k === 'cfdi-save') saveCfdi();
     });
+    if (document.getElementById('rfCfdi')) clearOnEdit(document.getElementById('rfCfdi'));
     var cfdiTotal = document.getElementById('rf-cfdi-total');
     if (cfdiTotal) cfdiTotal.addEventListener('change', function () {
         var w = root.querySelector('[data-cfdi-warn]'), v = parseFloat(cfdiTotal.value);
