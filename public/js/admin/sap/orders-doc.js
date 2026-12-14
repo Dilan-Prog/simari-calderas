@@ -7,6 +7,8 @@
  *   can:{…}, catalogs:{statuses, warehouses}}. Guardado: POST urls.store / PUT urls.update en JSON (draft 0|1,
  *   expected_updated_at) → {ok, id, order_number, redirect, message} · 422 {message, errors} · 409 conflicto.
  * Entrega: POST urls.delivery (marcador de la partida: __ITEM__, __ID__ o {item}). Estado: POST urls.status {status, reason}.
+ * Técnicos (pestaña Servicio técnico): chips con × y lista de la ayuda F4 «technicians» (patrón de quotes-techs.js);
+ *   van en el payload como technician_ids[] (vacío = quitar todos). «Generar servicio»: POST urls.service.
  * ES5, sin build. Depende de sap-shell, sap-f4 y sap-datepicker.
  */
 (function () {
@@ -24,7 +26,8 @@
     var TAB_NAMES = { line: 'Cabecera', items: 'Partidas', comercial: 'Datos comerciales', entrega: 'Entrega', servicio: 'Servicio técnico', notas: 'Notas', status: 'Status', registro: 'Registro' };
     var FIELD_LBL = {
         customer_id: 'Cliente', contact_id: 'Contacto', quote_id: 'Cotización origen', customer_purchase_order_id: 'OC del cliente',
-        warehouse_id: 'Almacén', delivery_date: 'Fecha de entrega', notes: 'Notas', internal_note: 'Nota interna'
+        warehouse_id: 'Almacén', delivery_date: 'Fecha de entrega', notes: 'Notas', internal_note: 'Nota interna',
+        technician_ids: 'Técnicos'
     };
     var STATUS_FALLBACK = [
         { key: 'pendiente', label: 'Pendiente', tone: 'neu' }, { key: 'en_preparacion', label: 'En preparación', tone: 'info' },
@@ -132,7 +135,7 @@
             draft: draft ? 1 : 0,
             items: items.getItems()
         };
-        if (techs.length) o.technician_ids = techs.map(function (t) { return t.id; }).filter(Boolean);
+        o.technician_ids = techs.map(function (t) { return Number(t.id); }).filter(Boolean);
         if (!isCreate && expected) o.expected_updated_at = expected;
         return o;
     }
@@ -241,6 +244,7 @@
     function showTab(key) {
         if (!form.querySelector('[data-qd-panel="' + key + '"]')) return;
         currentTab = key;
+        if (key === 'servicio') loadTechList();
         $$('[data-qd-tab]', form).forEach(function (t) {
             var on = t.getAttribute('data-qd-tab') === key;
             t.setAttribute('aria-selected', on ? 'true' : 'false');
@@ -288,15 +292,120 @@
     function paintTechs() {
         var box = $('#odTechs');
         if (!box) return;
-        box.innerHTML = techs.length ? techs.map(function (t) { return '<span class="qd-chip" data-tone="info"><span class="qd-chip__dot"></span>' + esc(t.name || t.label || ('#' + t.id)) + '</span>'; }).join(' ')
-            : '<span class="qd-muted">Sin técnicos asignados' + (quoteRef ? ' en la cotización de referencia' : '') + '.</span>';
+        box.innerHTML = techs.length ? techs.map(function (t) {
+                var nm = t.name || t.label || ('Usuario #' + t.id);
+                return '<span class="qd-techchip od-techchip" role="listitem" title="' + esc(techCode(t.id) + ' · ' + nm) + '">' + esc(nm) +
+                    (readonly ? '' : '<button type="button" class="od-techchip__x" data-od-tech-rm="' + esc(t.id) + '" aria-label="Quitar a ' + esc(nm) + '" title="Quitar a ' + esc(nm) + '">×</button>') + '</span>';
+            }).join('')
+            : '<span class="qd-techchips__none">Sin técnicos asignados' + (quoteRef && isCreate ? ' en la cotización de referencia' : '') + (readonly ? '' : ' · márcalos en la lista de técnicos') + '.</span>';
+        paintTechList();
         var sn = $('#odSvcNote');
         if (sn) { sn.hidden = !serviceItems; sn.textContent = serviceItems ? serviceItems + (serviceItems === 1 ? ' partida de servicio de la cotización no entra' : ' partidas de servicio de la cotización no entran') + ' al pedido: se programan en Servicio técnico.' : ''; }
         var c = form.querySelector('[data-qd-tab="servicio"] [data-count]');
         if (c) { c.textContent = techs.length; c.hidden = !techs.length; }
     }
+    // ---------- técnicos: lista de la ayuda F4 «technicians» (mismo patrón que quotes-techs.js) ----------
+    var techRows = null, techLoading = false;
+    var TECH_TONES = { ok: ['#15803d', '#e6f4ea'], warn: ['#a16207', '#fef3c7'], neu: ['#4b5563', '#f0f1f3'] };
+    function techCode(id) { var x = String(id); while (x.length < 4) x = '0' + x; return 'U-' + x; }
+    function hasTech(id) { return techs.some(function (t) { return Number(t.id) === Number(id); }); }
+    function techAvailable(r) {
+        if (r.available === false || r.available === 0) return false;
+        if (r.available === true || r.available === 1) return true;
+        return !r.status || r.status === 'Disponible';
+    }
+    function loadTechList() {
+        if (techRows || techLoading || !$('#odTechList')) return;
+        var u = f4Url('technicians');
+        if (!u || !SAP.fetchJson) { techRows = []; paintTechList(); return; }
+        if (quoteRef && quoteRef.id) u += (u.indexOf('?') > -1 ? '&' : '?') + 'quote_id=' + encodeURIComponent(quoteRef.id);
+        techLoading = true;
+        paintTechList();
+        SAP.fetchJson(u).then(function (r) {
+            techLoading = false;
+            techRows = r.ok && r.data && r.data.rows ? r.data.rows : [];
+            techRows.forEach(function (x) { techs.forEach(function (t) { if (Number(t.id) === Number(x.id) && !t.name) t.name = x.name || x.label; }); });
+            if (!r.ok) status('No se pudo cargar la lista de técnicos.', 'bad');
+            paintTechs();
+        }, function () { techLoading = false; techRows = []; paintTechList(); status('No se pudo cargar la lista de técnicos: sin conexión.', 'bad'); });
+    }
+    function paintTechList() {
+        var sec = $('#odTechList');
+        if (!sec) return;
+        var list = (techRows || []).slice(), seen = {};
+        list.forEach(function (r) { seen[r.id] = 1; });
+        techs.forEach(function (t) { if (!seen[t.id]) list.push({ id: t.id, code: techCode(t.id), name: t.name || ('Usuario #' + t.id), status: 'Inactivo', available: false, note: 'ya no aparece en la lista de técnicos activos' }); });
+        var dispN = (techRows || []).filter(techAvailable).length;
+        sec.querySelector('[data-qt-title]').textContent = 'Técnicos disponibles · ' + techs.length + (techs.length === 1 ? ' asignado' : ' asignados');
+        sec.querySelector('[data-qt-sub]').textContent = techLoading || !techRows ? 'Cargando técnicos…'
+            : dispN + ' de ' + techRows.length + ' disponibles hoy · los ocupados o inactivos no se pueden asignar' + (readonly ? ' · solo lectura' : '');
+        var body = sec.querySelector('[data-qt-body]');
+        if (!techRows) { body.innerHTML = '<tr><td colspan="7" class="qd-muted">Cargando técnicos…</td></tr>'; return; }
+        if (!list.length) { body.innerHTML = '<tr><td colspan="7" class="qd-muted">No hay usuarios activos con rol de técnico.</td></tr>'; return; }
+        body.innerHTML = list.map(function (r) {
+            var on = hasTech(r.id), can = techAvailable(r);
+            var st = r.status || (can ? 'Disponible' : 'No disponible');
+            var tone = TECH_TONES[{ 'Disponible': 'ok', 'Ocupado': 'warn' }[st] || (can ? 'ok' : 'neu')];
+            var name = r.name || r.label || ('Usuario #' + r.id);
+            var tip = can ? (on ? name + ' · asignado · desmarca para quitarlo' : name + ' · marca para asignarlo')
+                : name + ' · ' + st + (r.note ? ': ' + r.note : '') + (on ? ' · ya asignado: puedes quitarlo' : ' · no se puede asignar');
+            var dis = readonly || (!can && !on);
+            return '<tr class="' + (on ? 'is-on' : '') + '" title="' + esc(tip) + '">' +
+                '<td class="qt-c"><input type="checkbox" data-od-tech-ck="' + esc(r.id) + '"' + (on ? ' checked' : '') + (dis ? ' disabled' : '') +
+                    ' aria-label="' + esc((on ? 'Quitar a ' : 'Asignar a ') + name) + '"></td>' +
+                '<td class="qt-key">' + esc(r.code || techCode(r.id)) + '</td><td class="qt-name">' + esc(name) + '</td>' +
+                '<td>' + esc(r.position || '—') + '</td><td>' + esc(r.zone || '—') + '</td>' +
+                '<td class="qt-r">' + esc(r.week === '' || r.week == null ? '—' : r.week) + '</td>' +
+                '<td><span class="qt-st" style="color:' + tone[0] + ';background:' + tone[1] + '">' + esc(st) + '</span></td></tr>';
+        }).join('');
+    }
+    function toggleTech(id, cb) {
+        id = Number(id);
+        if (readonly) { if (cb) cb.checked = hasTech(id); return; }
+        var r = (techRows || []).filter(function (x) { return Number(x.id) === id; })[0] || { id: id, available: false };
+        var on = hasTech(id), name = r.name || r.label || (techs.filter(function (t) { return Number(t.id) === id; })[0] || {}).name || ('Usuario #' + id);
+        if (!on && !techAvailable(r)) {
+            if (cb) cb.checked = false;
+            status(name + ': ' + String(r.status || 'no disponible').toLowerCase() + ' · no se puede asignar', 'bad');
+            return;
+        }
+        if (on) techs = techs.filter(function (t) { return Number(t.id) !== id; });
+        else techs.push({ id: id, name: name });
+        paintTechs();
+        refresh();
+        status((on ? 'Técnico quitado: ' : 'Técnico asignado: ') + name + ' · ' + techs.length + (techs.length === 1 ? ' asignado' : ' asignados') + ' · guarda para aplicarlo', 'info');
+    }
+
+    // ---------- «Generar servicio» (POST urls.service) ----------
+    function generateService() {
+        if (!U.service || isCreate) { status('Generar servicio: guarda primero el pedido', 'warn'); return; }
+        if (busy) return;
+        var go = function () {
+            busy = true;
+            status('Generando servicio técnico…', 'info');
+            SAP.fetchJson(U.service, { method: 'POST', body: {} }).then(function (r) {
+                busy = false;
+                var d = r.data || {};
+                if (r.ok && d.ok !== false) {
+                    flash(d.message || 'Servicio técnico generado', d.created === false ? 'warn' : 'ok');
+                    var url = window.location.href;
+                    try { var uu = new URL(url); uu.searchParams.set('cab', 'servicio'); url = uu.toString(); } catch (e) {}
+                    leave(url);
+                    return;
+                }
+                var msg = d.message || 'No se pudo generar el servicio técnico.';
+                if (d.errors) { var k = Object.keys(d.errors)[0]; if (k && d.errors[k] && d.errors[k][0]) msg = d.errors[k][0]; }
+                status(msg, 'bad');
+            }, function () { busy = false; status('Sin conexión: no se pudo generar el servicio técnico.', 'bad'); });
+        };
+        if (isDirty()) {
+            SAP.confirm({ title: 'Tienes cambios sin guardar', message: 'El servicio se genera con lo guardado del pedido (cliente y técnicos). Guarda antes si cambiaste los técnicos.', confirmLabel: 'Generar de todos modos', cancelLabel: 'Seguir editando' })
+                .then(function (ok) { if (ok) go(); });
+        } else go();
+    }
+
     function readTechs(src) {
-        var list = src.technicians || src.service_technicians || [];
+        var list = src.service_technicians || src.technicians || [];
         if (!list.length && src.service_technician_ids) list = src.service_technician_ids.map(function (id) { return { id: id }; });
         return (list || []).map(function (t) { return typeof t === 'object' ? { id: t.id || t.user_id, name: t.name || t.label || '' } : { id: t, name: '' }; });
     }
@@ -537,7 +646,7 @@
                     E.push({ field: 'items', tab: 'items', msg: /^Pos\. /.test(msg) ? msg : 'Pos. ' + ((parseInt(m[1], 10) + 1) * 10) + ': ' + msg });
                     return;
                 }
-                var f = k === 'items' ? 'items' : k;
+                var f = k === 'items' ? 'items' : (/^(service_)?technician_ids/.test(k) ? 'technician_ids' : k);
                 var w = fieldWraps(f)[0];
                 E.push({ field: f, tab: f === 'items' ? 'items' : (w ? (w.getAttribute('data-tab') || 'line') : 'line'), msg: msg });
             });
@@ -798,7 +907,15 @@
                 if (x === 'status') statusDialog();
                 else if (x === 'ref') refAction();
                 else if (x === 'deliver') deliverDialog();
+                else if (x === 'service') generateService();
+                return;
             }
+            var rm = e.target.closest('[data-od-tech-rm]');
+            if (rm) { toggleTech(rm.getAttribute('data-od-tech-rm')); return; }
+        });
+        form.addEventListener('change', function (e) {
+            var ck = e.target.closest('[data-od-tech-ck]');
+            if (ck) toggleTech(ck.getAttribute('data-od-tech-ck'), ck);
         });
         form.addEventListener('keydown', function (e) {
             var tab = e.target.closest('[data-qd-tab]');
@@ -817,6 +934,7 @@
             else if (id === 'deliver') deliverDialog();
             else if (id === 'status') statusDialog(menu || '');
             else if (id === 'ref') refAction();
+            else if (id === 'service') generateService();
         });
         if (SAP.dirty) SAP.dirty.onSave(function () { return save(true, { stay: true }); });
         if (SAP.dirty && SAP.dirty.onLeave) SAP.dirty.onLeave(function () {

@@ -63,12 +63,60 @@
 </section>
 
 <section class="qd-panel" data-qd-panel="servicio" id="od-panel-servicio" role="tabpanel" aria-labelledby="od-tab-servicio" @if ($activeTab !== 'servicio') hidden @endif>
-    <section class="qd-card">
-        <div class="qd-card__h"><span>Técnicos</span></div>
-        <div class="qd-card__b">
-            <div class="od-techs" id="odTechs"><span class="qd-muted">Sin técnicos asignados.</span></div>
-            <span class="qd-note" id="odSvcNote" hidden></span>
-            <span class="qd-note">Con referencia, los técnicos de la cotización pasan al pedido. Los servicios no entran como partidas: se programan en Servicio técnico.</span>
+    @php
+        $svcDoc = $o['service'] ?? null;
+        $svcUrl = $u['service'] ?? null;
+    @endphp
+    <div class="qd-grid" style="grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);">
+        <section class="qd-card">
+            <div class="qd-card__h"><span>Técnicos</span></div>
+            <div class="qd-card__b">
+                {{-- Chips de los asignados (× quita); se asignan en la lista de técnicos de abajo. Payload: technician_ids[]. --}}
+                <div class="qd-f" id="fld-technician_ids" data-field="technician_ids" data-tab="servicio">
+                    <span class="qd-f__l" id="odTechsL">Técnicos asignados</span>
+                    <div class="od-techs qd-techchips" id="odTechs" role="list" aria-labelledby="odTechsL"><span class="qd-muted">Sin técnicos asignados.</span></div>
+                </div>
+                <span class="qd-note" id="odSvcNote" hidden></span>
+                <span class="qd-note">{{ $isCreate ? 'Con referencia, los técnicos de la cotización pasan al pedido.' : 'Los técnicos se guardan en el pedido y pasan al servicio técnico al generarlo.' }} Los servicios no entran como partidas: se programan en Servicio técnico.</span>
+            </div>
+        </section>
+        <section class="qd-card">
+            <div class="qd-card__h"><span>Servicio técnico</span>
+                @if ($isEdit && $svcUrl && ! $svcDoc && ! $cancelled && ($can['edit'] ?? true))
+                    <button type="button" class="qd-btn qd-btn--sm" data-od-act="service" title="Crea la orden de servicio técnico del pedido con sus técnicos (guarda antes los cambios)">Generar servicio</button>
+                @endif
+            </div>
+            <div class="qd-card__b" id="odSvcDoc">
+                @if ($svcDoc)
+                    <div class="qd-f"><span class="qd-f__l">Orden de servicio</span>
+                        <span class="qd-ro">@if (! empty($svcDoc['href']))<a class="qd-link qd-mono" href="{{ $svcDoc['href'] }}" target="_blank" rel="noopener">{{ $svcDoc['number'] }}</a>@else<b class="qd-mono">{{ $svcDoc['number'] }}</b>@endif
+                            · {{ $svcDoc['status_label'] ?? '' }}</span></div>
+                @else
+                    <span class="qd-muted">{{ $isCreate ? 'El servicio se genera después de guardar el pedido.' : 'Sin servicio técnico generado.' }}</span>
+                @endif
+            </div>
+        </section>
+    </div>
+    {{-- Lista de técnicos (mismo patrón que Cotizaciones v2, partials/techs): filas de la ayuda F4 «technicians». Lógica: orders-doc.js. --}}
+    <section class="qt" id="odTechList" aria-label="Técnicos disponibles" style="margin-top: 10px;">
+        <div class="qt-head">
+            <b class="qt-title" data-qt-title>Técnicos disponibles</b>
+            <span class="qt-sub" data-qt-sub>Abre la pestaña para cargar la lista.</span>
+        </div>
+        <div class="qt-scroll">
+            <table class="qt-tbl" role="grid" aria-label="Técnicos disponibles">
+                <colgroup><col style="width:62px"><col style="width:84px"><col><col><col style="width:104px"><col style="width:104px"><col style="width:104px"></colgroup>
+                <thead><tr>
+                    <th scope="col" class="qt-c" title="Marca para asignar el técnico al pedido">Asignar</th>
+                    <th scope="col" title="users.id del técnico">Clave</th>
+                    <th scope="col">Técnico</th>
+                    <th scope="col" title="Puesto del técnico (users.position)">Especialidad</th>
+                    <th scope="col">Zona</th>
+                    <th scope="col" class="qt-r" title="Servicios técnicos asignados esa semana">Serv. semana</th>
+                    <th scope="col" title="Disponible · Ocupado (tiene servicio hoy) · Inactivo">Estado</th>
+                </tr></thead>
+                <tbody data-qt-body><tr><td colspan="7" class="qd-muted">Cargando técnicos…</td></tr></tbody>
+            </table>
         </div>
     </section>
 </section>

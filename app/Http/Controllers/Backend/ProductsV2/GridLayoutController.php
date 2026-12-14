@@ -110,6 +110,8 @@ class GridLayoutController extends Controller
             'config.sort' => ['sometimes', 'nullable', 'array'],
             'config.filters' => ['sometimes', 'nullable', 'array', 'max:40'],
             'config.perPage' => ['sometimes', 'nullable'],
+            // Filtros de campo de la hoja (q, status, kpi…): sin regla, validate() los descartaba.
+            'config.query' => ['sometimes', 'nullable', 'array', 'max:20'],
             'is_default' => ['sometimes', 'nullable', 'boolean'],
         ], [
             'name.required' => 'Escribe un nombre para la variante.',
@@ -119,7 +121,8 @@ class GridLayoutController extends Controller
 
     private function gridKey(Request $request): string
     {
-        $grid = (string) $request->input('grid', ListController::GRID_KEY);
+        // Una ruta puede fijar su hoja con ->defaults('grid', '…') (p. ej. orders-v2); si no, la manda el cliente.
+        $grid = (string) ($request->route('grid') ?? $request->input('grid', ListController::GRID_KEY));
 
         // Otras hojas SAP (p. ej. 'clients-v2') guardan sus layouts aquí con su propia clave.
         return preg_match('/^[a-z0-9][a-z0-9.\-]{1,39}$/', $grid) ? $grid : ListController::GRID_KEY;

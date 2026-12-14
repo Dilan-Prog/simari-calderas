@@ -79,6 +79,8 @@ class OrderObjectPage
                 'edit' => $canEdit && ! $cancelled ? route('admin.orders-v2.edit', $o) : null,
                 'delivery' => $canEdit && ! $cancelled && ! $o->is_draft ? route('admin.orders-v2.delivery', ['order' => $o->id, 'item' => '__ITEM__']) : null,
                 'status' => $canEdit ? route('admin.orders-v2.status', $o) : null,
+                // «Generar servicio» (POST); con servicio ya generado el endpoint devuelve el existente.
+                'service' => $canEdit && ! $cancelled && Route::has('admin.orders-v2.service') ? route('admin.orders-v2.service', $o) : null,
                 'history' => Route::has('admin.system-logs.index') ? route('admin.system-logs.index', ['entity_type' => 'sales_order', 'entity_id' => $o->id]) : null,
                 'print' => null,
                 'classic' => route('admin.sales-orders.show', ['salesOrder' => $o->id, 'clasica' => 1]),
@@ -332,11 +334,11 @@ class OrderObjectPage
                 ['l' => 'Entregas registradas', 'v' => (string) count($deliveries['rows']), 'sub' => $deliveries['legacy'] ? 'Entregas anteriores al registro: ' . $deliveries['legacy'] : null],
             ],
             'totals' => [
-                ['l' => 'Subtotal', 'v' => $t['subtotal']],
-                ['l' => 'IVA ' . rtrim(rtrim(number_format((float) $rate, 2), '0'), '.') . ' %', 'v' => $t['tax']],
-                ['l' => 'Total', 'v' => $t['total'], 'strong' => 800, 'sub' => $cur],
-                ['l' => 'Entregado (valor)', 'v' => $deliveredValue !== null ? round($deliveredValue, 2) : null, 'tone' => 'ok', 'sub' => 'Sin IVA'],
-                ['l' => 'Pendiente (valor)', 'v' => $pendingValue !== null ? round($pendingValue, 2) : null, 'tone' => 'warn', 'sub' => 'Sin IVA'],
+                ['l' => 'Subtotal', 'v' => self::money($t['subtotal'])],
+                ['l' => 'IVA ' . rtrim(rtrim(number_format((float) $rate, 2), '0'), '.') . ' %', 'v' => self::money($t['tax'])],
+                ['l' => 'Total', 'v' => self::money($t['total']), 'strong' => 800, 'sub' => $cur],
+                ['l' => 'Entregado (valor)', 'v' => self::money($deliveredValue), 'tone' => 'ok', 'sub' => 'Sin IVA'],
+                ['l' => 'Pendiente (valor)', 'v' => self::money($pendingValue), 'tone' => 'warn', 'sub' => 'Sin IVA'],
             ],
         ];
     }
@@ -370,6 +372,12 @@ class OrderObjectPage
         } catch (\Throwable $e) {
             report($e);
         }
+        if (($svc = $this->generatedService()) && ! isset($seen['technical_service:' . $svc->id])) {
+            $seen['technical_service:' . $svc->id] = true;
+            $docs[] = ['type' => 'Servicio técnico', 'number' => $svc->service_number,
+                'href' => Route::has('admin.technical-services.show') ? route('admin.technical-services.show', $svc->id) : null,
+                'date' => self::date($svc->service_date), 'amount' => null, 'detail' => 'Orden de servicio', 'status' => ['label' => $svc->status_label, 'tone' => 'info']];
+        }
         if (Schema::hasTable('shipments') && Schema::hasColumn('shipments', 'shippable_type')) {
             foreach (DB::table('shipments')->where('shippable_type', 'sales_order')->where('shippable_id', $o->id)->orderBy('id')->get() as $sh) {
                 if (isset($seen['shipment:' . $sh->id])) {
@@ -391,17 +399,35 @@ class OrderObjectPage
         return $docs;
     }
 
-    /** Servicio técnico de la cotización origen (partidas de servicio / técnicos) o null si no aplica. */
+    /** Servicio técnico generado para el pedido (flujo de documentos o from_quote_id de su cotización), memorizado. */
+    private function generatedService(): ?\App\Models\TechnicalService
+    {
+        if (! array_key_exists('svc', $this->memo)) {
+            $this->memo['svc'] = app(SalesOrderService::class)->serviceFor($this->o);
+        }
+
+        return $this->memo['svc'];
+    }
+
+    private array $memo = [];
+
+    /**
+     * Servicio técnico del pedido: datos de servicio de la cotización origen, técnicos del pedido (o de la
+     * cotización en pedidos viejos), partidas de servicio y el servicio generado. null si no aplica nada.
+     * generateUrl: POST «Generar servicio» (admin.orders-v2.service) si el usuario puede editar y aún no hay servicio.
+     */
     private function service(): ?array
     {
         $q = $this->o->quote;
-        if (! $q) {
+        $svcItems = $q ? $q->items()->whereNull('product_id')->orderBy('sort_order')->get() : collect();
+        $service = $this->generatedService();
+        $techIds = SalesOrderService::technicianIds($this->o);
+        $canGenerate = ! $service && $this->o->status !== 'cancelado' && $this->o->customer_id
+            && ($this->user?->hasPermission('sales-orders', 'edit') ?? false) && Route::has('admin.orders-v2.service');
+        if (! $q && ! $service && ! $techIds) {
             return null;
         }
-        $svcItems = $q->items()->whereNull('product_id')->orderBy('sort_order')->get();
-        $service = \App\Models\TechnicalService::where('from_quote_id', $q->id)->orderBy('id')->first();
-        $techIds = is_array($q->service_technician_ids) ? array_map('intval', $q->service_technician_ids) : ($q->technician_user_id ? [(int) $q->technician_user_id] : []);
-        if ($svcItems->isEmpty() && ! $service && ! $q->service_type_id && ! $techIds) {
+        if ($q && $svcItems->isEmpty() && ! $service && ! $q->service_type_id && ! $techIds) {
             return null;
         }
         $techs = QuoteV2Presenter::technicianChips($techIds);
@@ -411,11 +437,11 @@ class OrderObjectPage
             'status' => $service ? ['label' => $service->status_label, 'tone' => in_array($service->status, ['completed'], true) ? 'ok' : ($service->status === 'cancelled' ? 'bad' : 'info')]
                 : ['label' => 'Por generar', 'tone' => 'warn'],
             'rows' => [
-                ['l' => 'Tipo de servicio', 'v' => $q->service_type_id ? optional(\App\Models\ServiceType::find($q->service_type_id))->name : null],
-                ['l' => 'Fecha', 'v' => self::date($service?->service_date ?? $q->service_date)],
-                ['l' => 'Duración', 'v' => $q->service_duration ? $q->service_duration . ' h' : null],
+                ['l' => 'Tipo de servicio', 'v' => ($service?->service_type_id ?? $q?->service_type_id) ? optional(\App\Models\ServiceType::find($service?->service_type_id ?? $q->service_type_id))->name : null],
+                ['l' => 'Fecha', 'v' => self::date($service?->service_date ?? $q?->service_date)],
+                ['l' => 'Duración', 'v' => $q?->service_duration ? (is_numeric($q->service_duration) ? $q->service_duration . ' h' : $q->service_duration) : null],
                 ['l' => 'Técnicos', 'v' => $techs ? implode(', ', array_column($techs, 'name')) : null, 'chips' => array_map(fn ($t) => ['t' => $t['name'], 'tip' => $t['code']], $techs)],
-                ['l' => 'Dirección del servicio', 'v' => QuoteV2Presenter::addressLabel($q->service_address_id)],
+                ['l' => 'Dirección del servicio', 'v' => $q ? QuoteV2Presenter::addressLabel($q->service_address_id) : ($service?->address ?: null)],
                 ['l' => 'Folio', 'v' => $service?->service_number, 'mono' => true,
                     'href' => $service && Route::has('admin.technical-services.show') ? route('admin.technical-services.show', $service->id) : null],
             ],
@@ -424,6 +450,8 @@ class OrderObjectPage
                 'qty' => (int) $it->quantity, 'tech' => $techs ? $techs[0]['name'] : null,
             ])->all(),
             'href' => $service && Route::has('admin.technical-services.show') ? route('admin.technical-services.show', $service->id) : null,
+            'number' => $service?->service_number,
+            'generateUrl' => $canGenerate ? route('admin.orders-v2.service', $this->o->id) : null,
         ];
     }
 
@@ -516,5 +544,11 @@ class OrderObjectPage
         }
 
         return $out;
+    }
+
+    /** Importe con formato «$1,234.56»; null → null (la vista muestra «—»). */
+    private static function money($v): ?string
+    {
+        return $v === null ? null : '$' . number_format((float) $v, 2);
     }
 }

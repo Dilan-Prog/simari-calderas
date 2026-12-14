@@ -88,10 +88,16 @@
     .so-modal .user-manager-form { display: block; }
     .so-modal label { display: block; margin-bottom: 6px; line-height: 1.35; }
     .so-modal #deliveryQuantity { width: 100%; font-size: 16px; min-height: 48px; }
+    .so-modal #cancelReason { font-size: 16px; }
     .so-modal .del-confirm-actions { flex-direction: column-reverse !important; gap: 10px !important; margin-top: 18px; }
     .so-modal .del-confirm-actions > button { width: 100% !important; min-height: 46px; font-size: 15px !important; }
     @keyframes soSheetIn { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 }
+/* Modal «Cancelar pedido»: motivo obligatorio */
+#cancelOrderModal .user-manager-form { display: block; }
+#cancelOrderModal #cancelReason { width: 100%; min-height: 96px; resize: vertical; padding: 10px 12px; font: inherit; line-height: 1.4; }
+#cancelOrderModal .so-cancel-err { display: none; margin: 6px 0 0; font-size: 13px; font-weight: 600; color: #dc2626; text-align: left; }
+#cancelOrderModal .so-cancel-err.is-on { display: block; }
 /* Bloqueo de scroll del fondo con el modal abierto (solo teléfono) */
 @media (max-width: 768px) {
     html:has(body.so-modal-open), body.so-modal-open { overflow: hidden; }
@@ -142,6 +148,13 @@
             {{ $statusConfig['label'] }}
         </span>
     </div>
+
+    @if ($order->status === 'cancelado')
+        <div class="so-cancel-reason" role="note" style="margin-bottom:20px;padding:12px 16px;border:1px solid #fecaca;border-radius:10px;background:#fef2f2;color:#7f1d1d;font-size:14px;line-height:1.45;overflow-wrap:anywhere;">
+            <strong style="color:#dc2626;">Motivo de la cancelación:</strong>
+            {{ $order->cancel_reason ?: 'Sin motivo registrado.' }}
+        </div>
+    @endif
 
     @if ($order->status !== 'cancelado')
         <div class="so-actions" style="margin-bottom:12px;display:flex;gap:8px;flex-wrap:wrap;">
@@ -251,6 +264,27 @@
     </div>
 </div>
 
+{{-- Cancelar pedido modal: el motivo es obligatorio (se guarda en sales_orders.cancel_reason) --}}
+@if ($order->status !== 'cancelado' && $order->status !== 'entregado')
+<div id="cancelOrderModal" class="del-confirm-overlay so-modal" role="dialog" aria-modal="true" aria-labelledby="cancelOrderModalTitle">
+    <div class="del-confirm-box">
+        <h2 class="del-confirm-title" id="cancelOrderModalTitle">Cancelar pedido {{ $order->order_number }}</h2>
+        <p class="del-confirm-desc">El pedido no se borra: pasa a «Cancelado» y el motivo queda registrado.</p>
+        <div class="user-manager-form">
+            <div>
+                <label class="supliers-manager-slider-label" for="cancelReason">Motivo de la cancelación (obligatorio)</label>
+                <textarea class="users-manager-input" id="cancelReason" maxlength="2000" rows="3" required aria-describedby="cancelReasonError" placeholder="Ej. El cliente desistió de la compra"></textarea>
+                <p class="so-cancel-err" id="cancelReasonError" role="alert"></p>
+            </div>
+        </div>
+        <div class="del-confirm-actions">
+            <button type="button" class="button-secondary size-adjustment" id="cancelOrderBack">Volver</button>
+            <button type="button" class="button-primary size-adjustment" id="cancelOrderConfirm" style="background:#dc2626;border-color:#dc2626;">Cancelar pedido</button>
+        </div>
+    </div>
+</div>
+@endif
+
 @push('scripts')
 <script>
     const deliveryModal = document.getElementById('deliveryModal');
@@ -313,27 +347,59 @@
     });
 
     const btnCancelOrder = document.getElementById('btnCancelOrder');
-    if (btnCancelOrder) {
-        btnCancelOrder.addEventListener('click', async function () {
-            if (!window.confirm('¿Cancelar este pedido?')) return;
+    const cancelOrderModal = document.getElementById('cancelOrderModal');
+    if (btnCancelOrder && cancelOrderModal) {
+        const reasonInput = document.getElementById('cancelReason');
+        const reasonError = document.getElementById('cancelReasonError');
+        const confirmBtn = document.getElementById('cancelOrderConfirm');
+        const setError = (msg) => {
+            reasonError.textContent = msg || '';
+            reasonError.classList.toggle('is-on', !!msg);
+            reasonInput.setAttribute('aria-invalid', msg ? 'true' : 'false');
+        };
+        const closeCancel = () => { cancelOrderModal.classList.remove('active'); document.body.classList.remove('so-modal-open'); };
+
+        btnCancelOrder.addEventListener('click', function () {
+            setError('');
+            confirmBtn.disabled = false;
+            cancelOrderModal.classList.add('active');
+            document.body.classList.add('so-modal-open');
+            setTimeout(() => reasonInput.focus(), 0);
+        });
+        document.getElementById('cancelOrderBack').addEventListener('click', closeCancel);
+        cancelOrderModal.addEventListener('click', (e) => { if (e.target === cancelOrderModal) closeCancel(); });
+        cancelOrderModal.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeCancel(); });
+        reasonInput.addEventListener('input', () => { if (reasonInput.value.trim()) setError(''); });
+
+        confirmBtn.addEventListener('click', async function () {
+            const reason = reasonInput.value.trim();
+            if (!reason) {
+                setError('Escribe el motivo de la cancelación.');
+                reasonInput.focus();
+                return;
+            }
+            confirmBtn.disabled = true;
             try {
-                const response = await fetch(`{{ url('/admin/pedidos/' . $order->id . '/estado') }}`, {
+                const response = await fetch(`{{ route('admin.sales-orders.update-status', $order) }}`, {
                     method: 'POST',
                     headers: {
                         'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
                         'Accept': 'application/json',
                         'Content-Type': 'application/json',
                     },
-                    body: JSON.stringify({ _method: 'PATCH', status: 'cancelado' }),
+                    body: JSON.stringify({ _method: 'PATCH', status: 'cancelado', reason: reason }),
                 });
                 if (response.ok) {
                     window.location.reload();
-                } else {
-                    showCenterToast('No se pudo cancelar el pedido.', 'error');
+                    return;
                 }
+                const data = await response.json().catch(() => ({}));
+                const msg = (data.errors && Object.values(data.errors).flat()[0]) || data.message || 'No se pudo cancelar el pedido.';
+                if (response.status === 422) setError(msg); else showCenterToast(msg, 'error');
             } catch (err) {
                 showCenterToast('Error de conexión.', 'error');
             }
+            confirmBtn.disabled = false;
         });
     }
 </script>

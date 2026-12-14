@@ -3,7 +3,8 @@
  * - Pestañas en el cliente con ?tab= en la URL (history.replaceState) y ←/→/Inicio/Fin en la lista.
  * - Mosaicos de «Datos clave» y el ícono PED → su pestaña.
  * - Acciones: Registrar entrega… (diálogo; POST por posición a urls.delivery), Cambiar estado (diálogo; POST urls.status),
- *   Actualizar, Imprimir. Sin endpoint, Registrar entrega / Cambiar estado abren la edición (urls.edit).
+ *   Generar servicio (POST urls.service → crea la orden de servicio técnico o devuelve la existente; recarga en la
+ *   pestaña Servicio técnico), Actualizar, Imprimir. Sin endpoint, Registrar entrega / Cambiar estado abren la edición (urls.edit).
  * Depende de sap-shell.js (window.SAP: status, dialog, fetchJson). Configuración: window.SAP_ORDER_VER.
  */
 (function () {
@@ -66,8 +67,36 @@
             return;
         }
         var d = e.target.closest('[data-ov-delivery]');
-        if (d && !d.disabled) { e.preventDefault(); openDelivery(); }
+        if (d && !d.disabled) { e.preventDefault(); openDelivery(); return; }
+        var sv = e.target.closest('[data-ov-service]');
+        if (sv && !sv.disabled) { e.preventDefault(); generateService(); }
     });
+
+    // ---------- «Generar servicio» ----------
+    var svcBusy = false;
+    function generateService() {
+        if (!C.canEdit || !U.service || !(window.SAP && SAP.fetchJson)) { say('Generar servicio no está disponible', 'warn'); return; }
+        if (svcBusy) return;
+        svcBusy = true;
+        say('Generando servicio técnico…', 'info');
+        SAP.fetchJson(U.service, { method: 'POST', body: {} }).then(function (res) {
+            svcBusy = false;
+            var d = res.data || {};
+            if (res.ok && d.ok !== false) {
+                try { sessionStorage.setItem(FLASH_KEY, JSON.stringify({ id: C.id, msg: d.message || 'Servicio técnico generado', tone: d.created === false ? 'warn' : 'ok' })); } catch (x) { /* sin almacenamiento */ }
+                try {
+                    var u = new URL(window.location.href);
+                    u.searchParams.set('tab', 'servicio');
+                    window.location.href = u.toString();
+                } catch (x2) { window.location.reload(); }
+                return;
+            }
+            say(errText(res, 'No se pudo generar el servicio técnico.'), 'bad');
+        }, function () {
+            svcBusy = false;
+            say('Sin conexión: no se pudo generar el servicio técnico.', 'bad');
+        });
+    }
 
     document.addEventListener('keydown', function (e) {
         var t = e.target.closest && e.target.closest('[data-ov-tab]');
@@ -433,6 +462,10 @@
                 if (e.preventDefault) e.preventDefault();
                 openStatus();
                 break;
+            case 'ov-service':
+                if (e.preventDefault) e.preventDefault();
+                generateService();
+                break;
             case 'refresh':
                 if (e.preventDefault) e.preventDefault();
                 window.location.reload();
@@ -471,5 +504,5 @@
         }
     }
 
-    window.SAP_ORDER_VER_UI = { setTab: setTab, openDelivery: openDelivery, openStatus: openStatus, nice: nice };
+    window.SAP_ORDER_VER_UI = { setTab: setTab, openDelivery: openDelivery, openStatus: openStatus, generateService: generateService, nice: nice };
 })();
