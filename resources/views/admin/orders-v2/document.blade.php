@@ -66,6 +66,13 @@
             ['id' => 'status', 'label' => 'Cambiar estado', 'icon' => 'flow', 'group' => 3, 'enabled' => ! $ro || $status !== 'cancelado', 'permission' => $perm,
                 'tooltip' => 'Pendiente → En preparación · Cancelar pide motivo'],
         ]);
+        if (! empty($u['service'])) {
+            $svcDone = $o['service'] ?? null;
+            $actions[] = ['id' => 'service', 'label' => 'Generar servicio', 'icon' => 'settings', 'group' => 3, 'permission' => $perm,
+                'enabled' => ! $svcDone && $status !== 'cancelado' && ! $ro,
+                'tooltip' => $svcDone ? 'El pedido ya tiene el servicio técnico ' . ($svcDone['number'] ?? '') . ' (pestaña Servicio técnico)'
+                    : ($status === 'cancelado' ? 'El pedido está cancelado' : 'Genera la orden de servicio técnico del pedido con sus técnicos')];
+        }
         if (! empty($u['classic'])) {
             $actions[] = ['id' => 'classic', 'label' => 'Vista clásica', 'icon' => 'layout', 'group' => 5, 'href' => $u['classic']];
         }

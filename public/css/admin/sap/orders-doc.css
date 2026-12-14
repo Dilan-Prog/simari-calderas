@@ -64,3 +64,8 @@
 .oi .oi-dlv .qi-cond__row > :nth-child(2) { text-align: right; }
 .oi .oi-dlv .qi-cond__row--head > :nth-child(3), .oi .oi-dlv .qi-cond__row--head > :nth-child(5) { text-align: left; }
 .oi .oi-span3 { grid-column: span 3; font-style: italic; }
+
+/* Técnicos del pedido (pestaña Servicio técnico): chip con × para quitar. */
+.od-techchip { display: inline-flex; align-items: center; gap: 3px; }
+.od-techchip__x { border: 0; background: transparent; color: #c2410c; font: 700 12px/1 Inter, sans-serif; padding: 0 0 0 2px; cursor: pointer; }
+.od-techchip__x:hover, .od-techchip__x:focus-visible { color: #7c2d12; outline: none; }

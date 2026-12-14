@@ -289,6 +289,30 @@ class OrderPresenter
             'currency' => $o->currency ?: ($o->quote?->currency ?: 'MXN'),
             'items' => $o->items->map(fn ($i) => self::item($i, $o, $legacy, $wh))->values()->all(),
             'totals' => self::totals($o, $legacy),
+        ] + self::technicianState(SalesOrderService::technicianIds($o)) + [
+            'service' => self::serviceChip(app(SalesOrderService::class)->serviceFor($o)),
+            'service_items' => $o->quote_id ? (int) DB::table('quote_items')->where('quote_id', $o->quote_id)->whereNull('product_id')->count() : 0,
+        ];
+    }
+
+    /** Técnicos del servicio para el documento: ids + chips {id, name, code} (mismo formato que Cotizaciones v2). */
+    public static function technicianState(array $ids): array
+    {
+        $chips = QuoteV2Presenter::technicianChips($ids);
+
+        return ['service_technician_ids' => array_values(array_map('intval', $ids)), 'service_technicians' => $chips, 'technicians' => $chips];
+    }
+
+    /** Servicio técnico generado para el pedido (o null): folio, estado y liga. */
+    public static function serviceChip(?\App\Models\TechnicalService $s): ?array
+    {
+        if (! $s) {
+            return null;
+        }
+
+        return [
+            'id' => $s->id, 'number' => $s->service_number, 'status' => $s->status, 'status_label' => $s->status_label,
+            'href' => \Illuminate\Support\Facades\Route::has('admin.technical-services.show') ? route('admin.technical-services.show', $s->id) : null,
         ];
     }
 
@@ -364,7 +388,7 @@ class OrderPresenter
             'currency' => $q->currency ?: 'MXN',
             'items' => $items->all(),
             'service_items' => $q->items->filter(fn ($i) => $i->product_id === null)->count(),
-        ]);
+        ], self::technicianState(SalesOrderService::quoteTechnicianIds($q)));
     }
 
     /** Arreglo completo window.QV2_ORDER_DOC (sin urls: las pone el controlador). */

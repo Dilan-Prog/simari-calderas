@@ -2,10 +2,10 @@
  * Pedidos v2 — Vista general («Índice de pedidos»), portada de VentasCRM-sales-orders.dc.html (screen = listado).
  * Adapta la Vista general de Cotizaciones v2 (quotes-list.js) con SAP.Grid: indicadores (solo si el servidor
  * manda kpis), «Mostrar» con «Otro…», barra de la hoja (detalle, orden, filtro por columna o campo —Buscar,
- * Estado—, Σ, columnas y variantes fijas del diseño, Excel, imprimir, acciones de la fila), chips «Filtros:»,
+ * Estado—, Σ, columnas, variantes fijas del diseño + guardadas (sap_grid_layouts, grid=orders-v2), Excel, imprimir, acciones de la fila), chips «Filtros:»,
  * pie con paginación, acciones en lote y menú de fila.
  * Eliminar del diseño = «Cancelar pedido»: un pedido no se borra; pasa a Cancelado con motivo (POST urls.status).
- * Config: window.QV2_ORDERS_LIST = {urls:{data, create, edit, show, status, f4, tableExport?}, can:{create, edit},
+ * Config: window.QV2_ORDERS_LIST = {urls:{data, create, edit, show, status, f4, layouts?, tableExport?}, can:{create, edit},
  * statuses:[{key,label,tone}], kpis?, query?}.
  * Expone window.SAP_LIST = { grid, reload(), selectedIds(), clearSelection(), rowById(id) }.
  */
@@ -310,28 +310,47 @@
         if (url !== window.location.pathname + window.location.search + window.location.hash) history.replaceState(history.state, '', url);
     }
 
-    // ── Variantes fijas del diseño (sin layouts guardados: el contrato no trae esas rutas) ──
+    // ── Variantes: las fijas del diseño + las guardadas por el usuario (sap_grid_layouts, grid=orders-v2) ──
     var BUILTIN = [
         { id: '', name: 'Estándar', d: 'Todos los pedidos', q: {} },
         { id: 'b:por-entregar', name: 'Por entregar', d: 'Pendientes de surtir', q: { status: 'pendiente' } },
         { id: 'b:parciales', name: 'Entregas parciales', d: 'Falta material por entregar', q: { status: 'parcialmente_entregado' } }
     ];
+    var GRID = 'orders-v2';
+    var layouts = [];
     var currentVariant = '';
     var variantDirty = false;
+    function layoutsUrl(id) { return urls.layouts + (id ? '/' + id : '') + '?grid=' + encodeURIComponent(GRID); }
+    function loadLayouts(selectId) {
+        if (!urls.layouts) return Promise.resolve(layouts);
+        return fetchJson(layoutsUrl()).then(function (res) {
+            layouts = (res.ok && res.data && res.data.layouts) || [];
+            if (selectId !== undefined) currentVariant = selectId ? String(selectId) : '';
+            return layouts;
+        });
+    }
+    function savedLayout(id) { return layouts.filter(function (x) { return String(x.id) === String(id); })[0]; }
     function variantName() {
         var b = BUILTIN.filter(function (x) { return x.id === currentVariant; })[0];
-        return b ? b.name : 'Estándar';
+        if (b) return b.name;
+        var l = savedLayout(currentVariant);
+        return l ? l.name : 'Estándar';
     }
     function applyVariant(id) {
         currentVariant = id ? String(id) : '';
-        var b = BUILTIN.filter(function (x) { return x.id === currentVariant; })[0] || BUILTIN[0];
-        grid.query = Object.assign({}, b.q);
-        perSel.value = '20';
+        var b = BUILTIN.filter(function (x) { return x.id === currentVariant; })[0];
+        var l = b ? null : savedLayout(currentVariant);
+        if (!b && !l) { b = BUILTIN[0]; currentVariant = ''; }
+        var conf = l ? l.config : null;
+        grid.query = Object.assign({}, b ? b.q : ((conf && conf.query) || {}));
+        var per = conf && conf.perPage ? conf.perPage : 20;
+        if (+per >= 1000) perSel.value = 'all'; else { ensurePerOption(+per); perSel.value = String(per); }
         variantDirty = false;
         syncStatusMeta();
-        var p = grid.applyLayout(null);
+        var p = grid.applyLayout(conf);
         syncAlvPressed(); syncKpiPressed(); renderChips();
-        if (b.id) status('Variante «' + b.name + '»: ' + b.d.toLowerCase(), 'info');
+        if (b && b.id) status('Variante «' + b.name + '»: ' + b.d.toLowerCase(), 'info');
+        else if (l) status('Variante «' + l.name + '» aplicada', 'info');
         return p;
     }
     function markVariantDirty() { if (!variantDirty) { variantDirty = true; syncStatusMeta(); } }
@@ -381,6 +400,7 @@
                 }
                 grid.toggleSum(); syncAlvPressed(); return;
             case 'columns': openColumnsDialog(); return;
+            case 'save-layout': openSaveLayoutDialog(); return;
             case 'excel': exportSheet(); return;
             case 'print': window.print(); return;
             case 'row-actions':
@@ -776,13 +796,17 @@
                 '<button type="button" class="pl-dlg__x" data-dlg-close aria-label="Cerrar elegir columnas">' + svg(I.x, 18) + '</button></div>' +
                 '<div class="pl-cols__bar"><label>Variante <select data-c-lay></select></label><span class="pl-cols__count" data-c-count></span></div>' +
                 '<ul class="pl-cols" data-c-list></ul>' +
-                '<div class="pl-dlg__foot pl-dlg__foot--split"><div><button type="button" class="pl-btn2 pl-btn2--lg" data-c-reset>Restablecer layout</button></div>' +
+                '<div class="pl-dlg__foot pl-dlg__foot--split"><div><button type="button" class="pl-btn2 pl-btn2--lg" data-c-reset>Restablecer layout</button>' +
+                (urls.layouts ? '<button type="button" class="pl-btn2 pl-btn2--lg" data-c-save>Guardar como variante…</button>' : '') + '</div>' +
                 '<button type="button" class="pl-btnp pl-btnp--lg" data-dlg-close>Listo</button></div>'
         });
         var el = h.el;
         var laySel = el.querySelector('[data-c-lay]');
         function drawLay() {
-            laySel.innerHTML = BUILTIN.map(function (b) { return '<option value="' + b.id + '" title="' + esc(b.d) + '">' + esc(b.name) + '</option>'; }).join('');
+            laySel.innerHTML = '<optgroup label="Variantes del sistema">' + BUILTIN.map(function (b) { return '<option value="' + b.id + '" title="' + esc(b.d) + '">' + esc(b.name) + '</option>'; }).join('') + '</optgroup>' +
+                (layouts.length ? '<optgroup label="Mis variantes">' + layouts.map(function (l) {
+                    return '<option value="' + l.id + '">' + esc(l.name) + (l.is_default ? ' (predeterminada)' : '') + '</option>';
+                }).join('') + '</optgroup>' : '');
             laySel.value = currentVariant;
             laySel.classList.toggle('is-dirty', variantDirty);
             laySel.title = variantDirty ? 'La variante tiene cambios (columnas, orden o filtros)' : '';
@@ -816,6 +840,74 @@
             if (up) { grid.moveColumn(up.getAttribute('data-c-up'), -1); draw(); }
             if (down) { grid.moveColumn(down.getAttribute('data-c-down'), 1); draw(); }
             if (e.target.closest('[data-c-reset]')) { applyVariant(currentVariant).then(draw); status('Layout restablecido', 'info'); }
+            if (e.target.closest('[data-c-save]')) { h.close(); openSaveLayoutDialog(); }
+        });
+    }
+
+    function laySummary() {
+        var s = grid.layoutSnapshot();
+        var sc = s.sort && s.sort.col ? grid.col(s.sort.col) : null;
+        var nf = Object.keys(s.filters || {}).length + FIELDS.filter(function (f) { return grid.query[f.k]; }).length + (grid.query.kpi ? 1 : 0);
+        return plural(grid.visibleColumns().length, 'columna visible', 'columnas visibles') + ' y su orden, anchos' + (sc ? ', orden por ' + (sc.title || sc.label).toLowerCase() : '') +
+            (nf ? ', ' + plural(nf, 'filtro', 'filtros') : '') + (s.sums && s.sums.length ? ', Σ total' : '') +
+            ', ' + (+s.perPage >= 1000 ? 'todas las filas' : s.perPage + ' filas por página');
+    }
+
+    // Guardar layout como variante (mismo flujo que Cotizaciones v2; se guarda por usuario en la hoja orders-v2)
+    function openSaveLayoutDialog() {
+        if (!urls.layouts) { status('Guardar variante: falta la ruta de layouts.', 'bad'); return; }
+        var cur = savedLayout(currentVariant);
+        var h = modal({
+            labelId: 'ol-sl-t', width: 460, top: 160,
+            html: '<div class="pl-dlg__head"><h2 id="ol-sl-t" class="pl-dlg__title">Guardar layout como variante</h2></div>' +
+                '<div class="pl-dlg__body"><label class="pl-lbl"><span>Nombre de la variante</span>' +
+                '<input class="pl-in" type="text" maxlength="60" data-l-name autofocus placeholder="Ej. Mis pendientes" value="' + esc(cur ? cur.name : '') + '"></label>' +
+                '<label class="pl-chk"><input type="checkbox" data-l-default' + (cur && cur.is_default ? ' checked' : '') + '> Usar como predeterminada al abrir Pedidos</label>' +
+                '<p class="pl-note">Se guarda: ' + esc(laySummary()) + '. Si ya tienes una variante con ese nombre, se reemplaza.</p><span class="pl-err" data-l-error hidden></span></div>' +
+                '<div class="pl-dlg__foot">' + (cur ? '<button type="button" class="pl-btn2 pl-btn2--lg pl-btn2--danger" data-l-del>Borrar «' + esc(cur.name) + '»</button>' : '') +
+                '<button type="button" class="pl-btn2 pl-btn2--lg" data-dlg-close>Cancelar</button>' +
+                '<button type="button" class="pl-btnp pl-btnp--lg" data-l-save>Guardar variante</button></div>'
+        });
+        var el = h.el;
+        var name = el.querySelector('[data-l-name]');
+        var saveBtn = el.querySelector('[data-l-save]');
+        var err = el.querySelector('[data-l-error]');
+        var sync = function () { saveBtn.disabled = !name.value.trim(); };
+        name.addEventListener('input', sync); sync();
+        var save = function () {
+            var n = name.value.trim();
+            if (!n) { err.textContent = 'Escribe un nombre para la variante.'; err.hidden = false; return; }
+            var conf = grid.layoutSnapshot();
+            conf.query = {};
+            QUERY_KEYS.forEach(function (k) { if (grid.query[k]) conf.query[k] = grid.query[k]; });
+            var body = { grid: GRID, name: n, is_default: el.querySelector('[data-l-default]').checked, config: conf };
+            var same = layouts.filter(function (l) { return l.name.toLowerCase() === n.toLowerCase(); })[0];
+            var req = same ? fetchJson(layoutsUrl(same.id), { method: 'PUT', body: body }) : fetchJson(layoutsUrl(), { method: 'POST', body: body });
+            saveBtn.disabled = true;
+            req.then(function (res) {
+                if (!res.ok) {
+                    var errs = res.data && res.data.errors;
+                    err.textContent = errs ? errs[Object.keys(errs)[0]][0] : ((res.data && res.data.message) || 'No se guardó la variante.');
+                    err.hidden = false; saveBtn.disabled = false;
+                    return;
+                }
+                var id = same ? same.id : res.data.id;
+                h.close();
+                loadLayouts(id).then(function () { currentVariant = String(id); variantDirty = false; syncStatusMeta(); });
+                status('Variante «' + n + '» guardada en tus variantes de Pedidos', 'ok');
+            });
+        };
+        name.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); save(); } });
+        saveBtn.addEventListener('click', save);
+        var del = el.querySelector('[data-l-del]');
+        if (del) del.addEventListener('click', function () {
+            del.disabled = true;
+            fetchJson(layoutsUrl(cur.id), { method: 'DELETE' }).then(function (res) {
+                if (!res.ok) { err.textContent = (res.data && res.data.message) || 'No se borró la variante.'; err.hidden = false; del.disabled = false; return; }
+                h.close();
+                loadLayouts('').then(function () { applyVariant(''); });
+                status('Variante «' + cur.name + '» borrada', 'info');
+            });
         });
     }
 
@@ -904,5 +996,10 @@
     renderKpis(cfg.kpis);
     syncStatusMeta();
     if (!urls.data) { status('Pedidos: falta la ruta de datos de la hoja.', 'bad'); return; }
-    grid.load();
+    // Variante predeterminada del usuario (si la hay y la URL no trae filtros); si falla la carga, la hoja abre en Estándar.
+    loadLayouts().then(function (ls) {
+        var def = ls.filter(function (l) { return l.is_default; })[0];
+        if (def && !Object.keys(grid.query).length) return applyVariant(def.id);
+        return grid.load();
+    }, function () { return grid.load(); });
 })();

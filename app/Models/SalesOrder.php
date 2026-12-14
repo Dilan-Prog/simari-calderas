@@ -22,11 +22,14 @@ class SalesOrder extends Model
         // Pedidos v2 (migración 2026_12_13_800000).
         'is_draft', 'cancel_reason', 'internal_note', 'warehouse_id', 'contact_id', 'customer_purchase_order_id',
         'delivery_date', 'currency',
+        // Técnicos del servicio (migración 2026_12_13_810000): ids JSON + el primero en technician_user_id.
+        'service_technician_ids', 'technician_user_id',
     ];
 
     protected $casts = [
         'is_draft' => 'boolean',
         'delivery_date' => 'date',
+        'service_technician_ids' => 'array',
     ];
 
     public function quote(): BelongsTo

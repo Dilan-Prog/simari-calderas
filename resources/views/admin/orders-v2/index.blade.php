@@ -38,6 +38,8 @@
     // Extras de la pantalla (no vienen en el contrato): Excel compartido y la vista clásica.
     $urls['tableExport'] = $urls['tableExport'] ?? $routeOr('admin.sap.table-export');
     $urls['classic'] = $urls['classic'] ?? $routeOr('admin.sales-orders.index');
+    // Variantes guardadas (sap_grid_layouts, grid=orders-v2): routes/erp/orders-v2-layouts.php.
+    $urls['layouts'] = $urls['layouts'] ?? $routeOr('admin.orders-v2.layouts.index');
 
     $statuses = $cfg['statuses'] ?? [
         ['key' => 'borrador', 'label' => 'Borrador', 'tone' => 'neu'],
@@ -72,6 +74,7 @@
         'desc' => 'm3 16 4 4 4-4M7 20V4M11 4h10M11 8h7M11 12h4',
         'filter' => 'M10 20a1 1 0 0 0 .553.895l2 1A1 1 0 0 0 14 21v-7a2 2 0 0 1 .517-1.341L21.74 4.67A1 1 0 0 0 21 3H3a1 1 0 0 0-.742 1.67l7.225 7.989A2 2 0 0 1 10 14z',
         'sigma' => 'M18 7V5a1 1 0 0 0-1-1H6.5a.5.5 0 0 0-.4.8l4.5 6a2 2 0 0 1 0 2.4l-4.5 6a.5.5 0 0 0 .4.8H17a1 1 0 0 0 1-1v-2',
+        'saveLay' => 'm19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16zM12 7v6M15 10H9',
         'cols' => 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM9 3v18M15 3v18',
         'excel' => 'M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7ZM14 2v4a2 2 0 0 0 2 2h4M8 13h2M14 13h2M8 17h2M14 17h2',
         'print' => 'M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6M7 14h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1z',
@@ -88,16 +91,20 @@
     };
 
     // Barra de la hoja (ALV): [id, etiqueta, ícono, descripción, «cómo», separador antes].
-    // Sin «Guardar layout como variante»: el contrato de Pedidos v2 no trae rutas de layouts (solo variantes fijas del diseño).
+    // «Guardar layout como variante» solo si existe la ruta de layouts (variantes fijas del diseño + las guardadas).
     $alv = [
         ['sort-asc', 'Orden ascendente', 'asc', 'Orden ascendente por la columna activa', 'Usa la columna de la celda activa', false],
         ['sort-desc', 'Orden descendente', 'desc', 'Orden descendente por la columna activa', 'Usa la columna de la celda activa', false],
         ['filter', 'Filtro por columna', 'filter', 'Filtro por columna o campo (buscar, estado)', 'Los números aceptan >, <, >=, <= y rangos', true],
         ['sums', 'Σ Total', 'sigma', 'Σ Total: suma la columna activa (Total, Productos, Pendiente…)', 'Clic de nuevo para quitar el total', false],
         ['columns', 'Elegir columnas / layout', 'cols', 'Elegir columnas y variante', 'Muestra, oculta y ordena columnas', true],
+        ['save-layout', 'Guardar layout como variante', 'saveLay', 'Guardar layout como variante', 'Queda en tus variantes', false],
         ['excel', 'Exportar a Excel', 'excel', 'Exportar a Excel (.xlsx) con el layout actual', 'Descarga .xlsx', true],
         ['print', 'Imprimir', 'print', 'Imprimir la hoja', 'Carta horizontal', false],
     ];
+    if (! $urls['layouts']) {
+        $alv = array_values(array_filter($alv, fn ($b) => $b[0] !== 'save-layout'));
+    }
     $perPage = [10, 20, 25, 50, 100];
 @endphp
 

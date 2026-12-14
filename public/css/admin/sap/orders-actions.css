@@ -1,0 +1,15 @@
+/* Pedidos v2 · Ver — diálogos de Crear envío / Crear recolección / MRP / Generar CxC (orders-actions.js). */
+.oa-dialog .oa-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+.oa-dialog .oa-grid .oa-wide { grid-column: 1 / -1; }
+.oa-dialog .sap-select, .oa-dialog .sap-input, .oa-dialog .sap-textarea { width: 100%; box-sizing: border-box; }
+.oa-dialog .oa-existing { margin: 0 0 12px; padding: 8px 10px; background: #f8f9fa; border: 1px solid #e5e7eb; border-radius: 6px; font-size: 12px; }
+.oa-dialog .oa-existing ul { margin: 4px 0 0; padding-left: 18px; }
+.oa-dialog .oa-note { margin: 0 0 12px; font-size: 12px; color: var(--sap-text-muted, #6b7280); }
+.oa-dialog .oa-more { margin: 4px 0 0; font-size: 12px; }
+.oa-dialog .oa-error { margin: 4px 0 8px; padding: 8px 10px; border-radius: 6px; background: #fde8e8; color: #b91c1c; font-size: 12px; }
+.oa-dialog .oa-totals { width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 13px; }
+.oa-dialog .oa-totals th { text-align: left; font-weight: 500; color: var(--sap-text-muted, #6b7280); padding: 4px 0; }
+.oa-dialog .oa-totals td { text-align: right; font-variant-numeric: tabular-nums; padding: 4px 0; }
+.oa-dialog .oa-totals .oa-total th, .oa-dialog .oa-totals .oa-total td { font-weight: 700; color: inherit; border-top: 1px solid #e5e7eb; }
+@media (max-width: 640px) { .oa-dialog .oa-grid { grid-template-columns: 1fr; } }
+@media print { .oa-btn { display: none !important; } }
