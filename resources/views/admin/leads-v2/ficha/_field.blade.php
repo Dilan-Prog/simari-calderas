@@ -23,7 +23,7 @@
         </button>
     @elseif ($type === 'select' && ! $ro)
         <span class="lvf-f__wrap">
-            <select id="fld-{{ $k }}" name="{{ $k }}" class="fld lvf-in" aria-describedby="msg-{{ $k }}">
+            <select data-f4-select id="fld-{{ $k }}" name="{{ $k }}" class="fld lvf-in" aria-describedby="msg-{{ $k }}">
                 @foreach ($options as $ov => $ol)
                     <option value="{{ $ov }}" @selected((string) $ov === (string) $value)>{{ $ol }}</option>
                 @endforeach

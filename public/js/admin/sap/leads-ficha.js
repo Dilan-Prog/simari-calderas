@@ -329,7 +329,7 @@
         var opts = Object.keys(C.owners).map(function (id) { return '<option value="' + esc(id) + '"' + (+id === +(vals.owner || C.me) ? ' selected' : '') + '>' + esc(C.owners[id]) + '</option>'; }).join('');
         wrap.innerHTML = '<label class="lvf-f is-full"><span class="lvf-f__l"><span class="lvf-f__lt">Título<span class="lvf-f__req"> *</span></span></span><span class="lvf-f__wrap"><input class="fld lvf-in" id="lvfTaskTitle" maxlength="255"></span><span class="lvf-f__msg" id="lvfTaskMsg" hidden></span></label>' +
             '<label class="lvf-f"><span class="lvf-f__l"><span class="lvf-f__lt">Vence</span></span><span class="lvf-f__wrap"><input type="datetime-local" class="fld lvf-in" id="lvfTaskDue"></span></label>' +
-            '<label class="lvf-f"><span class="lvf-f__l"><span class="lvf-f__lt">Responsable<span class="lvf-f__req"> *</span></span></span><span class="lvf-f__wrap"><select class="fld lvf-in" id="lvfTaskOwner">' + opts + '</select></span></label>';
+            '<label class="lvf-f"><span class="lvf-f__l"><span class="lvf-f__lt">Responsable<span class="lvf-f__req"> *</span></span></span><span class="lvf-f__wrap"><select data-f4-select class="fld lvf-in" id="lvfTaskOwner">' + opts + '</select></span></label>';
         var h = SAP.dialog.open({
             title: 'Crear tarea', hint: 'Se liga a este lead', width: 520, content: wrap,
             buttons: [

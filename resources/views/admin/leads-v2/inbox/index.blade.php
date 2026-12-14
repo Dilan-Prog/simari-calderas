@@ -103,7 +103,7 @@
         <label class="lvi-lbl">Teléfono<input class="lw-f lvi-inp" name="phone" maxlength="40"></label>
         <label class="lvi-lbl">Correo<input class="lw-f lvi-inp" name="email" maxlength="150"></label>
         <label class="lvi-lbl">Origen
-            <select class="lw-f lvi-inp lvi-inp--sel" name="source">
+            <select data-f4-select class="lw-f lvi-inp lvi-inp--sel" name="source">
                 @foreach (\App\Models\Lead::SOURCES as $k => $label)
                     <option value="{{ $k }}" @selected($k === ($isCorreo ? 'correo' : 'manual'))>{{ $label }}</option>
                 @endforeach
