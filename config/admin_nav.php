@@ -406,6 +406,13 @@ return [
                     'actions' => [
                         ['key' => 'create', 'route' => 'admin.receivables.create'],
                         ['key' => 'export', 'route' => 'admin.receivables.export'],
+                    ],
+                    'sap' => [
+                        'switch' => \App\Support\SapReceivablesUi::class,
+                        'route' => 'admin.receivables-v2.index',
+                        'actions' => [
+                            ['key' => 'create', 'route' => 'admin.receivables-v2.create', 'permission' => ['receivables', 'create'], 'optional' => true],
+                        ],
                     ]],
                 ['key' => 'payables', 'label' => 'Cuentas por pagar', 'icon' => 'credit-card', 'permission' => 'payables', 'route' => 'admin.payables.index',
                     'summary' => 'Facturas de proveedores por pagar y sus vencimientos.',
