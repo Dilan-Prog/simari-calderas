@@ -447,7 +447,7 @@
             } else {
                 var c = t.c, cv = grid.filters[c.key] || '';
                 var num = c.type === 'money';
-                var hint = num ? 'Valor (número, >, <, >=, <= o rango a..b)' : c.type === 'enum' ? 'Estado (texto)' : c.type === 'date' ? 'Fecha (AAAA-MM-DD o parte)' : 'Contiene el texto';
+                var hint = num ? 'Valor (número, >, <, >=, <= o rango a..b)' : c.type === 'enum' ? 'Estado (texto)' : c.type === 'date' ? 'Fecha (DD/MM/AAAA o parte)' : 'Contiene el texto';
                 var ph = num ? 'Ej. >100000 o 50000..200000' : c.type === 'date' ? 'Ej. 2026-12' : c.key === 'quote_number' ? 'Ej. COT-2026' : 'Ej. Lácteos';
                 box.innerHTML = esc(hint) + '<input type="text" data-f-input value="' + esc(cv) + '" placeholder="' + esc(ph) + '" autocomplete="off">';
             }
@@ -956,7 +956,7 @@
     function openHelp() {
         var wrap = document.createElement('div');
         wrap.innerHTML = '<ul class="sap-help-list">' +
-            '<li><b>Editar:</b> doble clic, F2 o empieza a teclear en Receptor, Empresa, Válido hasta (AAAA-MM-DD) o Estado. Enter baja, Tab a la derecha, Esc cancela.</li>' +
+            '<li><b>Editar:</b> doble clic, F2 o empieza a teclear en Receptor, Empresa, Válido hasta (DD/MM/AAAA) o Estado. Enter baja, Tab a la derecha, Esc cancela.</li>' +
             '<li><b>Estado:</b> desde la hoja solo se marca Enviada, Rechazada o Vencida; «Aceptada» se hace en la cotización porque genera la requisición.</li>' +
             '<li><b>Seleccionar:</b> clic en una celda; Shift+clic o Shift+flechas para un rango; clic en el número de fila para la fila completa; Ctrl+clic agrega filas sueltas.</li>' +
             '<li><b>Copiar:</b> Ctrl+C copia la selección para pegarla en Excel.</li>' +
