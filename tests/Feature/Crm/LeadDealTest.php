@@ -166,6 +166,32 @@ class LeadDealTest extends TestCase
         $this->assertSame(0, Deal::firstOrFail()->quotes()->count());
     }
 
+    public function test_la_ficha_muestra_los_negocios_del_cliente_creados_fuera_del_lead_en_solo_lectura(): void
+    {
+        $lead = $this->leadWithCustomer();
+        $this->actingAs($this->admin)->post(route('admin.leads-inbox.deal.store', $lead), ['name' => 'Negocio propio']);
+        $mine = Deal::firstOrFail();
+
+        $other = $this->lead('otro-lead@sigma.com');
+        $other->update(['customer_id' => $lead->customer_id]);
+        $this->actingAs($this->admin)->post(route('admin.leads-inbox.deal.store', $other->fresh()), ['name' => 'Venta calentador ganada']);
+        $foreign = Deal::where('lead_id', $other->id)->firstOrFail();
+
+        $this->page($lead->fresh())
+            ->assertSee('Negocios (2)')
+            ->assertSee('Negocio propio')
+            ->assertSee('Venta calentador ganada')
+            ->assertSee('Del cliente')
+            ->assertSee(route('admin.deals.show', $foreign), false)
+            ->assertSee(route('admin.leads-inbox.deal.quotes.link', [$lead, $mine]), false)
+            ->assertDontSee(route('admin.leads-inbox.deal.quotes.link', [$lead, $foreign]), false);
+
+        $ajeno = $this->lead('ajeno@otra.com');
+        $ajeno->update(['customer_id' => $this->customer(['email' => 'ajeno@otra.com'])->id]);
+        $this->actingAs($this->admin)->post(route('admin.leads-inbox.deal.store', $ajeno->fresh()), ['name' => 'Negocio de otro cliente']);
+        $this->page($lead->fresh())->assertDontSee('Negocio de otro cliente');
+    }
+
     public function test_un_negocio_de_otro_lead_no_se_puede_tocar(): void
     {
         $lead = $this->leadWithCustomer();
