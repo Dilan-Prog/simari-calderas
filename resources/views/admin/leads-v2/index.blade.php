@@ -105,7 +105,7 @@
                 <h2 class="pl-card__title">Índice de bandeja de Leads</h2>
                 <div class="pl-show" role="group" aria-label="Filas a mostrar en la hoja">
                     <span id="lv2-n-l">Mostrar:</span>
-                    <select class="pl-fld pl-show__sel" data-per-page aria-labelledby="lv2-n-l">
+                    <select data-f4-select class="pl-fld pl-show__sel" data-per-page aria-labelledby="lv2-n-l">
                         @foreach ($gridConfig['perPage'] as $n)
                             <option value="{{ $n }}" @selected($n === $gridConfig['perPageDefault'])>{{ $n }}</option>
                         @endforeach
