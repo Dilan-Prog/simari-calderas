@@ -838,8 +838,10 @@ class LeadInboxController extends Controller
         $data = $request->validate([
             'type'          => 'required|in:text,template',
             // Con archivo (solo WhatsApp QR) el texto es opcional: va como pie del archivo.
-            'text'          => 'nullable|string|max:4000|required_without_all:file,template_name',
+            'text'          => 'nullable|string|max:4000|required_without_all:file,quote_id,template_name',
             'file'          => 'nullable|file|max:16384',
+            // Cotización del cliente del lead (clip > «Cotización del cliente»): se manda su PDF.
+            'quote_id'      => 'nullable|integer',
             'template_name' => ['required_if:type,template', 'nullable', 'string', 'max:150', 'regex:/^[a-z0-9_]+$/'],
             'language'      => ['nullable', 'string', 'max:10', 'regex:/^[a-z]{2,3}(_[A-Za-z]{2})?$/'],
             'params'        => 'nullable|array|max:10',
@@ -850,15 +852,24 @@ class LeadInboxController extends Controller
 
         // Doble clic en Enviar: el mismo mensaje del mismo usuario al mismo lead en pocos segundos se envia una sola vez.
         $upload = $request->file('file');
+        $quoteId = ! $upload && $data['type'] === 'text' ? (int) ($data['quote_id'] ?? 0) : 0;
         $fingerprint = sha1(json_encode([$data['type'], trim((string) ($data['text'] ?? '')), $data['template_name'] ?? null, $data['params'] ?? [],
-            $upload ? [$upload->getClientOriginalName(), $upload->getSize()] : null]));
+            $upload ? [$upload->getClientOriginalName(), $upload->getSize()] : null, $quoteId ?: null]));
         $dupKey = "lead-wa-send:{$request->user()?->id}:{$lead->id}:{$fingerprint}";
         if (! Cache::add($dupKey, 1, 10)) {
             return $back;
         }
 
         $sent = false;
+        $quotePdfs = app(\App\Services\QuotePdfService::class);
+        $quotePdf = null;
         try {
+            // Solo cotizaciones del cliente del lead (misma regla que el correo).
+            $quote = $quoteId ? $quotePdfs->forCustomer($lead->customer_id, [$quoteId])->first() : null;
+            if ($quoteId && ! $quote) {
+                return $back->withInput()->with('error', 'La cotización seleccionada no pertenece al cliente de este lead.');
+            }
+
             // WhatsApp QR caído (reinicio del servicio): se intenta retomar la sesión antes de rechazar.
             if (($qrAccount = $this->whatsappAccountFor($lead)) && $qrAccount->isQr()) {
                 app(\App\Services\WhatsappBaileysService::class)->ensureReady($qrAccount);
@@ -891,11 +902,14 @@ class LeadInboxController extends Controller
                     return $back->withInput()->with('error', 'Completa todos los parámetros de la plantilla.');
                 }
                 $message = $service->sendTemplateMessage($conversation, $data['template_name'], $params, $data['language'] ?? 'es_MX');
-            } elseif ($upload) {
+            } elseif ($upload || $quote) {
                 if (! $service instanceof \App\Services\WhatsappBaileysService) {
                     return $back->withInput()->with('error', 'Por ahora los archivos solo se pueden enviar por WhatsApp QR. Por la API oficial manda el archivo por correo o desde el teléfono.');
                 }
-                $message = $service->sendMediaMessage($conversation, $upload, $data['text'] ?? null);
+                if ($quote) {
+                    $quotePdf = $quotePdfs->temporaryUpload($quote);
+                }
+                $message = $service->sendMediaMessage($conversation, $upload ?? $quotePdf, $data['text'] ?? null);
             } else {
                 $message = $service->sendTextMessage($conversation, trim($data['text']));
             }
@@ -929,8 +943,9 @@ class LeadInboxController extends Controller
 
             $sent = true;
 
-            return $back->with('success', $data['type'] === 'template' ? 'Plantilla enviada por WhatsApp.' : ($upload ? 'Archivo enviado por WhatsApp.' : 'Mensaje enviado por WhatsApp.'));
+            return $back->with('success', $data['type'] === 'template' ? 'Plantilla enviada por WhatsApp.' : ($upload ? 'Archivo enviado por WhatsApp.' : ($quote ? 'Cotización enviada por WhatsApp.' : 'Mensaje enviado por WhatsApp.')));
         } finally {
+            $quotePdfs->discard($quotePdf);
             // Si no se envio (error del proveedor, validacion, excepcion) se puede reintentar de inmediato.
             if (! $sent) {
                 Cache::forget($dupKey);
