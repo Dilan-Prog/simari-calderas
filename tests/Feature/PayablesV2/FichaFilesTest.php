@@ -175,7 +175,7 @@ class FichaFilesTest extends TestCase
 
         $html = $this->actingAs($admin)->get(route('admin.payables-v2.show', $doc))->getContent();
         $this->assertStringContainsString('+ Subir documento', $html);
-        $this->assertStringContainsString('PDF, XML, JPG o PNG · máx. 10 MB por archivo', $html);
+        $this->assertStringContainsString('PDF, XML, JPG, PNG o XLSX · máx. 10 MB por archivo', $html);
         $this->assertSame([], $this->pyfConfig($html)['docRows']);
 
         $r = $this->post(route('admin.finance-attachments.store'), [
@@ -184,11 +184,15 @@ class FichaFilesTest extends TestCase
         ], ['Accept' => 'application/json'])->assertOk()->assertJsonPath('attachment.name', 'Remisión 778.pdf');
         $id = $r->json('attachment.id');
 
-        // XLSX: la pieza compartida no lo acepta (FinanceAttachment::EXTENSIONS).
+        // XLSX: CxP lo acepta (FinanceAttachment::EXTRA_EXTENSIONS); otros tipos siguen fuera.
         $this->post(route('admin.finance-attachments.store'), [
             'attachable_type' => 'payable', 'attachable_id' => $doc->id, 'kind' => 'otro',
-            'file' => UploadedFile::fake()->create('conciliacion.xlsx', 10, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'),
-        ], ['Accept' => 'application/json'])->assertStatus(422)->assertJsonPath('errors.file.0', 'Solo se aceptan PDF, JPG, PNG o XML.');
+            'file' => UploadedFile::fake()->create('Conciliación nov.xlsx', 10, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'),
+        ], ['Accept' => 'application/json'])->assertOk()->assertJsonPath('attachment.type', 'XLSX');
+        $this->post(route('admin.finance-attachments.store'), [
+            'attachable_type' => 'payable', 'attachable_id' => $doc->id, 'kind' => 'otro',
+            'file' => UploadedFile::fake()->create('notas.docx', 10, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'),
+        ], ['Accept' => 'application/json'])->assertStatus(422)->assertJsonPath('errors.file.0', 'Solo se aceptan PDF, JPG, PNG, XML o XLSX.');
         // Más de 10 MB.
         $this->post(route('admin.finance-attachments.store'), [
             'attachable_type' => 'payable', 'attachable_id' => $doc->id, 'kind' => 'otro',
@@ -197,12 +201,17 @@ class FichaFilesTest extends TestCase
 
         $html = $this->get(route('admin.payables-v2.show', $doc))->getContent();
         $rows = $this->pyfConfig($html)['docRows'];
-        $this->assertCount(1, $rows);
+        $this->assertCount(2, $rows);
+        $this->assertEqualsCanonicalizing(['PDF', 'XLSX'], array_column($rows, 'type'));
+        $xlsx = collect($rows)->firstWhere('type', 'XLSX');
+        $this->get($xlsx['download_url'])->assertOk()->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $this->deleteJson($xlsx['delete_url'])->assertOk();
+        $rows = array_values(array_filter($rows, fn ($r) => $r['type'] === 'PDF'));
         $this->assertSame('Remisión 778.pdf', $rows[0]['name']);
         $this->assertSame('PDF', $rows[0]['type']);
         $this->assertSame('Ricardo Vega', $rows[0]['by']);
         $this->assertSame([], $this->pyfConfig($html)['cfRows']);
-        $this->assertMatchesRegularExpression('/id="sap-tab-archivos"[^>]*>\s*<span class="sap-tab__label">Archivos<\/span>\s*<span class="sap-tab__badge" data-sap-tab-badge\s+data-type="count"\s*>1</', $html);
+        $this->assertMatchesRegularExpression('/id="sap-tab-archivos"[^>]*>\s*<span class="sap-tab__label">Archivos<\/span>\s*<span class="sap-tab__badge" data-sap-tab-badge\s+data-type="count"\s*>2</', $html);
 
         $this->get($rows[0]['download_url'])->assertOk()->assertHeader('Content-Disposition');
         $this->deleteJson($rows[0]['delete_url'])->assertOk();

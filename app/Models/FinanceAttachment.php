@@ -27,6 +27,29 @@ class FinanceAttachment extends Model
     public const EXTENSIONS = ['pdf', 'jpg', 'jpeg', 'png', 'xml'];
     public const MAX_KB = 10240;
 
+    /**
+     * Extensiones extra por módulo dueño, además de EXTENSIONS (los módulos que no aparecen aquí aceptan solo
+     * EXTENSIONS). CxP acepta hojas de cálculo (conciliaciones del proveedor) según el diseño aprobado.
+     */
+    public const EXTRA_EXTENSIONS = [
+        'payable' => ['xlsx'],
+    ];
+
+    /** Extensiones aceptadas para archivos de ese tipo de documento (receivable | payable | payment). */
+    public static function extensionsFor(?string $type): array
+    {
+        return array_values(array_unique(array_merge(self::EXTENSIONS, self::EXTRA_EXTENSIONS[$type] ?? [])));
+    }
+
+    /** «PDF, JPG, PNG o XML» / «PDF, JPG, PNG, XML o XLSX» para mensajes y ayudas. */
+    public static function extensionsLabel(?string $type): string
+    {
+        $l = array_map('strtoupper', array_values(array_diff(self::extensionsFor($type), ['jpeg'])));
+        $last = array_pop($l);
+
+        return $l ? implode(', ', $l) . ' o ' . $last : (string) $last;
+    }
+
     protected $fillable = [
         'attachable_type', 'attachable_id', 'kind', 'payment_id', 'path', 'original_name', 'mime', 'extension',
         'size', 'meta', 'uploaded_by_user_id',
@@ -70,7 +93,12 @@ class FinanceAttachment extends Model
         return PrivateUploadPath::path($this->path);
     }
 
-    /** PDF | JPG | PNG | XML */
+    public function isSpreadsheet(): bool
+    {
+        return strtolower((string) $this->extension) === 'xlsx';
+    }
+
+    /** PDF | JPG | PNG | XML | XLSX */
     public function typeLabel(): string
     {
         $e = strtolower((string) $this->extension);

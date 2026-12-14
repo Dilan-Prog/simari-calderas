@@ -166,6 +166,33 @@ class FinanceSharedTest extends TestCase
         $this->actingAs($admin)->get(route('admin.finance-attachments.show', $att->id))->assertOk()->assertHeader('Content-Type', 'text/plain; charset=UTF-8');
     }
 
+    public function test_tipos_aceptados_por_modulo_dueno(): void
+    {
+        // CxC y pagos: igual que siempre. CxP agrega XLSX (diseño aprobado).
+        $this->assertSame(FinanceAttachment::EXTENSIONS, FinanceAttachment::extensionsFor('receivable'));
+        $this->assertSame(FinanceAttachment::EXTENSIONS, FinanceAttachment::extensionsFor('payment'));
+        $this->assertSame(FinanceAttachment::EXTENSIONS, FinanceAttachment::extensionsFor(null));
+        $this->assertSame([...FinanceAttachment::EXTENSIONS, 'xlsx'], FinanceAttachment::extensionsFor('payable'));
+        $this->assertSame('PDF, JPG, PNG o XML', FinanceAttachment::extensionsLabel('receivable'));
+        $this->assertSame('PDF, JPG, PNG, XML o XLSX', FinanceAttachment::extensionsLabel('payable'));
+        $this->assertSame(\App\Services\Finance\FinanceAttachmentService::fileRules(), \App\Services\Finance\FinanceAttachmentService::fileRules(true, 'receivable'));
+
+        $admin = $this->makeAdmin();
+        $r = $this->receivable();
+        $xlsx = fn () => UploadedFile::fake()->create('conciliacion.xlsx', 10, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $this->actingAs($admin)->post(route('admin.finance-attachments.store'), ['attachable_type' => 'receivable', 'attachable_id' => $r->id, 'file' => $xlsx()], ['Accept' => 'application/json'])
+            ->assertStatus(422)->assertJsonPath('errors.file.0', 'Solo se aceptan PDF, JPG, PNG o XML.');
+
+        // El servicio también lo exige (no solo la validación del controlador).
+        try {
+            app(\App\Services\Finance\FinanceAttachmentService::class)->store($xlsx(), 'receivable', $r->id, 'otro');
+            $this->fail('CxC no debe aceptar XLSX');
+        } catch (\DomainException $e) {
+            $this->assertSame('Solo se aceptan PDF, JPG, PNG o XML.', $e->getMessage());
+        }
+        $this->assertSame(0, FinanceAttachment::count());
+    }
+
     // ── Capa SAP (JS / CSS) ─────────────────────────────────────────────
 
     public function test_capa_sap_trae_eliminar_archivos_y_fila_vencida(): void
