@@ -145,6 +145,7 @@
         <script src="{{ asset('js/admin/sap/sap-f4.js') }}?v={{ @filemtime(public_path('js/admin/sap/sap-f4.js')) }}"></script>
         <script src="{{ asset('js/admin/sap/sap-tabs.js') }}?v={{ @filemtime(public_path('js/admin/sap/sap-tabs.js')) }}"></script>
         <script src="{{ asset('js/admin/sap/sap-datepicker.js') }}?v={{ @filemtime(public_path('js/admin/sap/sap-datepicker.js')) }}"></script>
+        <script src="{{ asset('js/admin/sap/sap-finance.js') }}?v={{ @filemtime(public_path('js/admin/sap/sap-finance.js')) }}"></script>
     @endpush
 @endonce
 <div class="sap-page" data-sap-page data-stb-scope @if($back) data-sap-back="{{ $back }}" @endif @if($mode) data-sap-mode="{{ $mode }}" @endif
