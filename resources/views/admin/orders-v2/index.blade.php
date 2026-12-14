@@ -133,7 +133,7 @@
                 <h2 class="pl-card__title">Índice de pedidos</h2>
                 <div class="pl-show" role="group" aria-label="Filas a mostrar en la hoja">
                     <span id="ol-n-l">Mostrar:</span>
-                    <select class="pl-fld pl-show__sel" data-per-page aria-labelledby="ol-n-l">
+                    <select data-f4-select class="pl-fld pl-show__sel" data-per-page aria-labelledby="ol-n-l">
                         @foreach ($perPage as $n)
                             <option value="{{ $n }}" @selected($n === 20)>{{ $n }}</option>
                         @endforeach

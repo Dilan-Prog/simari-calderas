@@ -415,7 +415,7 @@
         filterPop.setAttribute('role', 'dialog');
         filterPop.setAttribute('aria-label', 'Filtro por columna');
         filterPop.innerHTML = '<span class="pl-pop__t">Filtro por columna</span>' +
-            '<label>Columna o campo<select class="pl-fld" data-f-col>' +
+            '<label>Columna o campo<select data-f4-select class="pl-fld" data-f-col>' +
             '<optgroup label="Campos">' + FIELDS.map(function (f) {
                 return '<option value="f:' + f.k + '"' + ('f:' + f.k === first ? ' selected' : '') + '>' + esc(f.l + (f.search ? ' (cualquier campo)' : '')) + '</option>';
             }).join('') + '</optgroup><optgroup label="Columnas de la hoja">' + cols.map(function (c) {
@@ -439,7 +439,7 @@
                 if (t.f.search) {
                     box.innerHTML = 'Contiene el texto<input type="text" data-f-input value="' + esc(cur) + '" placeholder="' + esc(t.f.ph) + '" autocomplete="off">';
                 } else {
-                    box.innerHTML = 'Es igual a<select data-f-input><option value="">' + esc(t.f.all) + '</option>' + t.f.opts.map(function (o) {
+                    box.innerHTML = 'Es igual a<select data-f4-select data-f-input><option value="">' + esc(t.f.all) + '</option>' + t.f.opts.map(function (o) {
                         return '<option value="' + esc(o[0]) + '"' + (String(cur) === String(o[0]) ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
                     }).join('') + '</select>';
                 }
@@ -789,7 +789,7 @@
             html: '<div class="pl-dlg__head"><div class="pl-dlg__titles"><h2 id="ql-shc-t" class="pl-dlg__title">Elegir columnas y layout</h2>' +
                 '<span class="pl-dlg__sub">Folio es la columna clave: siempre visible y fija a la izquierda.</span></div>' +
                 '<button type="button" class="pl-dlg__x" data-dlg-close aria-label="Cerrar elegir columnas">' + svg(I.x, 18) + '</button></div>' +
-                '<div class="pl-cols__bar"><label>Layout <select data-c-lay></select></label><span class="pl-cols__count" data-c-count></span></div>' +
+                '<div class="pl-cols__bar"><label>Layout <select data-f4-select data-c-lay></select></label><span class="pl-cols__count" data-c-count></span></div>' +
                 '<ul class="pl-cols" data-c-list></ul>' +
                 '<div class="pl-dlg__foot pl-dlg__foot--split"><div><button type="button" class="pl-btn2 pl-btn2--lg" data-c-reset>Restablecer layout</button>' +
                 '<button type="button" class="pl-btn2 pl-btn2--lg" data-c-save>Guardar como variante…</button></div>' +

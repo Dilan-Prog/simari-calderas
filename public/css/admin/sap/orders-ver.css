@@ -187,3 +187,7 @@
     .ov-s4, .ov-s6, .ov-s8 { grid-column: span 12; }
     .ov-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* Barra de acciones: la ruta cede espacio antes que los botones; lo que aun no cabe pasa a «Más ▾» (orders-ver-more.js). */
+.sap-actionbar .sap-actionbar__crumbs { flex-shrink: 20; min-width: 150px; overflow: hidden; }
+.ov-more .sap-btn__caret { width: 14px; height: 14px; margin-left: 2px; }

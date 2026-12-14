@@ -123,7 +123,7 @@
         var id = 'oa-f-' + name;
         var input;
         if (opts.options) {
-            input = '<select class="sap-select" id="' + id + '" name="' + name + '"><option value="">' + esc(opts.empty || '—') + '</option>'
+            input = '<select data-f4-select class="sap-select" id="' + id + '" name="' + name + '"><option value="">' + esc(opts.empty || '—') + '</option>'
                 + opts.options.map(function (o) {
                     return '<option value="' + esc(o.id) + '"' + (String(o.id) === String(value) ? ' selected' : '') + '>' + esc(o.name) + '</option>';
                 }).join('') + '</select>';
