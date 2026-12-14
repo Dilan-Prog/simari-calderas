@@ -8,7 +8,7 @@
 (function () {
     'use strict';
     var MORE = 'ov-more';
-    var bar = null, moreBtn = null, busy = false, timer = null;
+    var bar = null, moreBtn = null, busy = false, timer = null, crumbs = null;
 
     function actionBtns() {
         return Array.prototype.slice.call(bar.querySelectorAll(':scope > button[data-sap-action]'));
@@ -45,7 +45,12 @@
         if (last && last.nextSibling) bar.insertBefore(moreBtn, last.nextSibling); else bar.appendChild(moreBtn);
         return moreBtn;
     }
-    function overflowing() { return bar.scrollWidth > bar.clientWidth + 1; }
+    // Los botones no se encogen (CSS): caben si su ancho natural deja al menos 150 px para la ruta.
+    function overflowing() {
+        var nav = bar.parentNode, cs = getComputedStyle(nav);
+        var avail = nav.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - (document.querySelector('.sap-actionbar__crumbs') ? 158 : 0);
+        return bar.scrollWidth > avail + 1;
+    }
     function tidySeps() {
         // Un separador sobra si no tiene un botón visible antes y después dentro de la barra.
         var kids = Array.prototype.slice.call(bar.children);
@@ -62,6 +67,9 @@
         if (!bar || busy) return;
         busy = true;
         try {
+            // Se mide con la ruta en su ancho mínimo: los botones tienen prioridad y la ruta toma lo que sobre.
+            crumbs = document.querySelector('.sap-actionbar__crumbs');
+            if (crumbs) crumbs.style.maxWidth = '150px';
             actionBtns().forEach(function (b) { if (b.hasAttribute('data-ov-hidden')) { b.style.display = ''; b.removeAttribute('data-ov-hidden'); } });
             var more = ensureMore();
             more.style.display = 'none';
@@ -84,6 +92,7 @@
             more.setAttribute('data-sap-tip', hidden.length ? 'Más acciones: ' + hidden.map(label).join(', ') : 'Más acciones');
             tidySeps();
         } finally {
+            if (crumbs) crumbs.style.maxWidth = '';
             busy = false;
         }
     }

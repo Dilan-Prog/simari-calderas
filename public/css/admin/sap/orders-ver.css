@@ -191,3 +191,6 @@
 /* Barra de acciones: la ruta cede espacio antes que los botones; lo que aun no cabe pasa a «Más ▾» (orders-ver-more.js). */
 .sap-actionbar .sap-actionbar__crumbs { flex-shrink: 20; min-width: 150px; overflow: hidden; }
 .ov-more .sap-btn__caret { width: 14px; height: 14px; margin-left: 2px; }
+.sap-actionbar .sap-actionbar__crumbs .ov-ro { flex-shrink: 0; }
+.sap-actionbar .sap-actionbar__crumbs .sap-crumbs { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; flex: 0 1 auto; }
+.sap-actionbar .sap-actionbar__buttons { flex-shrink: 0; }
