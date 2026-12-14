@@ -407,6 +407,10 @@ class WhatsappService
                 && preg_replace('/\D+/', '', (string) $conversation->contact_phone) === $lidDigits) {
                 $updates['contact_phone'] = mb_substr($phone, 0, 30);
             }
+            // Un chat que salió del Embudo (lead eliminado) vuelve en cuanto hay actividad nueva.
+            if ($conversation->status && $conversation->status !== 'open') {
+                $updates['status'] = 'open';
+            }
             if ($updates) {
                 $conversation->update($updates);
             }

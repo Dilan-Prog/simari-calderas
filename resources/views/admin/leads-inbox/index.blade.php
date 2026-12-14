@@ -42,6 +42,7 @@
 .lw-input-row{flex-wrap:wrap}
 .lw-wa-filechip{order:-1;flex-basis:100%;display:flex;align-items:center;gap:8px;margin:0 0 6px;padding:6px 10px;border:1px solid var(--erp-line,#e5e7eb);border-radius:10px;background:var(--erp-surface-2,#f8fafc);font-size:12.5px;max-width:100%}
 .lw-wa-filechip[hidden]{display:none}
+.erp-btn.lw-delete-btn{color:#b91c1c}.erp-btn.lw-delete-btn:hover{border-color:#b91c1c;color:#b91c1c;background:#fef2f2}
 .lw-wa-filechip-thumb{width:44px;height:44px;object-fit:cover;border-radius:6px;border:1px solid var(--erp-line,#e5e7eb)}
 .lw-wa-filechip-thumb[hidden]{display:none}
 [data-wa-form].is-drop .lw-box{outline:2px dashed var(--erp-accent,#f97316);outline-offset:2px}
@@ -539,6 +540,16 @@
                                         <button class="erp-btn erp-btn--sm lw-close-btn" type="submit" title="Cerrar conversación: sale de la bandeja hasta que el cliente vuelva a escribir"><svg class="lw-ic lw-ic--close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Cerrar conversación</span></button>
                                     </form>
                                 @endif
+                            @endif
+                            @if (auth()->user()?->hasPermission('leads-inbox', 'delete'))
+                                <form method="POST" action="{{ route('admin.leads-inbox.destroy', $selected) }}" onsubmit="return confirm('¿Eliminar el lead «' + this.dataset.name + '» para siempre?\n\nSe borran sus notas, tareas, llamadas y correos enviados. Los negocios y cotizaciones se conservan (solo se desligan). Esto no se puede deshacer.')" data-name="{{ $selected->display_name }}">
+                                    @csrf @method('DELETE')
+                                    @foreach ($convReturn as $rk => $rv)
+                                        @if (is_scalar($rv))<input type="hidden" name="{{ $rk }}" value="{{ $rv }}">@endif
+                                    @endforeach
+                                    @if (request()->boolean('embed'))<input type="hidden" name="embed" value="1">@endif
+                                    <button class="erp-btn erp-btn--sm lw-delete-btn" type="submit" title="Eliminar lead" aria-label="Eliminar lead"><svg class="lw-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg></button>
+                                </form>
                             @endif
                             <button type="button" class="lw-info-toggle" data-lw-info title="Ficha del lead" aria-label="Ficha del lead"><svg class="lw-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18"/></svg></button>
                         </div>
