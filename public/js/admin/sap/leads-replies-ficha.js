@@ -252,7 +252,7 @@
     } catch (x) {}
 
     // ---------- salir / cancelar ----------
-    var LEAVE = { title: 'Tienes cambios sin guardar', message: 'Si sales ahora se pierden los cambios de la respuesta rápida. Guárdalos antes con «Guardar» o sigue editando.' };
+    var LEAVE = { title: '¿Salir sin guardar?', message: 'Se pierden los cambios de todas las pestañas.' };
     if (SAP.dirty && SAP.dirty.onLeave) SAP.dirty.onLeave(function () { return isDirty() ? LEAVE : null; });
     function askLeave() {
         if (SAP.confirmLeave) return SAP.confirmLeave(LEAVE);

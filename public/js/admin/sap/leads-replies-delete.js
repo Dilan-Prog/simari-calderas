@@ -130,7 +130,7 @@
             $('[data-rd-title]').textContent = '¿' + VERB + ' «' + it.label + '»?';
             $('[data-rd-sub]').textContent = 'Antes de confirmar, el sistema revisó dónde se usa.';
             var deps = it.blockers.map(function (b) { return { t: b.label, block: true, effect: 'Impide eliminar definitivamente hasta resolverlo.' }; })
-                .concat(it.warnings.map(function (w) { return { t: w.label, block: false, effect: w.effect_text || 'No impide; se conserva como está.' }; }));
+                .concat(it.warnings.map(function (w) { return { t: w.label, block: false, effect: w.effect_text || 'No impide; se conserva como está.', link: w.link || '' }; }));
             var why = !C.canEdit ? 'Tu rol no puede eliminar respuestas rápidas.' : '';
             var html =
                 '<div class="rrd-rec"><span class="rrd-rec__ic">' + svg(IC.doc, 20, 1.6) + '</span><div class="rrd-rec__t">' +
@@ -140,7 +140,7 @@
                 (deps.length
                     ? '<ul class="rrd-deps">' + deps.map(function (d) {
                         return '<li class="rrd-dep' + (d.block ? ' is-block' : '') + '"><span class="rrd-dep__ic">' + svg(d.block ? IC.bad : IC.warn, 15) + '</span><div class="rrd-dep__t">' +
-                            '<div class="rrd-dep__r"><b>' + esc(d.t) + '</b><span class="rrd-kind">' + (d.block ? 'Bloquea' : 'Aviso') + '</span></div>' +
+                            '<div class="rrd-dep__r"><b>' + esc(d.t) + '</b><span class="rrd-kind">' + (d.block ? 'Bloquea' : 'Aviso') + '</span>' + (d.link ? '<a class="rrd-link" href="' + esc(d.link) + '">Ver →</a>' : '') + '</div>' +
                             '<span class="rrd-dep__e">' + esc(d.effect) + '</span></div></li>';
                     }).join('') + '</ul>'
                     : '<div class="rrd-nodeps">No tiene dependencias: no aparece en otros documentos.</div>') + '</div>' +

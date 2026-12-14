@@ -328,7 +328,7 @@
         wrap.className = 'lvf-dlgform';
         var opts = Object.keys(C.owners).map(function (id) { return '<option value="' + esc(id) + '"' + (+id === +(vals.owner || C.me) ? ' selected' : '') + '>' + esc(C.owners[id]) + '</option>'; }).join('');
         wrap.innerHTML = '<label class="lvf-f is-full"><span class="lvf-f__l"><span class="lvf-f__lt">Título<span class="lvf-f__req"> *</span></span></span><span class="lvf-f__wrap"><input class="fld lvf-in" id="lvfTaskTitle" maxlength="255"></span><span class="lvf-f__msg" id="lvfTaskMsg" hidden></span></label>' +
-            '<label class="lvf-f"><span class="lvf-f__l"><span class="lvf-f__lt">Vence</span></span><span class="lvf-f__wrap"><input type="datetime-local" class="fld lvf-in" id="lvfTaskDue"></span></label>' +
+            '<label class="lvf-f"><span class="lvf-f__l"><span class="lvf-f__lt">Vence</span></span><span class="lvf-f__wrap" style="display: flex; gap: 6px;"><span style="flex: 1 1 auto; min-width: 0;"><input class="fld lvf-in" data-sap-date data-title="Vence" id="lvfTaskDue"></span><input class="fld lvf-in" id="lvfTaskTime" aria-label="Hora (HH:MM, 24 h)" title="Hora · HH:MM, 24 h" placeholder="HH:MM" maxlength="5" inputmode="numeric" autocomplete="off" style="flex: 0 0 76px; text-align: center;"></span></label>' +
             '<label class="lvf-f"><span class="lvf-f__l"><span class="lvf-f__lt">Responsable<span class="lvf-f__req"> *</span></span></span><span class="lvf-f__wrap"><select data-f4-select class="fld lvf-in" id="lvfTaskOwner">' + opts + '</select></span></label>';
         var h = SAP.dialog.open({
             title: 'Crear tarea', hint: 'Se liga a este lead', width: 520, content: wrap,
@@ -339,7 +339,11 @@
                     if (!t) { m.textContent = 'Escribe el título de la tarea.'; m.hidden = false; return false; }
                     var fd = new FormData();
                     fd.append('title', t);
-                    if ($('lvfTaskDue').value) fd.append('due_at', $('lvfTaskDue').value.replace('T', ' '));
+                    // Vence: fecha del calendario SAP (aaaa-mm-dd) + hora HH:MM (24 h; vacía = 10:00).
+                    if (SAP.date && SAP.date.check && SAP.date.check(wrap)) return false;
+                    var hm = $('lvfTaskTime').value.trim().replace(/^(\d{1,2})(\d{2})$/, '$1:$2'), tm = /^(\d{1,2}):(\d{2})$/.exec(hm);
+                    if (hm && (!tm || +tm[1] > 23 || +tm[2] > 59)) { m.textContent = 'Hora no válida: escribe HH:MM en 24 h (p. ej. 16:30).'; m.hidden = false; return false; }
+                    if ($('lvfTaskDue').value) fd.append('due_at', $('lvfTaskDue').value + ' ' + (tm ? String(tm[1]).padStart(2, '0') + ':' + tm[2] : '10:00'));
                     fd.append('assigned_to', $('lvfTaskOwner').value);
                     var tok = document.querySelector('meta[name="csrf-token"]');
                     // La ruta clásica responde con redirect: se trata como éxito (redirect manual) y se recarga la ficha.

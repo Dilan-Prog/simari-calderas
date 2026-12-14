@@ -31,6 +31,12 @@
                 <span>Último <b id="fvcHeadLast">—</b></span>
             </div>
         </div>
+        {{-- h.chips del diseño: VALOR, PONDERADO (valor × probabilidad de la etapa) y SIN LEER --}}
+        <div class="fvc-head__chips">
+            <div class="fvc-numchip"><span class="fvc-numchip__l">VALOR</span><span class="fvc-numchip__v" id="fvcHeadValue" style="color: #15803d;">—</span></div>
+            <div class="fvc-numchip"><span class="fvc-numchip__l">PONDERADO</span><span class="fvc-numchip__v" id="fvcHeadWeighted">$0</span></div>
+            <div class="fvc-numchip"><span class="fvc-numchip__l">SIN LEER</span><span class="fvc-numchip__v" id="fvcHeadUnread">0</span></div>
+        </div>
         <div class="fvc-prog" id="fvcProg" aria-label="Avance de las secciones obligatorias">
             <span class="fvc-prog__top"><span class="fvc-prog__l">AVANCE</span><span class="fvc-prog__r" id="fvcProgRight">Faltan 2</span></span>
             <span class="fvc-prog__txt"><span class="fvc-prog__n" id="fvcProgText">0 de 2</span> secciones obligatorias completas</span>

@@ -223,6 +223,25 @@ class InboxTest extends TestCase
             ->assertStatus(422);
     }
 
+    public function test_task_with_status_from_design_dialog(): void
+    {
+        $this->on();
+        $lead = $this->makeLead();
+        $admin = $this->makeAdmin();
+        $url = route('admin.leads-v2.inbox.task', ['box' => 'entrada', 'lead' => $lead->id]);
+
+        $this->actingAs($admin)->postJson($url, ['title' => 'Llamar mañana', 'assigned_to' => $admin->id, 'status' => 'pending'])
+            ->assertOk()->assertJsonPath('ok', true);
+        $task = \App\Models\Task::where('taskable_type', Lead::class)->where('taskable_id', $lead->id)->latest('id')->first();
+        $this->assertSame('pending', $task->status);
+
+        // Sigue apareciendo en «Tareas» de la ficha aunque no esté «Abierto».
+        $data = $this->actingAs($admin)->getJson(route('admin.leads-v2.inbox.data', ['box' => 'entrada', 'lead' => $lead->id]))->assertOk();
+        $this->assertContains('Llamar mañana', array_column($data->json('selected.tasks'), 't'));
+
+        $this->actingAs($admin)->postJson($url, ['title' => 'X', 'assigned_to' => $admin->id, 'status' => 'closed'])->assertStatus(422);
+    }
+
     private function boot(string $html): array
     {
         $this->assertSame(1, preg_match('#<script type="application/json" data-lvi-boot>(.*?)</script>#s', $html, $m));

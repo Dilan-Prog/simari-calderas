@@ -419,7 +419,7 @@ class FichaController extends Controller
     private function taskItem(Task $t): array
     {
         $open = $t->status !== 'closed';
-        $due = $t->due_at ? ($t->due_at->isToday() ? 'Hoy ' . $t->due_at->format('G:i') : LeadRow::date($t->due_at) . ' ' . $t->due_at->format('G:i')) : 'Sin fecha';
+        $due = $t->due_at ? ($t->due_at->isToday() ? 'Hoy ' . $t->due_at->format('G:i') : LeadRow::date($t->due_at) . ' ' . $t->due_at->format('H:i')) : 'Sin fecha';
 
         return [
             'id' => $t->id,

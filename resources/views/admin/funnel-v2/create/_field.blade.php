@@ -25,9 +25,17 @@
         <span class="fvc-f__wrap">
             <textarea id="fld-{{ $k }}" name="{{ $k }}" class="fld fvc-in fvc-area" rows="3" aria-describedby="msg-{{ $k }}" @isset($placeholder) placeholder="{{ $placeholder }}" @endisset>{{ $value }}</textarea>
         </span>
+    @elseif ($type === 'datetime')
+        {{-- Fecha y hora: fecha con el calendario SAP compartido (DD/MM/AAAA, F4) + hora HH:MM 24 h. El hidden fld-{k}
+             guarda «aaaa-mm-ddTHH:MM» (lo que ya recibe el controlador); funnel-create.js sincroniza los tres. --}}
+        <span class="fvc-f__wrap fvc-dt" data-dt-for="{{ $k }}" style="display: flex; gap: 6px;">
+            <input type="hidden" id="fld-{{ $k }}" name="{{ $k }}" value="{{ $value }}">
+            <span style="flex: 1 1 auto; min-width: 0;"><input id="fld-{{ $k }}-d" class="fld fvc-in" data-sap-date data-title="{{ $l }}" value="{{ substr($value, 0, 10) }}" aria-describedby="msg-{{ $k }}"></span>
+            <input id="fld-{{ $k }}-t" class="fld fvc-in" value="{{ substr($value, 11, 5) }}" placeholder="HH:MM" maxlength="5" inputmode="numeric" autocomplete="off" aria-label="Hora (HH:MM, 24 h)" title="Hora · HH:MM, 24 h" aria-describedby="msg-{{ $k }}" style="flex: 0 0 76px; text-align: center;">
+        </span>
     @else
         <span class="fvc-f__wrap">
-            <input id="fld-{{ $k }}" name="{{ $k }}" type="{{ $type === 'datetime' ? 'datetime-local' : 'text' }}" class="fld fvc-in {{ $mono ? 'is-mono' : '' }}" value="{{ $value }}" autocomplete="off" aria-describedby="msg-{{ $k }}" @isset($inputmode) inputmode="{{ $inputmode }}" @endisset @isset($placeholder) placeholder="{{ $placeholder }}" @endisset>
+            <input id="fld-{{ $k }}" name="{{ $k }}" type="text" class="fld fvc-in {{ $mono ? 'is-mono' : '' }}" value="{{ $value }}" autocomplete="off" aria-describedby="msg-{{ $k }}" @isset($inputmode) inputmode="{{ $inputmode }}" @endisset @isset($placeholder) placeholder="{{ $placeholder }}" @endisset>
             <svg class="fvc-f__erricon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#b91c1c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM12 8v4M12 16h.01"></path></svg>
         </span>
     @endif

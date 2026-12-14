@@ -30,7 +30,7 @@
         ['id' => 'refresh', 'label' => 'Actualizar', 'icon' => 'refresh', 'group' => 4, 'shortcut' => 'F5', 'tooltip' => 'Actualizar datos'],
         ['id' => 'print', 'label' => 'Imprimir', 'icon' => 'print', 'group' => 5, 'shortcut' => 'Ctrl+P', 'tooltip' => 'Imprimir'],
         ['id' => 'preview', 'label' => 'Vista previa', 'icon' => 'preview', 'group' => 5, 'enabled' => 'one', 'shortcut' => 'Ctrl+Shift+P', 'tooltip' => 'Vista previa en el sitio (selecciona una sola fila)'],
-        ['id' => 'flow', 'label' => 'Flujo de documentos', 'icon' => 'flow', 'group' => 6, 'enabled' => false, 'shortcut' => 'Ctrl+Shift+F', 'tooltip' => 'Flujo de documentos: no aplica en Bandeja de Leads (es para cotizaciones, pedidos…)'],
+        ['id' => 'flow', 'label' => 'Flujo de documentos', 'icon' => 'flow', 'group' => 6, 'enabled' => false, 'shortcut' => 'Ctrl+Shift+F', 'tooltip' => 'Flujo de documentos: no aplica en Bandeja de Leads (es para cotizaciones, requisiciones…)'],
     ];
 
     // Íconos del diseño (lucide). $svg(nombre, tamaño, color, grosor).
@@ -48,7 +48,8 @@
         'print' => 'M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6M7 14h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1z',
         'more' => 'M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2ZM19 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2ZM5 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z',
         'pencil' => 'M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5zM15 5l4 4',
-        'tool' => 'M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z',
+        'admin' => 'M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83zM22 17.65l-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65M22 12.65l-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65',
+        'tool' =>'M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z',
         'check' => 'M20 6 9 17l-5-5',
         'first' => 'm11 17-5-5 5-5M18 17l-5-5 5-5',
         'prev' => 'm15 18-6-6 6-6',
@@ -118,10 +119,16 @@
                         <button type="button" class="pl-mbtn2 pl-show__apply" data-per-other-apply>Aplicar</button>
                     </span>
                 </div>
-                @if ($repliesUrl)
-                    {{-- importN del diseño: «Respuestas rápidas» (botón de módulo con ícono de herramienta) --}}
+                @if ($repliesUrl || $subs)
+                    {{-- modActs del diseño: importN «Respuestas rápidas» (ícono de herramienta) y M.subs como ligas
+                         «Administrar …» (ícono de capas) a cada submódulo con su propia vista general. --}}
                     <div class="pl-card__right">
-                        <a class="pl-gbtn lv2-gbtn--link" href="{{ $repliesUrl }}" title="Administrar respuestas rápidas (escribe / en el mensaje)">{!! $svg('tool', 15) !!} Respuestas rápidas</a>
+                        @if ($repliesUrl)
+                            <a class="pl-gbtn lv2-gbtn--link" href="{{ $repliesUrl }}" title="Administrar respuestas rápidas (escribe / en el mensaje)">{!! $svg('tool', 15) !!} Respuestas rápidas</a>
+                        @endif
+                        @foreach ($subs as $s)
+                            <a class="pl-gbtn lv2-gbtn--link" href="{{ $s['href'] }}" title="Abrir Bandeja de Leads › {{ $s['n'] }} (submódulo con su propia vista general)">{!! $svg('admin', 15) !!} Administrar {{ mb_strtolower(mb_substr($s['n'], 0, 1)) . mb_substr($s['n'], 1) }}</a>
+                        @endforeach
                     </div>
                 @endif
             </div>
