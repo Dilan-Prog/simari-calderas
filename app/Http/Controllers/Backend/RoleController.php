@@ -57,7 +57,7 @@ class RoleController extends Controller
                 'inventory', 'warehouse-transfers', 'stock-counts', 'pickups',
             ],
             'Finanzas' => [
-                'receivables', 'payables', 'payments',
+                'receivables', 'receivables-v2', 'payables', 'payments',
             ],
             'Administración' => [
                 'roles', 'users', 'credentials', 'google-ads', 'ad-tracking', 'email-marketing', 'audiences', 'audiences-v2', 'analytics',

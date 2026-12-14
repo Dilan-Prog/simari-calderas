@@ -1,0 +1,74 @@
+/*
+ * Cuentas por Cobrar v2 — ficha (Ver / Crear / Editar). Encabezado del registro, pestañas, tarjetas de campos, panel
+ * lateral (Saldo / Siguiente acción), Factura (CFDI) y diálogos (Registrar cobro, gestión). Tablas: sap-minitable.css.
+ */
+.rf { display: flex; flex-direction: column; gap: 12px; padding-bottom: 24px; }
+.rf-head { background: #ffffff; border: 1px solid #e6e8eb; border-radius: 10px; padding: 14px 16px 0; }
+.rf-head__row { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+.rf-head__main { flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.rf-head__eyebrow { font: 600 11px Inter, sans-serif; color: #6b7280; text-transform: uppercase; letter-spacing: .04em; }
+.rf-head__titlebar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.rf-head__title { margin: 0; font: 700 20px Inter, sans-serif; color: #111827; }
+.rf-head__keys { display: flex; flex-wrap: wrap; gap: 4px 18px; font: 400 12.5px Inter, sans-serif; color: #6b7280; }
+.rf-head__keys b { color: #111827; font-weight: 600; }
+.rf-head__chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.rf-num { display: flex; flex-direction: column; min-width: 110px; padding: 6px 12px; border: 1px solid #e6e8eb; border-radius: 8px; background: #fafafa; }
+.rf-num__l { font: 600 11px Inter, sans-serif; color: #6b7280; }
+.rf-num__v { font: 700 15px Inter, sans-serif; color: #111827; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rf-pill { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 9px; border-radius: 999px; font: 600 12px Inter, sans-serif; white-space: nowrap; }
+.rf-pill__dot { width: 7px; height: 7px; border-radius: 50%; }
+.rf-pill--mode { background: #f0f1f3; color: #4b5563; }
+.rf-pill--sm { height: 18px; font-size: 11px; padding: 0 7px; margin-left: 6px; }
+.rf-tabs { margin-top: 12px; border-bottom: 0; }
+
+.rf-panel { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; align-items: start; }
+.rf-panel[hidden] { display: none; }
+.rf-panel--one { grid-template-columns: minmax(0, 1fr); }
+.rf-form, .rf-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.rf-card { background: #ffffff; border: 1px solid #e6e8eb; border-radius: 10px; padding: 14px 16px 6px; }
+.rf-card__head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.rf-card__head .rf-card__t { margin: 0; }
+.rf-card__acts { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+.rf-card__t { margin: 0 0 12px; font: 700 13px Inter, sans-serif; color: #111827; }
+.rf-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 16px; }
+.rf-grid--dlg { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.rf-f { min-width: 0; }
+.rf-f[hidden] { display: none; }
+.rf-f--wide { grid-column: span 2; }
+.rf-f--full { grid-column: 1 / -1; }
+@media (max-width: 1100px) { .rf-panel { grid-template-columns: minmax(0, 1fr); } .rf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.rf .sap-label, .rf-dlg .sap-label { display: flex; align-items: baseline; gap: 6px; margin-bottom: 4px; }
+/* «(opcional)»: separado de la etiqueta y en gris, sin pegarse al texto */
+.rf-opt { margin-left: 2px; font-weight: 400; color: #6b7280; font-size: 11.5px; }
+.rf .sap-input, .rf-dlg .sap-input, .rf .sap-textarea, .rf-dlg .sap-textarea { width: 100%; box-sizing: border-box; }
+.rf .sap-f4s, .rf-dlg .sap-f4s, .rf .sap-dp, .rf-dlg .sap-dp { display: flex; width: 100%; }
+.rf-num-in { text-align: right; font-variant-numeric: tabular-nums; }
+.rf-num-in--total { font-weight: 700; }
+.rf-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; text-transform: uppercase; }
+.rf-err { min-height: 0; font: 400 11.5px Inter, sans-serif; color: #b91c1c; margin-top: 3px; }
+.rf-err:empty { display: none; }
+.rf-link { border: 0; background: none; padding: 0; color: #c2410c; font: 600 11.5px Inter, sans-serif; cursor: pointer; }
+.rf-link:hover { text-decoration: underline; }
+.rf input:disabled, .rf select:disabled, .rf textarea:disabled { background: #f8f9fa; color: #111827; -webkit-text-fill-color: #111827; }
+
+.rf-side { position: sticky; top: 12px; }
+.rf-dl { display: grid; grid-template-columns: auto 1fr; gap: 7px 12px; margin: 0 0 12px; font: 400 12.5px Inter, sans-serif; }
+.rf-dl dt { color: #6b7280; }
+.rf-dl dd { margin: 0; text-align: right; color: #111827; font-variant-numeric: tabular-nums; }
+.rf-dl dd.is-strong { font-weight: 700; color: #c2410c; }
+.rf-dl dd.is-bad { font-weight: 700; color: #b91c1c; }
+.rf-side__btn { width: 100%; justify-content: center; margin-bottom: 10px; }
+.rf-soon { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; margin: 0 0 10px; border: 1px dashed #d4d7dc; border-radius: 8px;
+    background: #fafafa; font: 400 12.5px Inter, sans-serif; color: #374151; }
+.rf-soon__d { color: #6b7280; font-size: 11.5px; }
+.rf-soon--rep { margin-top: 10px; }
+.rf-note { margin: 8px 2px 0; font: 400 12px Inter, sans-serif; color: #6b7280; }
+.rf-warn { display: flex; gap: 6px; align-items: flex-start; padding: 8px 12px; margin: 0 0 12px; border-radius: 8px; background: #fef3c7; color: #92400e; font: 500 12.5px Inter, sans-serif; }
+.rf-warn[hidden] { display: none; }
+.rf-rep { margin-top: 12px; }
+.rf [data-mt-host] + [data-mt-host] { margin-top: 12px; }
+.rf-mt-btn { margin-left: 6px; }
+.rf-mt-btn--danger { color: #b91c1c !important; border-color: #f5c2c2 !important; }
+.rf-dlg__lead { margin: 0 0 12px; font: 400 13px Inter, sans-serif; color: #374151; }
+
+@media print { .rf-side__btn, .rf-card__acts, .rf-soon { display: none !important; } .rf-panel[hidden] { display: grid !important; } }

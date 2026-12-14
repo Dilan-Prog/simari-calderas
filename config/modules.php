@@ -379,6 +379,14 @@ return [
         'route' => 'admin.receivables.index',
         'order' => 38,
     ],
+    // Rediseño SAP de Cuentas por Cobrar (14 dic 2026): vista nueva /admin/cuentas-por-cobrar-v2, interruptor
+    // por rol + setting ui.sap_receivables (App\Support\SapReceivablesUi). Datos: permisos de receivables.
+    'receivables-v2' => [
+        'name'  => 'Cuentas por Cobrar (vista SAP)',
+        'icon'  => 'hand-coins',
+        'route' => 'admin.receivables-v2.index',
+        'order' => 38,
+    ],
     'payables' => [
         'name'  => 'Cuentas por Pagar',
         'icon'  => 'receipt',
