@@ -393,6 +393,14 @@ return [
         'route' => 'admin.payables.index',
         'order' => 39,
     ],
+    // Rediseño SAP de Cuentas por pagar (14 dic 2026): interruptor por rol de la vista nueva (/admin/cuentas-por-pagar-v2),
+    // que además exige el setting ui.sap_payables = 1 y el permiso clásico payables. Ver App\Support\SapPayablesUi.
+    'payables-v2' => [
+        'name'  => 'Cuentas por Pagar (vista SAP)',
+        'icon'  => 'receipt',
+        'route' => 'admin.payables-v2.index',
+        'order' => 39,
+    ],
     'payments' => [
         'name'  => 'Pagos',
         'icon'  => 'badge-dollar-sign',

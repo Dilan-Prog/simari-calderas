@@ -38,15 +38,15 @@ Route::controller(PayableController::class)
     ->prefix('cuentas-por-pagar')
     ->name('payables.')
     ->group(function () {
-        Route::get('/', 'index')->name('index');
+        Route::get('/', 'index')->name('index')->middleware('sap.payables.prefer');
         Route::get('/exportar', 'export')->name('export');
         Route::get('/antiguedad', 'aging')->name('aging');
         Route::get('/estado-de-cuenta/{party}', 'statement')->whereNumber('party')->name('statement');
-        Route::get('/nueva', 'create')->name('create')->middleware('permission:payables,create');
+        Route::get('/nueva', 'create')->name('create')->middleware(['permission:payables,create', 'sap.payables.prefer']);
         Route::post('/', 'store')->name('store')->middleware('permission:payables,create');
         Route::post('/desde-orden-compra/{purchaseOrder}', 'fromPurchaseOrder')->name('from-purchase-order')->middleware('permission:payables,create');
-        Route::get('/{id}', 'show')->whereNumber('id')->name('show');
-        Route::get('/{id}/editar', 'edit')->whereNumber('id')->name('edit')->middleware('permission:payables,edit');
+        Route::get('/{id}', 'show')->whereNumber('id')->name('show')->middleware('sap.payables.prefer');
+        Route::get('/{id}/editar', 'edit')->whereNumber('id')->name('edit')->middleware(['permission:payables,edit', 'sap.payables.prefer']);
         Route::put('/{id}', 'update')->whereNumber('id')->name('update')->middleware('permission:payables,edit');
         Route::patch('/{id}/cancelar', 'cancel')->whereNumber('id')->name('cancel')->middleware('permission:payables,edit');
         Route::delete('/{id}', 'destroy')->whereNumber('id')->name('destroy')->middleware('permission:payables,delete');
