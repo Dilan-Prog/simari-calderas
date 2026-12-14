@@ -47,13 +47,12 @@ class SwitchTest extends TestCase
         $order = $this->order();
 
         $this->actingAs($admin)->get(route('admin.orders-v2.index'))->assertOk()
-            ->assertViewIs('admin.orders-v2.index')->assertViewHas('config', fn ($c) => isset($c['urls']['data'], $c['statuses'], $c['can']['create']));
-        $this->actingAs($admin)->get(route('admin.orders-v2.create'))->assertOk()
-            ->assertViewIs('admin.orders-v2.document')->assertViewHas('doc', fn ($d) => $d['mode'] === 'crear' && $d['order']['items'] === [] && isset($d['urls']['store'], $d['urls']['fromQuote']));
-        $this->actingAs($admin)->get(route('admin.orders-v2.edit', $order))->assertOk()
-            ->assertViewIs('admin.orders-v2.document')->assertViewHas('doc', fn ($d) => $d['mode'] === 'editar' && $d['order']['id'] === $order->id && isset($d['urls']['update'], $d['urls']['delivery'], $d['urls']['status']));
+            ->assertViewIs('admin.orders-v2.index')->assertViewHas('config', fn ($c) => isset($c['urls']['data'], $c['urls']['approve'], $c['statuses'], $c['can']['purchase']) && ! isset($c['urls']['create']));
+        // Requisiciones: sin Crear ni Editar a mano (se generan desde una cotización aceptada).
+        $this->actingAs($admin)->get(route('admin.orders-v2.create'))->assertRedirect(route('admin.orders-v2.index'));
+        $this->actingAs($admin)->get(route('admin.orders-v2.edit', $order))->assertRedirect(route('admin.orders-v2.show', $order));
         $this->actingAs($admin)->get(route('admin.orders-v2.show', $order))->assertOk()
-            ->assertViewIs('admin.orders-v2.ver.show')->assertViewHas('page', fn ($p) => $p['header']['number'] === $order->order_number && count($p['tiles']) === 6 && count($p['tabs']) === 6);
+            ->assertViewIs('admin.orders-v2.ver.show')->assertViewHas('page', fn ($p) => $p['header']['number'] === $order->order_number && count($p['tiles']) === 6 && count($p['tabs']) === 7);
         // Enlace «Probar la vista nueva» en la clásica.
         $this->actingAs($admin)->get(route('admin.sales-orders.index'))->assertOk()->assertSee('Probar la vista nueva');
         $this->actingAs($admin)->get(route('admin.sales-orders.show', $order))->assertOk()->assertSee(route('admin.orders-v2.show', $order));

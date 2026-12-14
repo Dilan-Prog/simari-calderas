@@ -93,14 +93,14 @@
         var s = state;
         var sh = s.shipment, pk = s.pickup, mr = s.mrp, rc = s.receivable;
         setBtn('oa-shipment', sh.enabled,
-            sh.enabled ? ('Crear envío del pedido' + (sh.open ? ' · ya tiene el envío abierto ' + sh.open.label : '')) : 'Crear envío: ' + sh.reason);
+            sh.enabled ? ('Crear envío de la requisición' + (sh.open ? ' · ya tiene el envío abierto ' + sh.open.label : '')) : 'Crear envío: ' + sh.reason);
         setBtn('oa-pickup', pk.enabled,
-            pk.enabled ? ('Programar recolección del pedido' + (pk.open ? ' · ya está en ' + pk.open.label : '')) : 'Crear recolección: ' + pk.reason);
+            pk.enabled ? ('Programar recolección de la requisición' + (pk.open ? ' · ya está en ' + pk.open.label : '')) : 'Crear recolección: ' + pk.reason);
         if (mr.existing) {
             // Ya calculado: abrir (o recalcular desde el diálogo). Abrirlo solo pide ver el módulo.
             setBtn('oa-mrp', true, 'MRP: requerimiento ' + mr.existing.number + ' — abrir o recalcular', 'MRP ' + mr.existing.number);
         } else {
-            setBtn('oa-mrp', mr.enabled, mr.enabled ? 'MRP: calcula el requerimiento de materiales del pedido' : 'MRP: ' + mr.reason);
+            setBtn('oa-mrp', mr.enabled, mr.enabled ? 'MRP: calcula el requerimiento de materiales de la requisición' : 'MRP: ' + mr.reason);
         }
         if (rc.existing) {
             setBtn('oa-cxc', true, 'Ya generada: abre la cuenta por cobrar ' + rc.existing.number, 'Abrir CxC');
@@ -111,7 +111,7 @@
 
     function load() {
         return SAP.fetchJson(CFG.state).then(function (r) {
-            if (!r.ok || !r.data) { say('No se pudo leer el estado de las acciones del pedido', 'warn'); return; }
+            if (!r.ok || !r.data) { say('No se pudo leer el estado de las acciones de la requisición', 'warn'); return; }
             state = r.data;
             render();
         });
@@ -186,7 +186,7 @@
         var s = state.shipment, p = s.prefill;
         var box = document.createElement('div');
         box.className = 'oa-form';
-        box.innerHTML = existingList(s.existing, 'Envíos del pedido')
+        box.innerHTML = existingList(s.existing, 'Envíos de la requisición')
             + '<div class="oa-grid">'
             + field('carrier_id', 'Paquetería', '', { options: s.carriers, empty: 'Sin paquetería / propio' })
             + field('guia', 'Guía', '', { req: true })
@@ -216,9 +216,9 @@
         var s = state.pickup, p = s.prefill;
         var box = document.createElement('div');
         box.className = 'oa-form';
-        box.innerHTML = existingList(s.existing, 'Recolecciones con este pedido')
-            + '<p class="oa-note">' + (p.lines ? esc(p.lines) + (p.lines === 1 ? ' partida pendiente' : ' partidas pendientes') + ' del pedido se agregan a la recolección.'
-                : 'No hay partidas pendientes: se agrega una línea con el pedido.') + '</p>'
+        box.innerHTML = existingList(s.existing, 'Recolecciones con esta requisición')
+            + '<p class="oa-note">' + (p.lines ? esc(p.lines) + (p.lines === 1 ? ' partida pendiente' : ' partidas pendientes') + ' de la requisición se agregan a la recolección.'
+                : 'No hay partidas pendientes: se agrega una línea con la requisición.') + '</p>'
             + '<div class="oa-grid">'
             + field('scheduled_date', 'Fecha programada', p.scheduled_date, { type: 'date', req: true })
             + field('time_window', 'Horario', '')
@@ -247,7 +247,7 @@
             say('Calculando el requerimiento de materiales…', 'info');
             return submit(s.url, {}, box, 'oa-mrp');
         }
-        box.innerHTML = '<p>El pedido ya tiene el requerimiento <strong>' + esc(s.existing.number) + '</strong> (' + esc(s.existing.status) + ').</p>' + box.innerHTML;
+        box.innerHTML = '<p>La requisición ya tiene el requerimiento <strong>' + esc(s.existing.number) + '</strong> (' + esc(s.existing.status) + ').</p>' + box.innerHTML;
         var buttons = [{ label: 'Cerrar', onClick: function () { return true; } }];
         if (s.enabled) buttons.push({ label: 'Recalcular', onClick: function () { return submit(s.url, {}, box, 'oa-mrp'); } });
         buttons.push({ id: 'ok', label: 'Abrir requerimiento', primary: true, onClick: function () { go(s.existing.href); return true; } });
@@ -265,7 +265,7 @@
             + '<tr><th>IVA' + (pv.tax_rate != null ? ' ' + esc(Number(pv.tax_rate)) + '%' : '') + '</th><td>' + esc(money(pv.tax)) + '</td></tr>'
             + '<tr class="oa-total"><th>Total</th><td>' + esc(money(pv.total, pv.currency)) + '</td></tr>'
             + '</tbody></table>'
-            + '<p class="oa-note">' + (pv.source === 'quote' ? 'Importe de la cotización origen (las partidas del pedido no tienen precio).' : 'Importe de las partidas del pedido (precio × cantidad − descuento) más IVA.') + '</p>'
+            + '<p class="oa-note">' + (pv.source === 'quote' ? 'Importe de la cotización origen (las partidas de la requisición no tienen precio).' : 'Importe de las partidas de la requisición (precio × cantidad − descuento) más IVA.') + '</p>'
             + '<div class="oa-grid">' + field('credit_days', 'Días de crédito', 0, { type: 'number', min: 0 }) + '</div>'
             + '<div class="oa-error" role="alert" hidden></div>';
         SAP.dialog.open({

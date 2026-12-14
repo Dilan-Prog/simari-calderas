@@ -48,12 +48,12 @@
                         <th title="Cuándo nace la cuenta por cobrar">Nace</th>
                         <th title="Cuándo vence: contado o entrega más los días de crédito">Vence</th>
                         <th class="qd-r" title="Importe en pesos (con USD, al tipo de cambio de Condiciones)">Monto MXN</th>
-                        <th title="Se generará al aceptar · ver Finanzas si ya existe el pedido">Estatus</th>
+                        <th title="Se generará al aceptar · ver Finanzas si ya existe la requisición">Estatus</th>
                     </tr></thead>
                     <tbody></tbody>
                     <tfoot><tr><td colspan="3">Total</td><td class="qd-r" data-k="total">—</td><td></td></tr></tfoot>
                 </table>
-                <span class="qd-note">Hoy el sistema genera una sola CxC por pedido (botón «Generar cuenta por cobrar», con días de crédito). El anticipo es la referencia para Finanzas.</span>
+                <span class="qd-note">Hoy el sistema genera una sola CxC por requisición (botón «Generar cuenta por cobrar», con días de crédito). El anticipo es la referencia para Finanzas.</span>
             </div>
         </section>
     </div>

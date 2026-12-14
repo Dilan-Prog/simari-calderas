@@ -5,9 +5,8 @@
     $cust = $q['customer'] ?? null;
     $contact = $q['contact'] ?? null;
     $custParams = $cust ? ['customer_id' => $cust['id']] : [];
-    $mon = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
     $docDate = $q['created_at'] ?? $doc['today'];
-    $docDateTxt = substr($docDate, 8, 2) . ' ' . $mon[(int) substr($docDate, 5, 2) - 1] . ' ' . substr($docDate, 0, 4);
+    $docDateTxt = \Carbon\Carbon::parse($docDate)->format('d/m/Y');
     $sellerName = $isCreate ? $doc['seller']['name'] : ($q['created_by']['name'] ?? '—');
 
     [$chipText, $chipTone] = $isCreate ? ['Borrador sin guardar', 'warn'] : [($q['status_label'] ?? $status), ($q['status_tone'] ?? 'neu')];
@@ -28,11 +27,11 @@
     if (empty($seen['sales_order'])) {
         foreach (($q['sales_orders'] ?? []) as $so) {
             $seen['sales_order'] = true;
-            $steps[] = ['label' => 'Pedido', 'folio' => $so['number'], 'sub' => (string) $so['status'], 'tab' => 'pedido', 'state' => 'done', 'url' => null];
+            $steps[] = ['label' => 'Requisición', 'folio' => $so['number'], 'sub' => (string) ($so['status_label'] ?? $so['status']), 'tab' => 'pedido', 'state' => 'done', 'url' => null];
         }
     }
     $closed = in_array($status, ['rejected', 'expired'], true);
-    foreach ([['sales_order', 'Pedido', 'PED-…', 'pedido'], ['material_delivery', 'Entrega', 'ENT-…', 'pedido'], ['receivable', 'Factura / CxC', 'CXC-…', 'cxc'], ['technical_service', 'Servicio', 'SVC-…', 'servicio']] as [$t, $l, $f, $tab]) {
+    foreach ([['sales_order', 'Requisición', 'REQ-…', 'pedido'], ['material_delivery', 'Entrega', 'ENT-…', 'pedido'], ['receivable', 'Factura / CxC', 'CXC-…', 'cxc'], ['technical_service', 'Servicio', 'SVC-…', 'servicio']] as [$t, $l, $f, $tab]) {
         if (empty($seen[$t]) && ! $closed) {
             $steps[] = ['label' => $l, 'folio' => $f, 'sub' => 'Se generará al aceptar', 'tab' => $tab, 'state' => 'future', 'url' => null, 'type' => $t];
         }

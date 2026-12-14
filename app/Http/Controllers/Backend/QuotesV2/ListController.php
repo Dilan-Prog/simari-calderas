@@ -239,12 +239,17 @@ class ListController extends Controller
                 continue;
             }
 
+            // Fechas: DD/MM/AAAA (o aaaa-mm-dd) con la capa compartida SapDate.
+            if ($field === 'valid_until' && $value !== null && $value !== '') {
+                $iso = \App\Support\SapDate::parse($value);
+                $value = $iso ?? '__bad__';
+            }
             $error = match ($field) {
                 'guest_name' => (trim((string) $value) === '' ? 'El receptor es obligatorio.' : (mb_strlen((string) $value) > 180 ? 'Máximo 180 caracteres.' : null)),
                 'guest_company' => mb_strlen((string) $value) > 255 ? 'Máximo 255 caracteres.' : null,
-                'valid_until' => ($value && ! strtotime((string) $value)) ? 'Fecha no válida.' : null,
+                'valid_until' => $value === '__bad__' ? 'Fecha no válida: escríbela como DD/MM/AAAA.' : null,
                 'status' => ! in_array($value, ['sent', 'rejected', 'expired'], true)
-                    ? 'Desde la hoja solo se marca Enviada, Rechazada o Vencida (Aceptada se hace en la cotización: genera el pedido).'
+                    ? 'Desde la hoja solo se marca Enviada, Rechazada o Vencida (Aceptada se hace en la cotización: genera la requisición).'
                     : ($quote->status === 'accepted' ? 'La cotización ya está aceptada.' : null),
                 default => null,
             };

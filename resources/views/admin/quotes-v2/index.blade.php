@@ -76,7 +76,7 @@
     // Indicadores (clic = filtro rápido; otro clic lo quita): [id, etiqueta, ícono, color, descripción]
     $kpis = [
         ['sent', 'ENVIADAS', 'send', '#1d4ed8', 'Esperando respuesta'],
-        ['accepted', 'ACEPTADAS', 'okc', '#15803d', 'Generaron pedido'],
+        ['accepted', 'ACEPTADAS', 'okc', '#15803d', 'Generaron requisición'],
         ['expired', 'VENCIDAS', 'clock', '#a16207', 'Pasó la vigencia'],
         ['followup', 'SEGUIMIENTO PENDIENTE', 'phone', '#c2410c', 'Enviadas sin seguimiento'],
         ['total', 'TOTAL', 'doc', '#374151', 'cotizaciones en el sistema'],

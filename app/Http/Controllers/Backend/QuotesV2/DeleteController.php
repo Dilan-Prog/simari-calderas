@@ -59,8 +59,8 @@ class DeleteController extends Controller
         if ($q->status === 'accepted' && $q->salesOrders->isNotEmpty()) {
             foreach ($q->salesOrders as $o) {
                 $blocks[] = [
-                    'title' => "Está aceptada y ya generó el pedido {$o->order_number}: el pedido no se cancela solo",
-                    'detail' => 'Cancela o ajusta primero el pedido en Ventas › Pedidos.',
+                    'title' => "Está aceptada y ya generó la requisición {$o->order_number}: la requisición no se cancela sola",
+                    'detail' => 'Cancela o ajusta primero la requisición en Ventas › Requisiciones.',
                     'url' => \Illuminate\Support\Facades\Route::has('admin.sales-orders.show') ? route('admin.sales-orders.show', $o->id) : null,
                 ];
             }
@@ -99,7 +99,7 @@ class DeleteController extends Controller
         DB::transaction(function () use ($data, &$updated, &$skipped) {
             foreach (Quote::with('salesOrders:id,quote_id')->whereIn('id', $data['ids'])->lockForUpdate()->get() as $q) {
                 if ($q->status === 'accepted' && $q->salesOrders->isNotEmpty()) {
-                    $skipped[] = ['id' => $q->id, 'quote_number' => $q->quote_number, 'reason' => 'Aceptada con pedido'];
+                    $skipped[] = ['id' => $q->id, 'quote_number' => $q->quote_number, 'reason' => 'Aceptada con requisición'];
                     continue;
                 }
                 if ($q->status === $data['mode']) {

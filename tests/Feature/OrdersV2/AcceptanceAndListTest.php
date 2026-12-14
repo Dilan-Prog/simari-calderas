@@ -59,7 +59,7 @@ class AcceptanceAndListTest extends TestCase
         $row = collect($json['rows'])->firstWhere('id', $order->id);
         $this->assertSame($order->order_number, $row['order_number']);
         $this->assertSame('parcialmente_entregado', $row['status']);
-        $this->assertSame('warn', $row['status_tone']);
+        $this->assertSame('brand', $row['status_tone']); // Entregada parcialmente (naranja)
         $this->assertSame(['id' => $quote->id, 'number' => $quote->quote_number], $row['quote']);
         $this->assertSame('Lácteos del Bajío', $row['customer']['name']);
         $this->assertSame('QRO', $row['warehouse_code']);
@@ -77,7 +77,7 @@ class AcceptanceAndListTest extends TestCase
 
         $this->assertSame(1, $json['kpis']['parcialmente_entregado']);
         $this->assertSame(1, $json['kpis']['pendiente']);
-        $this->assertSame(2, $json['kpis']['por_entregar']);
+        $this->assertSame(1, $json['kpis']['por_entregar']); // En orden de compra + Entregada parcialmente
         $this->assertSame(2, $json['kpis']['total']);
 
         $this->assertSame([$order->id], array_column($this->getJson(route('admin.orders-v2.data', ['q' => $quote->quote_number]))->json('rows'), 'id'));

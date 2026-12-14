@@ -21,7 +21,7 @@
                     </div>
                     <div class="qd-grid" style="grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 10px;">
                         <div class="qd-f"><span class="qd-f__l">Etapa</span><span class="qd-ro">{{ $curStage ?: '—' }}</span></div>
-                        <div class="qd-f"><span class="qd-f__l">Cierre</span><span class="qd-ro">{{ $deal['expected_close_date'] ?? '—' }}</span></div>
+                        <div class="qd-f"><span class="qd-f__l">Cierre</span><span class="qd-ro">{{ ! empty($deal['expected_close_date']) ? \Carbon\Carbon::parse($deal['expected_close_date'])->format('d/m/Y') : '—' }}</span></div>
                         <div class="qd-f"><span class="qd-f__l">Monto</span><span class="qd-ro qd-mono">${{ number_format((float) ($deal['amount'] ?? 0), 2) }}</span></div>
                         <div class="qd-f"><span class="qd-f__l">Estatus</span><span class="qd-ro">{{ $deal['status'] ?? '—' }}</span></div>
                     </div>

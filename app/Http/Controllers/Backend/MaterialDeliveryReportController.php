@@ -64,7 +64,7 @@ class MaterialDeliveryReportController extends Controller
 
     private function getEligibleSalesOrders()
     {
-        return SalesOrder::whereIn('status', ['en_preparacion', 'parcialmente_entregado', 'entregado'])
+        return SalesOrder::whereIn('status', ['en_preparacion', 'aprobado', 'en_orden_compra', 'parcialmente_entregado', 'entregado'])
             ->with('customer')
             ->latest()
             ->get(['id', 'order_number', 'customer_id', 'status']);
@@ -77,7 +77,7 @@ class MaterialDeliveryReportController extends Controller
         $validated = $request->validate([
             'sales_order_id'   => [
                 'required',
-                Rule::exists('sales_orders', 'id')->whereIn('status', ['en_preparacion', 'parcialmente_entregado', 'entregado']),
+                Rule::exists('sales_orders', 'id')->whereIn('status', ['en_preparacion', 'aprobado', 'en_orden_compra', 'parcialmente_entregado', 'entregado']),
             ],
             'delivery_date'    => 'required|date',
             'delivery_location'=> 'nullable|string|max:200',

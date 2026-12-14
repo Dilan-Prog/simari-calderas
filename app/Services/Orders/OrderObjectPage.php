@@ -14,21 +14,25 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Pedido en «modo ver» (PedidoVer.dc.html): arma TODO lo que pinta resources/views/admin/orders-v2/ver/show.blade.php
+ * Requisición (antes Pedido) en «modo ver» (PedidoVer.dc.html): arma TODO lo que pinta resources/views/admin/orders-v2/ver/show.blade.php
  * ($page). La vista solo recorre este arreglo. Un dato sin fuente real va en null y la vista lo pinta «—».
  * Forma acordada con la vista: scratchpad/orders-ver-shape.md (comentario al inicio de ver/show.blade.php).
  */
 class OrderObjectPage
 {
-    private const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-
+    /** Textos del diálogo «Cambiar estado» (CS del diseño). */
     private const STATUS_HINTS = [
-        'pendiente' => 'Recién creado; aún no se empieza a surtir.',
-        'en_preparacion' => 'El almacén ya empezó a surtir el material.',
-        'parcialmente_entregado' => 'Se calcula solo al registrar entregas.',
-        'entregado' => 'Se calcula solo cuando todo está entregado.',
-        'cancelado' => 'Pide motivo. No se registran más entregas.',
+        'pendiente' => 'Regresa a revisión (sin orden de compra)',
+        'aprobado' => 'Usa «Aprobar» en la barra',
+        'rechazado' => 'Usa «Rechazar…» (motivo F4)',
+        'en_orden_compra' => 'Automático al crear la orden de compra',
+        'parcialmente_entregado' => 'Lo calcula el sistema con las entregas',
+        'entregado' => 'Lo calcula el sistema al entregar todo',
+        'cancelado' => 'Pide motivo · la requisición ya no se surte',
     ];
+
+    /** Escalones del flujo de estados (PD_FLOW del diseño). */
+    private const FLOW = ['pendiente', 'aprobado', 'en_orden_compra', 'parcialmente_entregado', 'entregado'];
 
     private SalesOrder $o;
     private ?User $user;
@@ -59,7 +63,8 @@ class OrderObjectPage
         }
         $c = $d instanceof Carbon ? $d : Carbon::parse($d);
 
-        return $c->format('d') . ' ' . self::MONTHS[$c->month - 1] . ' ' . $c->format('Y') . ($time ? ' · ' . $c->format('H:i') : '');
+        // DD/MM/AAAA (todo Ventas y CRM), con « HH:MM» si lleva hora.
+        return $c->format('d/m/Y') . ($time ? ' ' . $c->format('H:i') : '');
     }
 
     private function payload(): array
@@ -67,7 +72,9 @@ class OrderObjectPage
         $o = $this->o;
         $s = $this->state;
         $canEdit = $this->user?->hasPermission('sales-orders', 'edit') ?? false;
-        $cancelled = $o->status === 'cancelado';
+        $cancelled = in_array($o->status, ['cancelado', 'rechazado'], true);
+        $canPurchase = ($this->user?->hasPermission('purchase-orders', 'create') ?? false) && Route::has('admin.orders-v2.po.create');
+        $purchase = $this->purchaseOrders();
         $itemsBlock = $this->items();
         $deliveries = $this->deliveries();
         $log = $this->log();
@@ -76,33 +83,43 @@ class OrderObjectPage
             'header' => $this->header(),
             'urls' => [
                 'index' => route('admin.orders-v2.index'),
-                'edit' => $canEdit && ! $cancelled ? route('admin.orders-v2.edit', $o) : null,
-                'delivery' => $canEdit && ! $cancelled && ! $o->is_draft ? route('admin.orders-v2.delivery', ['order' => $o->id, 'item' => '__ITEM__']) : null,
+                'delivery' => $canEdit && $o->canDeliver() ? route('admin.orders-v2.deliveries', $o) : null,
                 'status' => $canEdit ? route('admin.orders-v2.status', $o) : null,
+                'approve' => $canEdit && $o->isRevision() ? route('admin.orders-v2.approve', $o) : null,
+                'reject' => $canEdit && $o->isRevision() ? route('admin.orders-v2.reject', $o) : null,
+                'purchaseOrder' => $canPurchase && $o->isApproved() ? route('admin.orders-v2.po.create', $o) : null,
+                'purchaseOrders' => Route::has('admin.purchase-orders.index') ? route('admin.purchase-orders.index') : null,
                 // «Generar servicio» (POST); con servicio ya generado el endpoint devuelve el existente.
                 'service' => $canEdit && ! $cancelled && Route::has('admin.orders-v2.service') ? route('admin.orders-v2.service', $o) : null,
                 'history' => Route::has('admin.system-logs.index') ? route('admin.system-logs.index', ['entity_type' => 'sales_order', 'entity_id' => $o->id]) : null,
                 'print' => null,
                 'classic' => route('admin.sales-orders.show', ['salesOrder' => $o->id, 'clasica' => 1]),
-                'create' => route('admin.orders-v2.create'),
+                'quotes' => Route::has('admin.quotes-v2.index') ? route('admin.quotes-v2.index') : null,
             ],
             'perm' => [
                 'canEdit' => $canEdit,
-                'canCreate' => $this->user?->hasPermission('sales-orders', 'create') ?? false,
+                'canPurchase' => $canPurchase,
             ],
             'today' => today()->toDateString(),
             'tiles' => $this->tiles($itemsBlock),
             'tabs' => [
                 ['key' => 'resumen', 'label' => 'Resumen'],
                 ['key' => 'partidas', 'label' => 'Partidas', 'count' => count($itemsBlock['rows'])],
-                ['key' => 'entregas', 'label' => 'Entregas', 'count' => count($deliveries['rows'])],
+                // La OC va entre Partidas y Entregas (orden del flujo, PD_TAB_ORD del diseño).
+                ['key' => 'ordenes', 'label' => 'Órdenes de compra', 'count' => count($purchase['rows'])],
+                ['key' => 'entregas', 'label' => 'Entregas', 'count' => $deliveries['count']],
                 ['key' => 'documentos', 'label' => 'Documentos'],
                 ['key' => 'servicio', 'label' => 'Servicio técnico'],
                 ['key' => 'registro', 'label' => 'Registro', 'count' => count($log['changes'])],
             ],
             'summary' => $this->summary($itemsBlock, $deliveries),
             'items' => $itemsBlock,
+            'flow' => $this->flow($itemsBlock, $deliveries, $purchase),
+            'purchase' => $purchase,
             'deliveries' => $deliveries,
+            'rejectReasons' => collect(SalesOrderService::REJECT_REASONS)->map(fn ($t, $k) => [(string) $k, $t])->values()->all(),
+            'warehouses' => array_values(array_map(fn ($w) => ['id' => $w['id'], 'code' => $w['code'], 'name' => $w['name']], array_filter(OrderPresenter::warehouses(), fn ($w) => $w['active']))),
+            'flash' => session('status'),
             'documents' => $this->documents(),
             'service' => $this->service(),
             'log' => $log,
@@ -151,6 +168,7 @@ class OrderObjectPage
             'status' => ['key' => $s['status'], 'label' => $s['status_label'], 'tone' => $s['status_tone']],
             'isDraft' => (bool) $o->is_draft,
             'cancelReason' => $o->cancel_reason,
+            'rejectReason' => $o->reject_reason ?? null,
             'customer' => $o->customer ? [
                 'id' => $o->customer->id, 'name' => OrderPresenter::customerName($o->customer), 'rfc' => $o->customer->rfc,
                 'href' => $this->customerHref($o->customer->id),
@@ -218,6 +236,7 @@ class OrderObjectPage
                 $rows[] = [
                     'sort' => ($d->delivered_on?->format('Y-m-d') ?? '') . sprintf('%010d', $d->id),
                     'id' => $d->id,
+                    'number' => $d->delivery_number ?? null,
                     'date' => self::date($d->delivered_on),
                     'remision' => $d->remision,
                     'pos' => (string) (($k + 1) * 10),
@@ -239,13 +258,20 @@ class OrderObjectPage
             return $r;
         }, $rows);
         $pending = (int) $this->o->items->sum(fn ($i) => $i->pending);
+        // Entregas = folios ENT distintos (las de antes, sin folio, cuentan una por fila).
+        $count = collect($rows)->map(fn ($r) => $r['number'] ?: 'id:' . $r['id'])->unique()->count();
 
         return [
             'rows' => $rows,
+            'count' => $count,
             'legacy' => $legacy,
             'pendingTotal' => $pending,
-            'canRegister' => $pending > 0 && $this->o->status !== 'cancelado' && ! $this->o->is_draft
+            'hasPurchase' => $this->o->canDeliver() || in_array($this->o->status, ['entregado'], true),
+            'canRegister' => $pending > 0 && $this->o->canDeliver() && ! $this->o->is_draft
                 && ($this->user?->hasPermission('sales-orders', 'edit') ?? false),
+            'why' => $pending <= 0 ? 'No hay material pendiente de entregar'
+                : (! $this->o->canDeliver() ? 'Crear entrega: disponible cuando la requisición ya tiene su orden de compra' : null),
+            'next' => SalesOrderService::nextDeliveryNumber($this->o),
         ];
     }
 
@@ -273,12 +299,12 @@ class OrderObjectPage
             ['l' => 'Partidas', 'v' => (string) $tot['lines'], 's' => $tot['lines'] . ' de material · ' . $svc . ' de servicio', 'tab' => 'partidas'],
             ['l' => 'Avance de entrega', 'v' => $pct . ' %', 's' => $tot['qty_delivered'] . ' de ' . $tot['qty_ordered'] . ' piezas',
                 'tone' => $pct >= 100 ? 'ok' : 'warn', 'bar' => $pct, 'tab' => 'entregas'],
-            ['l' => 'Pendiente por entregar', 'v' => $tot['qty_pending'] . ' pzas', 's' => $posPending . ' posiciones con pendiente',
+            ['l' => 'Pendiente por entregar', 'v' => $tot['qty_pending'] . ((int) $tot['qty_pending'] === 1 ? ' pza' : ' pzas'), 's' => $posPending . ($posPending === 1 ? ' posición con pendiente' : ' posiciones con pendiente'),
                 'tone' => $tot['qty_pending'] ? 'warn' : 'ok', 'tab' => 'entregas'],
             ['l' => 'Fecha de entrega', 'v' => self::date($committed), 's' => $dates->isNotEmpty() ? 'Posiciones del ' . self::date($dates->first()) . ' al ' . self::date($dates->last()) : null, 'tab' => 'resumen'],
             $o->quote
                 ? ['l' => 'Cotización origen', 'v' => $o->quote->quote_number, 's' => 'Aceptada ' . (self::date($o->quote->accepted_at) ?? '—'), 'tone' => 'link', 'href' => $this->quoteHref($o->quote->id)]
-                : ['l' => 'Cotización origen', 'v' => null, 's' => 'Pedido sin cotización'],
+                : ['l' => 'Cotización origen', 'v' => null, 's' => 'Requisición sin cotización'],
         ];
     }
 
@@ -305,10 +331,13 @@ class OrderObjectPage
         return [
             'general' => [
                 ['l' => 'Folio', 'v' => $o->order_number, 'mono' => true, 'strong' => 700],
-                ['l' => 'Clase de documento', 'v' => 'Pedido de venta'],
-                ['l' => 'Estado', 'v' => $s['status_label'], 'tone' => $s['status_tone'], 'sub' => $o->cancel_reason ? 'Motivo: ' . $o->cancel_reason : null],
+                ['l' => 'Clase de documento', 'v' => 'REQ · Requisición estándar'],
+                ['l' => 'Estado', 'v' => $s['status_label'], 'tone' => $s['status_tone'],
+                    'sub' => $o->status === 'rechazado' && ($o->reject_reason ?? null) ? 'Motivo: ' . $o->reject_reason : ($o->cancel_reason ? 'Motivo: ' . $o->cancel_reason : null)],
                 ['l' => 'Cotización de origen', 'v' => $o->quote?->quote_number, 'mono' => true, 'href' => $this->quoteHref($o->quote_id)],
-                ['l' => 'Pedido del cliente (OC)', 'v' => $o->customerPurchaseOrder?->po_number, 'mono' => true],
+                ['l' => 'OC del cliente', 'v' => $o->customerPurchaseOrder?->po_number, 'mono' => true],
+                ['l' => 'Orden de compra', 'v' => ($pc = OrderPresenter::purchaseOrderChip($o)) ? $pc['number'] . ($pc['count'] > 1 ? ' +' . ($pc['count'] - 1) : '') : null, 'mono' => true, 'goto' => 'ordenes'],
+                ['l' => 'Aprobada', 'v' => ($o->approved_at ?? null) ? self::date($o->approved_at, true) : null],
                 ['l' => 'Fecha del documento', 'v' => self::date($o->created_at)],
                 ['l' => 'Vendedor', 'v' => $o->quote?->createdBy ? QuoteV2Presenter::userName($o->quote->createdBy) : ($o->createdBy ? QuoteV2Presenter::userName($o->createdBy) : null)],
                 ['l' => 'Negocio', 'v' => $deal ? $deal->folio . ' · ' . $deal->name : null],
@@ -352,13 +381,22 @@ class OrderObjectPage
             [$ql, $qt] = \App\Support\QuoteCatalogs::statusChip($o->quote->status);
             $docs[] = ['type' => 'Cotización', 'number' => $o->quote->quote_number, 'href' => $this->quoteHref($o->quote->id),
                 'date' => self::date($o->quote->accepted_at ?? $o->quote->created_at), 'amount' => (float) $o->quote->total,
-                'detail' => 'Origen del pedido', 'status' => ['label' => $ql, 'tone' => $qt]];
+                'detail' => 'Origen de la requisición', 'status' => ['label' => $ql, 'tone' => $qt]];
             $seen['quote:' . $o->quote->id] = true;
         }
         if ($po = $o->customerPurchaseOrder) {
             $docs[] = ['type' => 'OC del cliente', 'number' => $po->po_number,
                 'href' => Route::has('admin.customer-purchase-orders.download') ? route('admin.customer-purchase-orders.download', $po->id) : null,
                 'date' => self::date($po->po_date), 'amount' => null, 'detail' => $po->original_name, 'status' => null];
+        }
+        foreach ($this->purchaseOrders()['rows'] as $po) {
+            $seen['purchase_order:' . $po['id']] = true;
+            $docs[] = ['type' => 'Orden de compra', 'number' => $po['number'], 'href' => $po['href'], 'date' => self::date($po['order_date']),
+                'amount' => $po['total'], 'detail' => 'Proveedor ' . ($po['supplier'] ?? '—') . ' · referencia ' . $o->order_number, 'status' => ['label' => $po['status_label'], 'tone' => $po['status_tone']]];
+        }
+        foreach ($this->deliveryGroups() as $g) {
+            $docs[] = ['type' => 'Entrega', 'number' => $g['number'], 'href' => null, 'date' => $g['date'], 'amount' => null,
+                'detail' => ($g['remision'] ? 'Remisión ' . $g['remision'] . ' · ' : '') . $g['lines'], 'status' => ['label' => 'Entregada', 'tone' => 'ok']];
         }
         try {
             foreach (DocumentFlow::flow($o) as $n) {
@@ -475,10 +513,11 @@ class OrderObjectPage
                         'detail' => $o->quote ? 'Desde ' . $o->quote->quote_number : 'Sin cotización', '_at' => $l->id];
                 } elseif (array_key_exists('status', $new)) {
                     [, $tone] = OrderPresenter::statusChip((string) $new['status']);
-                    $changes[] = ['date' => $at, 'user' => $by, 'event' => 'Estado', 'before' => $labels($old['status'] ?? null), 'after' => $labels($new['status']),
-                        'tone' => $tone, 'detail' => $new['cancel_reason'] ?? null, '_at' => $l->id];
+                    $ev = ['aprobado' => 'Aprobación', 'rechazado' => 'Rechazo', 'en_orden_compra' => 'Orden de compra', 'cancelado' => 'Cancelación'][$new['status']] ?? 'Estado';
+                    $changes[] = ['date' => $at, 'user' => $by, 'event' => $ev, 'before' => $labels($old['status'] ?? null), 'after' => $labels($new['status']),
+                        'tone' => $tone, 'detail' => $new['cancel_reason'] ?? ($new['reject_reason'] ?? null), '_at' => $l->id];
                 } elseif (array_key_exists('is_draft', $new) && ! $new['is_draft']) {
-                    $changes[] = ['date' => $at, 'user' => $by, 'event' => 'Confirmado', 'before' => 'Borrador', 'after' => 'Pendiente', 'tone' => 'info', 'detail' => null, '_at' => $l->id];
+                    $changes[] = ['date' => $at, 'user' => $by, 'event' => 'Confirmado', 'before' => 'Borrador', 'after' => 'Revisión', 'tone' => 'info', 'detail' => null, '_at' => $l->id];
                 } elseif ($l->action === 'updated') {
                     $fields = array_diff(array_keys($new), ['updated_at']);
                     if (! $fields) {
@@ -496,7 +535,7 @@ class OrderObjectPage
             foreach ($item->deliveries as $d) {
                 $changes[] = ['date' => self::date($d->created_at, true), 'user' => $d->user ? QuoteV2Presenter::userName($d->user) : null,
                     'event' => 'Entrega', 'before' => null, 'after' => null, 'tone' => 'ok',
-                    'detail' => ($d->remision ?: 'Sin remisión') . ' · pos. ' . (($k + 1) * 10) . ': ' . $d->quantity, '_ts' => $d->created_at?->timestamp];
+                    'detail' => (($d->delivery_number ?? null) ? $d->delivery_number . ' · ' : '') . ($d->remision ?: 'Sin remisión') . ' · pos. ' . (($k + 1) * 10) . ': ' . $d->quantity, '_ts' => $d->created_at?->timestamp];
             }
         }
         // Más reciente primero (por fecha legible no se ordena bien: se usa la hora real).
@@ -519,31 +558,131 @@ class OrderObjectPage
                 ['l' => 'ID interno', 'v' => (string) $o->id, 'mono' => true],
                 ['l' => 'Creado', 'v' => self::date($o->created_at, true), 'sub' => $o->createdBy ? 'por ' . QuoteV2Presenter::userName($o->createdBy) : null],
                 ['l' => 'Última modificación', 'v' => self::date($o->updated_at, true)],
-                ['l' => 'Origen', 'v' => $o->quote ? 'Cotización ' . $o->quote->quote_number : 'Captura manual', 'href' => $this->quoteHref($o->quote_id)],
+                ['l' => 'Origen', 'v' => $o->quote ? 'Cotización ' . $o->quote->quote_number . ' (aceptada)' : 'Captura manual', 'href' => $this->quoteHref($o->quote_id)],
                 ['l' => 'Creado por', 'v' => $o->createdBy ? QuoteV2Presenter::userName($o->createdBy) : null],
             ],
             'changes' => $changes,
         ];
     }
 
+    /**
+     * Opciones del diálogo «Cambiar estado» (CS / csWhyNot del diseño): a mano solo «Revisión» (desde Aprobada,
+     * Rechazada o Cancelada sin OC ni entregas) y «Cancelada» (pide motivo). Las demás explican por qué no.
+     */
     private function statuses(): array
     {
-        $current = $this->o->status;
+        $o = $this->o;
+        $cur = OrderPresenter::displayStatus($o);
+        $hasPo = SalesOrderService::hasPurchaseOrder($o);
+        $anyDl = $o->items->contains(fn ($i) => $i->quantity_delivered > 0);
+        $allDl = $o->items->isNotEmpty() && $o->items->every(fn ($i) => $i->quantity_delivered >= $i->quantity_ordered);
+        $isRev = $o->isRevision();
         $out = [];
         foreach (OrderPresenter::STATUS as $key => [$label, $tone]) {
             if ($key === 'borrador') {
                 continue;
             }
-            $manual = in_array($key, SalesOrderService::MANUAL_STATUSES, true);
+            $why = match (true) {
+                $key === $cur => 'Estado actual',
+                $key === 'aprobado' => $isRev ? 'Usa «Aprobar» en la barra' : 'Solo desde Revisión',
+                $key === 'rechazado' => $isRev ? 'Usa «Rechazar…» en la barra (motivo F4)' : 'Solo desde Revisión',
+                $key === 'en_orden_compra' => 'Automático al crear la orden de compra',
+                in_array($key, ['parcialmente_entregado', 'entregado'], true) => 'Automático: se crea una entrega',
+                $key === 'pendiente' => $hasPo || $anyDl ? 'Ya tiene orden de compra' : (in_array($cur, ['aprobado', 'rechazado', 'cancelado'], true) ? null : 'Solo desde Aprobada o Rechazada'),
+                $key === 'cancelado' => $allDl ? 'Ya se entregó todo' : null,
+                default => null,
+            };
             $out[] = [
                 'key' => $key, 'label' => $label, 'tone' => $tone, 'hint' => self::STATUS_HINTS[$key] ?? null,
-                'disabled' => ! $manual || $key === $current,
-                'why' => $key === $current ? 'Estado actual' : (! $manual ? 'Se calcula con las entregas' : null),
+                'disabled' => $why !== null, 'why' => $why,
                 'needsReason' => $key === 'cancelado',
             ];
         }
 
         return $out;
+    }
+
+    /** Órdenes de compra de la requisición (pestaña «Órdenes de compra»): filas + posiciones. */
+    private function purchaseOrders(): array
+    {
+        if (! array_key_exists('po', $this->memo)) {
+            $rows = OrderPresenter::purchaseOrderRows($this->o);
+            $lines = [];
+            foreach ($rows as $po) {
+                foreach ($po['items'] as $x) {
+                    $lines[] = ['po' => $po['number'], 'pos' => $x['pos'], 'sku' => $x['sku'], 'name' => $x['name'], 'qty' => $x['quantity'],
+                        'unit_price' => $x['unit_price'], 'amount' => $x['amount']];
+                }
+            }
+            $this->memo['po'] = ['rows' => array_map(fn ($r) => array_merge($r, [
+                'order_date' => $r['order_date'], 'order_date_txt' => self::date($r['order_date']), 'expected_txt' => self::date($r['expected_date']),
+            ]), $rows), 'lines' => $lines];
+        }
+
+        return $this->memo['po'];
+    }
+
+    /** Entregas agrupadas por folio ENT (las anteriores sin folio, una por fila). */
+    private function deliveryGroups(): array
+    {
+        $g = [];
+        foreach ($this->o->items as $k => $item) {
+            foreach ($item->deliveries as $d) {
+                $key = ($d->delivery_number ?? null) ?: 'id:' . $d->id;
+                $g[$key] ??= ['number' => ($d->delivery_number ?? null) ?: 'Entrega ' . $d->id, 'date' => self::date($d->delivered_on), 'remision' => $d->remision, 'lines' => [], 'pz' => 0, 'iso' => $d->delivered_on?->format('Y-m-d')];
+                $g[$key]['lines'][] = 'pos. ' . (($k + 1) * 10) . ': ' . (int) $d->quantity;
+                $g[$key]['pz'] += (int) $d->quantity;
+            }
+        }
+
+        return array_values(array_map(fn ($x) => array_merge($x, ['lines' => implode(', ', $x['lines'])]), $g));
+    }
+
+    /**
+     * Flujo de documentos estilo SAP (PedidoVer: «Flujo de documentos»): escalones del estado y tarjetas
+     * Cotización → Requisición → Orden de compra → Entregas, con la nota del siguiente paso.
+     */
+    private function flow(array $items, array $deliveries, array $purchase): array
+    {
+        $o = $this->o;
+        $cur = OrderPresenter::displayStatus($o);
+        $lost = in_array($cur, ['rechazado', 'cancelado'], true);
+        $steps = $cur === 'rechazado' ? ['pendiente', 'rechazado'] : ($cur === 'cancelado' ? array_merge(array_slice(self::FLOW, 0, 1), ['cancelado']) : self::FLOW);
+        $idx = array_search($cur, $steps, true);
+        $idx = $idx === false ? 0 : $idx;
+        $stepsOut = [];
+        foreach ($steps as $i => $k) {
+            [$label, $tone] = OrderPresenter::statusChip($k);
+            $stepsOut[] = ['key' => $k, 'label' => $label, 'tone' => $tone, 'done' => $i < $idx, 'current' => $i === $idx];
+        }
+        $isApr = $o->isApproved();
+        $pos = $purchase['rows'];
+        $po0 = $pos[0] ?? null;
+        $tot = $items['total'];
+        $pct = $tot['progress_pct'];
+        $groups = $this->deliveryGroups();
+        $cards = [];
+        $cards[] = $o->quote
+            ? ['k' => '1', 't' => 'Cotización', 'f' => $o->quote->quote_number, 'st' => 'Aceptada', 'tone' => 'ok',
+                'd' => 'Aceptada el ' . (self::date($o->quote->accepted_at) ?? '—'), 'href' => $this->quoteHref($o->quote->id)]
+            : ['k' => '1', 't' => 'Cotización', 'f' => 'Sin cotización', 'st' => '—', 'tone' => 'neu', 'd' => 'Requisición de antes', 'href' => null];
+        [$sl, $st] = OrderPresenter::statusChip($cur);
+        $cards[] = ['k' => '2', 't' => 'Requisición', 'f' => $o->order_number, 'st' => $sl, 'tone' => $st, 'd' => 'Creada ' . self::date($o->created_at, true), 'href' => null, 'current' => true];
+        $cards[] = $po0
+            ? ['k' => '3', 't' => 'Orden de compra', 'f' => $po0['number'] . (count($pos) > 1 ? ' +' . (count($pos) - 1) : ''), 'st' => $po0['status_label'] . ' (proveedor)', 'tone' => $po0['status_tone'],
+                'd' => ($po0['supplier'] ?? '—') . ' · requerida ' . (self::date($po0['expected_date']) ?? '—'), 'href' => $po0['href'], 'tab' => 'ordenes']
+            : ['k' => '3', 't' => 'Orden de compra', 'f' => $lost ? 'No aplica' : 'Por crear', 'st' => $lost ? $sl : ($isApr ? 'Lista para crear' : 'Requiere Aprobada'),
+                'tone' => $lost ? 'bad' : ($isApr ? 'ok' : 'neu'), 'd' => $isApr ? 'Usa «Crear Orden de Compra»' : ($lost ? '—' : 'Primero aprobar la requisición'), 'href' => null, 'tab' => 'ordenes'];
+        $n = count($groups);
+        $cards[] = ['k' => '4', 't' => 'Entregas', 'f' => $n ? $n . ($n === 1 ? ' entrega' : ' entregas') : 'Sin entregas', 'st' => $pct . ' % entregado',
+            'tone' => $pct >= 100 ? 'ok' : ($pct > 0 ? 'brand' : 'neu'), 'd' => $tot['qty_delivered'] . ' de ' . $tot['qty_ordered'] . ' piezas', 'href' => null, 'tab' => 'entregas'];
+
+        $note = $lost ? 'La requisición quedó ' . mb_strtolower($sl) . ': el flujo se detiene'
+            : ($cur === 'pendiente' ? 'Siguiente paso: Aprobar o Rechazar'
+                : ($isApr ? 'Siguiente paso: Crear Orden de Compra'
+                    : ($cur === 'entregado' ? 'Flujo completo' : 'Siguiente paso: Crear entrega (parcial)')));
+
+        return ['steps' => $stepsOut, 'cards' => $cards, 'note' => $note];
     }
 
     /** Importe con formato «$1,234.56»; null → null (la vista muestra «—»). */

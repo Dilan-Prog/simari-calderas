@@ -1,4 +1,4 @@
-{{-- 4 · DOCUMENTOS: flujo del documento (ALV): cotización, OC del cliente, pedido, remisiones, factura, servicio --}}
+{{-- 4 · DOCUMENTOS: flujo del documento (ALV): cotización, OC del cliente, requisición, órdenes de compra, entregas, factura, servicio --}}
 @php $docs = $page['documents'] ?? []; @endphp
 <div class="ov-grid">
     <section class="ov-box ov-s12" aria-label="Flujo del documento">

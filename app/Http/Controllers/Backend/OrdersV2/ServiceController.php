@@ -39,8 +39,8 @@ class ServiceController extends Controller
             'ok' => true,
             'created' => $created,
             'message' => $created
-                ? "Servicio técnico {$service->service_number} generado desde el pedido {$order->order_number}."
-                : "El pedido {$order->order_number} ya tiene el servicio técnico {$service->service_number}.",
+                ? "Servicio técnico {$service->service_number} generado desde la requisición {$order->order_number}."
+                : "La requisición {$order->order_number} ya tiene el servicio técnico {$service->service_number}.",
             'service' => [
                 'id' => $service->id,
                 'number' => $service->service_number,

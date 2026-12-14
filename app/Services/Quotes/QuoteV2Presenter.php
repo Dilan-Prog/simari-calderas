@@ -188,6 +188,20 @@ class QuoteV2Presenter
             ])->values()->all();
     }
 
+    /**
+     * Estatus de la requisición (sales_orders.status) → [etiqueta, tono]. Usa OrderPresenter::statusChip; el valor
+     * viejo «en_preparacion» se muestra como Aprobada.
+     */
+    public static function orderStatusChip(string $status): array
+    {
+        $key = $status === 'en_preparacion' ? 'aprobado' : $status;
+        if (class_exists(\App\Services\Orders\OrderPresenter::class)) {
+            return \App\Services\Orders\OrderPresenter::statusChip($key);
+        }
+
+        return [$status, 'neu'];
+    }
+
     public static function row(Quote $q, array $taskDue = []): array
     {
         [$label, $tone] = QuoteCatalogs::statusChip($q->status);
@@ -311,6 +325,13 @@ class QuoteV2Presenter
         } catch (\Throwable $e) {
             $flow = [];
         }
+        // El pedido ahora se llama Requisición: etiqueta del nodo y estatus legible (Revisión, Aprobada…).
+        foreach ($flow as $i => $n) {
+            if (($n['type'] ?? '') === 'sales_order') {
+                $flow[$i]['label'] = 'Requisición';
+                $flow[$i]['status'] = ($n['status'] ?? null) !== null ? self::orderStatusChip((string) $n['status'])[0] : null;
+            }
+        }
 
         return [
             'id' => $q->id,
@@ -409,7 +430,11 @@ class QuoteV2Presenter
                 'isr_retention_total' => (float) $q->isr_retention_total, 'total' => (float) $q->total,
             ],
             'flow' => $flow,
-            'sales_orders' => $q->salesOrders->map(fn ($o) => ['id' => $o->id, 'number' => $o->order_number, 'status' => $o->status])->values(),
+            'sales_orders' => $q->salesOrders->map(function ($o) {
+                [$label, $tone] = self::orderStatusChip((string) $o->status);
+
+                return ['id' => $o->id, 'number' => $o->order_number, 'status' => $o->status, 'status_label' => $label, 'status_tone' => $tone];
+            })->values(),
             'editable' => $user ? $q->isEditable($user) : false,
         ];
     }
