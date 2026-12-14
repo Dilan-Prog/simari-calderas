@@ -29,7 +29,6 @@
     $user = auth()->user();
     $userName = $user ? trim(($user->first_name ?? '') . ' ' . ($user->last_name ?? '')) : '';
     $roleName = optional(optional($user)->role)->name_role_es ?: optional(optional($user)->role)->name_role;
-    $hasDelete = $config['can']['delete'];
     $IC = [
         'userPlus' => 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM19 8v6M22 11h-6',
         'open' => 'M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6',
@@ -39,17 +38,11 @@
         'moon' => 'M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z',
     ];
     // Barra de acciones del diseño (tb): Nuevo lead · Abrir ficha completa | Respuestas rápidas | Modo oscuro.
-    // Editar y Eliminar los pide el contrato (ficha v2 de LIST y su diálogo); se pintan solo si existen.
+    // Editar y Eliminar no van: el tablero aprobado no los tiene (están en la ficha y en la Bandeja de leads).
     $bar = [
         ['id' => 'new', 'n' => 'Nuevo lead', 'icon' => $IC['userPlus'], 'pri' => true, 'tip' => 'Registrar lead manual', 'dis' => ! $config['can']['create']],
         ['id' => 'full', 'n' => 'Abrir ficha completa', 'icon' => $IC['open'], 'tip' => 'Selecciona un lead', 'dis' => true],
     ];
-    if ($config['urls']['edit']) {
-        $bar[] = ['id' => 'edit', 'n' => 'Editar', 'icon' => $IC['edit'], 'tip' => 'Editar el lead (ficha)', 'dis' => true];
-    }
-    if ($hasDelete) {
-        $bar[] = ['id' => 'delete', 'n' => 'Eliminar', 'icon' => $IC['trash'], 'tip' => 'Eliminar: cierra la conversación (no se borra nada)', 'dis' => true, 'danger' => true];
-    }
     $bar[] = ['id' => 'replies', 'n' => 'Respuestas rápidas', 'icon' => $IC['zap'], 'tip' => 'Configurar respuestas rápidas', 'sep' => true, 'dis' => ! $config['urls']['replies']];
     $bar[] = ['id' => 'dark', 'n' => 'Modo oscuro', 'icon' => $IC['moon'], 'tip' => 'Modo oscuro', 'sep' => true, 'iconOnly' => true, 'toggle' => true];
     $rows = $payload['rows'];
@@ -236,7 +229,4 @@
     <script type="application/json" data-lvi-boot>@json(['payload' => $payload, 'config' => $config], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP)</script>
 </div>
 
-@if ($hasDelete)
-    @include('admin.leads-v2.partials.delete-dialog', ['inbox' => $box])
-@endif
 @endsection

@@ -196,8 +196,6 @@
             var id = b.getAttribute('data-lvi-act');
             var tip = b.querySelector('[data-lvi-tip]');
             if (id === 'full') { b.disabled = !sel; if (tip) tip.textContent = sel ? 'Ficha completa de ' + sel.name : 'Selecciona un lead'; }
-            if (id === 'edit') { b.disabled = !sel || !U.edit; if (tip) tip.textContent = sel ? 'Editar a ' + sel.name : 'Selecciona un lead'; }
-            if (id === 'delete') { b.disabled = !sel || !window.LeadsV2Delete; if (tip) tip.textContent = sel ? 'Eliminar: cierra la conversación de ' + sel.name + ' (no se borra nada)' : 'Selecciona un lead'; }
             if (id === 'dark') { b.classList.toggle('on', dark); b.setAttribute('aria-pressed', dark ? 'true' : 'false'); }
         });
     }
@@ -1066,10 +1064,7 @@
             if (U.create) navigate(U.create);
             else toggleNew();
         } else if (id === 'full' && L) navigate(idUrl(U.show, L.id));
-        else if (id === 'edit' && L && U.edit) navigate(idUrl(U.edit, L.id));
-        else if (id === 'delete' && L && window.LeadsV2Delete) {
-            window.LeadsV2Delete.open([L.id], { onDone: function () { load({ lead: L.id }); } });
-        } else if (id === 'replies' && U.replies) navigate(U.replies);
+        else if (id === 'replies' && U.replies) navigate(U.replies);
         else if (id === 'dark') {
             dark = !dark;
             try { window.localStorage.setItem(THEME_KEY, dark ? 'dark' : 'light'); } catch (e) { /* nada */ }

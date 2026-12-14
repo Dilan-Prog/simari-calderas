@@ -92,9 +92,13 @@ class LeadContactLookupController extends Controller
      *
      * @return array<string, array<int, array<string, mixed>>>
      */
-    public static function matchesFor(Lead $lead): array
+    /** $withLinked: también el cliente ya ligado al lead, primero y marcado linked (Ficha del lead v2: «Ligado»). */
+    public static function matchesFor(Lead $lead, bool $withLinked = false): array
     {
         $groups = [];
+        if ($withLinked && $lead->customer_id && $lead->customer) {
+            $groups['Cliente ligado'] = [self::customerItem($lead->customer) + ['linked' => true]];
+        }
         $customerId = $lead->customer_id;
         $otherLeads = fn () => Lead::query()->where('id', '!=', $lead->id);
         $otherCustomers = fn () => Customer::query()->when($customerId, fn (Builder $w) => $w->where('id', '!=', $customerId));
