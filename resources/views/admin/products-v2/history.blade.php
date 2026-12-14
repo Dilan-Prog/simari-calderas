@@ -51,7 +51,7 @@
     $histCat = $product->category;
     $histCatPath = $histCat ? (($histCat->parent_id && $histCat->parent ? $histCat->parent->name . ' › ' : '') . $histCat->name) : null;
 @endphp
-<x-sap.page :f4-selects="true" title="Historial de cambios" :breadcrumb="$breadcrumb" :actions="$actions" module="Ecommerce › Productos" :back="$fichaUrl ?: $listUrl">
+<x-sap.page :f4-selects="true" :sap-dates="true" title="Historial de cambios" :breadcrumb="$breadcrumb" :actions="$actions" module="Ecommerce › Productos" :back="$fichaUrl ?: $listUrl">
     <section class="ph-head" aria-label="Encabezado del producto" data-sap-product-id="{{ $product->id }}">
         <div class="ph-head__top">
             <a class="ph-cover" href="{{ $fichaUrl ?: '#' }}" aria-label="Portada{{ $product->cover_image_url ? '' : ': sin imagen' }}. Abrir la ficha">

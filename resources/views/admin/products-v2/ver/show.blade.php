@@ -90,7 +90,7 @@
 @endpush
 
 @section('content')
-<x-sap.page :f4-selects="true" :title="$h['name'] ?? ''" :breadcrumb="$breadcrumb" :actions="$actions" mode="ver" module="Ecommerce › Productos"
+<x-sap.page :f4-selects="true" :sap-dates="true" :title="$h['name'] ?? ''" :breadcrumb="$breadcrumb" :actions="$actions" mode="ver" module="Ecommerce › Productos"
             :back="$listUrl" :up="$listUrl" :status-meta="'?tab=' . $activeTab" find-scope="datos del producto">
     <x-slot:header>
         @include('admin.products-v2.ver._header')

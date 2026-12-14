@@ -18,8 +18,8 @@ class SharedSapPiecesTest extends TestCase
             'id' => 'cot', 'title' => 'Cotizaciones', 'meta' => '2 en total',
             'columns' => [['label' => 'FECHA', 'type' => 'date'], ['label' => 'FOLIO'], ['label' => 'ESTADO'], ['label' => 'MONTO', 'right' => true, 'type' => 'money']],
             'rows' => [
-                ['cells' => [['v' => '02 dic 2026', 'sort' => '2026-12-02'], ['v' => 'COT-2026-0418', 'mono' => true], ['v' => 'Enviada', 'chip' => 'info'], ['v' => '$1,000.00', 'n' => 1000]], 'url' => '/admin/cotizaciones/1'],
-                ['cells' => ['01 dic 2026', ['v' => 'COT-2026-0417', 'mono' => true], ['v' => 'Aceptada', 'chip' => 'ok'], ['v' => '$500.50', 'n' => 500.5]], 'url' => null],
+                ['cells' => [['v' => '02/12/2026', 'sort' => '2026-12-02'], ['v' => 'COT-2026-0418', 'mono' => true], ['v' => 'Enviada', 'chip' => 'info'], ['v' => '$1,000.00', 'n' => 1000]], 'url' => '/admin/cotizaciones/1'],
+                ['cells' => ['01/12/2026', ['v' => 'COT-2026-0417', 'mono' => true], ['v' => 'Aceptada', 'chip' => 'ok'], ['v' => '$500.50', 'n' => 500.5]], 'url' => null],
             ],
         ]]);
 

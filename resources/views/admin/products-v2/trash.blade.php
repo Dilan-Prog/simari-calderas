@@ -23,7 +23,7 @@
 @endphp
 
 @section('content')
-<x-sap.page :f4-selects="true"
+<x-sap.page :f4-selects="true" :sap-dates="true"
     title="Papelera de productos"
     :breadcrumb="[
         ['label' => 'Ecommerce', 'url' => null],

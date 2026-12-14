@@ -47,7 +47,6 @@ class ClientWaterAnalysisData
     /** Colores de las variables en la tendencia (los 4 primeros son los del diseño). */
     private const PALETTE = ['#f97316', '#1e3a8a', '#64748b', '#0f766e', '#7c3aed', '#be185d', '#0369a1', '#a16207', '#15803d', '#475569'];
 
-    private const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
     /**
      * @return array{count:int, vars:list<array>, records:list<array>, table:array, mainLabel:string, last:?string, cut:?string, defPeriod:string}
@@ -374,9 +373,7 @@ class ClientWaterAnalysisData
 
     private static function dateTxt(string $iso): string
     {
-        [$y, $m, $d] = explode('-', $iso);
-
-        return sprintf('%02d %s %s', (int) $d, self::MONTHS[(int) $m - 1], $y);
+        return \App\Support\SapDate::d($iso);
     }
 
     /** Tabla «Últimos registros» (x-sap.mini-table): FECHA · una columna por variable · REGISTRÓ. */

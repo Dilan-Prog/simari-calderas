@@ -313,12 +313,14 @@ class ListController extends Controller
 
     /**
      * Sintaxis de filtro numérico/fecha: «>10», «<=5», «=3», «10-20» (rango), «7» (igual).
-     * En fechas: «>=2026-01-01», «2026-01-01..2026-02-01», «2026-01-15».
+     * En fechas: «>=01/01/2026», «01/01/2026..01/02/2026», «15/01/2026» (DD/MM/AAAA; también aaaa-mm-dd).
      */
     private function applyRangeExpr(Builder $query, $column, string $expr, bool $isDate): void
     {
         $num = $isDate ? '(\d{4}-\d{2}-\d{2})' : '(-?\d+(?:\.\d+)?)';
-        $clean = $isDate ? $expr : str_replace([',', '$', ' '], '', $expr);
+        $clean = $isDate
+            ? preg_replace_callback('#(\d{1,2})/(\d{1,2})/(\d{4})#', fn ($d) => \App\Support\SapDate::parse($d[0]) ?? $d[0], str_replace(' ', '', $expr))
+            : str_replace([',', '$', ' '], '', $expr);
 
         $sep = $isDate ? '\.\.' : '-';
         if (preg_match('/^' . $num . $sep . $num . '$/', $clean, $m)) {

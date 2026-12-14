@@ -103,6 +103,20 @@ class ListTest extends TestCase
         $this->data($admin, ['cf' => ['bogus' => 'x']])->assertJsonPath('total', 3);
     }
 
+    public function test_filtro_de_fecha_acepta_dd_mm_aaaa_y_la_fila_la_muestra_asi(): void
+    {
+        $old = $this->makeProduct(['sku' => 'F-1']);
+        $new = $this->makeProduct(['sku' => 'F-2']);
+        \Illuminate\Support\Facades\DB::table('products')->where('id', $old->id)->update(['updated_at' => '2026-11-05 10:00:00']);
+        \Illuminate\Support\Facades\DB::table('products')->where('id', $new->id)->update(['updated_at' => '2026-12-10 10:00:00']);
+        $admin = $this->admin();
+
+        $this->data($admin, ['cf' => ['updated_at' => '>=01/12/2026']])->assertJsonPath('total', 1)->assertJsonPath('rows.0.sku', 'F-2');
+        $this->data($admin, ['cf' => ['updated_at' => '01/11/2026 .. 30/11/2026']])->assertJsonPath('total', 1)->assertJsonPath('rows.0.sku', 'F-1');
+        $this->data($admin, ['cf' => ['updated_at' => '05/11/2026']])->assertJsonPath('total', 1)->assertJsonPath('rows.0.updated_at', '05/11/2026');
+        $this->data($admin, ['cf' => ['updated_at' => '>=2026-12-01']])->assertJsonPath('total', 1);
+    }
+
     public function test_sorts_by_inventory_value_and_category_name(): void
     {
         $b = $this->makeCategory(['name' => 'Bombas']);

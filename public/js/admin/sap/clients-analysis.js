@@ -9,7 +9,6 @@
 (function () {
     'use strict';
 
-    var MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
     var PERS = [['3m', '3 m', 3], ['6m', '6 m', 6], ['12m', '12 m', 12]];
     var PAL = ['#f97316', '#475569', '#94a3b8', '#0f766e', '#cbd5e1'];
     var ST = [['ok', 'Dentro de rango', '#15803d'], ['warn', 'Alerta', '#d97706'], ['out', 'Fuera de rango', '#b91c1c'], ['none', 'Sin rango', '#94a3b8']];
@@ -17,7 +16,8 @@
 
     function say(tone, msg) { if (window.SAP && SAP.status) SAP.status(msg, tone, { timeout: 6000 }); }
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-    function chDate(iso, y) { var p = String(iso).split('-'); return (+p[2] < 10 ? '0' : '') + (+p[2]) + ' ' + MES[+p[1] - 1] + (y ? ' ' + p[0] : ''); }
+    // Fechas DD/MM/AAAA (SAP.date); en el eje basta DD/MM.
+    function chDate(iso, y) { var p = String(iso).split('-'); return p[2] + '/' + p[1] + (y ? '/' + p[0] : ''); }
     function chFmt(n, dec) { return (+n).toLocaleString('es-MX', { minimumFractionDigits: 0, maximumFractionDigits: dec === undefined ? 1 : dec }); }
     function chNice(lo, hi, n) { var span = hi - lo || 1; var raw = span / n; var p = Math.pow(10, Math.floor(Math.log10(raw))); var f = raw / p; var step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p; return { lo: Math.floor(lo / step) * step, hi: Math.ceil(hi / step) * step, step: step }; }
     function cutOf(end, months) { var ep = end.split('-').map(Number); var m = ep[1] - months; var y = ep[0]; while (m < 1) { m += 12; y--; } return y + '-' + (m < 10 ? '0' : '') + m + '-' + (ep[2] < 10 ? '0' : '') + ep[2]; }

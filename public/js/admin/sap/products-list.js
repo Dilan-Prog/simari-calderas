@@ -313,8 +313,8 @@
                 }).join('') + '<option value="__null__"' + (cur === '__null__' ? ' selected' : '') + '>(vacío)</option></select>';
             } else {
                 var num = c.type === 'int' || c.type === 'money';
-                var hint = num ? 'Valor (número, >, <, >=, <= o rango)' : c.type === 'date' ? 'Fecha (>=2026-11-01 o rango a..b)' : 'Contiene el texto';
-                var ph = num ? 'Ej. >10, <=5 o 10-20' : c.type === 'date' ? 'Ej. >=2026-11-01' : 'Ej. bomba';
+                var hint = num ? 'Valor (número, >, <, >=, <= o rango)' : c.type === 'date' ? 'Fecha DD/MM/AAAA (>=01/11/2026 o rango a..b)' : 'Contiene el texto';
+                var ph = num ? 'Ej. >10, <=5 o 10-20' : c.type === 'date' ? 'Ej. >=01/11/2026' : 'Ej. bomba';
                 box.innerHTML = esc(hint) + '<input type="text" data-f-input value="' + esc(cur) + '" placeholder="' + esc(ph) + '" autocomplete="off">';
             }
             setTimeout(function () { var i = box.querySelector('[data-f-input]'); if (i) i.focus(); }, 0);

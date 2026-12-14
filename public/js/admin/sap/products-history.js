@@ -44,20 +44,19 @@
     }
     function status(msg, tone) { if (window.SAP && SAP.status) SAP.status(msg, tone || 'info'); }
 
-    // ---------- fechas ----------
-    var MONTHS = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
+    // ---------- fechas (DD/MM/AAAA, como SAP.date) ----------
     function pad(n) { return (n < 10 ? '0' : '') + n; }
     function dayKey(iso) { var d = new Date(iso); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
     function dayLabel(iso) {
         var d = new Date(iso);
         var y = new Date(); y.setDate(y.getDate() - 1);
-        var base = d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear();
+        var base = pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear();
         if (dayKey(iso) === dayKey(new Date().toISOString())) return 'HOY · ' + base;
         if (dayKey(iso) === dayKey(y.toISOString())) return 'AYER · ' + base;
         return base;
     }
-    function hhmm(iso) { var d = new Date(iso); return d.getHours() + ':' + pad(d.getMinutes()); }
-    function shortDate(iso) { var d = new Date(iso); return d.getDate() + ' ' + MONTHS[d.getMonth()].toLowerCase() + ' ' + d.getFullYear(); }
+    function hhmm(iso) { var d = new Date(iso); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+    function shortDate(iso) { var d = new Date(iso); return pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear(); } // DD/MM/AAAA
     function whenTxt(iso) {
         var l = dayLabel(iso);
         return (l.indexOf('HOY') === 0 ? 'Hoy · ' : (l.indexOf('AYER') === 0 ? 'Ayer · ' : '')) + shortDate(iso) + ' · ' + hhmm(iso);

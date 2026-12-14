@@ -122,7 +122,7 @@
 @endpush
 
 @section('content')
-<x-sap.page :f4-selects="true" :title="$title" :breadcrumb="$breadcrumb" :actions="$actions" :mode="$mode" module="Ecommerce › Productos" :back="$backUrl" :classic-url="$config['classicEditUrl']" :up="$backUrl" find-scope="campos del producto">
+<x-sap.page :f4-selects="true" :sap-dates="true" :title="$title" :breadcrumb="$breadcrumb" :actions="$actions" :mode="$mode" module="Ecommerce › Productos" :back="$backUrl" :classic-url="$config['classicEditUrl']" :up="$backUrl" find-scope="campos del producto">
     <x-slot:header>
         @include('admin.products-v2.ficha._header')
     </x-slot:header>

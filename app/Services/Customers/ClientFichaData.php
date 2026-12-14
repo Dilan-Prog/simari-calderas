@@ -24,6 +24,7 @@ use App\Models\TechnicalService;
 use App\Models\User;
 use App\Support\ClientCatalogs;
 use App\Support\PickupStatus;
+use App\Support\SapDate;
 use App\Support\ShipmentStatus;
 use App\Support\StoreOrderStatus;
 use Carbon\Carbon;
@@ -45,7 +46,6 @@ class ClientFichaData
 {
     private const LIMIT = 100;
 
-    private const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
     private Customer $c;
 
@@ -723,18 +723,13 @@ class ClientFichaData
         return ($n < 0 ? '-$' : '$') . number_format(abs($n), 2);
     }
 
-    /** «02 dic 2026» */
+    /** «02/12/2026» (formato único de las pantallas v2: App\Support\SapDate). */
     public static function date($d): string
     {
-        if (!$d) {
-            return '—';
-        }
-        $d = Carbon::parse($d);
-
-        return $d->format('d') . ' ' . self::MONTHS[$d->month - 1] . ' ' . $d->format('Y');
+        return SapDate::d($d, '—');
     }
 
-    /** «hoy 9:40» o «02 dic 2026». */
+    /** «hoy 9:40» (relativo) o «02/12/2026 09:40». */
     public static function when($d): string
     {
         if (!$d) {
@@ -742,7 +737,7 @@ class ClientFichaData
         }
         $d = Carbon::parse($d);
 
-        return $d->isToday() ? 'hoy ' . $d->format('G:i') : self::date($d);
+        return $d->isToday() ? 'hoy ' . $d->format('G:i') : SapDate::dt($d);
     }
 
     /** «Mariana R.» */

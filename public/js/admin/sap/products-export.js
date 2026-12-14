@@ -535,22 +535,21 @@
     }
 
     // ── historial (7 días) ──────────────────────────────────────
-    var MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
     function p2(n) { return (n < 10 ? '0' : '') + n; }
     function fmtDate(iso) {
         if (!iso) return '';
         var d = new Date(iso);
-        return p2(d.getDate()) + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear() + ' · ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
+        return fmtDay(iso) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
     }
     function untilInfo(h) {
         if (!h.available) return ['Expiró' + (h.expires_at && new Date(h.expires_at) < new Date() ? ' el ' + fmtDay(h.expires_at) : ''), 'exp'];
         var exp = new Date(h.expires_at), now = new Date();
         var tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
         if (exp.toDateString() === now.toDateString()) return ['Hoy, ' + p2(exp.getHours()) + ':' + p2(exp.getMinutes()), 'soon'];
-        if (exp.toDateString() === tomorrow.toDateString()) return ['Mañana, ' + exp.getDate() + ' ' + MONTHS[exp.getMonth()], 'soon'];
+        if (exp.toDateString() === tomorrow.toDateString()) return ['Mañana, ' + p2(exp.getDate()) + '/' + p2(exp.getMonth() + 1), 'soon'];
         return [fmtDay(h.expires_at), 'ok'];
     }
-    function fmtDay(iso) { var d = new Date(iso); return p2(d.getDate()) + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear(); }
+    function fmtDay(iso) { var d = new Date(iso); return p2(d.getDate()) + '/' + p2(d.getMonth() + 1) + '/' + d.getFullYear(); } // DD/MM/AAAA
     function loadHistory(renderList) {
         var p = hist ? Promise.resolve() : api(cfg.routes.history).then(function (res) { hist = res.ok ? (res.data.runs || []) : []; });
         return p.then(function () {

@@ -118,7 +118,7 @@ class AnalysisDataTest extends TestCase
         // Tabla: más reciente primero, FECHA · variables con unidad · REGISTRÓ.
         $t = $data['table'];
         $this->assertSame(['FECHA', 'Dureza (ppm CaCO₃)', 'pH', 'REGISTRÓ'], array_column($t['columns'], 'label'));
-        $this->assertSame('01 dic 2026', $t['rows'][0]['cells'][0]['v']);
+        $this->assertSame('01/12/2026', $t['rows'][0]['cells'][0]['v']);
         $this->assertSame('130', $t['rows'][0]['cells'][1]['v']);
         $this->assertSame('', $t['rows'][0]['cells'][2]['v']);
         $this->assertSame('Agua de caldera', $t['meta']);
@@ -264,7 +264,7 @@ class AnalysisDataTest extends TestCase
         $this->assertStringContainsString('data-aq-per="6m" aria-pressed="true"', $html);
         $this->assertStringContainsString('data-analysis="', $html);
         $this->assertStringContainsString('Últimos registros', $html);
-        $this->assertStringContainsString('01 dic 2026', $html);
+        $this->assertStringContainsString('01/12/2026', $html);
         $this->assertStringContainsString('Los registros llegan desde los reportes de servicio y el monitoreo.', $html);
         $this->assertStringNotContainsString('Sin registros todavía.', $html);
         // El JSON del atributo se puede leer de vuelta.

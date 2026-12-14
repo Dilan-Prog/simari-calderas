@@ -27,17 +27,16 @@
     var rows = [];
     var selected = {};
     var timer = null;
-    var MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
     var RESTORE = 'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5';
 
     function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
-    function day(d) { return d.getDate() + ' ' + MES[d.getMonth()] + ' ' + d.getFullYear(); }
-    function hm(d) { return d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes(); }
-    /** «Hoy · 10:48» o «12 nov 2026 · 16:05», como el diseño. */
+    function day(d) { return (d.getDate() < 10 ? '0' : '') + d.getDate() + '/' + (d.getMonth() < 9 ? '0' : '') + (d.getMonth() + 1) + '/' + d.getFullYear(); } // DD/MM/AAAA
+    function hm(d) { return (d.getHours() < 10 ? '0' : '') + d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes(); }
+    /** «Hoy · 10:48» o «12/11/2026 16:05». */
     function fmtWhen(iso) {
         if (!iso) return '—';
         var d = new Date(iso);
-        return (d.toDateString() === new Date().toDateString() ? 'Hoy' : day(d)) + ' · ' + hm(d);
+        return d.toDateString() === new Date().toDateString() ? 'Hoy · ' + hm(d) : day(d) + ' ' + hm(d);
     }
     /** «Mariana R.» */
     function shortName(n) {
