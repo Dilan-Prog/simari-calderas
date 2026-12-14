@@ -18,16 +18,17 @@ use Illuminate\Support\Facades\Schema;
  *  - materials: las de Cotizaciones v2, solo productos (un pedido no lleva páginas de servicio).
  *  - purchase-orders (?customer_id=): órdenes de compra que subió el cliente (customer_purchase_orders).
  *  - units: unidades usadas en el catálogo de productos.
+ *  - technicians (?date=, ?quote_id=): la de Cotizaciones v2 (técnicos con disponibilidad del día y servicios de la semana).
  */
 class ValueHelpController extends Controller
 {
-    public const ENTITIES = ['quotes', 'customers', 'contacts', 'materials', 'warehouses', 'purchase-orders', 'units'];
+    public const ENTITIES = ['quotes', 'customers', 'contacts', 'materials', 'warehouses', 'purchase-orders', 'units', 'technicians'];
 
     public function index(Request $request, string $entity): JsonResponse
     {
         abort_unless(in_array($entity, self::ENTITIES, true), 404);
 
-        if (in_array($entity, ['customers', 'contacts', 'warehouses', 'materials'], true)) {
+        if (in_array($entity, ['customers', 'contacts', 'warehouses', 'materials', 'technicians'], true)) {
             $res = app(QuotesValueHelp::class)->index($request, $entity);
             if ($entity !== 'materials') {
                 return $res;

@@ -73,9 +73,15 @@ class SalesOrderController extends Controller
 
     public function updateStatus(Request $request, SalesOrder $salesOrder)
     {
-        $request->validate(['status' => 'required|in:cancelado,pendiente,en_preparacion']);
-        $salesOrder->update(['status' => $request->status]);
+        // Cancelar exige motivo (sales_orders.cancel_reason), igual que Pedidos v2 (OrdersV2\StatusController).
+        $data = $request->validate([
+            'status' => 'required|in:cancelado,pendiente,en_preparacion',
+            'reason' => ['nullable', 'string', 'max:2000', 'required_if:status,cancelado'],
+        ], [
+            'reason.required_if' => 'Escribe el motivo de la cancelación.',
+        ]);
+        $order = $this->salesOrderService->changeStatus($salesOrder, $data['status'], $data['reason'] ?? null);
 
-        return response()->json(['success' => true]);
+        return response()->json(['success' => true, 'status' => $order->status, 'cancel_reason' => $order->cancel_reason]);
     }
 }

@@ -20,10 +20,10 @@ Route::prefix('cotizaciones-v2')->name('quotes-v2.')->middleware(['permission:qu
     Route::post('/lote/pdf', [ListController::class, 'batchPdf'])->name('batch-pdf');
 
     // Layouts (variantes) de la hoja: mismo controlador que Productos v2, clave de hoja quotes-v2.
-    Route::get('/layouts', [GridLayoutController::class, 'index'])->name('layouts.index');
-    Route::post('/layouts', [GridLayoutController::class, 'store'])->name('layouts.store');
-    Route::put('/layouts/{layout}', [GridLayoutController::class, 'update'])->name('layouts.update')->whereNumber('layout');
-    Route::delete('/layouts/{layout}', [GridLayoutController::class, 'destroy'])->name('layouts.destroy')->whereNumber('layout');
+    Route::get('/layouts', [GridLayoutController::class, 'index'])->name('layouts.index')->defaults('grid', 'quotes-v2');
+    Route::post('/layouts', [GridLayoutController::class, 'store'])->name('layouts.store')->defaults('grid', 'quotes-v2');
+    Route::put('/layouts/{layout}', [GridLayoutController::class, 'update'])->name('layouts.update')->whereNumber('layout')->defaults('grid', 'quotes-v2');
+    Route::delete('/layouts/{layout}', [GridLayoutController::class, 'destroy'])->name('layouts.destroy')->whereNumber('layout')->defaults('grid', 'quotes-v2');
 
     // Eliminar = Marcar como vencida / Cancelar (Rechazada) con Deshacer.
     Route::post('/eliminar/revisar', [DeleteController::class, 'check'])->name('delete.check')->middleware('permission:quotes,delete');

@@ -3,6 +3,7 @@
 use App\Http\Controllers\Backend\OrdersV2\DeliveryController;
 use App\Http\Controllers\Backend\OrdersV2\DocumentController;
 use App\Http\Controllers\Backend\OrdersV2\ListController;
+use App\Http\Controllers\Backend\OrdersV2\ServiceController;
 use App\Http\Controllers\Backend\OrdersV2\StatusController;
 use App\Http\Controllers\Backend\OrdersV2\ValueHelpController;
 use Illuminate\Support\Facades\Route;
@@ -22,4 +23,5 @@ Route::prefix('pedidos-v2')->name('orders-v2.')->middleware(['permission:sales-o
     Route::get('/{order}', [DocumentController::class, 'show'])->name('show')->whereNumber('order');
     Route::post('/{order}/partidas/{item}/entrega', [DeliveryController::class, 'store'])->name('delivery')->middleware('permission:sales-orders,edit')->whereNumber('order')->whereNumber('item');
     Route::post('/{order}/estado', [StatusController::class, 'update'])->name('status')->middleware('permission:sales-orders,edit')->whereNumber('order');
+    Route::post('/{order}/servicio', [ServiceController::class, 'store'])->name('service')->middleware('permission:sales-orders,edit')->whereNumber('order');
 });

@@ -54,6 +54,10 @@
 .ol-cancel__reason:focus { outline: 2px solid #c2410c; outline-offset: 1px; border-color: #f97316; }
 .ol-cancel__err { font-size: 12.5px; font-weight: 600; color: #b91c1c; }
 
+/* Guardar layout como variante: «Borrar» la variante guardada, a la izquierda del pie */
+.ol .pl-btn2--danger, .pl-dlg .pl-btn2--danger { color: #b91c1c; margin-right: auto; }
+.pl-dlg .pl-btn2--danger:hover { border-color: #b91c1c; color: #991b1b; }
+
 @media print {
     .ol-kpis { display: none !important; }
 }

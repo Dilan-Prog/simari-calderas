@@ -142,6 +142,12 @@
         $actions[] = ['id' => 'ov-status', 'label' => 'Cambiar estado', 'icon' => 'flow', 'group' => 2,
             'tooltip' => 'Pendiente → En preparación → … · Cancelar pide motivo'];
     }
+    if ($canEdit && ! empty($urls['service'])) {
+        $svcNum = $page['service']['number'] ?? null;
+        $actions[] = ['id' => 'ov-service', 'label' => 'Generar servicio', 'icon' => 'settings', 'group' => 2,
+            'tooltip' => $svcNum ? 'El pedido ya tiene el servicio técnico ' . $svcNum . ' · lo muestra en la pestaña Servicio técnico'
+                : 'Generar servicio: crea la orden de servicio técnico del pedido con sus técnicos'];
+    }
     if (! empty($urls['history'])) {
         $actions[] = ['id' => 'history', 'label' => 'Historial', 'icon' => 'history', 'group' => 3,
             'href' => $urls['history'], 'tooltip' => 'Historial: todos los cambios del pedido'];
@@ -166,6 +172,7 @@
             'edit'     => $editUrl,
             'delivery' => $urls['delivery'] ?? null,
             'status'   => $urls['status'] ?? null,
+            'service'  => $urls['service'] ?? null,
             'print'    => $urls['print'] ?? null,
         ],
         'canEdit'     => $canEdit,
@@ -215,6 +222,7 @@
     </template>
 </x-sap.page>
 <script>window.SAP_ORDER_VER = @json($verConfig);</script>
+@include('admin.orders-v2.ver._actions', ['page' => $page])
 @endsection
 
 @push('scripts')

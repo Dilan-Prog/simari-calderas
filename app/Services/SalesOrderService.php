@@ -7,6 +7,7 @@ use App\Models\Quote;
 use App\Models\SalesOrder;
 use App\Models\SalesOrderDelivery;
 use App\Models\SalesOrderItem;
+use App\Models\TechnicalService;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -27,10 +28,162 @@ class SalesOrderService
         return self::$v2 ??= Schema::hasColumn('sales_order_items', 'unit_price') && Schema::hasTable('sales_order_deliveries');
     }
 
+    private static ?bool $techCols = null;
+
+    /** ¿Ya corrió la migración 2026_12_13_810000 (técnicos en el pedido)? */
+    public static function hasTechnicianColumns(): bool
+    {
+        return self::$techCols ??= Schema::hasColumn('sales_orders', 'service_technician_ids');
+    }
+
     /** Solo para pruebas que cambian el esquema en caliente. */
     public static function flushSchemaCache(): void
     {
         self::$v2 = null;
+        self::$techCols = null;
+    }
+
+    /** Lista de ids de técnicos normalizada (enteros, sin repetir, sin vacíos). */
+    public static function normalizeTechnicianIds($ids): array
+    {
+        return array_values(array_unique(array_filter(array_map('intval', (array) ($ids ?? [])))));
+    }
+
+    /** Columnas de técnicos a guardar en el pedido: la lista y el primero (compatibilidad, como en quotes). */
+    private static function technicianAttrs(array $ids): array
+    {
+        if (! self::hasTechnicianColumns()) {
+            return [];
+        }
+        $ids = self::normalizeTechnicianIds($ids);
+
+        return ['service_technician_ids' => $ids ?: null, 'technician_user_id' => $ids[0] ?? null];
+    }
+
+    /** Técnicos de la cotización (service_technician_ids; respaldo: el técnico único de antes). */
+    public static function quoteTechnicianIds(?Quote $quote): array
+    {
+        if (! $quote) {
+            return [];
+        }
+        $ids = self::normalizeTechnicianIds($quote->service_technician_ids ?? []);
+
+        return $ids ?: ($quote->technician_user_id ? [(int) $quote->technician_user_id] : []);
+    }
+
+    /**
+     * Técnicos del pedido: los propios (columna service_technician_ids, aunque venga vacía = se quitaron todos)
+     * o, en pedidos anteriores a la columna (null), los de la cotización de origen.
+     */
+    public static function technicianIds(SalesOrder $order): array
+    {
+        if (self::hasTechnicianColumns()) {
+            $raw = $order->getAttribute('service_technician_ids');
+            if ($raw !== null) {
+                return self::normalizeTechnicianIds($raw);
+            }
+            if ($order->technician_user_id) {
+                return [(int) $order->technician_user_id];
+            }
+        }
+
+        return self::quoteTechnicianIds($order->quote);
+    }
+
+    /**
+     * Servicio técnico ya generado para el pedido: el ligado en el flujo de documentos (pedido → servicio) o,
+     * si no hay, el generado desde su cotización (from_quote_id). Los cancelados no cuentan.
+     */
+    public function serviceFor(SalesOrder $order): ?TechnicalService
+    {
+        $base = fn () => TechnicalService::query()->where(fn ($w) => $w->whereNull('status')->orWhere('status', '<>', 'cancelled'));
+        if (Schema::hasTable('document_links')) {
+            $ids = DB::table('document_links')->where('from_type', 'sales_order')->where('from_id', $order->id)
+                ->where('to_type', 'technical_service')->pluck('to_id');
+            if ($ids->isNotEmpty() && ($s = $base()->whereIn('id', $ids)->orderBy('id')->first())) {
+                return $s;
+            }
+        }
+
+        return $order->quote_id ? $base()->where('from_quote_id', $order->quote_id)->orderBy('id')->first() : null;
+    }
+
+    /**
+     * «Generar servicio» (Pedidos v2): crea el servicio técnico (orden de servicio, borrador en el paso 1 del
+     * asistente de Servicios técnicos) con TechnicalServiceService::store — el mismo alta del módulo — para el
+     * cliente del pedido, ligado a la cotización de origen (from_quote_id) y al pedido (flujo de documentos), con
+     * los datos de servicio de la cotización (tipo, fecha, hora, duración, dirección) y los técnicos del pedido
+     * (service_technicians). Si ya hay uno, no duplica: lo devuelve con created = false (y lo liga al pedido).
+     *
+     * @return array{0: TechnicalService, 1: bool}
+     * @throws ValidationException si el pedido no tiene cliente, está cancelado o no hay tipo de servicio.
+     */
+    public function generateService(SalesOrder $order, array $options = []): array
+    {
+        return DB::transaction(function () use ($order, $options) {
+            $order = SalesOrder::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            $order->load('quote');
+
+            if ($existing = $this->serviceFor($order)) {
+                $this->linkService($order, $existing);
+
+                return [$existing, false];
+            }
+            if ($order->status === 'cancelado') {
+                throw ValidationException::withMessages(['order' => 'El pedido está cancelado; no se genera servicio.']);
+            }
+            if (! $order->customer_id) {
+                throw ValidationException::withMessages(['customer_id' => 'El pedido necesita un cliente para generar el servicio.']);
+            }
+
+            $q = $order->quote;
+            $typeId = $options['service_type_id'] ?? ($q?->service_type_id)
+                ?? \App\Models\ServiceType::active()->orderBy('name')->value('id');
+            if (! $typeId) {
+                throw ValidationException::withMessages(['service_type_id' => 'No hay tipos de servicio dados de alta; crea uno en Servicios técnicos.']);
+            }
+            $duration = $q?->service_duration ? (preg_match('/\d+(?:[.,]\d+)?/', (string) $q->service_duration, $m) ? str_replace(',', '.', $m[0]) : null) : null;
+            $svcLines = $q ? $q->items()->whereNull('product_id')->orderBy('sort_order')->pluck('product_name')->filter()->all() : [];
+            $description = 'Servicio del pedido ' . $order->order_number . ($q ? ' (cotización ' . $q->quote_number . ')' : '') . '.'
+                . ($svcLines ? ' Partidas de servicio: ' . implode(', ', $svcLines) . '.' : '');
+            $address = $q?->service_address_id ? \App\Services\Quotes\QuoteV2Presenter::addressLabel($q->service_address_id) : null;
+            $userId = auth()->user() instanceof User ? (int) auth()->id() : null;
+
+            $ts = app(TechnicalServiceService::class);
+            $service = $ts->store([
+                'customer_id' => $order->customer_id,
+                'service_type_id' => $typeId,
+                'service_date' => ($q?->service_date ?? null) ? Carbon::parse($q->service_date)->toDateString() : today()->toDateString(),
+                'service_time' => $q?->service_time ? substr((string) $q->service_time, 0, 5) : null,
+                'estimated_duration' => $duration,
+                'priority' => 'normal',
+                'description' => $description,
+                'address' => $address !== null ? mb_substr($address, 0, 255) : null,
+                'from_quote_id' => $order->quote_id,
+            ], $userId);
+
+            $techs = self::technicianIds($order);
+            if ($techs) {
+                $valid = User::whereIn('id', $techs)->pluck('id')->map(fn ($id) => (int) $id)->all();
+                $techs = array_values(array_filter($techs, fn ($id) => in_array($id, $valid, true)));
+            }
+            if ($techs) {
+                $ts->syncTechnicians($service, $techs);
+            }
+
+            $this->linkService($order, $service);
+
+            return [$service->fresh(), true];
+        });
+    }
+
+    private function linkService(SalesOrder $order, TechnicalService $service): void
+    {
+        try {
+            \App\Services\Erp\DocumentFlow::link($order, $service);
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 
     /**
@@ -115,6 +268,10 @@ class SalesOrderService
                 ];
             }
 
+            // Técnicos: los del payload (Pedidos v2) o los de la cotización.
+            $attrs += self::technicianAttrs(array_key_exists('technician_ids', $overrides)
+                ? (array) $overrides['technician_ids'] : self::quoteTechnicianIds($quote));
+
             $order = SalesOrder::create($attrs);
             $this->writeItems($order, $lines);
 
@@ -153,7 +310,7 @@ class SalesOrderService
                 'delivery_date' => $data['delivery_date'] ?? null,
                 'internal_note' => $data['internal_note'] ?? null,
                 'currency' => $data['currency'] ?? 'MXN',
-            ]);
+            ] + self::technicianAttrs((array) ($data['technician_ids'] ?? [])));
             $this->writeItems($order, $this->normalizeItems($data['items'] ?? []));
 
             return $order;
@@ -214,6 +371,9 @@ class SalesOrderService
             }
             if (array_key_exists('is_draft', $data)) {
                 $header['is_draft'] = (bool) $data['is_draft'];
+            }
+            if (array_key_exists('technician_ids', $data)) {
+                $header += self::technicianAttrs((array) ($data['technician_ids'] ?? []));
             }
             $order->update($header);
 

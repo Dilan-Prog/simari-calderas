@@ -163,6 +163,11 @@ class DocumentController extends Controller
             'items.*.delivery_date' => ['nullable', 'date'],
             'items.*.unit_price' => ['nullable', 'numeric', 'min:0'],
             'items.*.discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            // Técnicos del servicio (varios; el primero queda en technician_user_id). service_technician_ids = alias.
+            'technician_ids' => ['nullable', 'array', 'max:50'],
+            'technician_ids.*' => ['integer', 'distinct', 'exists:users,id'],
+            'service_technician_ids' => ['nullable', 'array', 'max:50'],
+            'service_technician_ids.*' => ['integer', 'distinct', 'exists:users,id'],
         ];
         $messages = [
             'customer_id.required' => 'El pedido necesita un cliente.',
@@ -170,6 +175,9 @@ class DocumentController extends Controller
             'items.min' => 'Agrega al menos una posición.',
             'items.*.qty_ordered.min' => 'La cantidad debe ser mayor que 0.',
             'items.*.name.required_without' => 'Escribe la descripción o elige el material.',
+            'technician_ids.*.exists' => 'Uno de los técnicos ya no existe; quítalo de la lista.',
+            'technician_ids.*.distinct' => 'Un técnico está repetido.',
+            'service_technician_ids.*.exists' => 'Uno de los técnicos ya no existe; quítalo de la lista.',
         ];
         $validator = \Illuminate\Support\Facades\Validator::make($request->all(), $rules, $messages);
         // Mensajes por posición (Pos. 10, 20…) como en el diseño.
@@ -197,6 +205,10 @@ class DocumentController extends Controller
     private function overrides(array $data): array
     {
         $out = ['is_draft' => (bool) ($data['draft'] ?? false), 'items' => $data['items'] ?? []];
+        // Solo si el payload trae la lista (vacía = quitar todos); si no viene, se conservan / se copian de la cotización.
+        if (array_key_exists('technician_ids', $data) || array_key_exists('service_technician_ids', $data)) {
+            $out['technician_ids'] = SalesOrderService::normalizeTechnicianIds($data['technician_ids'] ?? $data['service_technician_ids'] ?? []);
+        }
         foreach (['customer_id', 'contact_id', 'customer_purchase_order_id', 'warehouse_id', 'delivery_date', 'internal_note', 'notes'] as $k) {
             if (array_key_exists($k, $data)) {
                 $out[$k] = $data[$k];
@@ -223,6 +235,7 @@ class DocumentController extends Controller
             'fromQuote' => route('admin.orders-v2.from-quote', ['quote' => '__ID__']),
             'delivery' => $id ? route('admin.orders-v2.delivery', ['order' => $id, 'item' => '__ITEM__']) : null,
             'status' => $id ? route('admin.orders-v2.status', $id) : null,
+            'service' => $id ? route('admin.orders-v2.service', $id) : null,
             'availability' => Route::has('admin.quotes-v2.availability') ? route('admin.quotes-v2.availability') : null,
             'quoteShowTpl' => Route::has('admin.quotes-v2.show') ? route('admin.quotes-v2.show', ['quote' => '__ID__']) : null,
             'classic' => $id ? route('admin.sales-orders.show', ['salesOrder' => $id, 'clasica' => 1]) : route('admin.sales-orders.index', ['clasica' => 1]),
