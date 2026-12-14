@@ -727,6 +727,7 @@
                     </details>
 
                     @include('admin.leads-inbox._deal', ['lead' => $selected, 'users' => $users])
+                    @include('admin.leads-inbox._cross_inbox', ['lead' => $selected])
 
                     <details class="lw-card lw-sec" data-sec="origen">
                         <summary class="lw-sec-h"><h3>Origen</h3><span class="lw-sec-chev" aria-hidden="true"></span></summary>
