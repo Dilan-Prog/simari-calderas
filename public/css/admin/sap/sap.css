@@ -598,3 +598,8 @@
 /* Botón de la barra F4 no disponible en esta lista (como el diseño: visible, apagado). */
 .sap-vh__tbbtn[data-vh-off] { opacity: .4; cursor: not-allowed; }
 .sap-vh__tbbtn[data-vh-off]:hover { background: transparent; }
+
+/* Con el header SAP (sticky, alto --admin-topbar-h) la barra de acciones se pega debajo de él, en lugar de
+   quedar tapada por la franja negra al hacer scroll; y la página llena solo el alto que queda (sin 64 px de scroll extra). */
+body.sap-nav-on .sap-page { min-height: calc(100vh - var(--admin-topbar-h, 64px)); }
+body.sap-nav-on .sap-actionbar { top: var(--admin-topbar-h, 64px); }
