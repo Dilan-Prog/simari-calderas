@@ -28,18 +28,18 @@ class ProductExportColumns
     public static function all(): array
     {
         return [
-            'nombre' => ['es' => 'Nombre', 'en' => 'Name', 'group' => 'basicos', 'resubible' => true],
-            'sku' => ['es' => 'SKU', 'en' => 'SKU', 'group' => 'basicos', 'resubible' => true, 'key' => true],
+            'nombre' => ['es' => 'Descripción', 'en' => 'Name', 'group' => 'basicos', 'resubible' => true],
+            'sku' => ['es' => 'SKU interno', 'en' => 'SKU', 'group' => 'basicos', 'resubible' => true, 'key' => true],
             'modelo' => ['es' => 'Modelo', 'en' => 'Model', 'group' => 'basicos', 'resubible' => true],
             'tipo_material' => ['es' => 'Tipo de Material', 'en' => 'Material type', 'group' => 'basicos', 'resubible' => true, 'new' => true],
-            'sku_proveedor' => ['es' => 'SKU Proveedor', 'en' => 'Supplier SKU', 'group' => 'basicos', 'resubible' => false],
+            'sku_proveedor' => ['es' => 'SKU de proveedor', 'en' => 'Supplier SKU', 'group' => 'basicos', 'resubible' => false],
             'proveedores' => ['es' => 'Proveedor(es)', 'en' => 'Supplier(s)', 'group' => 'basicos', 'resubible' => false],
             'categoria_principal' => ['es' => 'Categoría Principal', 'en' => 'Main category', 'group' => 'organizacion', 'resubible' => true],
             'subcategoria' => ['es' => 'Subcategoría', 'en' => 'Subcategory', 'group' => 'organizacion', 'resubible' => true],
             'categoria_hija' => ['es' => 'Categoría Hija', 'en' => 'Child category', 'group' => 'organizacion', 'resubible' => true],
             'marca' => ['es' => 'Marca', 'en' => 'Brand', 'group' => 'basicos', 'resubible' => true],
-            'descripcion_corta' => ['es' => 'Descripción Corta', 'en' => 'Short description', 'group' => 'basicos', 'resubible' => true],
-            'descripcion' => ['es' => 'Descripción', 'en' => 'Description', 'group' => 'basicos', 'resubible' => true],
+            'descripcion_corta' => ['es' => 'Descripción corta', 'en' => 'Short description', 'group' => 'basicos', 'resubible' => true],
+            'descripcion' => ['es' => 'Descripción larga', 'en' => 'Long description', 'group' => 'basicos', 'resubible' => true],
             'garantia' => ['es' => 'Garantía', 'en' => 'Warranty', 'group' => 'basicos', 'resubible' => false, 'new' => true],
             'precio' => ['es' => 'Precio', 'en' => 'Price', 'group' => 'precio', 'resubible' => true, 'money' => true],
             'precio_comparativo' => ['es' => 'Precio Comparativo', 'en' => 'Compare-at price', 'group' => 'precio', 'resubible' => true, 'money' => true],
@@ -73,7 +73,7 @@ class ProductExportColumns
 
     /**
      * Limpia la lista pedida: solo ids conocidos y permitidos, sin repetir, en el
-     * orden pedido. Con «re-subible» fuerza Nombre y SKU al inicio y quita lo
+     * orden pedido. Con «re-subible» fuerza SKU interno y Descripción al inicio y quita lo
      * que la importación no lee.
      *
      * @return string[]
@@ -90,7 +90,7 @@ class ProductExportColumns
         }
         if ($resubible) {
             $ids = array_values(array_filter($ids, fn ($id) => !empty($allowed[$id]['resubible'])));
-            $ids = array_values(array_unique(array_merge(['nombre', 'sku'], $ids)));
+            $ids = array_values(array_unique(array_merge(['sku', 'nombre'], $ids)));
         }
 
         return $ids;

@@ -93,8 +93,8 @@ trait ProductImportRules
     protected function createRowMessages(): array
     {
         return [
-            'nombre.required' => 'Falta el nombre del producto.',
-            'sku.required' => 'Falta el SKU del producto.',
+            'nombre.required' => 'Falta la Descripción (nombre del producto).',
+            'sku.required' => 'Falta el SKU interno del producto.',
             'precio.required' => 'Falta el precio del producto.',
             'precio.numeric' => 'El precio no es un número válido.',
             'categoria_principal.required' => 'Falta la categoría principal.',
@@ -169,7 +169,7 @@ trait ProductImportRules
     protected function updateRowMessages(): array
     {
         return [
-            'sku.required' => 'Falta el SKU del producto a actualizar.',
+            'sku.required' => 'Falta el SKU interno del producto a actualizar.',
             'stock.integer' => 'La existencia debe ser un número entero (0 o más).',
             'stock.min' => 'La existencia debe ser un número entero (0 o más).',
             'punto_reorden.integer' => 'El punto de reorden debe ser un número entero.',

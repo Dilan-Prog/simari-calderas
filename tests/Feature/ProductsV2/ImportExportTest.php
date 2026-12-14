@@ -146,6 +146,70 @@ class ImportExportTest extends TestCase
         $this->assertCount(29, (new ProductsExport())->headings());
     }
 
+    // ── plantilla con los nombres nuevos (diseño ProductosImportar, dic 2026) ──
+
+    public function test_plantilla_y_exportacion_empiezan_con_sku_interno_sku_de_proveedor_y_descripcion(): void
+    {
+        $this->catalog();
+        $tpl = (new \App\Exports\Sheets\ProductsTemplateDataSheet())->headings();
+        $this->assertSame(['SKU interno', 'SKU de proveedor', 'Descripción', 'Modelo'], array_slice($tpl, 0, 4));
+        $this->assertContains('Descripción corta', $tpl);
+        $this->assertContains('Descripción larga', $tpl);
+        $this->assertNotContains('Nombre', $tpl);
+        $this->assertCount(count($tpl), (new \App\Exports\Sheets\ProductsTemplateDataSheet())->array()[0]);
+
+        $exp = (new ProductsExport())->headings();
+        $this->assertSame(['SKU interno', 'SKU de proveedor', 'Descripción', 'Modelo'], array_slice($exp, 0, 4));
+        $this->assertContains('Descripción larga', $exp);
+    }
+
+    public function test_import_clasico_lee_la_plantilla_nueva(): void
+    {
+        $this->catalog();
+        $import = new ProductsImport();
+        Excel::import($import, $this->xlsx(
+            ['SKU interno', 'SKU de proveedor', 'Descripción', 'Categoría Principal', 'Marca', 'Descripción corta', 'Descripción larga', 'Precio'],
+            [['NV-1', 'PRV-1', 'Bomba nueva', 'Calderas', 'Simari', 'Corta', 'Larga y completa', 500]]
+        ));
+
+        $this->assertSame(1, $import->createdCount);
+        $p = Products::where('sku', 'NV-1')->firstOrFail();
+        $this->assertSame('Bomba nueva', $p->name);
+        $this->assertSame('Corta', $p->short_description);
+        $this->assertSame('Larga y completa', $p->description);
+    }
+
+    public function test_import_clasico_de_actualizacion_lee_encabezados_nuevos_y_viejos(): void
+    {
+        $this->catalog();
+        $p = $this->makeProduct(['sku' => 'UPD-7', 'name' => 'Antes', 'description' => 'Larga antes']);
+        Excel::import(new ProductsUpdateImport(), $this->xlsx(['SKU interno', 'Descripción', 'Descripción larga'], [['UPD-7', 'Después', 'Larga después']]));
+        $this->assertSame('Después', $p->fresh()->name);
+        $this->assertSame('Larga después', $p->fresh()->description);
+
+        // Archivo viejo: «Nombre» es el nombre y «Descripción» la larga.
+        Excel::import(new ProductsUpdateImport(), $this->xlsx(['SKU', 'Nombre', 'Descripción'], [['UPD-7', 'Viejo formato', 'Larga vieja']]));
+        $this->assertSame('Viejo formato', $p->fresh()->name);
+        $this->assertSame('Larga vieja', $p->fresh()->description);
+    }
+
+    public function test_asistente_detecta_encabezados_nuevos_y_los_viejos_como_alias(): void
+    {
+        $w = new \App\Services\Products\ProductImportWizard();
+        $map = fn (array $h) => collect($w->autoMap($h))->mapWithKeys(fn ($m, $i) => [$h[$i] => $m['field']])->all();
+
+        $this->assertSame(
+            ['SKU interno' => 'sku', 'SKU de proveedor' => 'sku_proveedor', 'Descripción' => 'nombre', 'Descripción corta' => 'descripcion_corta', 'Descripción larga' => 'descripcion'],
+            $map(['SKU interno', 'SKU de proveedor', 'Descripción', 'Descripción corta', 'Descripción larga'])
+        );
+        $this->assertSame(
+            ['Nombre' => 'nombre', 'SKU' => 'sku', 'SKU Proveedor' => 'sku_proveedor', 'Descripción Corta' => 'descripcion_corta', 'Descripción' => 'descripcion'],
+            $map(['Nombre', 'SKU', 'SKU Proveedor', 'Descripción Corta', 'Descripción'])
+        );
+        $labels = array_column(\App\Services\Products\ProductImportWizard::FIELDS, 'label');
+        $this->assertSame(['SKU interno', 'SKU de proveedor', 'Descripción'], array_slice($labels, 0, 3));
+    }
+
     // ── asistente ───────────────────────────────────────────────────
 
     public function test_asistente_completo_detecta_valida_corrige_simula_e_importa(): void
@@ -180,7 +244,7 @@ class ImportExportTest extends TestCase
         $dup = $mapping;
         $dup[8] = 'sku';
         $this->postJson(route('admin.products-v2.import.validate', $uuid), ['mapping' => $dup])
-            ->assertStatus(422)->assertJsonPath('mapping_check.duplicates.0', 'SKU');
+            ->assertStatus(422)->assertJsonPath('mapping_check.duplicates.0', 'SKU interno');
 
         $val = $this->postJson(route('admin.products-v2.import.validate', $uuid), ['mapping' => $mapping]);
         $val->assertOk();
@@ -320,7 +384,7 @@ class ImportExportTest extends TestCase
             ->post(route('admin.products-v2.export'), ['scope' => 'all', 'format' => 'xlsx', 'columns' => ['sku', 'costo']]);
         $res->assertOk();
         $rows = $this->sheetRows($res);
-        $this->assertSame(['SKU', 'Costo'], $rows[0]);
+        $this->assertSame(['SKU interno', 'Costo'], $rows[0]);
         $this->assertEquals(42, $rows[1][1]);
     }
 
@@ -349,7 +413,7 @@ class ImportExportTest extends TestCase
         ]);
         $res->assertOk();
         $rows = $this->sheetRows($res);
-        $this->assertSame(['Nombre', 'SKU', 'Precio'], $rows[0]);
+        $this->assertSame(['SKU interno', 'Descripción', 'Precio'], $rows[0]);
 
         // Se vuelve a subir con «Actualizar».
         $file = $res->baseResponse->getFile()->getPathname();
@@ -370,7 +434,7 @@ class ImportExportTest extends TestCase
 
         $sel = $this->post(route('admin.products-v2.export'), ['scope' => 'selected', 'ids' => $a->id . ',' . $b->id, 'format' => 'csv', 'columns' => ['sku']]);
         $sel->assertOk();
-        $this->assertSame(['SKU', 'S-1', 'S-2'], array_column($this->sheetRows($sel), 0));
+        $this->assertSame(['SKU interno', 'S-1', 'S-2'], array_column($this->sheetRows($sel), 0));
 
         $flt = $this->post(route('admin.products-v2.export'), ['scope' => 'filtered', 'filters' => 'search=Gamma', 'format' => 'xlsx', 'columns' => ['sku'], 'headings' => 0]);
         $flt->assertOk();

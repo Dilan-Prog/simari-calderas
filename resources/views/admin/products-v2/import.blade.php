@@ -35,7 +35,7 @@
         'listUrl' => $listUrl,
         'userName' => $user ? trim(($user->first_name ?? $user->name ?? '') . ' ' . mb_substr((string) ($user->last_name ?? ''), 0, 1) . (($user->last_name ?? '') !== '' ? '.' : '')) : '',
         'templates' => [
-            'create' => ['t' => 'Plantilla para crear (.xlsx)', 'd' => 'Filas de ejemplo, instrucciones y listas desplegables', 'url' => route('admin.products.import.template')],
+            'create' => ['t' => 'Plantilla para crear (.xlsx)', 'd' => 'Columnas en orden: SKU interno, SKU de proveedor, Descripción, Modelo… · 3 filas de ejemplo, instrucciones y listas desplegables', 'url' => route('admin.products.import.template')],
             'update' => ['t' => 'Plantilla de actualización (.xlsx)', 'd' => 'Trae tus ' . number_format($productCount) . ' productos con sus valores actuales', 'url' => route('admin.products.import.template.update')],
             'pdf' => ['t' => 'Instrucciones (PDF)', 'd' => 'Qué lleva cada columna, con ejemplos', 'url' => route('admin.products.import.template', ['format' => 'pdf'])],
         ],

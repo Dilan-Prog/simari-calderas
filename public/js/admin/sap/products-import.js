@@ -45,9 +45,9 @@
         upsert: { t: 'Crear y actualizar', icon: I.merge }
     };
     var RULES = {
-        create: [['Nombre, SKU, Categoría principal, Marca y Precio ', 'son obligatorios en cada fila.', 'bad'], ['SKU repetido: ', 'si ya existe en el sistema, esa fila se rechaza.', 'bad']],
-        update: [['Vacío = no cambia: ', 'una celda vacía nunca borra el valor actual.', 'ok'], ['SKU obligatorio: ', 'identifica el producto. Si no existe, la fila se omite.', 'bad'], ['Imagen URL ', 'se descarga al final; si la URL no responde, el producto se actualiza sin ella.', 'info']],
-        upsert: [['Productos nuevos: ', 'Nombre, SKU, Categoría principal, Marca y Precio obligatorios.', 'bad'], ['Productos existentes: ', 'vacío = no cambia; nunca se borra un valor.', 'ok'], ['Imagen URL ', 'se descarga al final; si la URL no responde, el producto se importa sin ella.', 'info']]
+        create: [['SKU interno, Descripción, Categoría principal, Marca y Precio ', 'son obligatorios en cada fila.', 'bad'], ['SKU repetido: ', 'si ya existe en el sistema, esa fila se rechaza.', 'bad']],
+        update: [['Vacío = no cambia: ', 'una celda vacía nunca borra el valor actual.', 'ok'], ['SKU interno obligatorio: ', 'identifica el producto. Si no existe, la fila se omite.', 'bad'], ['Imagen URL ', 'se descarga al final; si la URL no responde, el producto se actualiza sin ella.', 'info']],
+        upsert: [['Productos nuevos: ', 'SKU interno, Descripción, Categoría principal, Marca y Precio obligatorios.', 'bad'], ['Productos existentes: ', 'vacío = no cambia; nunca se borra un valor.', 'ok'], ['Imagen URL ', 'se descarga al final; si la URL no responde, el producto se importa sin ella.', 'info']]
     };
     var COMMON = [
         ['Tipo de material ', '(columna tipo_material) va por código (FERT, ERSA…) o por nombre del catálogo. Vacío al crear = Producto terminado.', 'warn'],

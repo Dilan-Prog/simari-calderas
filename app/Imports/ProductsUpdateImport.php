@@ -87,8 +87,15 @@ class ProductsUpdateImport implements ToModel, WithHeadingRow, WithValidation, W
         return ['Productos' => $this];
     }
 
+    /** Encabezados nuevos («SKU interno», «Descripción», «Descripción larga») y viejos: ver ProductImportHeaders. */
+    public function prepareForValidation(array $data, int $index): array
+    {
+        return \App\Support\ProductImportHeaders::normalize($data);
+    }
+
     public function model(array $row)
     {
+        $row = \App\Support\ProductImportHeaders::normalize($row);
         $skuKey = strtolower(trim($row['sku'] ?? ''));
         $productId = $this->existingSkuToId[$skuKey] ?? null;
 

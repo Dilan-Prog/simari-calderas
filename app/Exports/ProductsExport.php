@@ -72,9 +72,9 @@ class ProductsExport implements FromQuery, WithHeadings, WithMapping, ShouldAuto
     public function headings(): array
     {
         return [
-            'Nombre', 'SKU', 'Modelo', 'SKU Proveedor', 'Proveedor(es)',
+            'SKU interno', 'SKU de proveedor', 'Descripción', 'Modelo', 'Proveedor(es)',
             'Categoría Principal', 'Subcategoría', 'Categoría Hija', 'Marca',
-            'Descripción Corta', 'Descripción', 'Precio', 'Precio Comparativo',
+            'Descripción corta', 'Descripción larga', 'Precio', 'Precio Comparativo',
             'Costo', 'Stock', 'Unidad Stock', 'Moneda', 'Disponibilidad',
             'Activo', 'Destacado', 'Nuevo', 'Recomendado', 'Publicar Web', 'Imagen URL',
             'Costo Envío', 'Envío Gratis Desde', 'Punto Reorden', 'Mostrar Merchant Center',
@@ -90,10 +90,10 @@ class ProductsExport implements FromQuery, WithHeadings, WithMapping, ShouldAuto
         [$categoriaPrincipal, $subcategoria, $categoriaHija] = $product->category?->levelNames() ?? ['', '', ''];
 
         return [
-            $product->name,
             $product->sku,
-            $product->model,
             $product->suppliers->first(fn ($s) => $s->pivot->is_primary)?->pivot->sku,
+            $product->name,
+            $product->model,
             $product->suppliers->map(fn ($s) => $s->company_name . ($s->pivot->sku ? " (SKU: {$s->pivot->sku})" : ''))->implode(', '),
             $categoriaPrincipal,
             $subcategoria,

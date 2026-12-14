@@ -8,6 +8,7 @@ use App\Imports\ProductsUpdateImport;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Products;
+use App\Support\ProductImportHeaders;
 use App\Support\ActivityContext;
 use App\Traits\NormalizesProductFields;
 use App\Traits\ResolvesAdditionalCategories;
@@ -42,19 +43,23 @@ class ProductImportWizard
     /**
      * Campos del sistema que se pueden mapear. key = clave de la plantilla
      * (la misma que produce WithHeadingRow con el encabezado de la plantilla).
+     * Orden y nombres del diseño ProductosImportar (dic 2026): «SKU interno», «SKU de proveedor»,
+     * «Descripción» (el nombre del producto), …, «Descripción corta», «Descripción larga».
+     * Los encabezados viejos («Nombre», «SKU», «SKU Proveedor», «Descripción» = larga) siguen como alias:
+     * ver autoMap() y App\Support\ProductImportHeaders.
      */
     public const FIELDS = [
-        'nombre' => ['label' => 'Nombre', 'aliases' => ['producto', 'nombre_del_producto', 'name']],
-        'sku' => ['label' => 'SKU', 'aliases' => ['codigo', 'clave', 'sku_interno']],
+        'sku' => ['label' => 'SKU interno', 'aliases' => ['codigo', 'clave', 'sku']],
+        'sku_proveedor' => ['label' => 'SKU de proveedor', 'aliases' => ['sku_del_proveedor', 'sku_proveedor', 'sku_proveedor_no_se_importa']],
+        'nombre' => ['label' => 'Descripción', 'aliases' => ['nombre', 'producto', 'nombre_del_producto', 'name']],
         'modelo' => ['label' => 'Modelo', 'aliases' => ['model']],
-        'sku_proveedor' => ['label' => 'SKU Proveedor (no se importa)', 'aliases' => ['sku_del_proveedor']],
         'categoria_principal' => ['label' => 'Categoría Principal', 'aliases' => ['categoria']],
         'subcategoria' => ['label' => 'Subcategoría', 'aliases' => []],
         'categoria_hija' => ['label' => 'Categoría Hija', 'aliases' => []],
         'marca' => ['label' => 'Marca', 'aliases' => ['brand']],
         'tipo_material' => ['label' => 'Tipo de material', 'aliases' => ['tipo_de_material', 'tipo']],
-        'descripcion_corta' => ['label' => 'Descripción corta', 'aliases' => []],
-        'descripcion' => ['label' => 'Descripción', 'aliases' => ['descripcion_completa']],
+        'descripcion_corta' => ['label' => 'Descripción corta', 'aliases' => ['desc_corta']],
+        'descripcion' => ['label' => 'Descripción larga', 'aliases' => ['descripcion_completa', 'desc_larga']],
         'precio' => ['label' => 'Precio', 'aliases' => ['precio_de_venta', 'price']],
         'precio_comparativo' => ['label' => 'Precio comparativo', 'aliases' => ['precio_de_comparacion', 'precio_anterior']],
         'costo' => ['label' => 'Costo', 'aliases' => ['costo_del_articulo', 'cost']],
@@ -289,9 +294,19 @@ class ProductImportWizard
     {
         $mapping = [];
         $used = [];
+        // Archivo viejo (trae «Nombre»): ahí «Descripción» es la descripción larga, no el nombre.
+        $legacy = ProductImportHeaders::isLegacy(array_map(fn ($h) => self::headerKey((string) $h), $headers));
         // Primero las exactas, para que una parecida no "robe" el campo.
         foreach ($headers as $i => $header) {
             $key = self::headerKey($header);
+            if ($key === 'descripcion') {
+                $field = $legacy ? 'descripcion' : 'nombre';
+                if (!isset($used[$field])) {
+                    $mapping[$i] = ['field' => $field, 'status' => 'exact'];
+                    $used[$field] = true;
+                }
+                continue;
+            }
             foreach (self::FIELDS as $field => $def) {
                 if (isset($used[$field])) {
                     continue;
