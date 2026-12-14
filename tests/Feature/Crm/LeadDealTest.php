@@ -182,6 +182,46 @@ class LeadDealTest extends TestCase
         $this->assertSame(1, $mine->quotes()->count(), 'el negocio ajeno no se modifica');
     }
 
+    public function test_la_ficha_muestra_los_negocios_del_cliente_creados_fuera_del_lead_en_solo_lectura(): void
+    {
+        $lead = $this->leadWithCustomer();
+        $this->actingAs($this->admin)->post(route('admin.leads-inbox.deal.store', $lead), ['name' => 'Negocio propio']);
+        $mine = Deal::firstOrFail();
+
+        // Negocio del mismo cliente creado desde otro lead (p. ej. el de una cotización).
+        $other = $this->lead('otro-lead@sigma.com');
+        $other->update(['customer_id' => $lead->customer_id]);
+        $this->actingAs($this->admin)->post(route('admin.leads-inbox.deal.store', $other->fresh()), ['name' => 'Venta calentador ganada']);
+        $foreign = Deal::where('lead_id', $other->id)->firstOrFail();
+
+        // Negocio heredado ligado solo por leads.deal_id.
+        $this->actingAs($this->admin)->post(route('admin.leads-inbox.deal.store', $other->fresh()), ['name' => 'Negocio heredado']);
+        $legacy = Deal::where('name', 'Negocio heredado')->firstOrFail();
+        $legacy->update(['lead_id' => null]);
+        $lead->update(['deal_id' => $legacy->id]);
+
+        $page = $this->page($lead->fresh());
+        $page->assertSee('Negocios (3)')
+            ->assertSee('Negocio propio')
+            ->assertSee('Venta calentador ganada')
+            ->assertSee('Negocio heredado')
+            ->assertSee('Del cliente')
+            ->assertSee(route('admin.deals.show', $foreign), false)
+            ->assertSee(route('admin.leads-inbox.deal.update', [$lead, $mine]), false)
+            ->assertSee(route('admin.leads-inbox.deal.update', [$lead, $legacy]), false)
+            ->assertDontSee(route('admin.leads-inbox.deal.update', [$lead, $foreign]), false);
+
+        // Sigue sin poder editarse desde este lead.
+        $this->actingAs($this->admin)->put(route('admin.leads-inbox.deal.update', [$lead, $foreign]), ['name' => 'Ajeno'])->assertSessionHas('error');
+        $this->assertSame('Venta calentador ganada', $foreign->fresh()->name);
+
+        // Un negocio de otro cliente no aparece.
+        $ajeno = $this->lead('ajeno@otra.com');
+        $ajeno->update(['customer_id' => $this->customer(['email' => 'ajeno@otra.com'])->id]);
+        $this->actingAs($this->admin)->post(route('admin.leads-inbox.deal.store', $ajeno->fresh()), ['name' => 'Negocio de otro cliente']);
+        $this->page($lead->fresh())->assertDontSee('Negocio de otro cliente');
+    }
+
     public function test_el_negocio_se_puede_editar_desde_la_ficha(): void
     {
         $lead = $this->leadWithCustomer();

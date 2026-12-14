@@ -83,7 +83,7 @@ class LeadQuickReply extends Model
             return [];
         }
 
-        return static::$dealCache[$lead->id] ??= $lead->deals()->open()->pluck('name')
+        return static::$dealCache[$lead->id] ??= $lead->relatedDealsQuery()->open()->pluck('name')
             ->map(fn ($n) => trim((string) $n))->filter()->unique()->values()->all();
     }
 

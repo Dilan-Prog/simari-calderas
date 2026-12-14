@@ -100,6 +100,26 @@ class Lead extends Model
         return $this->hasMany(Deal::class, 'lead_id')->latest('id');
     }
 
+    /**
+     * Negocios que se muestran en la ficha: los del lead (deals.lead_id), el negocio
+     * principal heredado (leads.deal_id) y los del mismo cliente aunque se hayan creado
+     * desde Negocios, una cotización u otro lead. El más reciente primero.
+     */
+    public function relatedDealsQuery(): \Illuminate\Database\Eloquent\Builder
+    {
+        return Deal::query()
+            ->where(function ($q) {
+                $q->where('lead_id', $this->id);
+                if ($this->deal_id) {
+                    $q->orWhere('id', $this->deal_id);
+                }
+                if ($this->customer_id) {
+                    $q->orWhere('customer_id', $this->customer_id);
+                }
+            })
+            ->latest('id');
+    }
+
     public function whatsappConversation(): BelongsTo
     {
         return $this->belongsTo(WhatsappConversation::class);
