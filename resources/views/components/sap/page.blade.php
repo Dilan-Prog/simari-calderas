@@ -237,9 +237,6 @@
         </div>
         <span class="sap-statusbar__meta">
             {{ $userName }}@if ($roleName) · {{ $roleName }}@endif · {{ $crumbPath ?: $module }}@if ($modeLabel) · {{ $modeLabel }}@endif<span data-sap-status-extra>@if ($statusMeta) · {{ $statusMeta }}@endif</span> · Sincronizado <span data-sap-status-time></span>
-            @if ($classicUrl)
-                · <a class="sap-statusbar__classic" href="{{ $classicUrl }}{{ str_contains($classicUrl, '?') ? '&' : '?' }}clasica=1" data-sap-nav>Volver a la vista clásica</a>
-            @endif
         </span>
     </footer>
 </div>

@@ -163,7 +163,6 @@
             </div>
             <span class="sap-statusbar__meta">
                 {{ $userName }}@if ($roleName) · {{ $roleName }}@endif · Ventas › Bandeja de Leads › {{ $title }} · <span data-lvi-urlq>?inbox={{ $box }}</span><span data-sap-status-extra></span> · Sincronizado <span data-sap-status-time></span>
-                · <a class="sap-statusbar__classic" href="{{ $config['urls']['classic'] }}&clasica=1" data-sap-nav>Volver a la vista clásica</a>
             </span>
         </footer>
     @endunless

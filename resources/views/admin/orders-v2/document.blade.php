@@ -73,9 +73,6 @@
                 'tooltip' => $svcDone ? 'El pedido ya tiene el servicio técnico ' . ($svcDone['number'] ?? '') . ' (pestaña Servicio técnico)'
                     : ($status === 'cancelado' ? 'El pedido está cancelado' : 'Genera la orden de servicio técnico del pedido con sus técnicos')];
         }
-        if (! empty($u['classic'])) {
-            $actions[] = ['id' => 'classic', 'label' => 'Vista clásica', 'icon' => 'layout', 'group' => 5, 'href' => $u['classic']];
-        }
     }
 
     $statusLine = $isCreate

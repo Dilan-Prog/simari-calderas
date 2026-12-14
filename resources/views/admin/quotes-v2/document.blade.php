@@ -81,7 +81,6 @@
             ['id' => 'pdf', 'label' => 'Vista previa PDF', 'icon' => 'preview', 'shortcut' => 'Ctrl+Shift+P', 'group' => 1],
             ['id' => 'discard', 'label' => 'Descartar', 'icon' => 'discard', 'group' => 1, 'tooltip' => 'Descartar los cambios'],
             ['id' => 'followup', 'label' => 'Dar seguimiento', 'icon' => 'flow', 'group' => 2, 'enabled' => false, 'tooltip' => 'Disponible al guardar la cotización'],
-            ['id' => 'classic', 'label' => 'Vista clásica', 'icon' => 'layout', 'group' => 3, 'href' => $u['classic']],
         ];
     } elseif ($isEdit) {
         $actions = [
@@ -98,7 +97,6 @@
             ['id' => 'delete', 'label' => 'Eliminar', 'icon' => 'trash', 'group' => 4, 'href' => $deleteHref, 'permission' => ['quotes', 'delete'],
                 'tooltip' => 'Eliminar: cancelar (Rechazada) o marcar como vencida, con Deshacer'],
             ['id' => 'print', 'label' => 'Imprimir', 'icon' => 'printer', 'shortcut' => 'Ctrl+P', 'group' => 5, 'iconOnly' => true],
-            ['id' => 'classic', 'label' => 'Vista clásica', 'icon' => 'layout', 'group' => 5, 'href' => $u['classic']],
         ];
     } else {
         $actions = [
@@ -119,7 +117,6 @@
             ['id' => 'delete', 'label' => 'Eliminar', 'icon' => 'trash', 'group' => 4, 'href' => $deleteHref, 'permission' => ['quotes', 'delete'],
                 'tooltip' => 'Eliminar: cancelar (Rechazada) o marcar como vencida, con Deshacer'],
             ['id' => 'print', 'label' => 'Imprimir', 'icon' => 'printer', 'shortcut' => 'Ctrl+P', 'group' => 5, 'iconOnly' => true],
-            ['id' => 'classic', 'label' => 'Vista clásica', 'icon' => 'layout', 'group' => 5, 'href' => $u['classic']],
         ]);
     }
 

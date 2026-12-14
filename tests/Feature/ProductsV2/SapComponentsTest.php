@@ -76,7 +76,7 @@ BLADE;
         $this->assertStringContainsString('aria-current="page" title="Bomba centrífuga 3 HP"', $html);
         $this->assertStringContainsString('data-sap-statusbar', $html);
         $this->assertStringContainsString('data-sap-initial-status="Listo"', $html);
-        $this->assertStringContainsString('Volver a la vista clásica', $html);
+        $this->assertStringNotContainsString('Volver a la vista clásica', $html);
         $this->assertStringContainsString('Contenido de prueba', $html);
         $this->assertStringContainsString('Mariana Ramírez', $html);
     }
