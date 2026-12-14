@@ -69,7 +69,8 @@
         formulario: { bg: '#0d9488', icon: IC.form }, manual: { bg: '#f97316', icon: IC.manual }, cotizacion: { bg: '#f97316', icon: IC.doc }
     };
     var EMOJIS = ['😀', '😊', '👍', '🙏', '👋', '✅', '🙌', '😉', '🤝', '📞', '📄', '🔧', '🔥', '💧', '⏰', '🙂'];
-    var TASK_TYPES = [['llamada', 'Llamada'], ['whatsapp', 'WhatsApp'], ['correo', 'Correo'], ['visita', 'Visita'], ['cobranza', 'Cobranza']];
+    var TASK_STATUS = [['open', 'Abierto'], ['pending', 'Pendiente'], ['in_progress', 'En Proceso']];
+    var TASK_TYPES =[['llamada', 'Llamada'], ['whatsapp', 'WhatsApp'], ['correo', 'Correo'], ['visita', 'Visita'], ['cobranza', 'Cobranza']];
     function svg(d, size, stroke, w, extra) {
         return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="' + (stroke || 'currentColor') + '" stroke-width="' + (w || 2) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"' + (extra || '') + '><path d="' + d + '"></path></svg>';
     }
@@ -791,7 +792,7 @@
                 + '<div style="display: flex; flex-direction: column; gap: 4px;"><label for="lwe-tpl" style="' + MLBL + '">Plantilla</label><select data-f4-select id="lwe-tpl" class="lw-f" data-a="mailTpl" style="' + MIN + ' padding: 0 8px; background: #ffffff;"><option value="">Sin plantilla</option>'
                 + (M.templates || []).map(function (o) { return '<option value="' + o.v + '"' + (String(o.v) === String(mf.tpl) ? ' selected' : '') + '>' + esc(o.t) + '</option>'; }).join('') + '</select>'
                 + (mf.tplMsg ? '<p role="status" style="margin: 0; font-size: 11.5px; color: #6b7280;">' + esc(mf.tplMsg) + '</p>' : '') + '</div>'
-                + '<div style="display: flex; flex-direction: column; gap: 4px;"><label for="lwe-subj" style="' + MLBL + '">Asunto</label><input id="lwe-subj" class="lw-f" data-mf="subj" value="' + esc(mf.subj) + '" maxlength="255" aria-invalid="' + !!e.subj + '" style="' + MIN + ' border-color: ' + (e.subj ? '#dc2626' : '#d4d7dc') + ';">' + (e.subj ? '<p role="alert" style="margin: 0; font-size: 12px; font-weight: 600; color: #b91c1c;">' + esc(e.subj) + '</p>' : '') + '</div>'
+                + '<div style="display: flex; flex-direction: column; gap: 4px;"><label for="lwe-subj" style="' + MLBL + '">Asunto</label><input id="lwe-subj" class="lw-f" data-mf="subj" value="' + esc(mf.subj) + '" maxlength="200" aria-invalid="' + !!e.subj + '" style="' + MIN + ' border-color: ' + (e.subj ? '#dc2626' : '#d4d7dc') + ';">' + (e.subj ? '<p role="alert" style="margin: 0; font-size: 12px; font-weight: 600; color: #b91c1c;">' + esc(e.subj) + '</p>' : '') + '</div>'
                 + '<div aria-label="Respuestas rápidas" style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">'
                 + (L.mailQuick || []).map(function (k, i) { return '<button type="button" class="lw-quick-b" data-a="mailQuick" data-v="' + i + '" title="' + esc(k.text) + '" style="height: 28px; padding: 0 11px; border: 1px solid #fed7aa; border-radius: 14px; background: #fff7ed; color: #9a3412; font: 700 12px Inter, sans-serif; cursor: pointer; white-space: nowrap;">' + esc(k.l) + '</button>'; }).join('')
                 + (U.replies ? '<a href="' + esc(U.replies) + '" data-sap-nav style="border: 0; background: transparent; font: 700 12px Inter, sans-serif; color: #6b7280; cursor: pointer; text-decoration: none;">Configurar</a>' : '') + '</div>'
@@ -818,13 +819,17 @@
             + '<header style="padding: 16px 20px; border-bottom: 1px solid #eef0f2; display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;"><div><span style="display: block; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #c2410c;">Lead · ' + esc(L.name) + '</span><h2 id="tk-t" style="margin: 2px 0 0; font-size: 18px; font-weight: 800; color: #17191c;">Nueva tarea del lead</h2></div>'
             + '<button type="button" data-a="closeModal" aria-label="Cerrar" class="lw-x" style="' + XBTN + '">×</button></header>'
             + '<div style="padding: 16px 20px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;">'
-            + '<label style="grid-column: 1 / -1; ' + lb + '">Tarea<input class="lw-f" name="title" maxlength="255" value="' + esc(tk.title) + '" aria-invalid="' + !!tk.err + '" style="height: 36px; border: 1px solid ' + (tk.err ? '#dc2626' : '#d4d7dc') + '; border-radius: 8px; padding: 0 10px; font: 400 13.5px Inter, sans-serif; color: #17191c;">' + (tk.err ? '<span role="alert" style="font-size: 12px; font-weight: 600; color: #b91c1c;">' + esc(tk.err) + '</span>' : '') + '</label>'
+            + '<label style="grid-column: 1 / -1; ' + lb + '">Tarea <span aria-hidden="true" style="color: #dc2626;">*</span><input class="lw-f" name="title" aria-required="true" maxlength="255" value="' + esc(tk.title) + '" aria-invalid="' + !!tk.err + '" style="height: 36px; border: 1px solid ' + (tk.err ? '#dc2626' : '#d4d7dc') + '; border-radius: 8px; padding: 0 10px; font: 400 13.5px Inter, sans-serif; color: #17191c;">' + (tk.err ? '<span role="alert" style="font-size: 12px; font-weight: 600; color: #b91c1c;">' + esc(tk.err) + '</span>' : '') + '</label>'
             + '<div style="grid-column: 1 / -1; ' + lb + '">Relacionado con<span style="height: 36px; display: flex; align-items: center; border: 1px solid #e6e8eb; border-radius: 8px; padding: 0 10px; font: 400 13.5px Inter, sans-serif; color: #6b7280; background: #f8f9fa;">Lead ' + esc(L.name) + '</span></div>'
             + '<label style="' + lb + '">Tipo<select data-f4-select class="lw-f" name="type" style="' + sel + '"><option value="">Selecciona...</option>' + TASK_TYPES.map(function (t) { return '<option value="' + t[0] + '"' + (tk.type === t[0] ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') + '</select></label>'
             + '<label style="' + lb + '">Responsable<select data-f4-select class="lw-f" name="assigned_to" style="' + sel + '"><option value="">Selecciona...</option>' + (D.users || []).map(function (u) { return '<option value="' + u.id + '"' + (String(u.id) === String(tk.who) ? ' selected' : '') + '>' + esc(u.name) + '</option>'; }).join('') + '</select></label>'
-            + '<label style="' + lb + '">Vence (fecha y hora, 24 h)<input class="lw-f" type="datetime-local" name="due_at" value="' + esc(tk.due) + '" style="height: 36px; border: 1px solid #d4d7dc; border-radius: 8px; padding: 0 8px; font: 400 13.5px Inter, sans-serif; color: #17191c;"></label>'
-            // La tarea del lead siempre nace «Abierto» (LeadTaskController no recibe estado).
-            + '<label style="' + lb + '">Estado<select class="lw-f" disabled title="Las tareas del lead se crean abiertas" style="' + sel + '"><option>Abierto</option></select></label>'
+            // Vence: fecha con el calendario SAP compartido (DD/MM/AAAA, F4) + hora 24 h; se envían juntas como due_at.
+            + '<div style="' + lb + '">Vence (fecha y hora, 24 h)<span style="display: flex; gap: 6px; align-items: flex-start;">'
+            + '<span style="flex: 1 1 auto; min-width: 0;"><input class="lw-f" data-sap-date data-title="Vence" name="due_date" value="' + esc(String(tk.due || '').slice(0, 10)) + '" style="height: 36px; width: 100%; box-sizing: border-box; border: 1px solid #d4d7dc; border-radius: 8px; padding: 0 8px; font: 400 13.5px Inter, sans-serif; color: #17191c;"></span>'
+            + '<input class="lw-f" name="due_time" aria-label="Hora (HH:MM, 24 h)" title="Hora · HH:MM, 24 h" placeholder="HH:MM" maxlength="5" inputmode="numeric" autocomplete="off" value="' + esc(String(tk.due || '').slice(11, 16)) + '" style="flex: 0 0 76px; height: 36px; box-sizing: border-box; border: 1px solid #d4d7dc; border-radius: 8px; padding: 0 8px; font: 400 13.5px Inter, sans-serif; color: #17191c; text-align: center;">'
+            + '</span></div>'
+            // Estado: Abierto / Pendiente / En Proceso (InboxController::task lo aplica a la tarea recién creada).
+            + '<label style="' + lb + '">Estado<select data-f4-select class="lw-f" name="status" style="' + sel + '">' + TASK_STATUS.map(function (t) { return '<option value="' + t[0] + '"' + ((tk.status || 'open') === t[0] ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') + '</select></label>'
             + '<label style="grid-column: 1 / -1; ' + lb + '">Descripción<textarea class="lw-f" name="description" rows="3" style="border: 1px solid #d4d7dc; border-radius: 8px; padding: 8px 10px; font: 400 13.5px Inter, sans-serif; color: #17191c; resize: vertical;">' + esc(tk.desc) + '</textarea></label></div>'
             + '<footer style="padding: 12px 20px 16px; display: flex; justify-content: flex-end; gap: 8px; border-top: 1px solid #eef0f2;"><button type="button" data-a="closeModal" style="height: 36px; padding: 0 14px; border: 1px solid #d4d7dc; border-radius: 8px; background: #ffffff; color: #374151; font: 600 13px Inter, sans-serif; cursor: pointer;">Cancelar</button>'
             + '<button type="submit" style="height: 36px; padding: 0 16px; border: 1px solid #ff6213; border-radius: 8px; background: #ff6213; color: #ffffff; font: 700 13px Inter, sans-serif; cursor: pointer;">Guardar tarea</button></footer></form>');
@@ -1236,11 +1241,18 @@
     }
     function submitTask(form) {
         var fd = Object.fromEntries(new FormData(form).entries());
-        S.tk = { title: fd.title, type: fd.type, who: fd.assigned_to, due: fd.due_at, desc: fd.description, err: '' };
+        // Fecha (aaaa-mm-dd del calendario SAP) + hora HH:MM → due_at «aaaa-mm-ddTHH:MM», como antes.
+        var dueTime = String(fd.due_time || '').trim().replace(/^(\d{1,2})(\d{2})$/, '$1:$2');
+        var tm = /^(\d{1,2}):(\d{2})$/.exec(dueTime);
+        fd.due_at = fd.due_date ? fd.due_date + 'T' + (tm ? String(tm[1]).padStart(2, '0') + ':' + tm[2] : '10:00') : '';
+        S.tk = { title: fd.title, type: fd.type, who: fd.assigned_to, due: fd.due_at, status: fd.status || 'open', desc: fd.description, err: '' };
+        if (window.SAP && SAP.date && SAP.date.check && SAP.date.check(form)) return;
+        if (dueTime && (!tm || +tm[1] > 23 || +tm[2] > 59)) { S.tk.err = 'Hora no válida: escribe HH:MM en 24 h (p. ej. 16:30).'; renderModal(); return; }
         if (!fd.title.trim()) { S.tk.err = 'Escribe el nombre de la tarea.'; renderModal(); return; }
         if (!fd.assigned_to) { S.tk.err = 'Elige el responsable de la tarea.'; renderModal(); return; }
         var body = { title: fd.title.trim(), assigned_to: fd.assigned_to, description: fd.description || null, due_at: fd.due_at || null };
         if (fd.type) body.type = fd.type;
+        if (fd.status && fd.status !== 'open') body.status = fd.status;
         act('task', body, 'Tarea creada: ' + fd.title.trim()).then(function (r) {
             if (r && r.ok) { S.tk = null; closeModal(); }
             else if (r) { S.tk.err = errText(r); renderModal(); }

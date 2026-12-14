@@ -20,7 +20,7 @@
     $modeLabel = $isCreate ? 'Creando' : ($isEdit ? 'Editando' : 'Modo ver');
     $modeIcon = $isCreate ? $IC['plus'] : ($isEdit ? $IC['pencil'] : $IC['eye']);
     $ownerLabel = $values['owner'] !== '' ? ($owners[$values['owner']] ?? 'Sin asignar') : 'Sin asignar';
-    $tabCounts = ['negocio' => $counts['negocios'], 'notas' => $counts['notas'], 'tareas' => $counts['tareas']];
+    $tabCounts = ['negocio' => $counts['negocios'] + $counts['cotizaciones'], 'notas' => $counts['notas'], 'tareas' => $counts['tareas']];
 @endphp
 <section class="lvf-head" aria-label="Encabezado del registro" id="lvfHead">
     <div class="lvf-head__row">

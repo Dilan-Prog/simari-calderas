@@ -41,39 +41,60 @@
     }
 
     $printMenu = [['print', 'Imprimir', 'Ctrl+P']];
+    // Botones en gris al final de Crear / Editar (greyTail del diseño): «X: no aplica en Crear|Editar».
+    $grey = function (array $ids, string $where) {
+        $map = ['create' => ['Crear', 'plus'], 'copy' => ['Copiar', 'copy'], 'delete' => ['Eliminar', 'trash'],
+            'export' => ['Exportar', 'export'], 'import' => ['Importar', 'import'], 'print' => ['Imprimir', 'printer']];
+        $out = [];
+        foreach ($ids as $gid) {
+            $out[] = ['id' => 'x-' . $gid, 'label' => $map[$gid][0], 'icon' => $map[$gid][1], 'group' => 4, 'enabled' => false,
+                'tooltip' => $map[$gid][0] . ': no aplica en ' . $where];
+        }
+
+        return $out;
+    };
     if ($isCreate) {
-        $actions = [
-            ['id' => 'back', 'label' => 'Atrás', 'icon' => 'back', 'group' => 1, 'shortcut' => 'Alt+←'],
-            ['id' => 'save', 'label' => 'Guardar', 'icon' => 'save', 'group' => 2, 'shortcut' => 'Ctrl+S', 'tooltip' => 'Guardar: revisa todas las pestañas'],
-            ['id' => 'save-new', 'label' => 'Guardar y crear otro', 'icon' => 'copy-plus', 'group' => 2, 'shortcut' => 'Ctrl+Shift+S'],
-            ['id' => 'cancel', 'label' => 'Cancelar', 'icon' => 'x', 'group' => 2, 'shortcut' => 'Esc'],
-            ['id' => 'undo', 'label' => 'Deshacer', 'icon' => 'undo', 'group' => 3, 'shortcut' => 'Ctrl+Z', 'enabled' => false],
-            ['id' => 'redo', 'label' => 'Rehacer', 'icon' => 'redo', 'group' => 3, 'shortcut' => 'Ctrl+Y', 'enabled' => false],
-            ['id' => 'copy', 'label' => 'Copiar', 'icon' => 'copy', 'group' => 4, 'enabled' => false, 'tooltip' => 'Disponible después de crear el lead'],
-            ['id' => 'delete', 'label' => 'Eliminar', 'icon' => 'trash', 'group' => 4, 'enabled' => false, 'tooltip' => 'Disponible después de crear el lead', 'permission' => ['leads-inbox', 'edit']],
-            ['id' => 'print', 'label' => 'Imprimir', 'icon' => 'printer', 'group' => 5, 'enabled' => false, 'iconOnly' => true],
-        ];
+        // Pantalla «crear» del diseño: Atrás · Guardar · Guardar y crear otro · Cancelar · Deshacer · Rehacer · (gris) Copiar,
+        // Eliminar, Exportar, Importar, Imprimir.
+        $actions = array_merge([
+            ['id' => 'back', 'label' => 'Atrás', 'icon' => 'back', 'group' => 1, 'shortcut' => 'Alt+←', 'tooltip' => 'Atrás: regresa al listado de ' . $listName],
+            ['id' => 'save', 'label' => 'Guardar', 'icon' => 'save', 'group' => 2, 'shortcut' => 'Ctrl+S', 'primary' => true, 'tooltip' => 'Guardar lead (revisa todas las pestañas)'],
+            ['id' => 'save-new', 'label' => 'Guardar y crear otro', 'icon' => 'plus', 'group' => 2, 'shortcut' => 'Ctrl+Shift+S', 'tooltip' => 'Guarda y deja un formulario limpio para el siguiente'],
+            ['id' => 'cancel', 'label' => 'Cancelar', 'icon' => 'x', 'group' => 2, 'shortcut' => 'Esc', 'tooltip' => 'Cancelar: salir sin guardar'],
+            ['id' => 'undo', 'label' => 'Deshacer', 'icon' => 'undo', 'group' => 3, 'shortcut' => 'Ctrl+Z', 'enabled' => false, 'tooltip' => 'Deshacer la última edición'],
+            ['id' => 'redo', 'label' => 'Rehacer', 'icon' => 'redo', 'group' => 3, 'shortcut' => 'Ctrl+Y', 'enabled' => false, 'tooltip' => 'Rehacer'],
+        ], $grey(['copy', 'delete', 'export', 'import', 'print'], 'Crear'));
+    } elseif ($isEdit) {
+        // Pantalla «editar» del diseño: Atrás (a la ficha) · Guardar · Cancelar · Deshacer · Rehacer · (gris) Crear, Copiar,
+        // Eliminar, Exportar, Imprimir.
+        $actions = array_merge([
+            ['id' => 'back', 'label' => 'Atrás', 'icon' => 'back', 'group' => 1, 'shortcut' => 'Alt+←', 'href' => $showUrl, 'tooltip' => 'Atrás: regresa a la ficha'],
+            ['id' => 'save', 'label' => 'Guardar', 'icon' => 'save', 'group' => 2, 'shortcut' => 'Ctrl+S', 'primary' => true, 'permission' => ['leads-inbox', 'edit'], 'tooltip' => 'Guardar cambios (revisa todas las pestañas)'],
+            ['id' => 'cancel', 'label' => 'Cancelar', 'icon' => 'x', 'group' => 2, 'shortcut' => 'Esc', 'tooltip' => 'Cancelar: descarta los cambios y regresa a la ficha'],
+            ['id' => 'undo', 'label' => 'Deshacer', 'icon' => 'undo', 'group' => 3, 'shortcut' => 'Ctrl+Z', 'enabled' => false, 'tooltip' => 'Deshacer la última edición'],
+            ['id' => 'redo', 'label' => 'Rehacer', 'icon' => 'redo', 'group' => 3, 'shortcut' => 'Ctrl+Y', 'enabled' => false, 'tooltip' => 'Rehacer'],
+        ], $grey(['create', 'copy', 'delete', 'export', 'print'], 'Editar'));
     } else {
+        // Ficha en modo ver (barra completa del diseño; Exportar no aplica e Imprimir va en «Más»).
         $actions = [
-            ['id' => 'back', 'label' => 'Atrás', 'icon' => 'back', 'group' => 1, 'shortcut' => 'Alt+←'],
-            ['id' => 'create', 'label' => 'Crear', 'icon' => 'plus', 'group' => 2, 'href' => $createUrl, 'permission' => ['leads-inbox', 'create'], 'enabled' => $isView, 'tooltip' => 'Nuevo lead'],
-            ['id' => 'view', 'label' => 'Ver', 'icon' => 'view', 'group' => 2, 'href' => $showUrl, 'shortcut' => 'Ctrl+E'],
-            ['id' => 'edit', 'label' => 'Editar', 'icon' => 'edit', 'group' => 2, 'href' => $editUrl, 'permission' => ['leads-inbox', 'edit'], 'shortcut' => 'Ctrl+E'],
-            ['id' => 'copy', 'label' => 'Copiar', 'icon' => 'copy', 'group' => 2, 'permission' => ['leads-inbox', 'create'], 'enabled' => $isView, 'shortcut' => 'Ctrl+D', 'tooltip' => 'Crear un lead nuevo con estos datos (sin teléfono ni correo)'],
-            ['id' => 'save', 'label' => 'Guardar', 'icon' => 'save', 'group' => 2, 'shortcut' => 'Ctrl+S', 'permission' => ['leads-inbox', 'edit'], 'enabled' => $isEdit, 'tooltip' => $isEdit ? 'Guardar: revisa todas las pestañas' : 'Abre Editar para cambiar datos'],
-            $isEdit
-                ? ['id' => 'cancel', 'label' => 'Cancelar', 'icon' => 'x', 'group' => 2, 'shortcut' => 'Esc']
-                : ['id' => 'discard', 'label' => 'Descartar', 'icon' => 'x', 'group' => 2, 'enabled' => false, 'permission' => ['leads-inbox', 'edit']],
-            ['id' => 'undo', 'label' => 'Deshacer', 'icon' => 'undo', 'group' => 3, 'shortcut' => 'Ctrl+Z', 'enabled' => false],
-            ['id' => 'redo', 'label' => 'Rehacer', 'icon' => 'redo', 'group' => 3, 'shortcut' => 'Ctrl+Y', 'enabled' => false],
-            ['id' => 'delete', 'label' => 'Eliminar', 'icon' => 'trash', 'group' => 4, 'danger' => true, 'permission' => ['leads-inbox', 'edit'], 'enabled' => $isView, 'shortcut' => 'Supr'],
-            ['id' => 'search', 'label' => 'Buscar', 'icon' => 'search', 'group' => 5, 'href' => $listUrl, 'tooltip' => 'Buscar: regresa a ' . $listName],
-            ['id' => 'refresh', 'label' => 'Actualizar', 'icon' => 'refresh', 'group' => 5, 'shortcut' => 'F5'],
-            ['id' => 'more', 'label' => 'Más', 'icon' => 'more', 'group' => 5, 'menu' => $printMenu],
-            ['id' => 'preview', 'label' => 'Vista previa', 'icon' => 'external', 'group' => 6, 'shortcut' => 'Ctrl+Shift+P', 'tooltip' => 'Vista previa: ficha del lead en la bandeja'],
-            ['id' => 'flow', 'label' => 'Flujo', 'icon' => 'flow', 'group' => 6, 'enabled' => false, 'tooltip' => 'Flujo de documentos: no aplica en Leads'],
+            ['id' => 'back', 'label' => 'Atrás', 'icon' => 'back', 'group' => 1, 'shortcut' => 'Alt+←', 'tooltip' => 'Atrás: regresa al listado de ' . $listName],
+            ['id' => 'create', 'label' => 'Nuevo lead', 'icon' => 'plus', 'group' => 2, 'href' => $createUrl, 'permission' => ['leads-inbox', 'create'], 'shortcut' => 'Ctrl+N', 'tooltip' => 'Registrar lead manual'],
+            ['id' => 'view', 'label' => 'Ver', 'icon' => 'view', 'group' => 2, 'href' => $showUrl, 'tooltip' => 'Modo ver'],
+            ['id' => 'edit', 'label' => 'Editar', 'icon' => 'edit', 'group' => 2, 'href' => $editUrl, 'permission' => ['leads-inbox', 'edit'], 'shortcut' => 'Ctrl+E', 'tooltip' => 'Editar · Ctrl+E'],
+            ['id' => 'copy', 'label' => 'Copiar', 'icon' => 'copy', 'group' => 2, 'permission' => ['leads-inbox', 'create'], 'shortcut' => 'Ctrl+D', 'tooltip' => 'Copiar / duplicar'],
+            ['id' => 'save', 'label' => 'Guardar', 'icon' => 'save', 'group' => 2, 'shortcut' => 'Ctrl+S', 'permission' => ['leads-inbox', 'edit'], 'enabled' => false, 'tooltip' => 'Guardar: cambia a Editar'],
+            ['id' => 'discard', 'label' => 'Descartar', 'icon' => 'x', 'group' => 2, 'shortcut' => 'Ctrl+Shift+Z', 'enabled' => false, 'permission' => ['leads-inbox', 'edit'], 'tooltip' => 'Descartar cambios: regresa al último guardado'],
+            ['id' => 'undo', 'label' => 'Deshacer', 'icon' => 'undo', 'group' => 3, 'shortcut' => 'Ctrl+Z', 'enabled' => false, 'tooltip' => 'Deshacer la última edición'],
+            ['id' => 'redo', 'label' => 'Rehacer', 'icon' => 'redo', 'group' => 3, 'shortcut' => 'Ctrl+Y', 'enabled' => false, 'tooltip' => 'Rehacer'],
+            ['id' => 'delete', 'label' => 'Eliminar', 'icon' => 'trash', 'group' => 4, 'danger' => true, 'permission' => ['leads-inbox', 'edit'], 'shortcut' => 'Supr', 'tooltip' => 'Eliminar (pide confirmación)'],
+            ['id' => 'search', 'label' => 'Buscar', 'icon' => 'search', 'group' => 5, 'href' => $listUrl, 'shortcut' => 'Ctrl+F', 'tooltip' => 'Buscar en ' . mb_strtolower($listName)],
+            ['id' => 'refresh', 'label' => 'Actualizar', 'icon' => 'refresh', 'group' => 5, 'shortcut' => 'F5', 'tooltip' => 'Actualizar datos'],
+            ['id' => 'more', 'label' => 'Más', 'icon' => 'more', 'group' => 5, 'menu' => $printMenu, 'tooltip' => 'Más acciones: Imprimir'],
+            ['id' => 'preview', 'label' => 'Vista previa', 'icon' => 'external', 'group' => 6, 'shortcut' => 'Ctrl+Shift+P', 'tooltip' => 'Vista previa en el sitio'],
+            ['id' => 'flow', 'label' => 'Flujo de documentos', 'icon' => 'flow', 'group' => 6, 'enabled' => false, 'shortcut' => 'Ctrl+Shift+F', 'tooltip' => 'Flujo de documentos: no aplica en ' . $listName . ' (es para cotizaciones, requisiciones…)'],
         ];
     }
+
 
     $statusMsg = $isCreate ? 'Nuevo lead: llena los campos obligatorios (*) y guarda'
         : ($isEdit ? 'Editando: ' . $label : 'Ficha en modo ver: ' . $label);
@@ -202,7 +223,7 @@
                 <div class="lvf-panel" data-sap-tab-panel="contacto" @if ($activeTab !== 'contacto') hidden @endif>
                     <div class="lvf-secs">
                         <section class="lvf-sec is-main">
-                            <div class="lvf-sec__head"><span class="lvf-sec__t">{{ $editing ? 'Editar contacto' : 'Contacto' }}</span></div>
+                            <div class="lvf-sec__head"><span class="lvf-sec__t">Editar contacto</span></div>
                             <div class="lvf-form">
                                 @include('admin.leads-v2.ficha._field', ['k' => 'name', 'l' => 'Nombre', 'req' => true, 'value' => $values['name']])
                                 @include('admin.leads-v2.ficha._field', ['k' => 'position', 'l' => 'Cargo', 'hint' => 'Ej. Compras, Gerente de mantenimiento', 'value' => $values['position']])
@@ -225,6 +246,12 @@
                                                     <span class="lvf-list__t">@if (! empty($m['url']))<a href="{{ $m['url'] }}" class="lvf-sec__link" style="margin-left:0">{{ $m['title'] }}</a>@else{{ $m['title'] }}@endif</span>
                                                     <span class="lvf-list__sub">{{ $group }}@if (! empty($m['subtitle'])) · {{ $m['subtitle'] }}@endif</span>
                                                 </span>
+                                                {{-- Chip del diseño: «Cliente» (verde) o «Lead» (gris) --}}
+                                                @php $mc = ($m['type'] ?? '') === 'cliente' ? ['Cliente', 'ok'] : (($m['type'] ?? '') === 'lead' ? ['Lead', 'neu'] : null); @endphp
+                                                @if ($mc)
+                                                    @php $mt = LeadRow::TONES[$mc[1]]; @endphp
+                                                    <span class="lvf-list__chip" style="color: {{ $mt[0] }}; background: {{ $mt[1] }};">{{ $mc[0] }}</span>
+                                                @endif
                                             </li>
                                         @endforeach
                                     @endforeach
@@ -313,7 +340,7 @@
                 <div class="lvf-secs">
                     <section class="lvf-sec is-main">
                         <div class="lvf-sec__head"><span class="lvf-sec__t">Tareas</span>
-                            @if ($canTask && $id && $isView)<button type="button" class="lvf-sec__link" id="lvfAddTask" style="background:none;border:0;cursor:pointer">+ Crear tarea</button>@endif
+                            @if ($canTask && $id)<button type="button" class="lvf-sec__link" id="lvfAddTask" style="background:none;border:0;cursor:pointer">+ Crear tarea</button>@endif
                         </div>
                         @if ($tasks)
                             <ul class="lvf-list">

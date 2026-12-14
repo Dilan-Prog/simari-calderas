@@ -112,7 +112,7 @@ class LeadRow
         return trim($first . ($last !== '' ? ' ' . mb_strtoupper(mb_substr($last, 0, 1)) . '.' : '')) ?: $none;
     }
 
-    /** «hace 6 min», «hace 1 h», «ayer 17:40», «05 dic 2026» (como el diseño). */
+    /** «hace 6 min», «hace 1 h», «ayer 17:40» (como el diseño) o «05/12/2026». */
     public static function relative($at): string
     {
         if (! $at) {
@@ -137,19 +137,17 @@ class LeadRow
         return self::date($at);
     }
 
-    /** «05 dic 2026». */
+    /** «05/12/2026» (fecha DD/MM/AAAA de las pantallas v2). */
     public static function date($at): string
     {
         if (! $at) {
             return '';
         }
-        $m = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-        $at = Carbon::parse($at);
 
-        return $at->format('d') . ' ' . $m[$at->month - 1] . ' ' . $at->format('Y');
+        return \App\Support\SapDate::d($at);
     }
 
-    /** «hoy 10:17», «ayer 17:40» o «02 dic 2026» (bitácora del diseño). */
+    /** «hoy 10:17», «ayer 17:40» (bitácora del diseño) o «02/12/2026». */
     public static function when($at): string
     {
         if (! $at) {

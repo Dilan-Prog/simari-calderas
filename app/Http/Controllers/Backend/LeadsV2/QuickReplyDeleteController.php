@@ -78,7 +78,7 @@ class QuickReplyDeleteController extends Controller
 
         $warnings = [];
         if ($r->is_active && $ch) {
-            $warnings[] = ['label' => 'Aparece hoy en ' . count($ch) . ' ' . (count($ch) === 1 ? 'canal' : 'canales') . ': ' . $chText, 'effect_text' => 'No impide; se conserva como está.'];
+            $warnings[] = ['label' => 'Aparece hoy en ' . count($ch) . ' ' . (count($ch) === 1 ? 'canal' : 'canales') . ': ' . $chText, 'effect_text' => 'No impide; se conserva como está.', 'link' => $row['url'] . '?tab=respuesta'];
         } else {
             $warnings[] = ['label' => 'Hoy no aparece en el compositor (está inactiva o sin canales)', 'effect_text' => 'No impide; se conserva como está.'];
         }

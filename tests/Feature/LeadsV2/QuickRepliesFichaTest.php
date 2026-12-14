@@ -134,7 +134,11 @@ class QuickRepliesFichaTest extends TestCase
         $this->actingAs($u)->get(route('admin.leads-v2.quick-replies.create'))->assertOk()
             ->assertSee('Nueva respuesta rápida')
             ->assertSee('Borrador sin guardar')
-            ->assertSee('AVANCE');
+            ->assertSee('AVANCE')
+            // Barra de «crear» del diseño: en gris Copiar, Eliminar, Exportar, Importar e Imprimir.
+            ->assertSee('Guardar y crear otra')
+            ->assertSee('Importar: no aplica en Crear')
+            ->assertSee('Imprimir: no aplica en Crear');
         $src = $this->reply(str_repeat('a', 60));
         $this->actingAs($u)->get(route('admin.leads-v2.quick-replies.create', ['copiar' => $src->id]))->assertOk()
             ->assertSee(str_repeat('a', 52) . ' (copia)')
@@ -178,7 +182,14 @@ class QuickRepliesFichaTest extends TestCase
         $r = $this->reply('Saludo', ['sort_order' => 15]);
         $u = $this->rrUser(['view', 'edit']);
         $this->actingAs($u)->get(route('admin.leads-v2.quick-replies.edit', $r))->assertOk()
-            ->assertSee('Editando: Saludo');
+            ->assertSee('Editando: Saludo')
+            // Barra de «editar» del diseño: Guardar · Cancelar · Deshacer · Rehacer y en gris Crear, Copiar, Eliminar, Exportar, Imprimir.
+            ->assertSee('Crear: no aplica en Editar')
+            ->assertSee('Exportar: no aplica en Editar')
+            ->assertDontSee('data-sap-action="delete"', false)
+            ->assertDontSee('data-sap-action="preview"', false)
+            // Fecha del encabezado en DD/MM/AAAA.
+            ->assertSee($r->updated_at->format('d/m/Y'));
         $this->actingAs($u)->putJson(route('admin.leads-v2.quick-replies.update', $r), [
             'name' => 'Saludo corto', 'body' => 'Hola', 'channels' => ['email'], 'sort_order' => '', 'is_active' => false,
         ])->assertOk()->assertJson(['ok' => true]);
