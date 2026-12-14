@@ -124,10 +124,12 @@
         d.setDate(d.getDate() + n);
         return isoOf(d);
     }
-    function slash(iso) { var p = String(iso || '').split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : ''; }
+    // Fechas con la capa compartida SAP.date (DD/MM/AAAA); los respaldos solo corren sin sap-datepicker.js.
+    function slash(iso) { if (window.SAP && SAP.date && SAP.date.format) return SAP.date.format(iso, { time: false }); var p = String(iso || '').split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : ''; }
     function nice(iso) { var p = String(iso || '').split('-'); return p.length === 3 ? p[2] + ' ' + MES[+p[1] - 1] + ' ' + p[0] : ''; }
     /** dd/mm/aaaa, d-m-aa o aaaa-mm-dd → Y-m-d (o null). */
     function parseDate(t) {
+        if (window.SAP && SAP.date && SAP.date.parse) { var r = SAP.date.parse(t); return r && r.iso && !r.err ? r.iso : null; }
         var s = String(t || '').trim();
         var m = s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2}|\d{4})$/);
         if (m) {

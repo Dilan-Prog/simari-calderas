@@ -197,6 +197,6 @@
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('js/admin/sap/sap-datepicker.js') }}?v={{ @filemtime(public_path('js/admin/sap/sap-datepicker.js')) }}"></script>
+    {{-- sap-datepicker.js (SAP.date) ya lo carga x-sap.page. --}}
     <script src="{{ asset('js/admin/sap/orders-oc.js') }}?v={{ @filemtime(public_path('js/admin/sap/orders-oc.js')) }}"></script>
 @endpush

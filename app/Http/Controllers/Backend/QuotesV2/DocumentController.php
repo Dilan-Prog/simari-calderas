@@ -35,8 +35,33 @@ class DocumentController extends Controller
                 $prefill['internal_notes'] = 'Solicitud por correo: ' . ($mail->subject ?: '(sin asunto)') . ' (' . $who . ')';
             }
         }
+        $prefill += self::conditionsPrefill($request);
 
         return $this->screen(null, 'crear', $request, $prefill);
+    }
+
+    /**
+     * Prellenado de condiciones al abrir Crear (contrato del Embudo «Crear cotización» y de otras pantallas):
+     *   ?delivery_time=2 a 3 semanas            → Entrega general (texto, máx. 150)
+     *   ?valid_until=30/12/2026 | 2026-12-30    → Vigencia (DD/MM/AAAA o aaaa-mm-dd; hoy o después)
+     *   ?validity_days=30                        → Vigencia = hoy + n días (1–365), si no viene valid_until
+     * Lo que no sea válido se ignora (queda el predeterminado); los campos siguen editables en la cotización.
+     */
+    public static function conditionsPrefill(Request $request): array
+    {
+        $out = [];
+        $lead = trim((string) $request->query('delivery_time', ''));
+        if ($lead !== '') {
+            $out['delivery_time'] = mb_substr($lead, 0, 150);
+        }
+        $iso = $request->filled('valid_until') ? \App\Support\SapDate::parse($request->query('valid_until')) : null;
+        if ($iso && $iso >= today()->toDateString()) {
+            $out['valid_until'] = $iso;
+        } elseif (! $iso && ctype_digit((string) $request->query('validity_days', '')) && ($n = (int) $request->query('validity_days')) >= 1 && $n <= 365) {
+            $out['valid_until'] = today()->addDays($n)->toDateString();
+        }
+
+        return $out;
     }
 
     public function show(Request $request, Quote $quote)

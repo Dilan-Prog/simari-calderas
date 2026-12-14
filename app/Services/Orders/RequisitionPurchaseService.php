@@ -206,7 +206,7 @@ class RequisitionPurchaseService
         } elseif (! $date) {
             $err('expected_delivery_date', 'Fecha requerida: «' . $rawDate . '» no es una fecha válida (DD/MM/AAAA).');
         } elseif ($date->lt(today())) {
-            $err('expected_delivery_date', 'Fecha requerida: no puede ser anterior a hoy (' . today()->format('d/m/Y') . ').');
+            $err('expected_delivery_date', 'Fecha requerida: no puede ser anterior a hoy (' . \App\Support\SapDate::d(today()) . ').');
         }
 
         $whId = $data['warehouse_id'] ?? null;
@@ -270,16 +270,9 @@ class RequisitionPurchaseService
     /** d/m/Y o Y-m-d, fecha real; null si no. */
     public function parseDate($v): ?Carbon
     {
-        $s = trim((string) $v);
-        foreach (['d/m/Y' => '/^\d{2}\/\d{2}\/\d{4}$/', 'Y-m-d' => '/^\d{4}-\d{2}-\d{2}$/'] as $fmt => $re) {
-            if (preg_match($re, $s)) {
-                $d = \DateTime::createFromFormat('!' . $fmt, $s);
-                if ($d && $d->format($fmt) === $s) {
-                    return Carbon::instance($d)->startOfDay();
-                }
-            }
-        }
+        // Capa compartida de fechas: DD/MM/AAAA (o aaaa-mm-dd) → aaaa-mm-dd, null si no es real.
+        $iso = \App\Support\SapDate::parse($v);
 
-        return null;
+        return $iso ? Carbon::parse($iso)->startOfDay() : null;
     }
 }

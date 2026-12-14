@@ -56,6 +56,7 @@
     var TONE_COLOR = { ok: '#15803d', bad: '#b91c1c', warn: '#a16207', info: '#1d4ed8', neu: '#374151', brand: '#c2410c' };
     /** Fechas DD/MM/AAAA (como todo Ventas y CRM). */
     function fmtDate(v) {
+        if (window.SAP && SAP.date && SAP.date.format) return SAP.date.format(v, { time: false });
         var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || ''));
         return m ? m[3] + '/' + m[2] + '/' + m[1] : String(v || '');
     }

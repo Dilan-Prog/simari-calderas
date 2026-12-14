@@ -4,7 +4,7 @@
     $when = function ($iso) {
         if (! $iso) return null;
         try { $c = \Carbon\Carbon::parse($iso); } catch (\Throwable $e) { return null; }
-        return $c->format('H:i') !== '00:00' ? $c->format('d/m/Y H:i') : $c->format('d/m/Y');
+        return $c->format('H:i') !== '00:00' ? \App\Support\SapDate::dt($c) : \App\Support\SapDate::d($c);
     };
     $events = [];
     if (! $isCreate) {

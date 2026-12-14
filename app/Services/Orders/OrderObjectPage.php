@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\Erp\DocumentFlow;
 use App\Services\Quotes\QuoteV2Presenter;
 use App\Services\SalesOrderService;
+use App\Support\SapDate;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -61,10 +62,8 @@ class OrderObjectPage
         if (! $d) {
             return null;
         }
-        $c = $d instanceof Carbon ? $d : Carbon::parse($d);
-
-        // DD/MM/AAAA (todo Ventas y CRM), con « HH:MM» si lleva hora.
-        return $c->format('d/m/Y') . ($time ? ' ' . $c->format('H:i') : '');
+        // DD/MM/AAAA (capa compartida SapDate), con « HH:MM» si lleva hora.
+        return $time ? SapDate::dt($d) : SapDate::d($d);
     }
 
     private function payload(): array

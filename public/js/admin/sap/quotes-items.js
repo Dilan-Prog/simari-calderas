@@ -102,7 +102,7 @@
     var DATE_FMTS = 'usa dd/mm/aaaa, d/m/aa, aaaa-mm-dd, dd-mm-aaaa o «13 dic 2026»';
     function isIso(x) { return /^\d{4}-\d{2}-\d{2}$/.test(String(x || '')); }
     function dTxt(iso) { return dSlash(iso); }
-    function dSlash(iso) { if (!isIso(iso)) return ''; var p = iso.split('-'); return p[2] + '/' + p[1] + '/' + p[0]; }
+    function dSlash(iso) { if (!isIso(iso)) return ''; if (window.SAP && SAP.date && SAP.date.format) return SAP.date.format(iso); var p = iso.split('-'); return p[2] + '/' + p[1] + '/' + p[0]; }
     function dAdd(iso, n) { var p = iso.split('-').map(Number); return new Date(Date.UTC(p[0], p[1] - 1, p[2] + n)).toISOString().slice(0, 10); }
     function dDays(a, b) { var x = a.split('-').map(Number), y = b.split('-').map(Number); return Math.round((Date.UTC(y[0], y[1] - 1, y[2]) - Date.UTC(x[0], x[1] - 1, x[2])) / 864e5); }
     function mkD(y, m, d) {

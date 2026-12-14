@@ -71,6 +71,34 @@ class SwitchTest extends TestCase
         $this->withSession([])->actingAs($admin)->get(route('admin.quotes.create', ['embed' => 1]))->assertOk();
     }
 
+    public function test_crear_acepta_tiempo_de_entrega_y_vigencia_prellenados_y_editables(): void
+    {
+        // Contrato del Embudo «Crear cotización»: ?delivery_time=…&validity_days=n (o ?valid_until=DD/MM/AAAA).
+        $this->enableQuotesV2(true);
+        $admin = $this->makeAdmin();
+        $params = ['customer_id' => 5, 'delivery_time' => '4 a 6 semanas', 'validity_days' => 45];
+        $this->actingAs($admin)->get(route('admin.quotes.create', $params))->assertRedirect(route('admin.quotes-v2.create', $params));
+
+        $doc = $this->actingAs($admin)->get(route('admin.quotes-v2.create', ['delivery_time' => '4 a 6 semanas', 'validity_days' => 45]))->assertOk()
+            ->assertSee('value="4 a 6 semanas"', false)
+            ->assertSee(\App\Support\SapDate::d(today()->addDays(45)))
+            ->viewData('doc');
+        $this->assertSame('4 a 6 semanas', $doc['quote']['delivery_time']);
+        $this->assertSame(today()->addDays(45)->toDateString(), $doc['quote']['valid_until']);
+        $this->assertTrue($doc['quote']['editable']); // siguen editables en la cotización
+        $html = $this->actingAs($admin)->get(route('admin.quotes-v2.create', ['delivery_time' => 'X']))->getContent();
+        $this->assertDoesNotMatchRegularExpression('/name="delivery_time"[^>]*disabled/', $html);
+
+        // valid_until DD/MM/AAAA manda sobre validity_days; fechas pasadas o inválidas se ignoran (queda hoy + 30).
+        $fut = today()->addDays(10);
+        $q = $this->actingAs($admin)->get(route('admin.quotes-v2.create', ['valid_until' => $fut->format('d/m/Y'), 'validity_days' => 90]))->viewData('doc')['quote'];
+        $this->assertSame($fut->toDateString(), $q['valid_until']);
+        foreach ([['valid_until' => today()->subDay()->format('d/m/Y')], ['valid_until' => '31/02/2027'], ['validity_days' => 999]] as $bad) {
+            $q = $this->actingAs($admin)->get(route('admin.quotes-v2.create', $bad))->assertOk()->viewData('doc')['quote'];
+            $this->assertArrayNotHasKey('valid_until', $q);
+        }
+    }
+
     public function test_el_menu_lleva_a_la_vista_nueva_solo_con_el_interruptor(): void
     {
         $admin = $this->makeAdmin();
