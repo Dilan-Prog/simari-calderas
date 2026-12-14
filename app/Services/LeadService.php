@@ -248,7 +248,8 @@ class LeadService
 
             $lead = null;
             if (! empty($data['pool_calculator_lead_id'])) {
-                $lead = Lead::where('pool_calculator_lead_id', $data['pool_calculator_lead_id'])->first();
+                // Si ese lead se unificó en otro, la actividad va al lead conservado.
+                $lead = Lead::where('pool_calculator_lead_id', $data['pool_calculator_lead_id'])->first()?->mergeTarget();
             }
             if (! $lead && ! empty($data['whatsapp_conversation_id'])) {
                 $lead = Lead::open()->where('whatsapp_conversation_id', $data['whatsapp_conversation_id'])->first();
@@ -673,7 +674,7 @@ class LeadService
         }
 
         $lead = ! empty($data['lead_id'])
-            ? Lead::findOrFail($data['lead_id'])
+            ? Lead::findOrFail($data['lead_id'])->mergeTarget()
             : $this->capture([
                 'source'       => 'llamada',
                 'phone'        => $data['phone'] ?? null,

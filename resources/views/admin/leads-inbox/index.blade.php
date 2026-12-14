@@ -419,6 +419,10 @@
                     @if ($canCloseConv)
                         <a class="lw-chip {{ $activeChip === 'cerradas' ? 'is-on' : '' }}" href="{{ $inboxUrl(['chip' => 'cerradas'], ['lead']) }}" title="Conversaciones cerradas: vuelven a la bandeja cuando el cliente escribe">Cerradas <b>{{ $chipCounts['cerradas'] ?? 0 }}</b></a>
                     @endif
+                    {{-- Leads de esta bandeja con el mismo teléfono, correo o cliente que otro (se unifican desde la ficha). --}}
+                    @if (\App\Models\Lead::supportsMerge())
+                        <a class="lw-chip {{ $activeChip === 'duplicados' ? 'is-on' : '' }}" href="{{ $inboxUrl(['chip' => 'duplicados'], ['lead']) }}" title="Leads con el mismo teléfono, correo o cliente que otro de esta bandeja">Duplicados <b>{{ $chipCounts['duplicados'] ?? 0 }}</b></a>
+                    @endif
                     {{-- Filtro por etiqueta (?tag=ID): solo etiquetas que usa algún lead. --}}
                     @php $leadTagOptions = \App\Models\Tag::whereHas('leads')->orderBy('name')->get(['id', 'name', 'color']); $activeTag = (int) request('tag'); @endphp
                     @if ($leadTagOptions->isNotEmpty() || $activeTag)
@@ -770,6 +774,7 @@
                         <span class="lw-info-title">Ficha del lead</span>
                         <button type="button" class="lw-info-close" data-lw-info aria-label="Cerrar ficha">&times;</button>
                     </div>
+                    @include('admin.leads-inbox._duplicates', ['lead' => $selected])
 
                     <details class="lw-card lw-sec" data-sec="contacto" open>
                         <summary class="lw-sec-h"><h3>Contacto</h3><span class="lw-sec-chev" aria-hidden="true"></span></summary>
