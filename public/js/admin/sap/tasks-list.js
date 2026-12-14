@@ -512,7 +512,7 @@
         var h = modal({
             labelId: 'tl-ra-t', width: 420, top: 160,
             html: '<div class="pl-dlg__head"><h2 id="tl-ra-t" class="pl-dlg__title">' + esc(title) + '</h2></div>' +
-                '<div class="pl-dlg__body"><label class="pl-lbl"><span>Responsable</span><select data-sap-f4-select class="pl-in" data-ra-user autofocus>' +
+                '<div class="pl-dlg__body"><label class="pl-lbl"><span>Responsable</span><select data-f4 class="pl-in" data-ra-user autofocus>' +
                 '<option value="">Sin asignar</option>' + opts.map(function (o) { return '<option value="' + esc(o.value) + '">' + esc(o.label) + '</option>'; }).join('') +
                 '</select></label></div><div class="pl-dlg__foot"><button type="button" class="pl-btn2 pl-btn2--lg" data-dlg-close>Cancelar</button>' +
                 '<button type="button" class="pl-btnp pl-btnp--lg" data-ra-ok>Reasignar</button></div>'
@@ -706,7 +706,7 @@
             html: '<div class="pl-dlg__head"><div class="pl-dlg__titles"><h2 id="tl-shc-t" class="pl-dlg__title">Elegir columnas y layout</h2>' +
                 '<span class="pl-dlg__sub">Folio es la columna clave: siempre visible y fija a la izquierda.</span></div>' +
                 '<button type="button" class="pl-dlg__x" data-dlg-close aria-label="Cerrar elegir columnas">' + svg(I.x, 18) + '</button></div>' +
-                '<div class="pl-cols__bar"><label>Layout <select data-sap-f4-select data-c-lay></select></label><span class="pl-cols__count" data-c-count></span></div>' +
+                '<div class="pl-cols__bar"><label>Layout <select data-f4 data-c-lay></select></label><span class="pl-cols__count" data-c-count></span></div>' +
                 '<ul class="pl-cols" data-c-list></ul>' +
                 '<div class="pl-dlg__foot pl-dlg__foot--split"><div><button type="button" class="pl-btn2 pl-btn2--lg" data-c-reset>Restablecer layout</button>' +
                 '<button type="button" class="pl-btn2 pl-btn2--lg" data-c-save>Guardar como variante…</button></div>' +

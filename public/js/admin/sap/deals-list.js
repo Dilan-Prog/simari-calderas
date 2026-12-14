@@ -876,7 +876,7 @@
         var p = $('[data-d-panel]', drw), html = '';
         if (S.dtab === 'detalle') {
             if (!closed && cfg.canEdit) {
-                html += '<label class="dv2-drw__mv">Mover a etapa<select data-sap-f4-select data-d-move>' + stages().map(function (s) { return '<option value="' + s.id + '"' + (s.id === d.stage_id ? ' selected' : '') + '>' + esc(s.name + ' · ' + s.probability + ' %') + '</option>'; }).join('') + '</select></label>';
+                html += '<label class="dv2-drw__mv">Mover a etapa<select data-f4 data-d-move>' + stages().map(function (s) { return '<option value="' + s.id + '"' + (s.id === d.stage_id ? ' selected' : '') + '>' + esc(s.name + ' · ' + s.probability + ' %') + '</option>'; }).join('') + '</select></label>';
             }
             var F = [
                 ['Pipeline / etapa', (d.pipeline || '') + ' › ' + (d.stage || '')], ['Responsable', d.owner || 'Sin responsable'],

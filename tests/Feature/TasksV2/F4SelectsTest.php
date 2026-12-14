@@ -5,8 +5,8 @@ namespace Tests\Feature\TasksV2;
 use Tests\TestCase;
 
 /**
- * Todo <select> de Negocios, Pipelines y Tareas v2 abre la ayuda F4 (data-sap-f4-select),
- * en las vistas y en los diálogos que arma el JS; la capa carga sap-f4-select.js.
+ * Todo <select> de Negocios, Pipelines y Tareas v2 abre la ayuda F4 compartida (SAP.f4.select,
+ * opt-in con data-f4), en las vistas y en los diálogos que arma el JS.
  */
 class F4SelectsTest extends TestCase
 {
@@ -23,18 +23,11 @@ class F4SelectsTest extends TestCase
         foreach ($files as $file) {
             preg_match_all('/<select\b[^>]*>/i', file_get_contents($file), $m);
             foreach ($m[0] as $tag) {
-                if (! str_contains($tag, 'data-sap-f4-select')) {
+                if (! preg_match('/\sdata-f4(\s|>|=)/', $tag)) {
                     $plain[] = basename($file) . ': ' . $tag;
                 }
             }
         }
         $this->assertSame([], $plain, 'Selects sin ayuda F4');
-    }
-
-    public function test_sap_page_loads_the_select_helper(): void
-    {
-        $page = file_get_contents(resource_path('views/components/sap/page.blade.php'));
-        $this->assertStringContainsString('js/admin/sap/sap-f4-select.js', $page);
-        $this->assertFileExists(public_path('js/admin/sap/sap-f4-select.js'));
     }
 }
