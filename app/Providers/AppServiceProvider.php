@@ -22,6 +22,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Fechas v2 (capa SAP): DD/MM/AAAA y «DD/MM/AAAA HH:MM». Ver App\Support\SapDate.
+        \Illuminate\Support\Facades\Blade::directive('sapDate', fn ($e) => "<?php echo e(\\App\\Support\\SapDate::d($e)); ?>");
+        \Illuminate\Support\Facades\Blade::directive('sapDateTime', fn ($e) => "<?php echo e(\\App\\Support\\SapDate::dt($e)); ?>");
+
         // Doctrine/DBAL no trae soporte nativo para el tipo MySQL "enum".
         // Cuando una migración hace ->enum(...)->change() (ej.
         // database/migrations/2026_06_10_061827_update_services_table.php),
