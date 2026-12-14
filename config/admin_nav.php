@@ -409,6 +409,14 @@ return [
                     ]],
                 ['key' => 'payables', 'label' => 'Cuentas por pagar', 'icon' => 'credit-card', 'permission' => 'payables', 'route' => 'admin.payables.index',
                     'summary' => 'Facturas de proveedores por pagar y sus vencimientos.',
+                    'sap' => [
+                        'switch' => \App\Support\SapPayablesUi::class,
+                        'route' => 'admin.payables-v2.index',
+                        'actions' => [
+                            ['key' => 'create', 'route' => 'admin.payables-v2.create'],
+                            ['key' => 'export', 'route' => 'admin.payables-v2.export'],
+                        ],
+                    ],
                     'actions' => [
                         ['key' => 'create', 'route' => 'admin.payables.create'],
                         ['key' => 'export', 'route' => 'admin.payables.export'],

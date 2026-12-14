@@ -24,6 +24,7 @@ class Payable extends Model
 
     protected $fillable = [
         'number', 'supplier_id', 'purchase_order_id', 'supplier_invoice',
+        'cfdi_uuid', 'cfdi_series_folio', 'cfdi_date', 'cfdi_rfc_emisor', 'cfdi_total',
         'issue_date', 'due_date', 'credit_days', 'currency', 'exchange_rate',
         'subtotal', 'tax_total', 'total', 'paid_amount', 'balance', 'status',
         'notes', 'created_by_user_id',
@@ -32,6 +33,8 @@ class Payable extends Model
     protected $casts = [
         'issue_date'    => 'date',
         'due_date'      => 'date',
+        'cfdi_date'     => 'date',
+        'cfdi_total'    => 'decimal:2',
         'credit_days'   => 'integer',
         'exchange_rate' => 'decimal:4',
         'subtotal'      => 'decimal:2',
