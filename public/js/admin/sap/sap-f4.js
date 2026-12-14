@@ -611,7 +611,8 @@
      * Un botón con el texto elegido y la lupa abre SAP.f4.open con la lista fija de sus <option>.
      * Teclado: F4, Alt+↓, Enter o Espacio abren; ↑/↓ cambian a la opción anterior/siguiente; Supr vuelve a la
      * opción vacía si la hay. Modo automático solo en páginas con <meta name="sap-f4-selects" content="1">
-     * (Clientes v2 y Productos v2); en las demás, opt-in con <select data-f4>. data-no-f4 lo excluye. */
+     * (Clientes v2 y Productos v2); en las demás, opt-in con <select data-f4> o <select data-f4-select>.
+     * data-no-f4 o data-f4-off lo excluyen. */
     var selCssDone = false;
     function selCss() {
         if (selCssDone) return; selCssDone = true;
@@ -759,8 +760,9 @@
         var sels = root.tagName === 'SELECT' ? [root] : root.querySelectorAll('select');
         var auto = autoOn();
         Array.prototype.forEach.call(sels, function (s) {
-            if (s.__sapF4 || s.multiple || s.hasAttribute('data-no-f4') || s.closest('[data-no-f4]')) return;
-            if (auto || s.hasAttribute('data-f4')) enhanceSelect(s);
+            if (s.__sapF4 || s.multiple || s.hasAttribute('data-no-f4') || s.hasAttribute('data-f4-off') || s.closest('[data-no-f4]')) return;
+            // data-f4-select: marcado de Cotizaciones y Pedidos v2 (13 dic 2026); vale igual que data-f4.
+            if (auto || s.hasAttribute('data-f4') || s.hasAttribute('data-f4-select')) enhanceSelect(s);
         });
     }
     SAP.f4.select = enhanceSelect;
