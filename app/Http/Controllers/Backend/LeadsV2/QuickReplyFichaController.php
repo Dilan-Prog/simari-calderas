@@ -170,10 +170,10 @@ class QuickReplyFichaController extends Controller
     {
         $out = [];
         if ($reply->updated_at && $reply->created_at && $reply->updated_at->gt($reply->created_at)) {
-            $out[] = ['when' => QuickReplyListController::dateLabel($reply->updated_at) . ' · ' . $reply->updated_at->format('H:i'), 'who' => '—', 'what' => 'Última edición'];
+            $out[] = ['when' => QuickReplyListController::dateTimeLabel($reply->updated_at), 'who' => '—', 'what' => 'Última edición'];
         }
         if ($reply->created_at) {
-            $out[] = ['when' => QuickReplyListController::dateLabel($reply->created_at) . ' · ' . $reply->created_at->format('H:i'), 'who' => '—', 'what' => 'Creada'];
+            $out[] = ['when' => QuickReplyListController::dateTimeLabel($reply->created_at), 'who' => '—', 'what' => 'Creada'];
         }
 
         return $out;

@@ -173,7 +173,7 @@ class BoardPresenter
                 elseif ($d->isToday()) { $due = 'hoy'; $label = 'Hoy'; }
                 elseif ($d->isTomorrow()) { $due = 'manana'; $label = 'Mañana'; }
                 elseif ($d->diffInDays($now) < 7) { $due = 'semana'; $label = 'Esta semana'; }
-                else { $due = 'despues'; $label = $d->format('d/m'); }
+                else { $due = 'despues'; $label = $d->format('d/m/Y'); }
             }
             $item['task'] = ['t' => (string) $task->title, 'due' => $due, 'label' => $label];
         }

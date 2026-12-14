@@ -10,6 +10,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Deal;
 use App\Models\Lead;
 use App\Models\Quote;
+use App\Models\Task;
 use App\Support\SapAudiencesUi;
 use App\Support\SapFunnelUi;
 use App\Support\SapLeadsUi;
@@ -190,7 +191,20 @@ class InboxController extends Controller
 
     public function task(Request $request, string $box, Lead $lead): JsonResponse
     {
-        return $this->relay($request, [app(LeadTaskController::class), 'store'], ['lead' => $lead]);
+        // «Estado» del diálogo del diseño (Abierto / Pendiente / En Proceso). La acción clásica siempre crea
+        // la tarea «Abierto»; si se eligió otro estado se aplica a la tarea recién creada.
+        $status = $request->validate(['status' => 'nullable|in:open,pending,in_progress'])['status'] ?? 'open';
+        $before = (int) Task::where('taskable_type', Lead::class)->where('taskable_id', $lead->id)->max('id');
+
+        $response = $this->relay($request, [app(LeadTaskController::class), 'store'], ['lead' => $lead]);
+
+        if ($status !== 'open' && $response->getStatusCode() < 300) {
+            Task::where('taskable_type', Lead::class)->where('taskable_id', $lead->id)
+                ->where('id', '>', $before)->where('status', 'open')
+                ->get()->each(fn (Task $t) => $t->update(['status' => $status]));
+        }
+
+        return $response;
     }
 
     public function deal(Request $request, string $box, Lead $lead): JsonResponse

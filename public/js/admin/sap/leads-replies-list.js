@@ -154,6 +154,8 @@
             SAP.actions.setEnabled('redo', grid.redoStack.length > 0);
             SAP.actions.setLabel('save', n > 0 ? plural(n, 'cambio', 'cambios') + ' · Guardar' : 'Guardar');
         }
+        // Diseño: en la vista general «Descartar» solo aparece cuando la hoja tiene cambios sin guardar.
+        $$('[data-sap-action="discard"]', document).forEach(function (b) { b.hidden = n === 0; });
         if (SAP.dirty) SAP.dirty.set(n > 0);
         $('[data-changes]').hidden = n === 0;
         $('[data-changes-n]').textContent = n ? plural(n, 'cambio', 'cambios') + ' sin guardar' : '';
@@ -912,9 +914,9 @@
             case 'copy': if (one) duplicate(one); break;
             case 'save': grid.commitEditor(); grid.save(); break;
             case 'discard':
+                // Diseño (discardChg): en la hoja «Descartar» quita los cambios de inmediato, sin diálogo.
                 if (!grid.editCount()) break;
-                SAP.confirm({ title: 'Descartar cambios', message: 'Se perderán ' + plural(grid.editCount(), 'cambio', 'cambios') + ' sin guardar de la hoja.', confirmLabel: 'Descartar', danger: true })
-                    .then(function (ok) { if (ok) { var n = grid.editCount(); grid.discard(); status('Se descartaron ' + plural(n, 'cambio', 'cambios') + ' de la hoja', 'info'); } });
+                (function () { var n = grid.editCount(); grid.discard(); status('Se descartaron ' + plural(n, 'cambio', 'cambios') + ' de la hoja', 'info'); })();
                 break;
             case 'undo': grid.undo(); break;
             case 'redo': grid.redo(); break;

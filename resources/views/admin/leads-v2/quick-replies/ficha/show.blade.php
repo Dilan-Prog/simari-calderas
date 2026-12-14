@@ -37,37 +37,47 @@
 
     $printMenu = [['print', 'Imprimir', 'Ctrl+P']];
     $W = ['leads-inbox', 'edit'];
+    // Botones en gris de las vistas por acción (greyTail del diseño): «X: no aplica en Crear / Editar».
+    $GREY = ['crear' => ['Crear', 'plus'], 'copiar' => ['Copiar', 'copy'], 'eliminar' => ['Eliminar', 'trash'], 'exportar' => ['Exportar', 'export'], 'importar' => ['Importar', 'import'], 'imprimir' => ['Imprimir', 'printer']];
+    $greyTail = fn (array $ids, string $where) => array_map(fn ($id) => ['id' => 'x-' . $id, 'label' => $GREY[$id][0], 'icon' => $GREY[$id][1], 'group' => 9, 'enabled' => false, 'tooltip' => $GREY[$id][0] . ': no aplica en ' . $where], $ids);
     if ($isCreate) {
-        $actions = [
+        // Pantalla «crear» del diseño: Atrás · Guardar · Guardar y crear otra · Cancelar · Deshacer · Rehacer | gris: Copiar, Eliminar, Exportar, Importar, Imprimir.
+        $actions = array_merge([
             ['id' => 'back', 'label' => 'Atrás', 'icon' => 'back', 'group' => 1, 'shortcut' => 'Alt+←', 'tooltip' => 'Atrás: regresa al listado de Respuestas rápidas'],
             ['id' => 'save', 'label' => 'Guardar', 'icon' => 'save', 'group' => 2, 'shortcut' => 'Ctrl+S', 'tooltip' => 'Guardar respuesta rápida (revisa todas las pestañas)'],
-            ['id' => 'save-new', 'label' => 'Guardar y crear otra', 'icon' => 'copy-plus', 'group' => 2, 'shortcut' => 'Ctrl+Shift+S', 'tooltip' => 'Guarda y deja un formulario limpio para la siguiente'],
-            ['id' => 'cancel', 'label' => 'Cancelar', 'icon' => 'x', 'group' => 2, 'shortcut' => 'Esc', 'tooltip' => 'Cancelar: salir sin guardar'],
-            ['id' => 'undo', 'label' => 'Deshacer', 'icon' => 'undo', 'group' => 3, 'shortcut' => 'Ctrl+Z', 'enabled' => false],
-            ['id' => 'redo', 'label' => 'Rehacer', 'icon' => 'redo', 'group' => 3, 'shortcut' => 'Ctrl+Y', 'enabled' => false],
-            ['id' => 'copy', 'label' => 'Copiar', 'icon' => 'copy', 'group' => 5, 'enabled' => false, 'tooltip' => 'Copiar: no disponible en Crear'],
-            ['id' => 'delete', 'label' => 'Eliminar', 'icon' => 'trash', 'group' => 5, 'enabled' => false, 'tooltip' => 'Eliminar: no disponible en Crear', 'permission' => $W],
-            ['id' => 'print', 'label' => 'Imprimir', 'icon' => 'printer', 'group' => 6, 'enabled' => false, 'iconOnly' => true, 'tooltip' => 'Imprimir: no disponible en Crear'],
-        ];
+            ['id' => 'save-new', 'label' => 'Guardar y crear otra', 'icon' => 'plus', 'group' => 2, 'shortcut' => 'Ctrl+Shift+S', 'tooltip' => 'Guarda y deja un formulario limpio para la siguiente'],
+            ['id' => 'cancel', 'label' => 'Cancelar', 'icon' => 'discard', 'group' => 2, 'shortcut' => 'Esc', 'tooltip' => 'Cancelar: salir sin guardar'],
+            ['id' => 'undo', 'label' => 'Deshacer', 'icon' => 'undo', 'group' => 3, 'shortcut' => 'Ctrl+Z', 'enabled' => false, 'tooltip' => 'Deshacer la última edición'],
+            ['id' => 'redo', 'label' => 'Rehacer', 'icon' => 'redo', 'group' => 3, 'shortcut' => 'Ctrl+Y', 'enabled' => false, 'tooltip' => 'Rehacer'],
+        ], $greyTail(['copiar', 'eliminar', 'exportar', 'importar', 'imprimir'], 'Crear'));
+    } elseif ($isEdit) {
+        // Pantalla «editar» del diseño: Atrás (a la ficha) · Guardar · Cancelar · Deshacer · Rehacer | gris: Crear, Copiar, Eliminar, Exportar, Imprimir.
+        $actions = array_merge([
+            ['id' => 'back', 'label' => 'Atrás', 'icon' => 'back', 'group' => 1, 'shortcut' => 'Alt+←', 'href' => $showUrl, 'tooltip' => 'Atrás: regresa a la ficha'],
+            ['id' => 'save', 'label' => 'Guardar', 'icon' => 'save', 'group' => 2, 'shortcut' => 'Ctrl+S', 'permission' => $W, 'tooltip' => 'Guardar cambios (revisa todas las pestañas)'],
+            ['id' => 'cancel', 'label' => 'Cancelar', 'icon' => 'discard', 'group' => 2, 'shortcut' => 'Esc', 'tooltip' => 'Cancelar: descarta los cambios y regresa a la ficha'],
+            ['id' => 'undo', 'label' => 'Deshacer', 'icon' => 'undo', 'group' => 3, 'shortcut' => 'Ctrl+Z', 'enabled' => false, 'tooltip' => 'Deshacer la última edición'],
+            ['id' => 'redo', 'label' => 'Rehacer', 'icon' => 'redo', 'group' => 3, 'shortcut' => 'Ctrl+Y', 'enabled' => false, 'tooltip' => 'Rehacer'],
+        ], $greyTail(['crear', 'copiar', 'eliminar', 'exportar', 'imprimir'], 'Editar'));
     } else {
+        // Pantalla «ficha» (modo ver) del diseño: Atrás · Crear · Ver|Editar · Copiar · Guardar · Descartar · Deshacer · Rehacer ·
+        // Eliminar · Buscar · Actualizar · Más (Imprimir) · Vista previa · Flujo de documentos.
         $actions = [
-            ['id' => 'back', 'label' => 'Atrás', 'icon' => 'back', 'group' => 1, 'shortcut' => 'Alt+←', 'tooltip' => $isEdit ? 'Atrás: regresa a la ficha' : 'Atrás: regresa al listado de Respuestas rápidas'],
-            ['id' => 'create', 'label' => 'Crear', 'icon' => 'plus', 'group' => 2, 'href' => $createUrl, 'permission' => $W, 'enabled' => $isView, 'tooltip' => 'Nueva respuesta rápida'],
-            ['id' => 'view', 'label' => 'Ver', 'icon' => 'view', 'group' => 2, 'href' => $showUrl, 'shortcut' => 'Ctrl+E'],
-            ['id' => 'edit', 'label' => 'Editar', 'icon' => 'edit', 'group' => 2, 'href' => $editUrl, 'permission' => $W, 'shortcut' => 'Ctrl+E'],
-            ['id' => 'copy', 'label' => 'Copiar', 'icon' => 'copy', 'group' => 2, 'permission' => $W, 'enabled' => $isView, 'shortcut' => 'Ctrl+D', 'tooltip' => 'Copiar: abre Crear con el mismo mensaje y canales («… (copia)», orden al final)'],
-            ['id' => 'save', 'label' => 'Guardar', 'icon' => 'save', 'group' => 2, 'shortcut' => 'Ctrl+S', 'permission' => $W, 'enabled' => $isEdit, 'tooltip' => $isEdit ? 'Guardar cambios (revisa todas las pestañas)' : 'Abre Editar para cambiar datos'],
-            $isEdit
-                ? ['id' => 'cancel', 'label' => 'Cancelar', 'icon' => 'x', 'group' => 2, 'shortcut' => 'Esc', 'tooltip' => 'Cancelar: descarta los cambios y regresa a la ficha']
-                : ['id' => 'discard', 'label' => 'Descartar', 'icon' => 'x', 'group' => 2, 'enabled' => false, 'permission' => $W],
-            ['id' => 'undo', 'label' => 'Deshacer', 'icon' => 'undo', 'group' => 3, 'shortcut' => 'Ctrl+Z', 'enabled' => false],
-            ['id' => 'redo', 'label' => 'Rehacer', 'icon' => 'redo', 'group' => 3, 'shortcut' => 'Ctrl+Y', 'enabled' => false],
-            ['id' => 'delete', 'label' => 'Eliminar', 'icon' => 'trash', 'group' => 4, 'danger' => true, 'permission' => $W, 'enabled' => $isView, 'shortcut' => 'Supr'],
-            ['id' => 'search', 'label' => 'Buscar', 'icon' => 'search', 'group' => 5, 'href' => $listUrl, 'tooltip' => 'Buscar: regresa al índice de respuestas rápidas'],
-            ['id' => 'refresh', 'label' => 'Actualizar', 'icon' => 'refresh', 'group' => 5, 'shortcut' => 'F5'],
-            ['id' => 'more', 'label' => 'Más', 'icon' => 'more', 'group' => 5, 'menu' => $printMenu, 'tooltip' => 'Más acciones: Imprimir'],
-            ['id' => 'preview', 'label' => 'Vista previa', 'icon' => 'external', 'group' => 6, 'shortcut' => 'Ctrl+Shift+P', 'tooltip' => 'Vista previa: compositor de la bandeja'],
-            ['id' => 'flow', 'label' => 'Flujo', 'icon' => 'flow', 'group' => 6, 'enabled' => false, 'tooltip' => 'Flujo de documentos: no aplica en Respuestas rápidas'],
+            ['id' => 'back', 'label' => 'Atrás', 'icon' => 'back', 'group' => 1, 'shortcut' => 'Alt+←', 'tooltip' => 'Atrás: regresa al listado de Respuestas rápidas'],
+            ['id' => 'create', 'label' => 'Crear', 'icon' => 'plus', 'group' => 2, 'href' => $createUrl, 'permission' => $W, 'shortcut' => 'Ctrl+N', 'tooltip' => 'Nueva respuesta rápida'],
+            ['id' => 'view', 'label' => 'Ver', 'icon' => 'view', 'group' => 2, 'href' => $showUrl, 'shortcut' => 'Ctrl+Shift+V', 'tooltip' => 'Ver (solo lectura)'],
+            ['id' => 'edit', 'label' => 'Editar', 'icon' => 'edit', 'group' => 2, 'href' => $editUrl, 'permission' => $W, 'shortcut' => 'Ctrl+E', 'tooltip' => 'Editar'],
+            ['id' => 'copy', 'label' => 'Copiar', 'icon' => 'copy', 'group' => 2, 'permission' => $W, 'shortcut' => 'Ctrl+D', 'tooltip' => 'Copiar / duplicar: abre Crear con el mismo mensaje y canales («… (copia)», orden al final)'],
+            ['id' => 'save', 'label' => 'Guardar', 'icon' => 'save', 'group' => 2, 'shortcut' => 'Ctrl+S', 'permission' => $W, 'enabled' => false, 'tooltip' => 'Guardar: cambia a Editar'],
+            ['id' => 'discard', 'label' => 'Descartar', 'icon' => 'discard', 'group' => 2, 'shortcut' => 'Ctrl+Shift+Z', 'enabled' => false, 'permission' => $W, 'tooltip' => 'Descartar cambios: regresa al último guardado'],
+            ['id' => 'undo', 'label' => 'Deshacer', 'icon' => 'undo', 'group' => 3, 'shortcut' => 'Ctrl+Z', 'enabled' => false, 'tooltip' => 'Deshacer la última edición'],
+            ['id' => 'redo', 'label' => 'Rehacer', 'icon' => 'redo', 'group' => 3, 'shortcut' => 'Ctrl+Y', 'enabled' => false, 'tooltip' => 'Rehacer'],
+            ['id' => 'delete', 'label' => 'Eliminar', 'icon' => 'trash', 'group' => 4, 'danger' => true, 'permission' => $W, 'shortcut' => 'Supr', 'tooltip' => 'Eliminar (pide confirmación)'],
+            ['id' => 'search', 'label' => 'Buscar', 'icon' => 'search', 'group' => 5, 'href' => $listUrl, 'shortcut' => 'Ctrl+F', 'tooltip' => 'Buscar en respuestas rápidas: regresa al índice'],
+            ['id' => 'refresh', 'label' => 'Actualizar', 'icon' => 'refresh', 'group' => 5, 'shortcut' => 'F5', 'tooltip' => 'Actualizar datos'],
+            ['id' => 'more', 'label' => 'Más', 'icon' => 'more', 'group' => 6, 'menu' => $printMenu, 'tooltip' => 'Más acciones: Imprimir'],
+            ['id' => 'preview', 'label' => 'Vista previa', 'icon' => 'preview', 'group' => 6, 'shortcut' => 'Ctrl+Shift+P', 'tooltip' => 'Vista previa: compositor de la bandeja'],
+            ['id' => 'flow', 'label' => 'Flujo de documentos', 'icon' => 'flow', 'group' => 7, 'shortcut' => 'Ctrl+Shift+F', 'enabled' => false, 'tooltip' => 'Flujo de documentos: no aplica en Respuestas rápidas (es para cotizaciones, requisiciones…)'],
         ];
     }
 

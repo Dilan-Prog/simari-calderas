@@ -166,7 +166,7 @@
             $('[data-ld-body]').innerHTML =
                 '<div class="ld-lote"><span class="ld-lote__h">SE PUEDEN ELIMINAR · ' + good.length + '</span>' +
                 (good.length ? '<ul>' + good.map(function (i) { return '<li class="ld-ok"><span class="ld-ok__m">✓</span><b>' + esc(i.label) + '</b><span class="ld-ok__n">' + esc(i.meta) + '</span></li>'; }).join('') + '</ul>' : '') + '</div>' +
-                (done.length ? '<div class="ld-lote"><span class="ld-lote__h is-bad">YA CERRADAS · ' + done.length + '</span><ul class="is-bad">' + done.map(function (i) {
+                (done.length ? '<div class="ld-lote"><span class="ld-lote__h is-bad">NO SE PUEDEN ELIMINAR · ' + done.length + '</span><ul class="is-bad">' + done.map(function (i) {
                     return '<li class="ld-bad"><span class="ld-bad__m">✕</span><span class="ld-bad__t"><b>' + esc(i.label) + '</b><span>Motivo: la conversación ya está cerrada</span></span></li>';
                 }).join('') + '</ul></div>' : '') +
                 (why ? '<p class="ld-opt__why">' + esc(why) + '</p>' : '');

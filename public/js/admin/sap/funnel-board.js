@@ -51,8 +51,6 @@
     };
     var DUE = { vencida: ['#fde8e8', '#b91c1c'], hoy: ['#fef3c7', '#a16207'], manana: ['#e8effd', '#1d4ed8'], semana: ['#f0f1f3', '#4b5563'], despues: ['#f0f1f3', '#4b5563'], sin_fecha: ['#f0f1f3', '#4b5563'] };
     var AV = [['#E9F6EE', '#0F7B3F'], ['#EBF1FD', '#1D5FD0'], ['#FEF6E7', '#B45309'], ['#F1EBFD', '#6d28d9'], ['#FDECEC', '#C81E1E']];
-    var DOW = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
-    var MON = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
     // ---------- estado ----------
     var S = {
@@ -79,7 +77,9 @@
         var diff = Math.round((today - day) / 86400000);
         if (diff === 0) return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
         if (diff === 1) return 'Ayer';
-        return DOW[d.getDay()] + ' ' + d.getDate() + ' ' + MON[d.getMonth()];
+        // DD/MM/AAAA con el formateador SAP compartido (sap-datepicker.js); respaldo local si no cargó.
+        var iso = d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+        return window.SAP && SAP.date && SAP.date.format ? SAP.date.format(iso) : pad2(d.getDate()) + '/' + pad2(d.getMonth() + 1) + '/' + d.getFullYear();
     }
     function initials(s) {
         var w = String(s || '').replace(/^(Ing\.|Lic\.|Dr\.|Arq\.)\s+/, '').replace(/[^A-Za-zÁÉÍÓÚÑáéíóúñ\s]/g, '').trim().split(/\s+/).filter(Boolean);
@@ -183,7 +183,7 @@
         { k: 'sinresp', n: 'Sin responder', ic: IC.clock, tip: 'El cliente escribió y nadie ha contestado', test: function (it) { return D(it).late; } },
         { k: 'sinleer', n: 'Sin leer', test: function (it) { return it.unread > 0; } },
         { k: 'ventana', n: 'Ventana abierta', tip: 'API oficial: puedes escribir sin plantilla', test: function (it) { return D(it).win > 0; } },
-        { k: 'mios', n: 'Míos', ic: IC.user, tip: 'Asignados a mí', test: function (it) { return it.agentId === cfg.meId; } },
+        { k: 'mios', n: 'Míos', ic: IC.user, tip: (agentOf(cfg.meId) ? 'Asignados a ' + agentOf(cfg.meId).name : 'Asignados a mí'), test: function (it) { return it.agentId === cfg.meId; } },
         { k: 'vencidas', n: 'Tareas vencidas', test: function (it) { return it.overdue; } },
         { k: 'prio', n: 'Prioridad alta', ic: IC.flag, test: function (it) { return it.prio; } }
     ];
@@ -652,7 +652,13 @@
         var box = openModal('quote'); if (!box) return;
         box.querySelector('[data-qt-company]').textContent = it.company || '—';
         box.querySelector('[data-qt-name]').textContent = D(it).disp;
-        f(box, 'deal').innerHTML = (it.dealId ? opt(it.dealId, (it.dealFolio || 'Negocio') + (it.product ? ' · ' + it.product : ''), true) : '') + opt('', 'Sin negocio', !it.dealId);
+        // Opciones del diseño: el negocio del lead, «Crear un negocio nuevo con la cotización» (si no tiene uno y hay
+        // embudo de Negocios) y «Sin negocio».
+        var pls = cfg.dealPipelines || [];
+        var canNew = !it.dealId && !it.hasDeal && !!cfg.canEdit && pls.length > 0;
+        f(box, 'deal').innerHTML = (it.dealId ? opt(it.dealId, (it.dealFolio || 'Negocio') + (it.product ? ' · ' + it.product : ''), true) : '')
+            + (canNew ? opt('nuevo', 'Crear un negocio nuevo con la cotización', true) : '')
+            + opt('', 'Sin negocio', !it.dealId && !canNew);
         var ok = !!it.customerId;
         box.querySelector('[data-submit]').disabled = !ok;
         if (!ok) showErr(box, 'Para crear una cotización primero agrega al lead como cliente (en la Ficha del lead): así la cotización nace con sus datos ya dados de alta.');
@@ -660,10 +666,25 @@
     (function () {
         var box = mdl('quote'); if (!box) return;
         box.querySelector('[data-submit]').addEventListener('click', function () {
-            var it = S.sel ? itemOf(S.sel) : null; if (!it || !it.customerId) return;
-            var qs = 'customer_id=' + encodeURIComponent(it.customerId);
-            var deal = f(box, 'deal').value; if (deal) qs += '&deal_id=' + encodeURIComponent(deal);
-            window.location.href = U.quote + (U.quote.indexOf('?') === -1 ? '?' : '&') + qs;
+            var btn = this, it = S.sel ? itemOf(S.sel) : null; if (!it || !it.customerId) return;
+            var go = function (dealId) {
+                var qs = 'customer_id=' + encodeURIComponent(it.customerId);
+                if (dealId) qs += '&deal_id=' + encodeURIComponent(dealId);
+                window.location.href = U.quote + (U.quote.indexOf('?') === -1 ? '?' : '&') + qs;
+            };
+            var deal = f(box, 'deal').value;
+            if (deal !== 'nuevo') { go(deal); return; }
+            // «Crear un negocio nuevo con la cotización»: el mismo alta que «Convertir en negocio» (embudo de Negocios
+            // predeterminado, nombre y monto del lead) y luego el borrador en Cotizaciones con ese negocio.
+            var pls = cfg.dealPipelines || [];
+            var pipe = pls.filter(function (p) { return p['default']; })[0] || pls[0];
+            var url = it.leadId ? U.leadDeal.replace('__ID__', it.leadId) : U.convDeal.replace('__ID__', it.convId);
+            btn.disabled = true;
+            SAP.fetchJson(url, { method: 'POST', body: { name: (it.product || 'Negocio') + ' · ' + (it.company || D(it).disp), pipeline_id: pipe ? pipe.id : null, amount: it.value != null ? it.value : null } }).then(function (r) {
+                if (!r.ok || !(r.data && r.data.deal && r.data.deal.id)) { btn.disabled = false; showErr(box, errText(r, 'No se pudo crear el negocio.')); return; }
+                status('Negocio ' + (r.data.deal.folio || '') + ' creado y ligado al lead · abriendo el borrador en Cotizaciones', 'ok');
+                go(r.data.deal.id);
+            }).catch(function () { btn.disabled = false; showErr(box, 'Error de red al crear el negocio.'); });
         });
     })();
 
