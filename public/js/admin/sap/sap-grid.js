@@ -796,6 +796,7 @@
             return;
         }
         var move = null;
+        if (e.altKey && e.key === 'ArrowDown') { e.preventDefault(); this.openEditor(a, null, true); return; }
         switch (e.key) {
             case 'ArrowDown':
                 if (!ctrl && !e.shiftKey && a.r === nr - 1 && this.page < this.lastPage) { e.preventDefault(); this.goPage(this.page + 1, 0); return; }
@@ -821,6 +822,7 @@
             case 'Tab': e.preventDefault(); this.setActive({ r: a.r, c: a.c + (e.shiftKey ? -1 : 1) }); return;
             case 'Escape': this.anchor = { r: a.r, c: a.c }; this.syncSelectionFromRange(); this.render(); this.reportSelection(); return;
             case 'F2': e.preventDefault(); this.openEditor(a, null); return;
+            case 'F4': e.preventDefault(); this.openEditor(a, null, true); return;
             case 'Delete': case 'Backspace':
                 if (!ctrl && this.clearRange()) e.preventDefault();
                 return;
@@ -872,6 +874,16 @@
     };
 
     // ── Editor en celda ────────────────────────────────────────────────────
+    (function lupaCss() {
+        if (document.getElementById('sap-grid-f4-css')) return;
+        var st = document.createElement('style');
+        st.id = 'sap-grid-f4-css';
+        st.textContent = '.sap-grid__editor.sap-grid__editor--f4{padding-right:22px}' +
+            '.sap-grid__lupa{position:absolute;top:2px;right:2px;bottom:2px;width:18px;border:0;border-left:1px solid #e6e8eb;background:#f8f9fa;color:#4b5563;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;z-index:2}' +
+            '.sap-grid__lupa:hover{color:#c2410c;background:#fff4ec}';
+        (document.head || document.documentElement).appendChild(st);
+    })();
+
     Grid.prototype.onDblClick = function (e) {
         var rz = e.target.closest('[data-resize]');
         if (rz) { var c = this.col(rz.getAttribute('data-resize')); c.width = c.defaultWidth; this.render(); this.layoutChanged(); return; }
@@ -879,7 +891,7 @@
         if (cell) this.openEditor(cell, null);
     };
 
-    Grid.prototype.openEditor = function (cell, initial) {
+    Grid.prototype.openEditor = function (cell, initial, help) {
         var col = this.visibleColumns()[cell.c], row = this.rows[cell.r];
         if (!col || !row) return;
         if (!this.cfg.canEdit) { this.status('Tu rol no puede editar productos.', 'warn'); return; }
@@ -917,8 +929,27 @@
         input.focus();
         if (initial == null) input.select(); else input.setSelectionRange(input.value.length, input.value.length);
         this.editor = { input: input, cell: cell, row: row, col: col };
+        var openHelp = null;
+        if (col.type === 'enum' && window.SAP && SAP.f4 && SAP.f4.open) {
+            // Lupa F4 (capa SAP compartida): misma ayuda de búsqueda que los <select> con lupa. Escribir sigue igual.
+            var lupa = document.createElement('button');
+            lupa.type = 'button';
+            lupa.className = 'sap-grid__lupa';
+            lupa.tabIndex = -1;
+            lupa.title = 'Ayuda de búsqueda (F4 o Alt+↓)';
+            lupa.setAttribute('aria-label', 'Buscar ' + (col.title || col.label) + ' (F4)');
+            lupa.innerHTML = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM21 21l-4.3-4.3"/></svg>';
+            td.appendChild(lupa);
+            input.classList.add('sap-grid__editor--f4');
+            this.editor.lupa = lupa;
+            openHelp = function () { self.openEnumHelp(); };
+            lupa.addEventListener('mousedown', function (ev) { ev.preventDefault(); ev.stopPropagation(); });
+            lupa.addEventListener('click', function (ev) { ev.preventDefault(); ev.stopPropagation(); openHelp(); });
+        }
 
         input.addEventListener('keydown', function (ev) {
+            if (self.editor && self.editor.f4Open) { ev.preventDefault(); return; } // la ayuda F4 atiende sus teclas
+            if (openHelp && (ev.key === 'F4' || (ev.altKey && ev.key === 'ArrowDown'))) { ev.preventDefault(); ev.stopPropagation(); openHelp(); return; }
             if (ev.key === 'Escape') { ev.preventDefault(); self.editor = null; self.render(); self.focusEl.focus(); return; }
             if (ev.key === 'Enter' || ev.key === 'Tab') {
                 ev.preventDefault();
@@ -928,7 +959,42 @@
                 self.setActive(next);
             }
         });
-        input.addEventListener('blur', function () { setTimeout(function () { if (self.editor && self.editor.input === input) self.commitEditor(true); }, 0); });
+        input.addEventListener('blur', function () { setTimeout(function () { if (self.editor && self.editor.input === input && !self.editor.f4Open) self.commitEditor(true); }, 0); });
+        if (help && openHelp) openHelp();
+        else if (help && col.type !== 'enum') this.status('«' + (col.title || col.label) + '» no tiene ayuda de búsqueda: escribe el valor', 'info');
+    };
+
+    /** Ayuda de búsqueda F4 (SAP.f4.open con lista fija) para el editor abierto de una columna de lista. */
+    Grid.prototype.openEnumHelp = function () {
+        var self = this, ed = this.editor;
+        if (!ed || ed.col.type !== 'enum' || !(window.SAP && SAP.f4 && SAP.f4.open)) return;
+        var col = ed.col, label = col.title || col.label;
+        var opts = (col.options || []).filter(function (o) { return !o.inactive; });
+        var typed = this.parse(col, ed.input.value);
+        var cur = typed.ok && typed.value != null ? typed.value : this.cellValue(ed.row, col);
+        var sel = [];
+        var rows = opts.map(function (o, i) { if (String(o.value) === String(cur)) sel.push('\u0001' + i); return { id: '\u0001' + i, value: o.value, label: o.label, code: o.code || '' }; });
+        var hasCode = opts.some(function (o) { return o.code; });
+        var cols = hasCode ? [{ key: 'code', label: 'Código', width: '90px' }, { key: 'label', label: label }] : [{ key: 'label', label: label }];
+        ed.f4Open = true;
+        var done = function () { if (self.editor === ed) { ed.f4Open = false; try { ed.input.focus(); } catch (e) {} } };
+        SAP.f4.open({
+            title: 'Seleccionar ' + label.charAt(0).toLowerCase() + label.slice(1),
+            data: { columns: cols, rows: rows, meta: { noun: ['opción', 'opciones'], placeholder: 'Buscar en ' + label.toLowerCase() + '…' } },
+            selected: sel,
+            clearLabel: col.required ? null : 'Dejar vacío',
+            onClear: col.required ? null : function () { if (self.editor !== ed) return; ed.f4Open = false; ed.input.value = ''; self.commitEditor(); self.focusEl.focus(); },
+            onSelect: function (picked) {
+                var r = picked && picked[0];
+                if (!r || self.editor !== ed) return;
+                var o = opts[parseInt(String(r.id).slice(1), 10)];
+                if (!o) return;
+                ed.f4Open = false;
+                ed.input.value = o.label;
+                if (self.commitEditor()) self.focusEl.focus();
+            },
+            onClose: done
+        });
     };
 
     /** Aplica el valor del editor abierto. Devuelve false si el valor no es válido. */
