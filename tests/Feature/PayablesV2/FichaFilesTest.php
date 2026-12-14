@@ -187,7 +187,7 @@ class FichaFilesTest extends TestCase
         // XLSX: CxP lo acepta (FinanceAttachment::EXTRA_EXTENSIONS); otros tipos siguen fuera.
         $this->post(route('admin.finance-attachments.store'), [
             'attachable_type' => 'payable', 'attachable_id' => $doc->id, 'kind' => 'otro',
-            'file' => UploadedFile::fake()->create('Conciliación nov.xlsx', 10, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'),
+            'file' => $this->realXlsx('Conciliación nov.xlsx'),
         ], ['Accept' => 'application/json'])->assertOk()->assertJsonPath('attachment.type', 'XLSX');
         $this->post(route('admin.finance-attachments.store'), [
             'attachable_type' => 'payable', 'attachable_id' => $doc->id, 'kind' => 'otro',
@@ -260,5 +260,16 @@ class FichaFilesTest extends TestCase
         $this->assertStringContainsString('SAP.files.picker(', file_get_contents(public_path('js/admin/sap/payables-payment.js')));
         $this->assertStringNotContainsString('cfdi_uuid', $js);
         $this->assertStringNotContainsString('cfdi_rfc_emisor', $js);
+    }
+
+    /** Un XLSX de verdad (PhpSpreadsheet): así la validación detecta el tipo por su contenido, como en producción. */
+    private function realXlsx(string $name): UploadedFile
+    {
+        $book = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $book->getActiveSheet()->fromArray([['Folio', 'Saldo'], ['CXP-2026-0004', 58290]]);
+        $path = tempnam(sys_get_temp_dir(), 'xlsx');
+        (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($book))->save($path);
+
+        return new UploadedFile($path, $name, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true);
     }
 }

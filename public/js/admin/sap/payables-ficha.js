@@ -197,7 +197,7 @@
             return;
         }
         SAP.files.upload({
-            title: 'Subir documento', lead: (C.number || 'Cuenta por pagar') + ' · PDF, JPG, PNG o XML · máx. 10 MB',
+            title: 'Subir documento', lead: (C.number || 'Cuenta por pagar') + ' · PDF, JPG, PNG, XML o XLSX · máx. 10 MB',
             url: C.filesUrl, data: { attachable_type: 'payable', attachable_id: C.id, kind: 'otro' },
             accept: '.pdf,.jpg,.jpeg,.png,.xml,.xlsx', help: 'PDF, JPG, PNG, XML o XLSX · máx. 10 MB', okLabel: 'Subir',
             onDone: function (att) {
