@@ -39,9 +39,6 @@
         reassign: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM19 8v6M22 11h-6',
         postpone: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM12 6v6l4 2'
     };
-    // Íconos del diseño para los botones propios de la barra (el componente no los trae).
-    $$('[data-sap-action="reassign"] svg path', document).forEach(function (p) { p.setAttribute('d', I.reassign); });
-    $$('[data-sap-action="postpone"] svg.sap-btn__icon:not(.sap-btn__caret) path', document).forEach(function (p) { p.setAttribute('d', I.postpone); });
 
     var TONES = {
         ok: ['#15803d', '#e6f4ea', '#16a34a'], bad: ['#b91c1c', '#fde8e8', '#dc2626'], warn: ['#a16207', '#fef3c7', '#f59e0b'],
