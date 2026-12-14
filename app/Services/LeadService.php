@@ -388,6 +388,48 @@ class LeadService
      * correo, llamada entrante) y el botón «Reabrir»; los mensajes que enviamos nosotros nunca la reabren.
      * Nunca rompe la captura del mensaje.
      */
+    /**
+     * Elimina un lead para siempre (p. ej. spam): sus notas, llamadas, correos enviados y etiquetas se borran
+     * por las llaves foráneas; sus tareas se borran aquí. Los correos recibidos se conservan sin lead
+     * (así la sincronización no lo vuelve a crear con el mismo correo) y los negocios/cotizaciones solo
+     * se desligan. Los leads que se habían unificado en este se borran también. Si era de WhatsApp, el chat
+     * sale del Embudo (status closed) y vuelve solo cuando el contacto escribe de nuevo.
+     */
+    public function deleteLead(Lead $lead, ?User $by = null): int
+    {
+        return DB::transaction(function () use ($lead, $by) {
+            $ids = [$lead->id];
+            if (Lead::supportsMerge()) {
+                $frontier = [$lead->id];
+                while ($frontier) {
+                    $frontier = Lead::whereIn('merged_into_id', $frontier)->whereNotIn('id', $ids)->pluck('id')->all();
+                    $ids = array_merge($ids, $frontier);
+                }
+            }
+
+            $conversationIds = Lead::whereIn('id', $ids)->whereNotNull('whatsapp_conversation_id')->pluck('whatsapp_conversation_id')->unique();
+
+            Task::where('taskable_type', Lead::class)->whereIn('taskable_id', $ids)->get()->each->delete();
+            if (\Illuminate\Support\Facades\Schema::hasColumn('email_threads', 'lead_id')) {
+                DB::table('email_threads')->whereIn('lead_id', $ids)->update(['lead_id' => null]);
+            }
+
+            // Primero los unificados (apuntan a este), luego el lead.
+            Lead::whereIn('id', array_diff($ids, [$lead->id]))->get()->each->delete();
+            $lead->delete();
+
+            foreach ($conversationIds as $convId) {
+                if (! Lead::where('whatsapp_conversation_id', $convId)->exists()) {
+                    WhatsappConversation::whereKey($convId)->update(['status' => 'closed']);
+                }
+            }
+
+            \Illuminate\Support\Facades\Log::info('Lead eliminado', ['lead_ids' => $ids, 'contact' => $lead->display_name, 'user_id' => $by?->id]);
+
+            return count($ids);
+        });
+    }
+
     public function reopenInbox(Lead|int|null $lead): void
     {
         if (! $lead || ! Lead::supportsInboxClose()) {

@@ -29,6 +29,8 @@ Route::prefix('leads')->name('leads-inbox.')->middleware('permission:leads-inbox
     Route::post('/{lead}/convertir', [LeadInboxController::class, 'convert'])->whereNumber('lead')->name('convert')->middleware('permission:leads-inbox,edit');
     // Cerrar conversación: sale de la bandeja hasta que el cliente vuelva a escribir (o se reabra a mano).
     Route::post('/{lead}/cerrar', [LeadInboxController::class, 'closeConversation'])->whereNumber('lead')->name('close')->middleware('permission:leads-inbox,edit');
+    // Eliminar el lead para siempre (spam, pruebas). Solo con permiso de eliminar.
+    Route::delete('/{lead}', [LeadInboxController::class, 'destroy'])->whereNumber('lead')->name('destroy')->middleware('permission:leads-inbox,delete');
     Route::post('/{lead}/reabrir', [LeadInboxController::class, 'reopenConversation'])->whereNumber('lead')->name('reopen')->middleware('permission:leads-inbox,edit');
     Route::post('/{lead}/notas', [LeadInboxController::class, 'storeNote'])->whereNumber('lead')->name('notes.store')->middleware('permission:leads-inbox,create');
     Route::post('/{lead}/llamadas', [LeadInboxController::class, 'storeCall'])->whereNumber('lead')->name('calls.store')->middleware('permission:leads-inbox,create');

@@ -564,6 +564,24 @@ class LeadInboxController extends Controller
             ->with('success', 'Conversación cerrada. Volverá a la bandeja cuando el cliente escriba de nuevo.');
     }
 
+    public function destroy(Request $request, Lead $lead)
+    {
+        $name = $lead->display_name;
+        $inbox = Lead::inboxOf($lead->source);
+        $this->leads->deleteLead($lead, $request->user());
+
+        $message = 'Lead «' . $name . '» eliminado.';
+        if ($request->boolean('embed')) {
+            // Dentro de la Ficha del lead del Embudo (iframe): se recarga el tablero de fuera.
+            return response()->view('admin.leads-inbox.deleted-embed', ['message' => $message]);
+        }
+
+        $params = $this->inboxReturnParams($request, $lead);
+        $params['inbox'] = $inbox;
+
+        return redirect()->route('admin.leads-inbox.index', $params)->with('success', $message);
+    }
+
     public function reopenConversation(Request $request, Lead $lead)
     {
         $this->leads->reopenInbox($lead);

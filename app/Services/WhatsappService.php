@@ -357,6 +357,9 @@ class WhatsappService
                 'started_at'    => now(),
                 'unread_count'  => 0,
             ]);
+        } elseif ($conversation->status && $conversation->status !== 'open') {
+            // Un chat que salió del Embudo (lead eliminado) vuelve en cuanto el contacto escribe.
+            $conversation->update(['status' => 'open']);
         }
 
         $sentAt = $data['sent_at'] ?? now();
