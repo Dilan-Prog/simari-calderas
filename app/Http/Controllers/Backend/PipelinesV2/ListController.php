@@ -77,7 +77,10 @@ class ListController extends Controller
         $stats = PipelineCatalog::stats($all);
         $rows = $this->rows($all, $stats);
 
-        $rows = $this->filter($rows, $request);
+        $rows = $this->filterFields($rows, $request);
+        // Pie del diseño: «N filas de M» cuando los filtros por columna dejan menos filas que los de la vista.
+        $base = $rows->count();
+        $rows = $this->filterColumns($rows, $request);
         $rows = $this->sort($rows, $request);
 
         $total = $rows->count();
@@ -93,6 +96,7 @@ class ListController extends Controller
             'last_page' => $lastPage,
             'totals' => [
                 'count' => $total,
+                'base' => $base,
                 'stages' => $rows->sum('stages'),
                 'deals' => $rows->sum('deals'),
                 'weighted' => round($rows->sum('weighted'), 2),
@@ -129,7 +133,8 @@ class ListController extends Controller
         })->values();
     }
 
-    private function filter(Collection $rows, Request $request): Collection
+    /** Filtros de la vista (M.filters): Buscar (pipeline o etapa), Estado y Tipo de pipeline. */
+    private function filterFields(Collection $rows, Request $request): Collection
     {
         $q = PipelineCatalog::norm(trim((string) $request->input('q', '')));
         if ($q !== '') {
@@ -144,6 +149,11 @@ class ListController extends Controller
             $rows = $rows->filter(fn ($r) => $r['channel'] === $channel);
         }
 
+        return $rows->values();
+    }
+
+    private function filterColumns(Collection $rows, Request $request): Collection
+    {
         // Filtros por columna (cf[key]): enum = lista de valores separada por comas; texto = contiene.
         foreach ((array) $request->input('cf', []) as $key => $expr) {
             if (! is_string($expr) || $expr === '') {

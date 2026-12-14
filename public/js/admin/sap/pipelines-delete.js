@@ -13,7 +13,7 @@
     var SAP = window.SAP = window.SAP || {};
 
     var ALT = 'Desactivar el pipeline';
-    var ALT_DESC = 'Deja de aparecer al crear negocios; conserva sus etapas, negocios e historial. Se revierte cuando quieras.';
+    var ALT_DESC = 'Conserva el registro, sus documentos y su historial. Se revierte cuando quieras.';
     var VERB = 'Eliminar definitivamente';
     var DEL_DESC = 'No se puede deshacer. El historial conserva solo el registro de que existió.';
     var DEL_NOTE = 'Antes de eliminar, los negocios se mueven al pipeline que elijas. Queda registrado en Auditoría.';
@@ -160,7 +160,7 @@
                             '<div class="pd-dep__r"><b>' + esc(d.t) + '</b><span class="pd-kind">' + (d.done ? 'Se mueven' : (d.block ? 'Bloquea' : 'Aviso')) + '</span>' + (d.url ? '<a class="pd-link" href="' + esc(d.url) + '">Ver →</a>' : '') + '</div>' +
                             '<span class="pd-dep__e">' + esc(d.effect) + '</span></div></li>';
                     }).join('') + '</ul>'
-                    : '<div class="pd-nodeps">No tiene dependencias: no tiene negocios ni otros registros ligados.</div>') + '</div>' +
+                    : '<div class="pd-nodeps">No tiene dependencias: no aparece en otros documentos.</div>') + '</div>' +
                 (it.needs_target && C.canDelete
                     ? '<div class="pd-sec pd-move"><span class="pd-sec__t">Mover negocios a</span>' +
                       '<span class="pd-move__note">' + esc(DEL_NOTE) + '</span>' +

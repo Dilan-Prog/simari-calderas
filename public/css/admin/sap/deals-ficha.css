@@ -198,3 +198,9 @@ a.dv2f-list__t:hover { color: #c2410c; text-decoration: underline; }
     .dv2f-secs[hidden] { display: flex !important; }
     .dv2f-sec__act, .dv2f-check, .dv2f-err, .dv2f-ok { display: none !important; }
 }
+
+/* Fecha estimada de cierre: campo de fecha SAP (sap-datepicker.js) a la medida de los controles de la ficha (38 px). */
+.dv2f-ctl .sap-dp__display { height: 38px; border: 1px solid #d4d7dc; border-radius: 8px; padding: 0 40px 0 10px; font: 400 13.5px Inter, sans-serif; }
+.dv2f-ctl .sap-dp__btn { width: 30px; border-radius: 0 7px 7px 0; }
+.dv2f-fld.is-err .dv2f-ctl .sap-dp__display { border: 2px solid #b91c1c; }
+.dv2f-fld.is-err .dv2f-ctl:has(.sap-dp) .dv2f-ctl__err { display: none; }

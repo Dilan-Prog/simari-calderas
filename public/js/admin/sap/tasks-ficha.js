@@ -17,7 +17,6 @@
     if (!root) return;
 
     var MODE = C.mode, EDITING = MODE !== 'ver', CREATE = MODE === 'crear';
-    var MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
     var STATUS = {
         open: ['#1d4ed8', '#e8effd', '#2563eb'], pending: ['#a16207', '#fef3c7', '#f59e0b'], in_progress: ['#c2410c', '#fff4ec', '#f97316'],
         in_review: ['#1d4ed8', '#e8effd', '#2563eb'], closed: ['#15803d', '#e6f4ea', '#16a34a']
@@ -34,7 +33,11 @@
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
     function status(msg, tone, opts) { if (SAP.status) SAP.status(msg, tone || 'info', opts); }
     function pad(n) { return (n < 10 ? '0' : '') + n; }
-    function dateLabel(d) { return pad(d.getDate()) + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+    function fmtDate(s) {
+        if (SAP.date && SAP.date.format) return SAP.date.format(s);
+        var m = /^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}:\d{2}))?/.exec(String(s || ''));
+        return m ? m[3] + '/' + m[2] + '/' + m[1] + (m[4] ? ' ' + m[4] : '') : String(s || '');
+    }
     function ini(name) { return String(name || '?').trim().split(/\s+/).slice(0, 2).map(function (x) { return x.charAt(0); }).join('').toUpperCase() || '?'; }
     function flashAndReload(msg, tone) {
         try { sessionStorage.setItem('tv2f-flash', JSON.stringify({ msg: msg, tone: tone || 'ok' })); } catch (er) {}
@@ -119,6 +122,7 @@
         } else if (id === 'save') { e.preventDefault(); if (EDITING) save(false); }
         else if (id === 'save-new') { e.preventDefault(); if (CREATE) save(true); }
         else if (id === 'cancel') { e.preventDefault(); cancel(); }
+        else if (id === 'edit-close') { e.preventDefault(); if (EDITING && !CREATE) toggleClose(); }
         else if (id === 'undo') { e.preventDefault(); undo(); }
         else if (id === 'redo') { e.preventDefault(); redo(); }
     });
@@ -186,7 +190,8 @@
     function fld(fid) { return root.querySelector('.tv2f-fld[data-fid="' + fid + '"]'); }
     function f4w(fid) { var f = fld(fid); return f && f.querySelector('[data-sap-f4]'); }
     function f4get(fid) { var w = f4w(fid); return w ? (SAP.f4.field.get(w)[0] || null) : null; }
-    function inputOf(fid) { var f = fld(fid); return f && f.querySelector('input.tv2f-in, textarea.tv2f-in'); }
+    // Fecha (data-sap-date): el valor vive en el hidden aaaa-mm-dd; el visible DD/MM/AAAA también lleva .tv2f-in.
+    function inputOf(fid) { var f = fld(fid); return f && (f.querySelector('input[data-dp-value]') || f.querySelector('input.tv2f-in, textarea.tv2f-in')); }
     function val(fid) {
         var f = fld(fid); if (!f) return '';
         if (f.querySelector('[data-sap-f4]')) { var r = f4get(fid); return r ? String(r.id) : ''; }
@@ -216,7 +221,8 @@
         });
         refresh();
     }
-    var initial = JSON.stringify(snapshot());
+    // Copia (Ctrl+D en la vista general): el formulario llega lleno pero sin guardar → cuenta como cambios.
+    var initial = C.copyOf ? '' : JSON.stringify(snapshot());
     var current = snapshot();
 
     function changed(k) {
@@ -255,9 +261,10 @@
         var t = function (id, v) { var el = document.getElementById(id); if (el) el.textContent = v; };
         t('tv2fHName', val('title').trim() || 'Nueva tarea');
         var o = f4get('owner'); t('tv2fHOwner', o ? o.label : 'Sin asignar');
-        var d = val('dueD');
-        var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d);
-        t('tv2fHDue', m ? m[3] + ' ' + MONTHS[+m[2] - 1] + ' ' + m[1] + (val('dueH') ? ' ' + val('dueH') : '') : '—');
+        // DD/MM/AAAA (SAP.date de sap-datepicker.js), con la hora si ya es válida.
+        var d = val('dueD'), h = val('dueH').trim();
+        var isoD = /^\d{4}-\d{2}-\d{2}$/.test(d);
+        t('tv2fHDue', isoD ? fmtDate(d + (TIME_RE.test(h) ? ' ' + h : '')) : '—');
         var r = f4get('rel'); t('tv2fHRel', r ? r.label : (val('ref').trim() || '—'));
         var ty = f4get('type'); t('tv2fHType', ty ? ty.label : '—');
         var p = f4get('priority'); var pe = $('#tv2fHPrio');
@@ -359,6 +366,8 @@
     }
     function save(another) {
         if (saving || done) return Promise.resolve(false);
+        // Fecha mal escrita (DD/MM/AAAA): el datepicker pinta el error debajo y enfoca el campo.
+        if (SAP.date && SAP.date.check && SAP.date.check(form)) { status('No se guardó: revisa la fecha (DD/MM/AAAA)', 'bad'); return Promise.resolve(false); }
         if (!validate(true)) { status('No se guardó', 'bad'); return Promise.resolve(false); }
         saving = true;
         SAP.actions.setEnabled('save', false);
@@ -413,6 +422,35 @@
     }
     if (SAP.dirty && SAP.dirty.onSave) SAP.dirty.onSave(function () { return save(false); });
 
+    // ---------- Completar / Reabrir (Editar, junto a Cancelar) ----------
+    // Se aplica al momento (como el diseño: cambia el Estado guardado); los demás cambios del formulario se conservan
+    // y el control optimista toma la nueva fecha de modificación para que «Guardar» no choque con este cierre.
+    function toggleClose() {
+        if (!C.urls || saving) return;
+        var closing = !C.closed;
+        SAP.actions.setEnabled('edit-close', false);
+        post(closing ? C.urls.complete : C.urls.reopen).then(function (d) {
+            SAP.actions.setEnabled('edit-close', true);
+            if (!d) return;
+            C.closed = closing;
+            var exp = form.querySelector('input[name="expected_updated_at"]');
+            if (exp && d.updated_at) exp.value = d.updated_at;
+            var w = f4w('status');
+            if (w) {
+                var v = closing ? 'closed' : 'open';
+                SAP.f4.field.set(w, [{ id: v, label: (C.statuses && C.statuses[v]) || (closing ? 'Cerrada' : 'Abierto') }], true);
+                var rows = SAP.f4.field.get(w);
+                var fix = function (s) { if (s && s.f) s.f.status = rows; return s; };
+                if (initial) initial = JSON.stringify(fix(JSON.parse(initial)));
+                hist.forEach(fix); fut.forEach(fix);
+                current = snapshot();
+            }
+            SAP.actions.setLabel('edit-close', closing ? 'Reabrir' : 'Completar');
+            refresh();
+            status(d.message, d.changed ? 'ok' : 'info', { timeout: 9000 });
+        });
+    }
+
     function leave() {
         if (SAP.dirty) SAP.dirty.set(false);
         done = true;
@@ -462,5 +500,6 @@
         showTab('general');
         var first = inputOf('title'); if (first) setTimeout(function () { first.focus(); }, 50);
     }
-    status(CREATE ? 'Nueva tarea: llena los campos obligatorios (*) y guarda' : 'Modo editar: cada cambio queda en el historial de ' + C.folio, 'info');
+    if (CREATE && C.copyOf) status('Copia creada desde ' + C.copyOf + ': revisa y guarda', 'info');
+    else status(CREATE ? 'Nueva tarea: llena los campos obligatorios (*) y guarda' : 'Modo editar: cada cambio queda en el historial de ' + C.folio, 'info');
 })();

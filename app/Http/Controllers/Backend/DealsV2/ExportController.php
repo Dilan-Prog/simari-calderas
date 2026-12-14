@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Backend\DealsV2;
 use App\Http\Controllers\Controller;
 use App\Models\Deal;
 use App\Support\DealsV2\DealRow;
+use App\Support\SapDate;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -166,12 +167,12 @@ class ExportController extends Controller
             'days_in_stage' => $r['days_in_stage'],
             'lost_reason' => $r['lost_reason'],
             'tags' => collect($r['tags'])->pluck('name')->implode(', '),
-            'created_at' => $r['created_at'] ? substr($r['created_at'], 0, 10) : null,
+            'created_at' => SapDate::d($r['created_at']) ?: null, // DD/MM/AAAA (capa SAP)
             'amount' => $r['amount'],
             'currency' => $r['currency'],
-            'expected_close_date' => $r['expected_close_date'],
+            'expected_close_date' => SapDate::d($r['expected_close_date']) ?: null,
             'weighted' => $r['weighted'],
-            'closed_at' => $r['closed_at'] ? substr($r['closed_at'], 0, 10) : null,
+            'closed_at' => SapDate::d($r['closed_at']) ?: null,
             'owner' => $r['owner'],
             'customer' => $r['customer'],
             'contact' => $r['contact'],

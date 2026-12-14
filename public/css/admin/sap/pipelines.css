@@ -351,6 +351,7 @@ a.pvf-list__t:hover { color: #1d4ed8; text-decoration: underline; }
 .pv2 .sap-grid__td.pv2-c-name { font-weight: 600; }
 .pv2 .pl-kpi[data-kpi] svg { flex-shrink: 0; }
 .pv2 .pl-foot [data-foot-totals]:empty { display: none; }
+.pv2 .pl-foot [data-foot-totals] { display: inline-flex; align-items: center; gap: 18px; flex-wrap: wrap; }
 
 /* Ficha · tabla de etapas (sap-mt) con arrastrar, ↑ ↓ y quitar */
 .pvf-stages .sap-mt__bar { justify-content: space-between; }

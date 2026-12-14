@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Backend\DealsV2;
 use App\Http\Controllers\Controller;
 use App\Models\Deal;
 use App\Models\Task;
+use App\Support\SapDate;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -93,7 +94,7 @@ class TaskController extends Controller
             $chip = ['Sin fecha', 'neu'];
         }
         $owner = $t->assignee ? trim($t->assignee->first_name . ' ' . mb_substr((string) $t->assignee->last_name, 0, 1) . '.') : 'Sin asignar';
-        $when = $due ? ($due->isToday() ? 'Hoy ' . $due->format('H:i') : FichaController::shortDate($due) . ($due->format('H:i') !== '00:00' ? ' ' . $due->format('H:i') : '')) : 'Sin fecha';
+        $when = $due ? ($due->isToday() ? 'Hoy ' . $due->format('H:i') : ($due->format('H:i') !== '00:00' ? SapDate::dt($due) : SapDate::d($due))) : 'Sin fecha';
 
         return [
             'id' => $t->id,

@@ -493,9 +493,14 @@
         $('[data-pg="first"]').disabled = $('[data-pg="prev"]').disabled = d.page <= 1;
         $('[data-pg="next"]').disabled = $('[data-pg="last"]').disabled = d.page >= d.last_page;
         $('[data-pg-hint]').textContent = multiPg ? 'Totales del pie: del total filtrado · RePág / AvPág cambian de página' : 'RePág / AvPág cambian de página cuando hay más de una';
-        $('[data-foot-rows]').textContent = plural(d.total, 'fila', 'filas') + (multiPg && !all ? ' en total' : '');
         var t = d.totals || {};
-        $('[data-foot-totals]').textContent = d.total ? 'Etapas: ' + intf.format(t.stages || 0) + ' · Negocios: ' + intf.format(t.deals || 0) : '';
+        var base = t.base != null ? t.base : d.total;
+        // Pie del diseño: «N filas[ de M][ en total]» y «Etapas total: N» · «Negocios total: N» («del total» con varias páginas).
+        $('[data-foot-rows]').textContent = plural(d.total, 'fila', 'filas') + (d.total !== base ? ' de ' + intf.format(base) : '') + (multiPg && !all ? ' en total' : '');
+        var tw = multiPg && !all ? ' del total' : ' total';
+        $('[data-foot-totals]').innerHTML = d.total
+            ? '<span>Etapas' + tw + ': <b>' + intf.format(t.stages || 0) + '</b></span><span>Negocios' + tw + ': <b>' + intf.format(t.deals || 0) + '</b></span>'
+            : '';
         renderToolTips();
         syncShell(d);
     }
@@ -602,8 +607,6 @@
             }
         });
     }
-    var tplBtn = $('[data-templates]');
-    if (tplBtn) tplBtn.addEventListener('click', function () { pickTemplate(null); });
 
     // ── KPIs: clic = filtro (M.kpis[].f); otro clic lo quita ──────────────
     var kpiOn = '';
@@ -947,6 +950,7 @@
                 status('Escribe para buscar un pipeline o una etapa · Enter aplica', 'info');
                 break;
             case 'refresh': grid.reload(); status('Datos actualizados · ' + (SAP.util ? SAP.util.hhmm() : ''), 'ok'); break;
+            case 'templates': pickTemplate(null); break;
             case 'print': window.print(); break;
             case 'preview':
                 if (one) go(previewUrl(one));

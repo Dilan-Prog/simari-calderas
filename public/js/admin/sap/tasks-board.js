@@ -64,7 +64,7 @@
             return '<section class="tl-col' + (hot ? ' is-hot' : '') + '" data-drop="' + esc(c.value) + '" aria-label="' + esc(c.label + ', ' + L.length + (L.length === 1 ? ' tarea' : ' tareas')) + '">' +
                 '<div class="tl-col__head"><span class="tl-col__dot" style="background:' + (TONES[c.tone] || TONES.neu) + '"></span><h2 class="tl-col__n">' + esc(c.label) + '</h2><span class="tl-col__cnt">' + L.length + '</span></div>' +
                 '<div class="tl-col__body">' + L.map(function (r) { return self.card(r); }).join('') +
-                (!L.length ? '<div class="tl-col__empty">' + (hot ? 'Suelta aquí' : 'Sin tareas en este estado') + '</div>' : '') + '</div></section>';
+                (!L.length ? '<div class="tl-col__empty">' + (hot ? 'Suelta aquí' : 'Sin tareas') + '</div>' : '') + '</div></section>';
         }).join('');
         this.el.innerHTML = html;
     };
@@ -81,7 +81,7 @@
             var on = z.getAttribute('data-drop') === v;
             z.classList.toggle('is-hot', on);
             var em = z.querySelector('.tl-col__empty');
-            if (em) em.textContent = on ? 'Suelta aquí' : 'Sin tareas en este estado';
+            if (em) em.textContent = on ? 'Suelta aquí' : 'Sin tareas';
         });
     };
 

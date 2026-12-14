@@ -1,5 +1,7 @@
 {{-- Campo del formulario del diseño (fieldN de VentasCRM-deals): etiqueta 12.5 px, «*» rojo, pista gris en la misma
      línea, control de 38 px. En Ver los campos son de solo lectura (fondo #f8f9fa). Select → F4 («lupa»).
+     Fecha (type date): en Crear/Editar es el campo de fecha SAP (data-sap-date → sap-datepicker.js, se ve DD/MM/AAAA y
+     envía aaaa-mm-dd); en Ver, texto DD/MM/AAAA (SapDate::d).
      Parámetros: fid, name, label, type (text|area|f4|switch|date), value, display, req, hint, full, tab, entity,
      params, placeholder, clearLabel, allowCreate, onT, offT, inputmode. --}}
 @php
@@ -33,7 +35,8 @@
     @else
         <span class="dv2f-ctl">
             <input id="fld-{{ $fid }}" name="{{ $name }}" class="dv2f-in {{ ($mono ?? false) ? 'dv2f-mono' : '' }}" type="{{ $type === 'date' && ! $ro ? 'date' : 'text' }}"
-                   value="{{ $type === 'date' && $ro ? ($display ?: '') : $value }}" @if ($ro) readonly @endif
+                   value="{{ $type === 'date' && $ro ? \App\Support\SapDate::d($value) : $value }}" @if ($ro) readonly @endif
+                   @if ($type === 'date' && ! $ro) data-sap-date data-title="{{ $label }}" @endif
                    @if (! empty($inputmode)) inputmode="{{ $inputmode }}" @endif autocomplete="off">
             <svg class="dv2f-ctl__err" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#b91c1c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM12 8v4M12 16h.01"></path></svg>
         </span>

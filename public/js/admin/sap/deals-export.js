@@ -3,7 +3,7 @@
  * «exportar» (panel lateral). Cambios aprobados: CSV (el del diseño) + Excel, columnas extra apagadas
  * por omisión, sin pestaña «Historial» (diferida).
  *
- *   DealsV2.openExport({scope: 'todos'|'filtrados'|'seleccionados', ids: [...], filters: {...}})
+ *   DealsV2.openExport({scope: 'todos'|'filtrados'|'seleccionados', ids: [...], filters: {...}, format?: 'csv'|'xlsx'})
  *
  * Ctrl+Enter exporta, Esc cierra. Depende de sap-shell.js (window.SAP). Markup: partials/export-panel.
  */
@@ -146,7 +146,7 @@
             filters: filters,
             filtered: hasFilters(filters),
             counts: { all: 0, filtered: null },
-            format: (st && st.format) || 'csv',
+            format: o.format || (st && st.format) || 'csv',
             cols: null,
             running: false,
             ctrl: null

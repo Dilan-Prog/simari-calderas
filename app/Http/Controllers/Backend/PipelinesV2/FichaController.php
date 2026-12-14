@@ -209,7 +209,7 @@ class FichaController extends Controller
         $stages = $stages ?? $current;
 
         $activeTab = (string) $request->query('tab', 'general');
-        if (! isset(self::TABS[$activeTab]) || ($mode === 'crear' && in_array($activeTab, ['negocios', 'historial'], true))) {
+        if (! isset(self::TABS[$activeTab])) {
             $activeTab = 'general';
         }
         $user = auth()->user();
@@ -223,7 +223,8 @@ class FichaController extends Controller
             'currentStages' => $current,
             'stats' => $stats,
             'note' => $note,
-            'deals' => $exists ? $this->dealsTable($pipeline) : null,
+            // En Crear el diseño también muestra Negocios (tabla vacía) e Historial (sin cambios).
+            'deals' => $exists ? $this->dealsTable($pipeline) : $this->emptyDealsTable(),
             'impact' => $exists ? [
                 'deals' => (int) Deal::withTrashed()->whereIn('pipeline_stage_id', $pipeline->stages->pluck('id'))->count()
                     + ($pipeline->channel === Pipeline::CHANNEL_WHATSAPP ? WhatsappConversation::whereIn('pipeline_stage_id', $pipeline->stages->pluck('id'))->count() : 0),
@@ -257,6 +258,13 @@ class FichaController extends Controller
         ])->values()->all();
     }
 
+    /** Pestaña Negocios de un pipeline nuevo: «Negocios en curso» sin filas. */
+    private function emptyDealsTable(): array
+    {
+        return ['id' => 'negocios', 'title' => 'Negocios en curso', 'meta' => '0 abiertos', 'openLabel' => 'el negocio',
+            'columns' => [['label' => 'FOLIO'], ['label' => 'NEGOCIO'], ['label' => 'ETAPA'], ['label' => 'MONTO', 'right' => true, 'type' => 'money']], 'rows' => []];
+    }
+
     /** Pestaña Negocios: «Negocios en curso» (abiertos) en x-sap.mini-table; en un pipeline de Chats, sus conversaciones. */
     private function dealsTable(Pipeline $pipeline): array
     {
@@ -266,7 +274,7 @@ class FichaController extends Controller
                 ->map(fn ($c) => ['cells' => [
                     ['v' => (string) ($c->contact_phone ?? ''), 'mono' => true],
                     ['v' => (string) ($c->stage?->name ?? ''), 'chip' => 'brand'],
-                    $c->last_message_at ? PipelineHistory::dateLabel($c->last_message_at) : '—',
+                    $c->last_message_at ? ['v' => PipelineHistory::dateLabel($c->last_message_at), 'sort' => $c->last_message_at->format('Y-m-d H:i:s')] : '—',
                 ], 'url' => \Illuminate\Support\Facades\Route::has('admin.whatsapp-funnel.index') ? route('admin.whatsapp-funnel.index') : null])->all();
 
             return ['id' => 'negocios', 'title' => 'Conversaciones en curso', 'meta' => count($rows) . ' en el Embudo de Venta', 'openLabel' => 'la conversación',

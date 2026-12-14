@@ -48,7 +48,6 @@ class ListController extends Controller
     /** Filtros de la hoja (query string) que entiende filtered(). */
     public const FILTER_KEYS = ['view', 'q', 'est', 'pr', 'owner', 'ori', 'relT'];
 
-    private const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
     public function index(Request $request)
     {
@@ -262,14 +261,15 @@ class ListController extends Controller
         ]);
     }
 
-    /** «12 dic 2026 18:00» (es-MX, 24 h); sin año: «12 dic 18:00». */
+    /** «12/12/2026 18:00» (DD/MM/AAAA, 24 h). */
     public static function fmt(?Carbon $d, bool $year = true): ?string
     {
         if (! $d) {
             return null;
         }
 
-        return $d->format('d') . ' ' . self::MONTHS[$d->month - 1] . ($year ? ' ' . $d->format('Y') : '') . ' ' . $d->format('H:i');
+        // DD/MM/AAAA HH:MM (App\Support\SapDate); $year se conserva por compatibilidad: la capa SAP siempre lleva año.
+        return \App\Support\SapDate::dt($d);
     }
 
     public static function initials(?string $name): string
