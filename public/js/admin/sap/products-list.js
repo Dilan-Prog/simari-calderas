@@ -282,7 +282,7 @@
         syncAlvPressed();
         document.removeEventListener('mousedown', outsidePop, true);
     }
-    function outsidePop(e) { if (filterPop && !filterPop.contains(e.target) && !alvBtn('filter').contains(e.target)) closeFilterPop(); }
+    function outsidePop(e) { if (e.target.closest && e.target.closest('.sap-backdrop--f4, .sap-vh')) return; if (filterPop && !filterPop.contains(e.target) && !alvBtn('filter').contains(e.target)) closeFilterPop(); }
     function toggleFilterPop() {
         if (filterPop) { closeFilterPop(); return; }
         var cols = grid.visibleColumns().filter(function (c) { return c.filterable; });
@@ -588,6 +588,7 @@
             close: function () { back.remove(); document.removeEventListener('keydown', onKey, true); if (o.onClose) o.onClose(); if (prev && prev.focus) prev.focus(); }
         };
         function onKey(e) {
+            if (document.querySelector('.sap-backdrop--f4')) return; // la ayuda F4 abierta encima maneja su teclado
             if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); h.close(); return; }
             if (e.key === 'Tab') {
                 var f = $$('button:not([disabled]),input:not([disabled]),select:not([disabled]),a[href]', dlg).filter(function (x) { return x.offsetParent !== null; });
