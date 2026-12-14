@@ -74,11 +74,11 @@
                 ? ['id' => 'reopen', 'label' => 'Reabrir', 'icon' => 'discard', 'group' => 2, 'tooltip' => 'Reabrir: regresa la tarea a «Abierto»']
                 : ['id' => 'complete', 'label' => 'Completar', 'icon' => 'check', 'shortcut' => 'Ctrl+Enter', 'group' => 2, 'primary' => true, 'tooltip' => 'Completar: pasa la tarea a «Cerrada» (Ctrl+Enter)'],
             ['id' => 'edit', 'label' => 'Editar', 'icon' => 'pencil', 'shortcut' => 'Ctrl+E', 'group' => 2, 'href' => $editUrl, 'tooltip' => 'Editar: abre la tarea para cambiarla (Ctrl+E)'],
-            ['id' => 'reassign', 'label' => 'Reasignar', 'icon' => 'flow', 'group' => 3, 'tooltip' => 'Reasignar: cambiar el responsable (F4) · queda en el historial'],
-            ['id' => 'postpone', 'label' => 'Posponer', 'icon' => 'history', 'group' => 3, 'enabled' => ! $closed,
+            ['id' => 'reassign', 'label' => 'Reasignar', 'icon' => 'user', 'group' => 3, 'tooltip' => 'Reasignar: cambiar el responsable (F4) · queda en el historial'],
+            ['id' => 'postpone', 'label' => 'Posponer', 'icon' => 'clock', 'group' => 3, 'enabled' => ! $closed,
                 'tooltip' => $closed ? 'Posponer: la tarea está cerrada' : 'Posponer la fecha límite: +1 día, +3 días o +1 semana',
                 'menu' => [['1d', '+1 día'], ['3d', '+3 días'], ['1w', '+1 semana']]],
-            ['id' => 'note', 'label' => 'Agregar nota', 'icon' => 'file', 'group' => 3, 'tooltip' => 'Agregar una nota interna'],
+            ['id' => 'note', 'label' => 'Agregar nota', 'icon' => 'note', 'group' => 3, 'tooltip' => 'Agregar una nota interna'],
             ['id' => 'delete', 'label' => 'Eliminar', 'icon' => 'trash', 'shortcut' => 'Supr', 'group' => 4, 'danger' => true, 'tooltip' => 'Eliminar: borrado lógico, pide confirmación'],
             ['id' => 'refresh', 'label' => 'Actualizar', 'icon' => 'refresh', 'shortcut' => 'F5', 'group' => 5, 'tooltip' => 'Actualizar (F5)'],
             ['id' => 'print', 'label' => 'Imprimir', 'icon' => 'printer', 'shortcut' => 'Ctrl+P', 'group' => 5, 'tooltip' => 'Imprimir la ficha (Ctrl+P)'],
@@ -243,16 +243,18 @@
                             <div class="tv2f-fld is-full" data-fid="via" data-tab="general" data-label="Avisar por">
                                 <span class="tv2f-fld__l" id="lbl-via">Avisar por</span>
                                 <div class="tv2f-radios" role="radiogroup" aria-labelledby="lbl-via">
-                                    <label class="tv2f-radio"><input type="radio" name="remind_via" value="panel" checked> Notificación en el panel</label>
-                                    <label class="tv2f-radio is-dis" title="Próximamente"><input type="radio" disabled> Correo <span class="tv2f-soon">próximamente</span></label>
-                                    <label class="tv2f-radio is-dis" title="Próximamente"><input type="radio" disabled> WhatsApp <span class="tv2f-soon">próximamente</span></label>
+                                    @php $viaNow = $task->remind_via === 'correo' ? 'correo' : 'panel'; @endphp
+                                    <label class="tv2f-radio"><input type="radio" name="remind_via" value="panel" @checked($viaNow === 'panel')> Notificación en el panel</label>
+                                    <label class="tv2f-radio" title="Llega al correo del responsable y también a la campana del panel"><input type="radio" name="remind_via" value="correo" @checked($viaNow === 'correo')> Correo <span class="tv2f-fld__hint">al correo del responsable, además del panel</span></label>
+                                    <label class="tv2f-radio is-dis" title="Solo se envía WhatsApp a clientes desde sus conversaciones; no hay canal para avisar a usuarios internos."><input type="radio" disabled> WhatsApp <span class="tv2f-soon">no disponible</span></label>
+                                    <span class="tv2f-fld__hint">WhatsApp: solo se envía WhatsApp a clientes desde sus conversaciones; no hay canal para avisar a usuarios internos.</span>
                                 </div>
                                 <span class="tv2f-fld__msg" id="msg-via" hidden></span>
                             </div>
                             @include('admin.tasks-v2.ficha._field', ['fid' => 'note', 'name' => 'note', 'label' => 'Agregar nota', 'type' => 'area', 'full' => true, 'tab' => 'general', 'value' => '',
                                 'hint' => 'Se agrega a las notas; no borra las anteriores', 'maxlength' => 2000, 'counter' => true, 'placeholder' => 'Escribe una nota interna…'])
                         </div>
-                        <div class="tv2f-card__note">Hoy el responsable y quien la creó reciben notificación en el panel por cada movimiento.</div>
+                        <div class="tv2f-card__note">Hoy el responsable y quien la creó reciben notificación en el panel por cada movimiento. El recordatorio por correo llega solo al responsable.</div>
                     </section>
                 </div>
             </form>

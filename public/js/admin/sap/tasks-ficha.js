@@ -207,7 +207,11 @@
     function applySnap(s) {
         Object.keys(s.f).forEach(function (fid) { var w = f4w(fid); if (w) SAP.f4.field.set(w, s.f[fid], true); });
         Object.keys(s.v).forEach(function (fid) {
-            if (fid === 'via') return;
+            if (fid === 'via') {
+                var r = fld('via') && fld('via').querySelector('input[type="radio"][value="' + s.v[fid] + '"]');
+                if (r) r.checked = true;
+                return;
+            }
             var i = inputOf(fid); if (i) i.value = s.v[fid];
         });
         refresh();

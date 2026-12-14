@@ -349,7 +349,7 @@ class FichaController extends Controller
             'priority.in' => 'Elige una prioridad de la lista (F4).',
             'status.in' => 'Elige un estado de la lista (F4).',
             'remind_offset.in' => 'Elige un recordatorio de la lista.',
-            'remind_via.in' => 'Correo y WhatsApp llegan próximamente: por ahora el aviso es «Notificación en el panel».',
+            'remind_via.in' => 'Elige «Notificación en el panel» o «Correo». WhatsApp no está disponible: solo se envía a clientes desde sus conversaciones.',
             'note.max' => 'La nota admite hasta 2000 caracteres.',
             'related_reference.max' => 'La referencia admite hasta 255 caracteres.',
         ]);
@@ -603,6 +603,20 @@ class FichaController extends Controller
         ];
     }
 
+    /** Fila «Se cierra sola» (TaskAutoClose); vacía si la tarea no se cierra sola. */
+    private function autoCloseRow(Task $task): array
+    {
+        if ($task->auto_closed_at) {
+            $v = $task->auto_close_on ? 'Cerrada automáticamente el ' . self::dateLabel($task->auto_closed_at) : 'Desactivado (se reabrió)';
+        } elseif ($task->auto_close_on) {
+            $v = 'Al recibir ' . (\App\Services\Tasks\TaskAutoClose::CHANNEL_LABELS[$task->auto_close_on] ?? $task->auto_close_on);
+        } else {
+            return [];
+        }
+
+        return [self::kv('Se cierra sola', $v)];
+    }
+
     /** Tarjeta «Por qué existe esta tarea» (solo automatización o correo N8N). */
     private function why(Task $task, array $origin, ?LeadInboundEmail $email): ?array
     {
@@ -620,6 +634,7 @@ class FichaController extends Controller
                     self::kv('Disparador', $trigger),
                     self::kv('Estado del flujo', $wf ? ($wf->is_active ? 'Activo' : 'Pausado') : 'Eliminado'),
                     self::kv('Creada', self::dateLabel($task->created_at)),
+                    ...$this->autoCloseRow($task),
                 ],
             ];
         }
@@ -645,12 +660,25 @@ class FichaController extends Controller
     private function reminderRows(Task $task): array
     {
         $at = $task->remindAt();
+        // «Correo» siempre llega también al panel; sin responsable o sin correo solo queda el panel.
+        $email = $task->remind_via === 'correo' ? $task->assignee?->email : null;
+        $byMail = (bool) $email;
+        if ($task->remind_via === 'correo') {
+            $via = $email ? 'Correo (a ' . $email . ')' : 'Correo';
+            $viaSub = $email ? 'y notificación en el panel' : ($task->assigned_to ? 'El responsable no tiene correo: solo panel' : 'Sin responsable: solo panel');
+        } else {
+            $via = Task::REMIND_VIA[$task->remind_via ?: 'panel'] ?? 'Notificación en el panel';
+            $viaSub = null;
+        }
         if (! $task->remind_offset) {
             $state = 'Sin recordatorio';
         } elseif (! $task->due_at) {
             $state = 'Sin fecha límite: no se envía';
         } elseif ($task->reminded_at) {
-            $state = 'Enviado ' . self::shortLabel($task->reminded_at);
+            // El movimiento del último envío dice si el correo salió (si falló, quedó solo en el panel).
+            $sentTitle = $task->events()->where('type', 'reminder')->latest('id')->value('title');
+            $mailed = $sentTitle !== null ? str_starts_with($sentTitle, 'Recordatorio enviado por correo') : $byMail;
+            $state = 'Enviado ' . self::shortLabel($task->reminded_at) . ($mailed ? ' por correo' : ' en el panel');
         } elseif ($task->status === 'closed') {
             $state = 'No se envía: la tarea está cerrada';
         } elseif ($at && $at->isFuture()) {
@@ -661,7 +689,7 @@ class FichaController extends Controller
 
         return [
             self::kv('Recordatorio', $task->remind_offset ? (Task::REMINDERS[$task->remind_offset][0] ?? $task->remind_offset) : 'Sin recordatorio', $at ? ['sub' => self::shortLabel($at)] : []),
-            self::kv('Avisar por', Task::REMIND_VIA[$task->remind_via ?: 'panel'] ?? 'Notificación en el panel'),
+            self::kv('Avisar por', $via, $viaSub ? ['sub' => $viaSub] : []),
             self::kv('Estado', $state),
         ];
     }

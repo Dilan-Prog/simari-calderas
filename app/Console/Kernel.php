@@ -132,6 +132,12 @@ class Kernel extends ConsoleKernel
             ->withoutOverlapping()
             ->runInBackground();
 
+        // «Se cierra sola» de Tareas v2: cierra las tareas de «falta dato de contacto» cuando el dato ya existe.
+        $schedule->command('tasks:auto-close')
+            ->everyMinute()
+            ->withoutOverlapping()
+            ->runInBackground();
+
         // Purga visitas de anuncio (gclid/UTM) cuya ventana de 90 días para
         // subir conversiones offline a Google Ads ya expiró. Diario basta --
         // a diferencia de los ticks de arriba, no depende de reaccionar

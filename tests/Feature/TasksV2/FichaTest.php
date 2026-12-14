@@ -122,7 +122,7 @@ class FichaTest extends TestCase
 
         $this->actingAs($admin)->get(route('admin.tasks-v2.create'))->assertOk()
             ->assertSee('Nueva tarea')->assertSee('Título')->assertSee('Responsable')->assertSee('Relacionado con')
-            ->assertSee('Recordatorio')->assertSee('Avisar por')->assertSee('próximamente')->assertSee('AVANCE');
+            ->assertSee('Recordatorio')->assertSee('Avisar por')->assertSee('value="correo"', false)->assertSee('no disponible')->assertSee('AVANCE');
     }
 
     public function test_crear_con_relacionado_f4_liga_el_registro(): void

@@ -8,6 +8,10 @@
     $paths = [
         // Barra de acciones
         'back' => 'm12 19-7-7 7-7M19 12H5',
+        // Tareas v2: Reasignar (persona con +), Posponer (reloj) y Agregar nota (lápiz con renglón).
+        'user' => 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM19 8v6M22 11h-6',
+        'clock' => 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM12 6v6l4 2',
+        'note' => 'M12 20h9M16.38 3.62a1 1 0 0 1 3 3L7.37 18.64a2 2 0 0 1-.86.5l-2.87.84a.5.5 0 0 1-.62-.62l.84-2.87a2 2 0 0 1 .5-.86z',
         'create' => 'M5 12h14M12 5v14',
         'plus' => 'M5 12h14M12 5v14',
         'view' => 'M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0ZM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z',

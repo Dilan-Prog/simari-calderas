@@ -39,12 +39,20 @@ class TaskActions
         if ($task->status === $status) {
             return false;
         }
+        // «Se cierra sola»: si la había cerrado el sistema, reabrirla (a cualquier estado) apaga el cierre automático.
+        $disableAutoClose = $task->status === 'closed' && $status !== 'closed' && $task->auto_closed_at && $task->auto_close_on;
         $data = ['status' => $status];
         if ($status === 'closed' && ! $task->closed_at) {
             $data['closed_at'] = now();
         }
+        if ($disableAutoClose) {
+            $data['auto_close_on'] = null;
+        }
         $task->update($data);
         $task->logEvent('status', 'Estatus actualizado a «' . Task::statusLabel($status) . '»', $actor?->id);
+        if ($disableAutoClose) {
+            $task->logEvent('edited', 'Cierre automático desactivado al reabrir', $actor?->id);
+        }
 
         return true;
     }
