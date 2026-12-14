@@ -210,7 +210,7 @@
     <section class="pyf-sec pyf-sec--wide" aria-label="Documentos de la cuenta por pagar" data-pyf-files="docs">
         <div class="pyf-sec__h">
             <span class="pyf-sec__t">Documentos de {{ $p->number ?: 'la cuenta por pagar' }}</span>
-            <span class="pyf-sec__meta">PDF, XML, JPG o PNG · máx. 10 MB por archivo</span>
+            <span class="pyf-sec__meta">PDF, XML, JPG, PNG o XLSX · máx. 10 MB por archivo</span>
             <span class="pyf-ftools" role="toolbar" aria-label="Documentos">
                 <button type="button" class="pyf-act pyf-act--ic" data-pyf-ftool="view" title="Vista previa del documento elegido (también: doble clic o clic en el nombre).">Ver</button>
                 <button type="button" class="pyf-act pyf-act--ic" data-pyf-ftool="download" title="Descarga el documento elegido.">Descargar</button>

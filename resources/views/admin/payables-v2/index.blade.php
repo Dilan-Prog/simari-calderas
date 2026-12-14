@@ -6,6 +6,7 @@
     {{-- La hoja ALV (SAP.Grid) toma sus estilos de products-list.css (sap-grid__*, barra ALV, pie, menús y diálogos de la hoja). --}}
     <link rel="stylesheet" href="{{ asset('css/admin/sap/products-list.css') }}?v={{ @filemtime(public_path('css/admin/sap/products-list.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/admin/sap/payables-list.css') }}?v={{ @filemtime(public_path('css/admin/sap/payables-list.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/admin/sap/payables-payment.css') }}?v={{ @filemtime(public_path('css/admin/sap/payables-payment.css')) }}">
 @endpush
 
 @php
@@ -122,7 +123,7 @@
             <div class="pl-batch pv-batch" role="toolbar" aria-label="Acciones en lote" data-batch hidden>
                 <span class="pl-batch__n">{!! $svg('check', 16, 'currentColor', '2.4') !!} <span data-batch-n></span></span>
                 @if ($config['canPay'])
-                    <button type="button" class="pv-bbtn" data-batch-act="pay" title="Registrar pago (a proveedor) con los documentos elegidos del mismo proveedor">Registrar pago</button>
+                    <button type="button" class="pv-bbtn" data-batch-act="pay" title="Registrar un pago al proveedor aplicado a los documentos elegidos (la más antigua primero)">Registrar pago</button>
                 @endif
                 <button type="button" class="pv-bbtn" data-batch-act="csv" title="Exportar CSV de los documentos elegidos">Exportar CSV</button>
                 <button type="button" class="pv-bbtn" data-batch-act="aging" title="Abre el reporte de antigüedad de saldos (filtrado por proveedor si eligiste uno solo)">Ver antigüedad de saldos</button>
@@ -193,5 +194,6 @@
 
 @push('scripts')
     <script src="{{ asset('js/admin/sap/sap-grid.js') }}?v={{ @filemtime(public_path('js/admin/sap/sap-grid.js')) }}"></script>
+    <script src="{{ asset('js/admin/sap/payables-payment.js') }}?v={{ @filemtime(public_path('js/admin/sap/payables-payment.js')) }}"></script>
     <script src="{{ asset('js/admin/sap/payables-list.js') }}?v={{ @filemtime(public_path('js/admin/sap/payables-list.js')) }}"></script>
 @endpush

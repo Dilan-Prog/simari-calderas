@@ -18,23 +18,36 @@ use Illuminate\Support\Str;
  *   $svc->store($xml, 'payable', $id, 'cfdi_xml');   // lee el CFDI y guarda sus datos en meta['cfdi']
  *   $svc->delete($attachment);
  *   FinanceAttachmentService::fileRules()             // reglas de Laravel: PDF/JPG/PNG/XML, máx. 10 MB
+ *   FinanceAttachmentService::fileRules(true, 'payable') // + las extensiones extra del módulo (CxP: XLSX)
  *   FinanceAttachmentService::can($user, $att|$type, 'view'|'edit')
  *
  * Los archivos quedan en PrivateUploadPath::base()/finance/{tipo}/{id}/ con nombre aleatorio (nunca bajo /media).
  */
 class FinanceAttachmentService
 {
-    public static function fileRules(bool $required = true): array
+    /** $type = tipo de documento dueño; null (o uno sin extras) deja las reglas de siempre. */
+    public static function fileRules(bool $required = true, ?string $type = null): array
     {
-        return [$required ? 'required' : 'nullable', 'file', 'max:' . FinanceAttachment::MAX_KB, 'mimes:' . implode(',', FinanceAttachment::EXTENSIONS)];
+        $exts = FinanceAttachment::extensionsFor($type);
+        if ($exts === FinanceAttachment::EXTENSIONS) {
+            return [$required ? 'required' : 'nullable', 'file', 'max:' . FinanceAttachment::MAX_KB, 'mimes:' . implode(',', FinanceAttachment::EXTENSIONS)];
+        }
+        // Un XLSX es un ZIP: según libmagic su contenido se detecta como xlsx o zip. La extensión del nombre
+        // la exige la regla extensions (y store() otra vez), así que un .zip no entra.
+        $mimes = in_array('xlsx', $exts, true) ? array_merge($exts, ['zip']) : $exts;
+
+        return [$required ? 'required' : 'nullable', 'file', 'max:' . FinanceAttachment::MAX_KB, 'extensions:' . implode(',', $exts), 'mimes:' . implode(',', $mimes)];
     }
 
-    public static function fileMessages(string $field = 'file'): array
+    public static function fileMessages(string $field = 'file', ?string $type = null): array
     {
+        $only = 'Solo se aceptan ' . FinanceAttachment::extensionsLabel($type) . '.';
+
         return [
             $field . '.required' => 'Elige un archivo.',
             $field . '.max' => 'El archivo pesa más de 10 MB.',
-            $field . '.mimes' => 'Solo se aceptan PDF, JPG, PNG o XML.',
+            $field . '.mimes' => $only,
+            $field . '.extensions' => $only,
             $field . '.file' => 'No se recibió el archivo.',
             $field . '.uploaded' => 'No se pudo subir el archivo (¿pesa más de 10 MB?).',
         ];
@@ -63,8 +76,8 @@ class FinanceAttachmentService
             throw new DomainException('Tipo de archivo inválido.');
         }
         $ext = strtolower($file->getClientOriginalExtension() ?: $file->guessExtension() ?: '');
-        if (! in_array($ext, FinanceAttachment::EXTENSIONS, true)) {
-            throw new DomainException('Solo se aceptan PDF, JPG, PNG o XML.');
+        if (! in_array($ext, FinanceAttachment::extensionsFor($type), true)) {
+            throw new DomainException('Solo se aceptan ' . FinanceAttachment::extensionsLabel($type) . '.');
         }
         if ($file->getSize() > FinanceAttachment::MAX_KB * 1024) {
             throw new DomainException('El archivo pesa más de 10 MB.');

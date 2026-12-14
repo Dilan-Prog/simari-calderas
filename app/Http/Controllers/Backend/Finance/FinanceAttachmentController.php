@@ -22,13 +22,14 @@ class FinanceAttachmentController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        $type = (string) $request->input('attachable_type');
         $data = $request->validate([
             'attachable_type' => ['required', 'string', 'in:' . implode(',', array_keys(FinanceAttachment::TYPES))],
             'attachable_id' => ['required', 'integer', 'min:1'],
             'kind' => ['nullable', 'string', 'in:' . implode(',', array_keys(FinanceAttachment::KINDS))],
             'payment_id' => ['nullable', 'integer', 'exists:payments,id'],
-            'file' => FinanceAttachmentService::fileRules(),
-        ], FinanceAttachmentService::fileMessages());
+            'file' => FinanceAttachmentService::fileRules(true, $type),
+        ], FinanceAttachmentService::fileMessages('file', $type));
         abort_unless(FinanceAttachmentService::can($request->user(), $data['attachable_type'], 'edit'), 403);
 
         try {
@@ -72,6 +73,7 @@ class FinanceAttachmentController extends Controller
             'jpg', 'jpeg' => 'image/jpeg',
             'png' => 'image/png',
             'xml' => 'text/plain; charset=UTF-8', // se muestra como texto: nunca se interpreta en el navegador
+            'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             default => 'application/octet-stream',
         };
 

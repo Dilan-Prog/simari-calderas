@@ -13,6 +13,7 @@ use App\Support\SapDate;
 use DomainException;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Collection;
 
 /**
  * Cuentas por pagar v2 · «Registrar pago · CXP-…» (espejo de «Registrar cobro» de CxC en el diseño): registra un
@@ -26,6 +27,10 @@ use Illuminate\Http\UploadedFile;
  * (FinanceAttachmentService::store, attachable payable = esta cuenta, kind comprobante, payment_id = el pago nuevo),
  * que es lo que lista la pestaña «Archivos». Además se le pasa una copia a FinanceService::registerPayment, que la
  * deja en payments.proof_path: así el módulo de Pagos (ficha del pago, «Ver comprobante») la sigue mostrando.
+ *
+ * En lote (storeBatch, Vista general): un solo pago al proveedor aplicado a varias cuentas abiertas del mismo
+ * proveedor y moneda, la más antigua primero (vencimiento, luego emisión, luego folio); monto ≤ suma de saldos.
+ * El comprobante queda en «Archivos» de cada cuenta que recibió parte del pago.
  */
 class PaymentController extends Controller
 {
@@ -37,6 +42,8 @@ class PaymentController extends Controller
     {
     }
 
+    public const ONE_SUPPLIER = 'Selecciona cuentas de un solo proveedor';
+
     public function store(Request $request, Payable $payable)
     {
         if (! $payable->isOpen() || ! ((float) $payable->balance > 0)) {
@@ -45,8 +52,52 @@ class PaymentController extends Controller
             return response()->json(['message' => $msg], 422);
         }
 
+        return $this->register($request, collect([$payable]), false);
+    }
+
+    public function storeBatch(Request $request)
+    {
+        $ids = collect((array) $request->input('ids', []))->filter(fn ($v) => is_numeric($v))->map(fn ($v) => (int) $v)->unique()->values();
+        if ($ids->isEmpty()) {
+            return response()->json(['message' => 'Elige las cuentas por pagar a las que se aplica el pago.'], 422);
+        }
+        if ($ids->count() > 200) {
+            return response()->json(['message' => 'Elige hasta 200 cuentas por pagar por pago.'], 422);
+        }
+        $docs = Payable::whereIn('id', $ids)->get();
+        if ($docs->count() !== $ids->count()) {
+            return response()->json(['message' => 'Alguna de las cuentas elegidas ya no existe: actualiza la lista.'], 422);
+        }
+        $closed = $docs->filter(fn (Payable $p) => ! $p->isOpen() || ! ((float) $p->balance > 0));
+        if ($closed->isNotEmpty()) {
+            return response()->json(['message' => 'Sin saldo por pagar o canceladas: ' . $closed->pluck('number')->implode(', ') . '. Quítalas de la selección.'], 422);
+        }
+        if ($docs->pluck('supplier_id')->unique()->count() > 1) {
+            return response()->json(['message' => self::ONE_SUPPLIER . '.'], 422);
+        }
+        if ($docs->map(fn ($p) => $p->currency ?: 'MXN')->unique()->count() > 1) {
+            return response()->json(['message' => 'Las cuentas elegidas están en monedas distintas: registra un pago por moneda.'], 422);
+        }
+
+        return $this->register($request, self::oldestFirst($docs), true);
+    }
+
+    /** La más antigua primero: vencimiento, luego emisión, luego id. */
+    public static function oldestFirst(Collection $docs): Collection
+    {
+        return $docs->sortBy(fn (Payable $p) => [
+            $p->due_date ? $p->due_date->format('Y-m-d') : '9999-12-31',
+            $p->issue_date ? $p->issue_date->format('Y-m-d') : '9999-12-31',
+            $p->id,
+        ])->values();
+    }
+
+    /** @param Collection<int, Payable> $docs abiertas, con saldo, mismo proveedor y moneda, en orden de aplicación */
+    private function register(Request $request, Collection $docs, bool $batch)
+    {
+        $payable = $docs->first();
         $e = [];
-        $balance = round((float) $payable->balance, 2);
+        $balance = round((float) $docs->sum(fn ($p) => (float) $p->balance), 2);
 
         $dateRaw = trim((string) $request->input('payment_date', ''));
         $date = $dateRaw !== '' ? SapDate::parse($dateRaw) : null;
@@ -65,7 +116,9 @@ class PaymentController extends Controller
         } elseif (! ($amount > 0)) {
             $e['amount'] = 'El monto debe ser mayor a 0.';
         } elseif ($amount > $balance + 0.001) {
-            $e['amount'] = 'El monto no puede ser mayor al saldo (' . FichaValidator::money($balance) . ').';
+            $e['amount'] = $batch && $docs->count() > 1
+                ? 'El monto no puede ser mayor a la suma de los saldos (' . FichaValidator::money($balance) . ').'
+                : 'El monto no puede ser mayor al saldo (' . FichaValidator::money($balance) . ').';
         }
 
         $methods = FichaData::methods();
@@ -100,6 +153,17 @@ class PaymentController extends Controller
         }
 
         $amount = round($amount, 2);
+        // Reparto: la más antigua primero, cada una hasta su saldo.
+        $allocations = [];
+        $left = $amount;
+        foreach ($docs as $d) {
+            if ($left <= 0.004) {
+                break;
+            }
+            $part = round(min($left, round((float) $d->balance, 2)), 2);
+            $allocations[] = ['id' => $d->id, 'amount' => $part];
+            $left = round($left - $part, 2);
+        }
         // Copia para el módulo de Pagos (registerPayment mueve el archivo que recibe); el original va a FinanceAttachment.
         $paymentsCopy = $file instanceof UploadedFile ? $this->copyOf($file) : null;
         try {
@@ -113,7 +177,7 @@ class PaymentController extends Controller
                 'payment_method_id' => $method !== '' ? (int) $method : null,
                 'reference' => $reference !== '' ? $reference : null,
                 'notes' => $account !== '' ? 'Cuenta / banco: ' . $account : null,
-            ], $paymentsCopy, [['id' => $payable->id, 'amount' => $amount]], auth()->id());
+            ], $paymentsCopy, $allocations, auth()->id());
         } catch (DomainException $ex) {
             return response()->json(['message' => $ex->getMessage()], 422);
         } finally {
@@ -122,25 +186,51 @@ class PaymentController extends Controller
             }
         }
 
+        // Comprobante: en «Archivos» de cada cuenta que recibió parte del pago (store() mueve el archivo: copia para cada una salvo la última).
         $proofNote = '';
         if ($file instanceof UploadedFile) {
-            try {
-                $this->files->store($file, 'payable', (int) $payable->id, 'comprobante', (int) $payment->id, auth()->id());
-            } catch (DomainException $ex) {
-                $proofNote = ' · el comprobante no se adjuntó: ' . $ex->getMessage();
+            $n = count($allocations);
+            foreach ($allocations as $i => $al) {
+                $f = $i < $n - 1 ? $this->copyOf($file) : $file;
+                if (! $f) {
+                    continue;
+                }
+                try {
+                    $this->files->store($f, 'payable', (int) $al['id'], 'comprobante', (int) $payment->id, auth()->id());
+                } catch (DomainException $ex) {
+                    $proofNote = ' · el comprobante no se adjuntó: ' . $ex->getMessage();
+                    break;
+                }
             }
         }
 
-        $payable->refresh();
-        $left = round((float) $payable->balance, 2);
-        $message = 'Pago ' . $payment->number . ' por ' . FichaValidator::money($amount) . ' aplicado a ' . $payable->number
-            . ' · saldo ' . FichaValidator::money($left) . ($left <= 0 ? ' · Pagada' : ' · Parcial') . $proofNote;
+        $applied = [];
+        foreach ($allocations as $al) {
+            $d = $docs->firstWhere('id', $al['id'])->refresh();
+            $applied[] = ['id' => $d->id, 'number' => $d->number, 'amount' => $al['amount'], 'balance' => round((float) $d->balance, 2), 'status' => $d->status];
+        }
+
+        if (! $batch) {
+            $payable->refresh();
+            $left = round((float) $payable->balance, 2);
+            $message = 'Pago ' . $payment->number . ' por ' . FichaValidator::money($amount) . ' aplicado a ' . $payable->number
+                . ' · saldo ' . FichaValidator::money($left) . ($left <= 0 ? ' · Pagada' : ' · Parcial') . $proofNote;
+
+            return response()->json([
+                'message' => $message,
+                'payment' => ['id' => $payment->id, 'number' => $payment->number, 'amount' => $amount],
+                'payable' => ['id' => $payable->id, 'balance' => $left, 'paid' => (float) $payable->paid_amount, 'status' => $payable->status],
+                'redirect' => route('admin.payables-v2.show', $payable) . '?tab=pagos',
+            ], 201);
+        }
+
+        $parts = array_map(fn ($a) => $a['number'] . ' ' . FichaValidator::money($a['amount']) . ($a['balance'] <= 0 ? ' (Pagada)' : ' (Parcial)'), $applied);
 
         return response()->json([
-            'message' => $message,
+            'message' => 'Pago ' . $payment->number . ' por ' . FichaValidator::money($amount) . ' aplicado a ' . count($applied)
+                . (count($applied) === 1 ? ' cuenta' : ' cuentas') . ': ' . implode(', ', $parts) . $proofNote,
             'payment' => ['id' => $payment->id, 'number' => $payment->number, 'amount' => $amount],
-            'payable' => ['id' => $payable->id, 'balance' => $left, 'paid' => (float) $payable->paid_amount, 'status' => $payable->status],
-            'redirect' => route('admin.payables-v2.show', $payable) . '?tab=pagos',
+            'applied' => $applied,
         ], 201);
     }
 
