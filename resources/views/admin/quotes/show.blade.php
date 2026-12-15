@@ -281,10 +281,10 @@
                                 <div class="info-item__value">{{ $quote->valid_until->format('d/m/Y') }}</div>
                             </div>
                             @endif
-                            @if(filled($quote->delivery_time))
+                            @if(filled($quote->deliveryLabel()))
                             <div>
-                                <div class="info-item__label">Tiempo de entrega</div>
-                                <div class="info-item__value">{{ $quote->delivery_time }}</div>
+                                <div class="info-item__label">{{ $quote->deliveryCaption() }}</div>
+                                <div class="info-item__value">{{ $quote->deliveryLabel() }}</div>
                             </div>
                             @endif
                             <div>
@@ -442,10 +442,10 @@
                         <div class="info-item__label">Válido hasta</div>
                         <div class="info-item__value">{{ $quote->valid_until ? $quote->valid_until->format('d/m/Y') : '—' }}</div>
                     </div>
-                    @if(filled($quote->delivery_time))
+                    @if(filled($quote->deliveryLabel()))
                     <div>
-                        <div class="info-item__label">Tiempo de entrega</div>
-                        <div class="info-item__value">{{ $quote->delivery_time }}</div>
+                        <div class="info-item__label">{{ $quote->deliveryCaption() }}</div>
+                        <div class="info-item__value">{{ $quote->deliveryLabel() }}</div>
                     </div>
                     @endif
                     <div>

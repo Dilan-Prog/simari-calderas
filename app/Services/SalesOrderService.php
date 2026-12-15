@@ -332,7 +332,9 @@ class SalesOrderService
                     'unit_price' => $it->unit_price !== null ? (float) $it->unit_price : null,
                     'discount_percent' => $it->discount_percent !== null ? (float) $it->discount_percent : null,
                     'warehouse_id' => ($it->warehouse_id ?? null) ?: $headerWarehouse,
-                    'delivery_date' => ($it->delivery_date ?? null) ? Carbon::parse($it->delivery_date)->toDateString() : null,
+                    // Sin fecha propia, la posición toma la entrega general de la cotización.
+                    'delivery_date' => ($it->delivery_date ?? null) ? Carbon::parse($it->delivery_date)->toDateString()
+                        : ($quote->delivery_date ? Carbon::parse($quote->delivery_date)->toDateString() : null),
                 ])->all();
             }
 

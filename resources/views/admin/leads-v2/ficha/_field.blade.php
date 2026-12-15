@@ -14,7 +14,7 @@
     $options = $options ?? [];
 @endphp
 <label class="lvf-f {{ $full ? 'is-full' : '' }}" data-field="{{ $k }}" @if ($type === 'switch') for="fld-{{ $k }}" @endif>
-    <span class="lvf-f__l" title="{{ $hint }}"><span class="lvf-f__lt">{{ $l }}@if ($req)<span class="lvf-f__req"> *</span>@endif</span>@if (! $ro && ! $req && $type !== 'switch')<span class="lvf-f__opt">(opcional)</span>@endif @if ($hint)<span class="fhint">· {{ $hint }}</span>@endif</span>
+    <span class="lvf-f__l" title="{{ $hint }}"><span class="lvf-f__lt">{{ $l }}@if ($req)<span class="lvf-f__req"> *</span>@endif</span>@if (! $ro && ! $req && $type !== 'switch')<span class="lvf-f__opt"> (opcional)</span>@endif @if ($hint)<span class="fhint">· {{ $hint }}</span>@endif</span>
     @if ($type === 'switch')
         @php $on = (bool) $value; @endphp
         <button type="button" id="fld-{{ $k }}" class="lvf-sw" role="switch" aria-checked="{{ $on ? 'true' : 'false' }}" data-on="{{ $onT }}" data-off="{{ $offT }}" @if ($ro) disabled @endif>
@@ -23,7 +23,7 @@
         </button>
     @elseif ($type === 'select' && ! $ro)
         <span class="lvf-f__wrap">
-            <select data-f4-select id="fld-{{ $k }}" name="{{ $k }}" class="fld lvf-in" aria-describedby="msg-{{ $k }}">
+            <select data-f4-select data-f4-title="Seleccionar {{ mb_strtolower($l) }}" id="fld-{{ $k }}" name="{{ $k }}" class="fld lvf-in" aria-describedby="msg-{{ $k }}">
                 @foreach ($options as $ov => $ol)
                     <option value="{{ $ov }}" @selected((string) $ov === (string) $value)>{{ $ol }}</option>
                 @endforeach

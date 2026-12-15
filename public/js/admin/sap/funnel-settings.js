@@ -28,7 +28,14 @@
     function $(sel, ctx) { return (ctx || root).querySelector(sel); }
     function $$(sel, ctx) { return Array.prototype.slice.call((ctx || root).querySelectorAll(sel)); }
     function clone(x) { return JSON.parse(JSON.stringify(x)); }
-    function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+    // Comparación con llaves ordenadas: las reglas llegan del servidor en orden alfabético y read() las toma en el
+    // orden de la pantalla; sin ordenar, la página nacía con «Cambios sin guardar».
+    function stable(x) {
+        if (Array.isArray(x)) return x.map(stable);
+        if (x && typeof x === 'object') { var o = {}; Object.keys(x).sort().forEach(function (k) { o[k] = stable(x[k]); }); return o; }
+        return x;
+    }
+    function same(a, b) { return JSON.stringify(stable(a)) === JSON.stringify(stable(b)); }
     function trim(s) { return String(s == null ? '' : s).trim(); }
 
     // ---------- estado ----------

@@ -192,3 +192,7 @@ a.lvf-list__t:hover { color: #1d4ed8; text-decoration: underline; }
     .lvf-panel[hidden] { display: block !important; }
     .lvf-ok, .lvf-err, .lvf-band { display: none !important; }
 }
+
+/* Calendario compartido (Vence de «Crear tarea»): mismo alto que los campos de 30 px y que la hora. */
+.lvf-f .sap-dp { display: flex; width: 100%; }
+.lvf-f .sap-dp__display { height: 30px; border: 1px solid #d4d7dc; border-radius: 8px; padding: 0 34px 0 10px; font: 400 13.5px Inter, sans-serif; }

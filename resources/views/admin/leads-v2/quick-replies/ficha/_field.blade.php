@@ -14,7 +14,7 @@
     $value = $value ?? '';
 @endphp
 <label class="rrf-f {{ $full ? 'is-full' : '' }}" data-field="{{ $k }}" @if ($type === 'switch') for="fld-{{ $k }}" @endif>
-    <span class="rrf-f__l" title="{{ $hint }}"><span class="rrf-f__lt">{{ $l }}@if ($req)<span class="rrf-f__req"> *</span>@endif</span>@if (! $ro && ! $req && $type !== 'switch')<span class="rrf-f__opt">(opcional)</span>@endif @if ($hint)<span class="fhint">· {{ $hint }}</span>@endif</span>
+    <span class="rrf-f__l" title="{{ $hint }}"><span class="rrf-f__lt">{{ $l }}@if ($req)<span class="rrf-f__req"> *</span>@endif</span>@if (! $ro && ! $req && $type !== 'switch')<span class="rrf-f__opt"> (opcional)</span>@endif @if ($hint)<span class="fhint">· {{ $hint }}</span>@endif</span>
     @if ($type === 'text')
         <span class="rrf-f__wrap">
             <input id="fld-{{ $k }}" name="{{ $k }}" class="fld rrf-in {{ $mono ? 'is-mono' : '' }}" value="{{ $value }}" @if ($ro) readonly @endif autocomplete="off" aria-describedby="msg-{{ $k }}"

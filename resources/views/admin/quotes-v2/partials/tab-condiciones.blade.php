@@ -2,7 +2,8 @@
 @php
     $termSel = $q['term_ids'] ?? null;
     $appliesTxt = ['product' => 'Solo productos', 'service' => 'Solo servicios', 'both' => 'Productos y servicios'];
-    $deliveryChips = ['Inmediato', '1 a 2 semanas', '2 a 3 semanas', '4 a 6 semanas'];
+    // Entrega rápida: fechas calculadas desde hoy (llenan «Entrega general» con DD/MM/AAAA).
+    $deliveryChips = [['Hoy', 0], ['+1 semana', 7], ['+2 semanas', 14], ['+3 semanas', 21], ['+4 semanas', 28], ['+6 semanas', 42]];
     $payChips = [['100 % anticipado', 100], ['50 % de anticipo y 50 % contra entrega', 50], ['Crédito a 30 días', 0]];
 @endphp
 <section class="qd-panel" data-qd-panel="condiciones" id="qd-panel-condiciones" role="tabpanel" aria-labelledby="qd-tab-condiciones" @if ($activeTab !== 'condiciones') hidden @endif>
@@ -44,16 +45,23 @@
                                     :value="$v['warranty']" :display="$v['warranty']" :disabled="$ro" placeholder="Elegir… (F4)" title="Seleccionar garantía" clear-label="Limpiar garantía" />
                             </div>
                         </div>
-                        <div class="qd-f" id="fld-delivery_time" data-field="delivery_time" data-tab="condiciones">
+                        <div class="qd-f" id="fld-delivery_date" data-field="delivery_date" data-tab="condiciones">
                             <label for="qd-lead">Entrega general
-                                <span class="qd-info" title="Opcional. Las posiciones sin entrega propia toman este tiempo (en gris en la rejilla).">i</span></label>
-                            <input id="qd-lead" class="qd-in" name="delivery_time" list="qd-leads" maxlength="150" value="{{ $v['delivery_time'] }}" placeholder="Ej.: 2 a 3 semanas" @disabled($ro)>
+                                <span class="qd-info" title="Opcional. Las posiciones sin fecha de entrega propia toman esta fecha (en gris en la rejilla).">i</span></label>
+                            <span class="qd-inrow">
+                                @include('admin.quotes-v2.partials.date', ['name' => 'delivery_date', 'id' => 'qd-lead', 'title' => 'Entrega general', 'value' => $v['delivery_date'], 'minToday' => ! $ro && $status !== 'accepted', 'disabled' => $ro])
+                                @if (filled($v['delivery_time']))
+                                    {{-- Cotizaciones anteriores: el tiempo de entrega era texto; se muestra como nota, no se edita. --}}
+                                    <span class="qd-muted qd-lead-old" data-lead-old title="Tiempo de entrega capturado antes como texto; elige una fecha para reemplazarlo">Antes: «{{ $v['delivery_time'] }}»</span>
+                                @endif
+                            </span>
                         </div>
                         <div class="qd-f">
                             <span class="qd-f__l">Entrega rápida</span>
                             <span class="qd-chips" role="group" aria-label="Entrega rápida">
-                                @foreach ($deliveryChips as $c)
-                                    <button type="button" class="qd-qchip" data-set-field="delivery_time" data-value="{{ $c }}" @disabled($ro)>{{ $c }}</button>
+                                @foreach ($deliveryChips as [$cl, $cd])
+                                    <button type="button" class="qd-qchip" data-set-date="delivery_date" data-days="{{ $cd }}" @disabled($ro)
+                                            title="{{ $cd ? 'Entrega general = hoy + ' . $cd . ' días' : 'Entrega general = hoy' }}">{{ $cl }}</button>
                                 @endforeach
                             </span>
                         </div>
@@ -83,9 +91,6 @@
                         </div>
                     </div>
                 </div>
-                <datalist id="qd-leads">
-                    @foreach (['Inmediato', '1 semana', '1 a 2 semanas', '2 a 3 semanas', '3 a 4 semanas', '4 a 6 semanas', 'Al recibir material'] as $o)<option value="{{ $o }}"></option>@endforeach
-                </datalist>
             </div>
         </section>
 

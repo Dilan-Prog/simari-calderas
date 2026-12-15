@@ -659,7 +659,7 @@
         f(box, 'deal').innerHTML = (it.dealId ? opt(it.dealId, (it.dealFolio || 'Negocio') + (it.product ? ' · ' + it.product : ''), true) : '')
             + (canNew ? opt('nuevo', 'Crear un negocio nuevo con la cotización', true) : '')
             + opt('', 'Sin negocio', !it.dealId && !canNew);
-        f(box, 'lead').value = '';
+        if (window.SAP && SAP.date && SAP.date.set) SAP.date.set(f(box, 'lead'), '', true);
         f(box, 'vig').value = '30';
         var ok = !!it.customerId;
         box.querySelector('[data-submit]').disabled = !ok;
@@ -673,8 +673,8 @@
                 var qs = 'customer_id=' + encodeURIComponent(it.customerId);
                 if (dealId) qs += '&deal_id=' + encodeURIComponent(dealId);
                 // Tiempo de entrega y vigencia: prellenan Cotizaciones · Crear (siguen editables ahí).
-                var lead = String(f(box, 'lead').value || '').trim(), vig = f(box, 'vig').value;
-                if (lead) qs += '&delivery_time=' + encodeURIComponent(lead);
+                var lead = SAP.date && SAP.date.get ? SAP.date.get(f(box, 'lead')) : '', vig = f(box, 'vig').value;
+                if (lead) qs += '&delivery_date=' + encodeURIComponent(lead);
                 if (vig) qs += '&validity_days=' + encodeURIComponent(vig);
                 window.location.href = U.quote + (U.quote.indexOf('?') === -1 ? '?' : '&') + qs;
             };
