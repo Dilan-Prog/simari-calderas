@@ -175,3 +175,7 @@ a.fvc-list__t:hover { color: #1d4ed8; text-decoration: underline; }
     .fvc-panel[hidden] { display: block !important; }
     .fvc-ok, .fvc-err { display: none !important; }
 }
+
+/* Calendario compartido (fecha de la próxima actividad): mismo alto que los campos de 30 px y que la hora. */
+.fvc-f .sap-dp { display: flex; width: 100%; }
+.fvc-f .sap-dp__display { height: 30px; border: 1px solid #d4d7dc; border-radius: 8px; padding: 0 34px 0 10px; font: 400 13.5px Inter, sans-serif; }
