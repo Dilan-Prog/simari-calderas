@@ -132,9 +132,9 @@
                     </div>
                     <div class="rf-head__keys">
                         <span>Cliente <b data-head-customer>{{ $form['customer'] ?: '—' }}</b></span>
-                        <span>Emisión <b>{{ $form['issue_date'] ? SapDate::d($form['issue_date']) : '—' }}</b></span>
-                        <span>Vencimiento <b>{{ $form['due_date'] ? SapDate::d($form['due_date']) : '—' }}</b></span>
-                        <span>Moneda <b>{{ $cur }}</b></span>
+                        <span>Emisión <b data-head-issue>{{ $form['issue_date'] ? SapDate::d($form['issue_date']) : '—' }}</b></span>
+                        <span>Vencimiento <b data-head-due>{{ $form['due_date'] ? SapDate::d($form['due_date']) : '—' }}</b></span>
+                        <span>Moneda <b data-head-currency>{{ $cur }}</b></span>
                         @if ($form['quote'])<span>Cotización <b>{{ $form['quote'] }}</b></span>@endif
                     </div>
                 </div>
@@ -151,7 +151,7 @@
         </section>
 
         {{-- ── Resumen ─────────────────────────────────────────────── --}}
-        <section data-sap-tab-panel="resumen" class="rf-panel">
+        <section data-sap-tab-panel="resumen" class="rf-panel{{ $isNew ? ' rf-panel--one' : '' }}">
             <form class="rf-form" id="rfForm" novalidate autocomplete="off" onsubmit="return false">
                 <div class="rf-card">
                     <h2 class="rf-card__t">Documento</h2>
@@ -334,14 +334,14 @@
                             <label class="sap-label" for="rf-uso">Uso CFDI</label>
                             <select id="rf-uso" name="cfdi_use" class="sap-input" @unless ($cfg['canEdit']) disabled @endunless>
                                 <option value="">Sin elegir</option>
-                                @foreach ($cfg['cfdiUse'] as $k => $v)<option value="{{ $k }}" @selected($cfdi['cfdi_use'] === $k)>{{ str_starts_with($v, $k) ? $v : $k . ' · ' . $v }}</option>@endforeach
+                                @foreach ($cfg['cfdiUse'] as $k => $v)<option value="{{ $k }}" @selected($cfdi['cfdi_use'] === (string) $k)>{{ str_starts_with($v, (string) $k) ? $v : $k . ' · ' . $v }}</option>@endforeach
                             </select>
                             <div class="rf-err" data-err="cfdi_use"></div>
                         </div>
                         <div class="sap-field rf-f" data-f="payment_method">
                             <label class="sap-label" for="rf-met">Método de pago</label>
                             <select id="rf-met" name="payment_method" class="sap-input" @unless ($cfg['canEdit']) disabled @endunless>
-                                @foreach ($cfg['cfdiMethod'] as $k => $v)<option value="{{ $k }}" @selected($cfdi['payment_method'] === $k)>{{ str_starts_with($v, $k) ? $v : $k . ' · ' . $v }}</option>@endforeach
+                                @foreach ($cfg['cfdiMethod'] as $k => $v)<option value="{{ $k }}" @selected($cfdi['payment_method'] === (string) $k)>{{ str_starts_with($v, (string) $k) ? $v : $k . ' · ' . $v }}</option>@endforeach
                             </select>
                             <div class="rf-err" data-err="payment_method"></div>
                         </div>
@@ -349,7 +349,7 @@
                             <label class="sap-label" for="rf-forma">Forma de pago</label>
                             <select id="rf-forma" name="payment_form" class="sap-input" @unless ($cfg['canEdit']) disabled @endunless>
                                 <option value="">Sin elegir</option>
-                                @foreach ($cfg['cfdiForm'] as $k => $v)<option value="{{ $k }}" @selected($cfdi['payment_form'] === $k)>{{ str_starts_with($v, $k) ? $v : $k . ' · ' . $v }}</option>@endforeach
+                                @foreach ($cfg['cfdiForm'] as $k => $v)<option value="{{ $k }}" @selected($cfdi['payment_form'] === (string) $k)>{{ str_starts_with($v, (string) $k) ? $v : $k . ' · ' . $v }}</option>@endforeach
                             </select>
                             <div class="rf-err" data-err="payment_form"></div>
                         </div>

@@ -11,6 +11,7 @@
     var SAP = window.SAP = window.SAP || {};
 
     var ALT = 'Cambiar el estado a Inactivo (no borra nada y se puede revertir)';
+    var ALT_BTN = 'Cambiar a Inactivo';   // botón corto: el pie (ayuda + Cancelar + acción) cabe en una línea
     var ALT_DESC = 'Conserva el registro, sus documentos y su historial. Se revierte cuando quieras.';
     var VERB = 'Eliminar definitivamente';
     var DEL_DESC = 'No se puede deshacer. El historial conserva solo el registro de que existió.';
@@ -152,7 +153,7 @@
             $('[data-cd-body]').innerHTML = html;
             $('[data-cd-foot]').textContent = 'Esc cancela · Enter confirma la opción elegida';
             var isAlt = opt === 'alt' && canAlt();
-            ok.textContent = isAlt ? ALT : VERB;
+            ok.textContent = isAlt ? ALT_BTN : VERB;
             ok.classList.toggle('is-alt', isAlt);
             ok.disabled = st.busy || (!isAlt && (delDisabled(it) || !match));
             var ti = $('[data-cd-typed]');

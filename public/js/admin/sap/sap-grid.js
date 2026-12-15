@@ -642,7 +642,7 @@
         var col = cols[this.active.c], row = this.rows[this.active.r];
         var n = (this.page - 1) * (this.perPage === 'all' ? 0 : this.perPage) + this.active.r + 1;
         var ro = !(col.editable && this.cfg.canEdit);
-        this.cfg.onSelectionInfo((col.title || col.label) + ' · fila ' + fmtInt.format(n) + ' de ' + fmtInt.format(this.total) + ' (' + row.sku + ')' + (ro ? ' · solo lectura' : ' · F2 para editar'));
+        this.cfg.onSelectionInfo((col.title || col.label) + ' · fila ' + fmtInt.format(n) + ' de ' + fmtInt.format(this.total) + (function (t) { return t ? ' (' + t + ')' : ''; })(row.sku || row.label || row.name) + (ro ? ' · solo lectura' : ' · F2 para editar'));
     };
 
     Grid.prototype.onMouseDown = function (e) {

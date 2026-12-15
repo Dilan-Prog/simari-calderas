@@ -47,5 +47,3 @@
 /* «Enviar recordatorio»: insignia gris «Próximamente» (no la naranja de conteo de la barra) */
 .sap-btn[data-sap-action="remind"] .sap-btn__badge { background: #eceef1; color: #4b5563; font-weight: 700; }
 
-/* La página SAP no se encoge dentro de .admin-main (flex): el fondo gris cubre todo el contenido al desplazarse. */
-.sap-page:has(.rl) { flex-shrink: 0; }

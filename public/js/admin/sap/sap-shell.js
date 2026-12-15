@@ -281,6 +281,10 @@
         if (sync) sync.textContent = hhmm();
         clearTimeout(statusTimer);
         if (opts.timeout) statusTimer = setTimeout(function () { SAP.status('', 'info'); }, opts.timeout);
+        // Celular: la barra de estado no se ve; el mensaje sale como aviso (salvo la ayuda fija o si ya hay un aviso igual).
+        if (isPhone() && message && message !== bar.getAttribute('data-hint') && !opts.noToast && !toastShowing(message)) {
+            SAP.toast(message, { tone: tone, timeout: tone === 'bad' ? 8000 : 4000, action: (opts.actions || [])[0] });
+        }
     };
 
     /** Texto extra de la derecha de la barra de estado (p. ej. «Hoja · Variante «Estándar»»). */
@@ -594,7 +598,72 @@
         if (s && !s.textContent) s.textContent = hhmm();
     }
 
+    // ---------- celular: barra de acciones con «Más» ----------
+    // A 640 px o menos solo quedan a la vista Crear, Editar, Buscar y Guardar (CSS); todo lo demás de la barra
+    // (por su data-sap-action, sin tocar cada módulo) se ofrece en el menú «Más», incluidos los submenús.
+    var phoneMq = window.matchMedia ? window.matchMedia('(max-width: 640px)') : null;
+    function isPhone() { return !!(phoneMq && phoneMq.matches); }
+    function toastShowing(msg) {
+        return Array.prototype.some.call(document.querySelectorAll('.sap-toasts .sap-toast__text'), function (n) { return n.textContent === msg; });
+    }
+    function hiddenOnPhone(b) { return b.offsetParent === null || getComputedStyle(b).display === 'none'; }
+    function moreItems(bar) {
+        var out = [];
+        Array.prototype.forEach.call(bar.querySelectorAll('[data-sap-action]'), function (b) {
+            if (b.closest('[hidden]') || !hiddenOnPhone(b)) return;   // lo que el módulo oculta a propósito no va al menú
+            var label = b.getAttribute('aria-label') || b.textContent.trim();
+            var sub = [];
+            try { sub = JSON.parse(b.getAttribute('data-sap-menu') || '[]'); } catch (e) { sub = []; }
+            if (sub.length) {
+                sub.forEach(function (it) {
+                    out.push({ label: (b.getAttribute('data-sap-action') === 'more' ? '' : label + ' · ') + it[1], disabled: b.disabled || !!it[4], run: function () { runAction(b.getAttribute('data-sap-action'), it[0]); } });
+                });
+            } else {
+                out.push({ label: label, disabled: b.disabled, run: function () { b.click(); } });
+            }
+        });
+        return out;
+    }
+    function showMoreMenu(btn, bar) {
+        closeMenu();
+        var ul = el('ul', { class: 'sap-menu sap-menu--more', role: 'menu', 'aria-label': 'Más acciones' });
+        var items = moreItems(bar);
+        if (!items.length) ul.appendChild(el('li', { class: 'sap-menu__empty', text: 'No hay más acciones' }));
+        items.forEach(function (it) {
+            var li = el('li');
+            var mb = el('button', { type: 'button', role: 'menuitem' }, '<span class="sap-menu__label">' + esc(it.label) + '</span>');
+            if (it.disabled) mb.disabled = true;
+            mb.addEventListener('click', function () { closeMenu(); it.run(); });
+            li.appendChild(mb); ul.appendChild(li);
+        });
+        document.body.appendChild(ul);
+        var r = btn.getBoundingClientRect();
+        ul.style.position = 'absolute';
+        ul.style.top = (r.bottom + window.scrollY + 6) + 'px';
+        ul.style.left = Math.max(8, Math.min(window.innerWidth - ul.offsetWidth - 8, r.right - ul.offsetWidth)) + window.scrollX + 'px';
+        openMenu = ul; openMenuBtn = btn; btn.setAttribute('aria-expanded', 'true');
+        var first = ul.querySelector('button:not(:disabled)'); if (first) first.focus();
+        ul.addEventListener('keydown', function (e) {
+            var bs = Array.prototype.slice.call(ul.querySelectorAll('button:not(:disabled)'));
+            var i = bs.indexOf(document.activeElement);
+            if (e.key === 'ArrowDown') { e.preventDefault(); (bs[i + 1] || bs[0]).focus(); }
+            else if (e.key === 'ArrowUp') { e.preventDefault(); (bs[i - 1] || bs[bs.length - 1]).focus(); }
+            else if (e.key === 'Escape') { closeMenu(); btn.focus(); }
+        });
+    }
+    function mountMore() {
+        Array.prototype.forEach.call(document.querySelectorAll('.sap-actionbar__buttons'), function (bar) {
+            if (bar.querySelector('.sap-more')) return;
+            var btn = el('button', { type: 'button', class: 'sap-btn sap-more', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Más acciones' },
+                '<svg class="sap-btn__icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg><span class="sap-btn__label">Más</span>');
+            btn.addEventListener('click', function () { if (openMenuBtn === btn) { closeMenu(); return; } showMoreMenu(btn, bar); });
+            bar.appendChild(btn);
+        });
+    }
+    if (phoneMq && phoneMq.addEventListener) phoneMq.addEventListener('change', function () { if (openMenuBtn && openMenuBtn.classList.contains('sap-more')) closeMenu(); });
+
     function init() {
+        mountMore();
         evaluateActions();
         tick();
         var initial = document.querySelector('[data-sap-initial-status]');

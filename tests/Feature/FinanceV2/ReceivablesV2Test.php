@@ -159,7 +159,10 @@ class ReceivablesV2Test extends TestCase
     {
         $admin = $this->makeAdmin();
         $this->actingAs($admin)->get($this->url('/crear'))->assertOk()->assertSee('Cotización de origen')->assertSee('(opcional)')
-            ->assertSee('Guarda la cuenta por cobrar para registrar cobros');
+            ->assertSee('Guarda la cuenta por cobrar para registrar cobros')
+            // Encabezado que el JS refresca al capturar fechas/moneda; sin panel lateral el formulario ocupa todo el ancho.
+            ->assertSee('data-head-issue', false)->assertSee('data-head-due', false)->assertSee('data-head-currency', false)
+            ->assertSee('class="rf-panel rf-panel--one"', false);
 
         $this->postJson($this->url(), [])->assertStatus(422)->assertJsonValidationErrors(['customer_id', 'issue_date', 'subtotal']);
         $c = $this->makeCustomer();
@@ -327,6 +330,12 @@ class ReceivablesV2Test extends TestCase
         $this->assertSame('B', $c->series);
         $this->assertSame('77', $c->folio);
         $this->assertSame('PUE', $c->payment_method);
+
+        // Claves SAT numéricas (99, 28, 17): PHP vuelve int las llaves del catálogo; la ficha debe preseleccionarlas igual.
+        $this->postJson($this->url('/' . $r->id . '/cfdi'), ['uuid' => 'ab3c1f22-7b44-4d0a-9e1b-500000123456', 'cfdi_use' => 'G03', 'payment_method' => 'PPD', 'payment_form' => '99', 'total' => 1160])->assertOk();
+        $html = $this->get($this->url('/' . $r->id . '?tab=factura'))->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('~<option value="99"[^>]*selected~', $html);
+        $this->assertMatchesRegularExpression('~<option value="PPD"[^>]*selected~', $html);
     }
 
     // ── Eliminar ─────────────────────────────────────────────────────────
