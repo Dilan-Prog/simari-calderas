@@ -116,5 +116,10 @@ class SwitchTest extends TestCase
         // La ficha clásica del documento enlaza al pago v2.
         $this->get(route('admin.payables.show', ['id' => $doc->id, 'clasica' => 1]))->assertOk()
             ->assertSee(route('admin.payments-v2.show', $p->id), false);
+        // Estado de cuenta de la ficha CxP v2: la línea del pago abre el pago v2, no la clásica.
+        Setting::set(\App\Support\SapPayablesUi::SETTING_KEY, '1');
+        $html = $this->get(route('admin.payables-v2.show', $doc->id))->assertOk()->getContent();
+        $this->assertStringContainsString(route('admin.payments-v2.show', $p->id), $html);
+        $this->assertStringNotContainsString('href="' . route('admin.payments.show', $p->id) . '"', $html);
     }
 }
