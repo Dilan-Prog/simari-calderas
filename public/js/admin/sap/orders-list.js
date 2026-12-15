@@ -677,7 +677,7 @@
             '<span class="ol-cancel__err" role="alert" data-c-err hidden></span>';
         var reason = wrap.querySelector('textarea');
         var err = wrap.querySelector('[data-c-err]');
-        var h = SAP.dialog.open({
+        var h = SAP.dialog.open({ closeOnBackdrop: false,
             title: many ? 'Cancelar ' + plural(ok.length, 'requisición', 'requisiciones') : 'Cancelar requisición',
             content: wrap, width: 560, layer: 'confirm', className: 'ol-cancel-dlg',
             buttons: [
