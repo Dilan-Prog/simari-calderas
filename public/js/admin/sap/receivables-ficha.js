@@ -66,13 +66,21 @@
         form.addEventListener('change', markDirty);
 
         var cur = F('currency'), rateBox = $('[data-f="exchange_rate"]');
-        cur.addEventListener('change', function () { rateBox.hidden = cur.value !== 'USD'; });
+        cur.addEventListener('change', function () { rateBox.hidden = cur.value !== 'USD'; paintHead(); });
 
         // Días de crédito ↔ vencimiento
         var issue = F('issue_date'), days = F('credit_days'), due = F('due_date');
         function addDays(iso, n) { var p = iso.split('-'); var d = new Date(+p[0], +p[1] - 1, +p[2] + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
         function diff(a, b) { var pa = a.split('-'), pb = b.split('-'); return Math.round((new Date(+pb[0], +pb[1] - 1, +pb[2]) - new Date(+pa[0], +pa[1] - 1, +pa[2])) / 864e5); }
-        function recalcDue() { var i = getDate(issue); var n = parseInt(days.value, 10); if (/^\d{4}-\d{2}-\d{2}$/.test(i) && n >= 0) setDate(due, addDays(i, n)); }
+        function recalcDue() { var i = getDate(issue); var n = parseInt(days.value, 10); if (/^\d{4}-\d{2}-\d{2}$/.test(i) && n >= 0) setDate(due, addDays(i, n)); paintHead(); }
+        // Encabezado (Emisión, Vencimiento, Moneda) al día con lo capturado, como Cliente.
+        function dmy(iso) { return /^\d{4}-\d{2}-\d{2}$/.test(iso || '') ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4) : '—'; }
+        function paintHead() {
+            var hi = document.querySelector('[data-head-issue]'), hd = document.querySelector('[data-head-due]'), hc = document.querySelector('[data-head-currency]');
+            if (hi) hi.textContent = dmy(getDate(issue));
+            if (hd) hd.textContent = dmy(getDate(due));
+            if (hc && cur.value) hc.textContent = cur.value;
+        }
         days.addEventListener('input', recalcDue);
         root.addEventListener('sap:date-change', function (e) {
             var n = e.detail && e.detail.name;
@@ -81,6 +89,7 @@
                 var i = getDate(issue), d = getDate(due);
                 if (i && d) { var k = diff(i, d); if (k >= 0) days.value = k; }
             }
+            if (e.target.closest('#rfForm')) paintHead();
         });
         if (cfg.isNew && !getDate(due)) setTimeout(recalcDue, 0);
 
@@ -308,7 +317,7 @@
             w.innerHTML = '<label class="sap-label" for="rp-pay">Cobro ligado <span class="rf-opt">(opcional)</span></label><select id="rp-pay" class="sap-input"><option value="">Sin cobro</option>' +
                 pays.map(function (p) { return '<option value="' + p.id + '">' + esc(p.number + ' · ' + p.date + ' · ' + money(p.amount)) + '</option>'; }).join('') + '</select>';
             var lp = h.body.querySelector('.sap-del__lead');
-            if (lp && lp.nextSibling) h.body.insertBefore(w, lp.nextSibling); else h.body.appendChild(w);
+            if (lp && lp.parentNode) lp.parentNode.insertBefore(w, lp.nextSibling); else h.body.appendChild(w);
             w.querySelector('select').addEventListener('change', function (e) { data.payment_id = e.target.value; });
         }
     }
