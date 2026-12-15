@@ -243,7 +243,7 @@
         }
         function pickDate() {
             if (!(SAP.datepicker && SAP.datepicker.open)) { dateIn.focus(); return; }
-            SAP.datepicker.open({ title: 'Fecha de entrega', value: parseDate(dateIn.value) || today, today: today,
+            SAP.datepicker.open({ title: 'Fecha de entrega', value: parseDate(dateIn.value) || today, today: today, max: today, // no se registra una entrega futura
                 onSelect: function (iso) { dateIn.value = slash(iso); if (tried) validate(); } });
         }
         function validate() {
