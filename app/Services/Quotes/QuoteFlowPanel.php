@@ -40,10 +40,10 @@ class QuoteFlowPanel
             $pos = \App\Models\PurchaseOrder::whereIn('sales_order_id', $ids)->orderBy('id')->get();
         }
         $steps[] = ['key' => 'po', 'label' => 'Orden de compra', 'empty' => $ids ? 'Sin orden de compra' : '—', 'nodes' => $pos->map(function ($p) {
-            $st = (string) $p->status;
-            $tone = in_array($st, ['recibida', 'received', 'completada'], true) ? 'ok' : (in_array($st, ['cancelada', 'cancelled'], true) ? 'bad' : 'warn');
+            // Mismo catálogo que la pestaña «Órdenes de compra» de la requisición.
+            [$label, $tone] = \App\Services\Orders\OrderPresenter::PO_STATUS[$p->status] ?? [ucfirst((string) $p->status ?: 'pendiente'), 'neu'];
 
-            return self::node($p->po_number, ucfirst(str_replace('_', ' ', $st ?: 'pendiente')), $tone,
+            return self::node($p->po_number, $label . ' (proveedor)', $tone,
                 self::url('admin.orders-v2.show', $p->sales_order_id, ['tab' => 'ordenes']), SapDate::d($p->order_date ?? $p->created_at));
         })->values()->all()];
 
@@ -74,10 +74,10 @@ class QuoteFlowPanel
                 })->orderBy('id')->get();
             foreach ($recs as $r) {
                 $cfdi = Schema::hasTable('finance_cfdis') ? \App\Models\FinanceCfdi::for('receivable', (int) $r->id) : null;
-                $st = (string) $r->status;
-                $tone = in_array($st, ['pagada', 'cobrada'], true) ? 'ok' : ($st === 'cancelada' ? 'bad' : 'warn');
+                // Mismo catálogo que Cuentas por cobrar v2.
+                [$label, $tone] = \App\Services\Finance\ReceivableV2Data::STATUS[$r->status] ?? [ucfirst((string) $r->status ?: 'pendiente'), 'neu'];
                 $sub = $cfdi ? 'Factura ' . trim(($cfdi->series ?? '') . '-' . ($cfdi->folio ?? ''), '-') : 'Sin factura';
-                $cxc[] = self::node($r->number, ucfirst($st ?: 'abierta'), $tone,
+                $cxc[] = self::node($r->number, $label, $tone,
                     self::url('admin.receivables-v2.show', $r->id) ?? self::url('admin.receivables.show', $r->id), $sub);
             }
         }
