@@ -12,7 +12,7 @@
     $options = $options ?? [];
 @endphp
 <label class="fvc-f {{ $full ? 'is-full' : '' }}" data-field="{{ $k }}" @isset($hidden) @if ($hidden) hidden @endif @endisset>
-    <span class="fvc-f__l" title="{{ $hint }}"><span class="fvc-f__lt">{{ $l }}@if ($req)<span class="fvc-f__req"> *</span>@endif</span>@if (! $req)<span class="fvc-f__opt">(opcional)</span>@endif @if ($hint)<span class="fhint">· {{ $hint }}</span>@endif</span>
+    <span class="fvc-f__l" title="{{ $hint }}"><span class="fvc-f__lt">{{ $l }}@if ($req)<span class="fvc-f__req"> *</span>@endif</span>@if (! $req)<span class="fvc-f__opt"> (opcional)</span>@endif @if ($hint)<span class="fhint">· {{ $hint }}</span>@endif</span>
     @if ($type === 'select')
         <span class="fvc-f__wrap">
             <select id="fld-{{ $k }}" name="{{ $k }}" class="fld fvc-in" data-f4-select data-f4-title="Seleccionar {{ mb_strtolower($l) }}" aria-describedby="msg-{{ $k }}" @if ($req) aria-required="true" @endif>
