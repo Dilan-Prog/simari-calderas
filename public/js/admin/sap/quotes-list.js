@@ -109,8 +109,8 @@
         onLink: function (row) { go(row.url); },
         onStatus: function (m, t) { status(m, t); },
         onChange: syncEditState,
-        onData: function (d) { renderFooter(d); renderKpis(d.kpis); syncUrl(); },
-        onCheck: function (ids) { renderBatch(ids); renderToolTips(); },
+        onData: function (d) { renderFooter(d); renderKpis(d.kpis); syncUrl(); if (window.__qlFlowSync) window.__qlFlowSync(true); },
+        onCheck: function (ids) { renderBatch(ids); renderToolTips(); if (window.__qlFlowSync) window.__qlFlowSync(); },
         onSelectionInfo: function (txt) { $('[data-sel-info]').textContent = txt; renderToolTips(); },
         onFiltersChange: function () { renderChips(); },
         onLayoutChange: function () { markVariantDirty(); syncAlvPressed(); },
@@ -967,6 +967,80 @@
         SAP.dialog.open({ title: 'Edición en celda', content: wrap, width: 500, buttons: [{ label: 'Entendido', primary: true }] });
     }
 
+    // ── Panel lateral «Flujo de documentos» de la fila activa ─────────────
+    // Sigue la fila activa (o la única marcada): Cotización → Requisición → OC → Entrega → Factura/CxC.
+    // Abierto por omisión; «Flujo de documentos» (barra) o × lo ocultan y se recuerda en este navegador.
+    var flowBody = $('[data-ql-body]'), flowBox = $('[data-flow]'), flowCache = {}, flowId = null, flowTimer = null;
+    var FLOW_KEY = 'quotes-v2.flow-panel';
+    function flowOn() { return !flowBody.classList.contains('is-flow-off'); }
+    function setFlow(on, quiet) {
+        flowBody.classList.toggle('is-flow-off', !on);
+        try { localStorage.setItem(FLOW_KEY, on ? '1' : '0'); } catch (e) {}
+        if (SAP.actions && SAP.actions.setLabel) SAP.actions.setLabel('flow', on ? 'Ocultar flujo' : 'Flujo de documentos');
+        if (on) { flowId = null; syncFlow(); }
+        if (!quiet) status(on ? 'Panel Flujo de documentos visible: sigue la fila activa.' : 'Panel Flujo de documentos oculto.', 'info');
+    }
+    function flowRow() {
+        var ids = grid.checkedIds();
+        if (ids.length === 1) return grid.rowById(ids[0]);
+        return grid.activeRow();
+    }
+    function syncFlow() {
+        if (!flowOn() || !urls.flow) return;
+        clearTimeout(flowTimer);
+        flowTimer = setTimeout(function () {
+            var row = flowRow();
+            var id = row && row.id ? row.id : null;
+            if (id === flowId) return;
+            flowId = id;
+            if (!id) { renderFlow(null); return; }
+            if (flowCache[id]) { renderFlow(flowCache[id]); return; }
+            $('[data-flow-num]').textContent = row.quote_number || '';
+            $('[data-flow-body]').innerHTML = '<p class="ql-flow__empty">Cargando flujo…</p>';
+            fetch(idUrl(urls.flow, id), { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+                .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+                .then(function (d) { flowCache[id] = d; if (flowId === id) renderFlow(d); })
+                .catch(function () { if (flowId === id) $('[data-flow-body]').innerHTML = '<p class="ql-flow__empty">No se pudo cargar el flujo de esta cotización.</p>'; });
+        }, 120);
+    }
+    function renderFlow(d) {
+        $('[data-flow-num]').textContent = d ? d.number : '';
+        if (!d) { $('[data-flow-body]').innerHTML = '<p class="ql-flow__empty">Elige una fila para ver su flujo: Cotización → Requisición → Orden de compra → Entrega → Factura/CxC.</p>'; return; }
+        $('[data-flow-body]').innerHTML = '<ol class="ql-flow__steps">' + d.steps.map(function (s) {
+            var nodes = (s.nodes || []).map(function (n) {
+                var num = n.url ? '<a href="' + esc(n.url) + '" data-flow-link>' + esc(n.number) + '</a>' : '<b>' + esc(n.number) + '</b>';
+                var chip = n.status ? '<span class="ql-chip ql-chip--' + esc(n.tone || 'neu') + '"><span class="ql-chip__dot"></span>' + esc(n.status) + '</span>' : '';
+                return '<div class="ql-flow__node' + (n.current ? ' is-current' : '') + '">' + num + chip + (n.sub ? '<span class="ql-flow__sub">' + esc(n.sub) + '</span>' : '') + '</div>';
+            }).join('');
+            return '<li class="ql-flow__step' + (s.nodes && s.nodes.length ? ' is-done' : '') + '" data-flow-step="' + esc(s.key) + '"><div class="ql-flow__lbl">' + esc(s.label) + '</div>'
+                + (nodes || '<div class="ql-flow__none">' + esc(s.empty || '—') + '</div>') + '</li>';
+        }).join('') + '</ol>';
+    }
+    flowBox.addEventListener('click', function (e) {
+        if (e.target.closest('[data-flow-close]')) { setFlow(false); return; }
+        var a = e.target.closest('[data-flow-link]');
+        if (a && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.button === 0) { e.preventDefault(); go(a.getAttribute('href')); }
+    });
+    grid.el.addEventListener('click', syncFlow);
+    grid.el.addEventListener('keyup', syncFlow);
+    // Tras recargar la hoja (Actualizar, Guardar, filtros) el flujo se vuelve a pedir.
+    window.__qlFlowSync = function (fresh) { if (fresh) { flowCache = {}; flowId = null; } syncFlow(); };
+    (function () { var on = true; try { on = localStorage.getItem(FLOW_KEY) !== '0'; } catch (e) {} setFlow(on, true); })();
+
+    /** «Exportar» (barra): Excel o CSV en el servidor con las columnas visibles; filas marcadas o, sin marca, todas las filtradas. */
+    function exportList(format) {
+        if (!urls.export) { exportSheet(); return; }
+        var p = grid.params();
+        ['page', 'per_page'].forEach(function (k) { p.delete(k); });
+        p.set('format', format === 'csv' ? 'csv' : 'xlsx');
+        grid.visibleColumns().forEach(function (c) { p.append('cols[]', c.key); });
+        var ids = grid.checkedIds();
+        ids.forEach(function (id) { p.append('ids[]', id); });
+        var n = ids.length || grid.total || 0;
+        status('Exportando ' + plural(n, 'cotización', 'cotizaciones') + (ids.length ? ' seleccionadas' : ' filtradas') + ' a ' + (format === 'csv' ? 'CSV' : 'Excel') + ' con las columnas visibles.', 'ok');
+        window.location.href = urls.export + '?' + p.toString();
+    }
+
     // ── Acciones de la barra SAP ──────────────────────────────────────────
     document.addEventListener('sap:action', function (e) {
         var id = e.detail && e.detail.id;
@@ -986,6 +1060,8 @@
             case 'redo': grid.redo(); break;
             case 'search': openSearch(); break;
             case 'refresh': grid.reload().then(function () { status('Datos actualizados · ' + (SAP.util ? SAP.util.hhmm() : ''), 'ok'); }); break;
+            case 'export': exportList(e.detail.menuId === 'csv' ? 'csv' : 'xlsx'); break;
+            case 'flow': setFlow(!flowOn()); break;
             case 'print': window.print(); break;
             case 'preview': if (one) window.open(idUrl(urls.pdfPreview, one.id), '_blank', 'noopener'); break;
         }
