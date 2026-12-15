@@ -32,7 +32,7 @@
                 @else
                     <b class="ov-flow__f">{{ $c['f'] ?? '—' }}</b>
                 @endif
-                <span class="ov-pill" style="color: {{ $cp['fg'] }}; background: {{ $cp['bg'] }};"><i style="background: {{ $cp['dot'] }};"></i>{{ $c['st'] ?? '' }}</span>
+                <span class="ov-pill" @if (! empty($c['tip'])) title="{{ $c['tip'] }}" @endif style="color: {{ $cp['fg'] }}; background: {{ $cp['bg'] }};"><i style="background: {{ $cp['dot'] }};"></i>{{ $c['st'] ?? '' }}</span>
                 <span class="ov-flow__d" title="{{ $c['d'] ?? '' }}">{{ $c['d'] ?? '' }}</span>
             </div>
         @endforeach

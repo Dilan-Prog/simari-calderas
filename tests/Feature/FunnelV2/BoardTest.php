@@ -43,6 +43,9 @@ class BoardTest extends TestCase
         $this->assertStringContainsString('Embudo de Venta', $html);
         $this->assertStringContainsString('VALOR EN EMBUDO', $html);
         $this->assertStringContainsString('Ficha del lead', $html);
+        // Diálogo «Crear cotización»: la entrega general es una fecha (diseño «Fecha de entrega general»).
+        $this->assertStringContainsString('<span id="fv2-qt-lead-l">Fecha de entrega general</span>', $html);
+        $this->assertStringNotContainsString('Tiempo de entrega general', $html);
         $this->assertStringContainsString('funnel-board.js', $html);
         $cfg = $this->config($html);
         $this->assertSame(['unansweredHours' => 48, 'redHours' => 48, 'rules' => ['sinresp' => true, 'vencidas' => true, 'ventana' => false, 'sin_responsable' => false]], $cfg['sla'], 'el tablero usa los tiempos de Configuración (48 h)');
@@ -85,6 +88,19 @@ class BoardTest extends TestCase
         // «Configuración» exige sales-funnel,edit: no se pinta.
         $this->assertStringNotContainsString('data-sap-action="settings"', $html);
         $this->assertStringContainsString('data-sap-action="new-chat"', $html);
+    }
+
+    public function test_crear_cotizacion_va_a_cotizaciones_v2_si_aplica_y_si_no_a_la_clasica(): void
+    {
+        $this->enableFunnelV2();
+        $admin = $this->makeAdmin();
+        \App\Models\Setting::set('ui.sap_quotes', '0');
+        $cfg = $this->config($this->actingAs($admin)->get(route('admin.funnel-v2.index'))->assertOk()->getContent());
+        $this->assertSame(route('admin.quotes.create'), $cfg['urls']['quote']);
+
+        \App\Models\Setting::set('ui.sap_quotes', '1');
+        $cfg = $this->config($this->actingAs($admin)->get(route('admin.funnel-v2.index'))->assertOk()->getContent());
+        $this->assertSame(route('admin.quotes-v2.create'), $cfg['urls']['quote']);
     }
 
     public function test_404_con_el_interruptor_apagado_o_sin_el_modulo_v2(): void

@@ -250,8 +250,8 @@
                 </label>
                 {{-- Se mandan a Cotizaciones · Crear (?delivery_date=aaaa-mm-dd y ?validity_days=) y ahí siguen editables. --}}
                 <div class="fv2-lbl" title="Entrega general de la cotización (fecha); se puede cambiar en la cotización">
-                    <span id="fv2-qt-lead-l">Tiempo de entrega general</span>
-                    <x-sap.date name="qt_delivery_date" id="fv2-qt-lead" title="Entrega general" min="today" data-f="lead" aria-labelledby="fv2-qt-lead-l" />
+                    <span id="fv2-qt-lead-l">Fecha de entrega general</span>
+                    <x-sap.date name="qt_delivery_date" id="fv2-qt-lead" title="Fecha de entrega general" min="today" data-f="lead" aria-labelledby="fv2-qt-lead-l" />
                 </div>
                 <label class="fv2-lbl" title="Hasta cuándo es válida la cotización; se puede cambiar en la cotización">Vigencia
                     <select data-f4-select data-f4-title="Vigencia de la cotización" class="fv2-fld fv2-in fv2-in--sel" data-f="vig">
