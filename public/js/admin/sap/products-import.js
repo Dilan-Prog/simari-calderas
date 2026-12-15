@@ -367,7 +367,7 @@
     function money(v) {
         var s = String(v == null ? '' : v).replace(/[$,\s]/g, '');
         if (!/^\d+(\.\d+)?$/.test(s)) return null;
-        return '$' + Number(s).toLocaleString('es-MX', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+        return '$' + Number(s).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
     function renderValidation() {
         var v = state.validation;
