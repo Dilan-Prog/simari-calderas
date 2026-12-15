@@ -309,6 +309,7 @@ var lk = (state.meta && state.meta.locked) || {};
             return true;
         }
 
+        var lastClick = null;
         body.addEventListener('click', function (e) {
             var hb = e.target.closest('[data-sort]');
             if (hb) {
@@ -321,9 +322,16 @@ var lk = (state.meta && state.meta.locked) || {};
             }
             var tr = e.target.closest('tr[data-i]');
             if (!tr) return;
-            state.active = +tr.getAttribute('data-i');
+            var i = +tr.getAttribute('data-i'), now = Date.now();
+            state.active = i;
             var row = state.view[state.active];
-            if (multi) toggle(row); else render();
+            if (multi) { toggle(row); return; }
+            // Doble clic: render() reemplaza las filas tras el primer clic, así que el segundo cae en otro nodo y el
+            // navegador no dispara «dblclick». Se reconoce aquí: segundo clic en la misma fila en menos de 450 ms.
+            var again = lastClick && lastClick.i === i && now - lastClick.t < 450;
+            lastClick = { i: i, t: now };
+            if (again || e.detail >= 2) { lastClick = null; if (choose()) handle.close('select'); return; }
+            render();
         });
         body.addEventListener('dblclick', function (e) {
             var tr = e.target.closest('tr[data-i]');
