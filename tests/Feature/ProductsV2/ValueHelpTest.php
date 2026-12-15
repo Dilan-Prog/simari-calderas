@@ -119,9 +119,11 @@ class ValueHelpTest extends TestCase
         $this->assertDatabaseHas('brands', ['name' => 'Pedrollo', 'slug' => 'pedrollo']);
     }
 
-    public function test_categorias_no_admiten_alta(): void
+    public function test_listas_fijas_no_admiten_alta(): void
     {
-        $this->actingAs($this->admin)->postJson(route('admin.products-v2.f4.store', 'categories'), ['name' => 'X'])->assertStatus(405);
+        // Categorías ya admiten alta (ValueHelpCrudTest); las listas fijas del sistema no.
+        $this->actingAs($this->admin)->postJson(route('admin.products-v2.f4.store', 'availability'), ['name' => 'X'])->assertStatus(405);
+        $this->postJson(route('admin.products-v2.f4.store', 'units'), ['name' => 'X'])->assertStatus(405);
     }
 
     public function test_tipos_de_material_y_alta_con_codigo(): void

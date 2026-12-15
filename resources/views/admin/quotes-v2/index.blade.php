@@ -27,6 +27,11 @@
         ['id' => 'delete', 'label' => 'Eliminar', 'icon' => 'delete', 'danger' => true, 'group' => 3, 'enabled' => 'any', 'shortcut' => 'Supr', 'permission' => ['quotes', 'delete'], 'tooltip' => 'Eliminar (pide confirmación): la cotización no se borra, se marca como vencida o se cancela'],
         ['id' => 'search', 'label' => 'Buscar', 'icon' => 'search', 'group' => 4, 'shortcut' => 'Ctrl+Shift+F', 'tooltip' => 'Buscar por folio, receptor o empresa'],
         ['id' => 'refresh', 'label' => 'Actualizar', 'icon' => 'refresh', 'group' => 4, 'shortcut' => 'F5', 'tooltip' => 'Actualizar datos'],
+        ['id' => 'export', 'label' => 'Exportar', 'icon' => 'export', 'group' => 5, 'shortcut' => 'Ctrl+Shift+E', 'tooltip' => 'Exportar las columnas visibles: las filas seleccionadas o, sin selección, todas las filtradas', 'menu' => [
+            ['xlsx', 'Excel (.xlsx)', '', null, false],
+            ['csv', 'CSV (.csv)', '', null, false],
+        ]],
+        ['id' => 'flow', 'label' => 'Flujo de documentos', 'icon' => 'flow', 'group' => 5, 'tooltip' => 'Mostrar u ocultar el panel Flujo de documentos de la fila activa (Cotización → Requisición → OC → Entrega → Factura/CxC)'],
         ['id' => 'print', 'label' => 'Imprimir', 'icon' => 'print', 'group' => 5, 'shortcut' => 'Ctrl+P', 'tooltip' => 'Imprimir la hoja'],
         ['id' => 'preview', 'label' => 'Vista previa', 'icon' => 'preview', 'group' => 5, 'enabled' => 'one', 'shortcut' => 'Ctrl+Shift+P', 'tooltip' => 'Vista previa · PDF de la cotización (elige una fila)'],
     ];
@@ -112,6 +117,7 @@
         </div>
 
         {{-- Tabla (List Report · hoja ALV) --}}
+        <div class="ql-body" data-ql-body>
         <section class="pl-card" aria-label="Índice de Cotizaciones">
             <div class="pl-card__head">
                 <h2 class="pl-card__title">Índice de cotizaciones</h2>
@@ -204,6 +210,17 @@
                 <span class="pl-foot__sel" data-sel-info></span>
             </div>
         </section>
+
+        {{-- Panel lateral «Flujo de documentos» de la fila activa (quotes-list.js lo llena desde quotes-v2.flow). --}}
+        <aside class="ql-flow" data-flow aria-label="Flujo de documentos de la cotización activa" aria-live="polite">
+            <div class="ql-flow__head">
+                <span class="ql-flow__title">Flujo de documentos</span>
+                <span class="ql-flow__num" data-flow-num></span>
+                <button type="button" class="pl-alv__btn ql-flow__close" data-flow-close aria-label="Ocultar el panel Flujo de documentos" title="Ocultar el panel">×</button>
+            </div>
+            <div class="ql-flow__body" data-flow-body><p class="ql-flow__empty">Elige una fila para ver su flujo: Cotización → Requisición → Orden de compra → Entrega → Factura/CxC.</p></div>
+        </aside>
+        </div>
     </div>
 </x-sap.page>
 @endsection

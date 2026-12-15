@@ -54,7 +54,13 @@
         if (d && d.errors) { var k = Object.keys(d.errors)[0]; if (k) return d.errors[k][0]; }
         return (d && d.message) || def;
     }
-    function shortAlt(alt) { return String(alt || '').split(':')[0] || 'Cerrar conversación'; }
+    // Diseño (diálogo Eliminar, 14 dic): la opción alternativa se nombra corto («Cerrar conversación») y el resto del
+    // texto («Sale de la bandeja…») pasa a ser su descripción; el botón confirma con ese mismo nombre corto.
+    function shortAlt(alt) { var a = String(alt || ''), k = a.search(/: | \(| — /); return (k > 0 ? a.slice(0, k) : a).trim() || 'Cerrar conversación'; }
+    function altRest(alt) {
+        var a = String(alt || ''), k = a.search(/: | \(| — /); if (k <= 0) return '';
+        return a.slice(k).replace(/^(: | — )/, '').replace(/^\((.*)\)$/, '$1').trim().replace(/^./, function (c) { return c.toUpperCase(); });
+    }
 
     /** open(ids, {onDone}) — también acepta open({ids, onDone}) como pipelines-delete.js. */
     function open(idsOrOpts, maybe) {
@@ -67,14 +73,14 @@
 
         var back = document.createElement('div');
         back.className = 'ld-back';
-        back.innerHTML = '<section class="ld" role="alertdialog" aria-modal="true" aria-labelledby="ld-t">' +
+        back.innerHTML = '<section class="ld" tabindex="-1" role="alertdialog" aria-modal="true" aria-labelledby="ld-t">' +
             '<div class="ld-head"><span class="ld-head__ic">' + svg(IC.trash, 18) + '</span>' +
             '<div class="ld-head__t"><h2 id="ld-t" data-ld-title>' + VERB + '</h2><span data-ld-sub>Antes de confirmar, el sistema revisó dónde se usa.</span></div>' +
             '<div class="ld-tabs" role="tablist" aria-label="Caso" data-ld-tabs hidden></div>' +
             '<button type="button" class="ld-x" data-ld-close aria-label="Cerrar sin eliminar">' + svg(IC.x, 18) + '</button></div>' +
             '<div class="ld-body" data-ld-body><div class="ld-loading">Revisando dónde se usa…</div></div>' +
             '<div class="ld-foot"><span class="ld-foot__t" data-ld-foot></span>' +
-            '<button type="button" class="ld-cancel" data-ld-close>Cancelar</button>' +
+            '<button type="button" class="ld-cancel" data-ld-close title="Cancelar (Esc)">Cancelar</button>' +
             '<button type="button" class="ld-ok-btn" data-ld-ok disabled>' + VERB + '</button></div></section>';
         document.body.appendChild(back);
         var $ = function (s) { return back.querySelector(s); };
@@ -92,6 +98,12 @@
                 var ok = $('[data-ld-ok]'); if (!ok.disabled) confirm();
                 return;
             }
+            if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !st.lote && !st.loading && e.target.tagName !== 'INPUT') {
+                var it0 = one(); if (!it0 || blockedWhy(it0)) return;
+                e.preventDefault(); st.opt = curOpt() === 'alt' ? 'del' : 'alt'; render();
+                var on = back.querySelector('[data-ld-opt="' + st.opt + '"]'); if (on) on.focus();
+                return;
+            }
             if (e.key === 'Tab') {
                 var f = Array.prototype.slice.call(back.querySelectorAll('button:not([disabled]),input,a[href]')).filter(function (x) { return x.offsetParent !== null; });
                 if (!f.length) return;
@@ -103,6 +115,7 @@
         back.addEventListener('mousedown', function (e) { if (e.target === back) close(); });
 
         function one() { return st.items[0] || null; }
+        function setFoot(t) { var f = $('[data-ld-foot]'); f.textContent = t; f.title = t; }
         function blockedWhy(it) {
             if (!C.canEdit) return 'Tu rol no puede cerrar conversaciones.';
             if (!st.supported) return 'Cerrar conversación aún no está disponible: falta actualizar la base de datos.';
@@ -144,14 +157,15 @@
                     : '<div class="ld-nodeps">No tiene dependencias.</div>') + '</div>' +
                 '<div class="ld-sec" role="radiogroup" aria-label="Qué hacer con el registro"><span class="ld-sec__t">¿Qué quieres hacer?</span>' +
                 '<button type="button" role="radio" class="ld-opt" data-ld-opt="alt" aria-checked="' + (opt === 'alt') + '"' + (why ? ' disabled' : '') + '><span class="ld-radio"><span></span></span><span class="ld-opt__t">' +
-                '<span class="ld-opt__n"><b>' + esc(st.alt) + '</b><span class="ld-rec-badge">Recomendado</span></span><span class="ld-opt__d">' + esc(ALT_DESC) + '</span></span></button>' +
+                '<span class="ld-opt__n"><b>' + esc(shortAlt(st.alt)) + '</b><span class="ld-rec-badge">Recomendado</span></span><span class="ld-opt__d">' + esc(altRest(st.alt) || ALT_DESC) + '</span></span></button>' +
                 '<button type="button" role="radio" class="ld-opt" data-ld-opt="del" aria-checked="' + (opt === 'del') + '"' + (why ? ' disabled' : '') + '><span class="ld-radio"><span></span></span><span class="ld-opt__t">' +
                 '<span class="ld-opt__n"><b>' + VERB + '</b></span><span class="ld-opt__d">' + esc(DEL_DESC) + '</span>' + (why ? '<span class="ld-opt__why">' + esc(why) + '</span>' : '') + '</span></button></div>';
             $('[data-ld-body]').innerHTML = html;
-            $('[data-ld-foot]').textContent = 'Esc cancela · Enter confirma la opción elegida';
             var isAlt = opt === 'alt';
-            ok.textContent = isAlt ? shortAlt(st.alt) : VERB;
-            ok.title = isAlt ? st.alt : '';
+            var okL = isAlt ? shortAlt(st.alt) : VERB;
+            setFoot('Esc cancela · Enter confirma «' + okL + '»' + (why ? '' : ' · ↑↓ cambia de opción'));
+            ok.textContent = okL;
+            ok.title = okL + ' (Enter)';
             ok.classList.toggle('is-alt', isAlt);
             ok.classList.toggle('is-deact', !isAlt);
             ok.disabled = st.busy || !!why;
@@ -170,9 +184,9 @@
                     return '<li class="ld-bad"><span class="ld-bad__m">✕</span><span class="ld-bad__t"><b>' + esc(i.label) + '</b><span>Motivo: la conversación ya está cerrada</span></span></li>';
                 }).join('') + '</ul></div>' : '') +
                 (why ? '<p class="ld-opt__why">' + esc(why) + '</p>' : '');
-            $('[data-ld-foot]').textContent = 'Se puede deshacer desde la barra de estado.';
+            setFoot('Se puede deshacer desde la barra de estado · Esc cancela · Enter confirma «' + VERB + ' ' + good.length + '»');
             ok.textContent = VERB + ' ' + good.length;
-            ok.title = '';
+            ok.title = VERB + ' ' + good.length + ' (Enter)';
             ok.classList.remove('is-alt');
             ok.classList.add('is-deact');
             ok.disabled = st.busy || !!why || good.length === 0;

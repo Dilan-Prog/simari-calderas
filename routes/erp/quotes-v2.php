@@ -18,6 +18,9 @@ Route::prefix('cotizaciones-v2')->name('quotes-v2.')->middleware(['permission:qu
     Route::post('/celdas', [ListController::class, 'cells'])->name('cells')->middleware('permission:quotes,edit');
     Route::post('/lote/estado', [ListController::class, 'batchStatus'])->name('batch-status')->middleware('permission:quotes,edit');
     Route::post('/lote/pdf', [ListController::class, 'batchPdf'])->name('batch-pdf');
+    Route::get('/exportar', [ListController::class, 'export'])->name('export');
+    // Panel lateral «Flujo de documentos» de la fila activa (Cotización → Requisición → OC → Entrega → Factura/CxC).
+    Route::get('/{quote}/flujo', [ListController::class, 'flow'])->name('flow')->whereNumber('quote');
 
     // Layouts (variantes) de la hoja: mismo controlador que Productos v2, clave de hoja quotes-v2.
     Route::get('/layouts', [GridLayoutController::class, 'index'])->name('layouts.index')->defaults('grid', 'quotes-v2');

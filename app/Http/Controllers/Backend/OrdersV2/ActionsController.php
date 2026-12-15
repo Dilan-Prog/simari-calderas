@@ -249,6 +249,9 @@ class ActionsController extends Controller
         if ($order->status === 'cancelado') {
             return 'La requisición está cancelada';
         }
+        if ($order->status === 'rechazado') {
+            return 'La requisición está rechazada: el flujo se detuvo';
+        }
         if ($order->is_draft) {
             return 'La requisición está en borrador';
         }

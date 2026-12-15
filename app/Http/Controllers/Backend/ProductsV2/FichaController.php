@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\CategorySpecTemplate;
 use App\Models\ProductDraft;
 use App\Models\ProductLock;
+use App\Models\ProductSectionAssignment;
 use App\Models\Products;
 use App\Models\Setting;
 use App\Models\WarehouseProductStock;
@@ -180,6 +181,16 @@ class FichaController extends Controller
         $product->setAttribute('prefill_supplier', $primary ? ['id' => $primary->id, 'label' => $primary->company_name] : null);
     }
 
+    /** Bloques asignados al producto (contador de la pestaña «Bloques»; misma fuente que el panel). */
+    private function blockCount(Products $product): int
+    {
+        if (!$product->exists || !Schema::hasTable('product_section_assignments')) {
+            return 0;
+        }
+
+        return ProductSectionAssignment::where('product_id', $product->id)->whereHas('section')->count();
+    }
+
     private function viewData(Products $product, string $mode, Request $request): array
     {
         $paths = new CategoryPaths();
@@ -249,6 +260,7 @@ class FichaController extends Controller
             'lock'             => null,
             'lockRequestedEdit' => false,
             'isAdmin'          => (bool) optional(auth()->user())->isAdmin(),
+            'blockCount'       => $this->blockCount($product),
             'draft'            => $this->ownDraft($product),
             'specTemplates'    => CategorySpecTemplate::available() ? CategorySpecTemplate::forCategory($product->category_id ? (int) $product->category_id : null) : [],
             'hasSpecTemplates' => CategorySpecTemplate::available(),

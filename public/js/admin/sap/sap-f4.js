@@ -66,7 +66,7 @@
         var multi = !!o.multi;
         var selected = (o.selected || []).map(String);
         var marked = {}; selected.forEach(function (id) { marked[id] = true; });
-        var state = { columns: [], rows: [], view: [], active: 0, sortKey: null, sortDir: 1, q: '', createFields: null, meta: {}, editUrl: null, toggleUrl: null, editFields: null, formMode: null, createUrl: null, deleteUrl: null, serverSearch: false, pendingDelete: null };
+        var state = { columns: [], rows: [], view: [], active: 0, sortKey: null, sortDir: 1, q: '', createFields: null, meta: {}, editUrl: null, toggleUrl: null, editFields: null, formMode: null, createUrl: null, deleteUrl: null, serverSearch: false, pendingDelete: null, allowCreate: false };
 
         var wrap = document.createElement('div');
         wrap.className = 'sap-vh__wrap';
@@ -131,7 +131,8 @@
         function plural(n) { var w = noun(); return n === 1 ? w[0] : w[1]; }
         function say(tone, text) { if (msgEl) { msgEl.textContent = text || ''; msgEl.title = text || ''; msgEl.setAttribute('data-tone', tone || 'info'); } }
         function serverSide() { return !!(state.serverSearch || (state.meta && state.meta.server_search)); }
-        function canCreate() { return !!(o.allowCreate && state.createFields && state.createFields.length); }
+        // El alta la habilita el campo (allow-create) o el servidor (allowCreate, según los permisos del usuario).
+        function canCreate() { return !!((o.allowCreate || state.allowCreate) && state.createFields && state.createFields.length); }
 
         function load(keepId) {
             // La lista es grande y la busca el servidor (?q=), no solo las filas cargadas: meta.server_search
@@ -150,6 +151,7 @@
                 state.editFields = r.data.editFields || null;
                 state.createUrl = r.data.createUrl || null;
                 state.deleteUrl = r.data.deleteUrl || null;
+                state.allowCreate = !!r.data.allowCreate;
                 state.serverSearch = !!r.data.serverSearch;
                 state.meta = r.data.meta || {};
                 var m = state.meta;
@@ -170,13 +172,14 @@
         function paintToolbar() {
             // Como el diseño: + ✎ | ⏻ siempre a la vista; se apagan (con el motivo en el tooltip) donde la lista no lo permite.
             var btns = [];
-            var why = 'Esta lista no se edita desde aquí.';
+var lk = (state.meta && state.meta.locked) || {};
+            function why(k) { return lk[k] || 'Esta lista no se edita desde aquí.'; }
             btns.push(canCreate() ? ['new', 'Crear ' + noun()[0], 'Alta rápida: se agrega a la lista y queda elegida.', IC.plus]
-                : ['new', 'Crear ' + noun()[0], why, IC.plus, false, true]);
+                : ['new', 'Crear ' + noun()[0], why('new'), IC.plus, false, true]);
             btns.push((state.editUrl && state.editFields) ? ['edit', 'Editar ' + noun()[0], 'Edita la fila activa.', IC.pencil]
-                : ['edit', 'Editar ' + noun()[0], why, IC.pencil, false, true]);
+                : ['edit', 'Editar ' + noun()[0], why('edit'), IC.pencil, false, true]);
             btns.push(state.toggleUrl ? ['toggle', 'Activar o desactivar', 'Desactivada se ve en gris y no se ofrece al elegir.', IC.power, true]
-                : ['toggle', 'Activar o desactivar', why, IC.power, true, true]);
+                : ['toggle', 'Activar o desactivar', why('toggle'), IC.power, true, true]);
             if (state.deleteUrl) btns.push(['delete', 'Eliminar ' + noun()[0], 'Dos pasos: clic y luego otra vez para confirmar la eliminación. Si está en uso se desactiva.', IC.trash]);
             if (multi) {
                 btns.push(['markall', 'Marcar visibles', 'Marca todas las filas que se ven con el filtro actual.', IC.checkAll, true]);
@@ -309,6 +312,7 @@
             return true;
         }
 
+        var lastClick = null;
         body.addEventListener('click', function (e) {
             var hb = e.target.closest('[data-sort]');
             if (hb) {
@@ -321,11 +325,16 @@
             }
             var tr = e.target.closest('tr[data-i]');
             if (!tr) return;
-            state.active = +tr.getAttribute('data-i');
+            var i = +tr.getAttribute('data-i'), now = Date.now();
+            state.active = i;
             var row = state.view[state.active];
-            // El segundo clic de un doble clic elige aquí: render() rehace las filas y el «dblclick» puede no llegar.
-            if (!multi && e.detail >= 2) { if (choose()) handle.close('select'); return; }
-            if (multi) toggle(row); else render();
+            if (multi) { toggle(row); return; }
+            // Doble clic: render() reemplaza las filas tras el primer clic, así que el segundo cae en otro nodo y el
+            // navegador no dispara «dblclick». Se reconoce aquí: segundo clic en la misma fila en menos de 450 ms.
+            var again = lastClick && lastClick.i === i && now - lastClick.t < 450;
+            lastClick = { i: i, t: now };
+            if (again || e.detail >= 2) { lastClick = null; if (choose()) handle.close('select'); return; }
+            render();
         });
         body.addEventListener('dblclick', function (e) {
             var tr = e.target.closest('tr[data-i]');
@@ -393,13 +402,17 @@
             var h = '<span class="sap-vh__ftitle">' + esc(title) + '</span><div class="sap-vh__fgrid' + (narrowFirst ? ' is-code' : '') + '">';
             f.forEach(function (fd, i) {
                 var ro = fd.readonly || (std && fd.standardReadonly);
-                var val = mode === 'edit' ? (row[fd.key] == null ? '' : row[fd.key]) : (i === (narrowFirst ? 1 : 0) && prefill ? prefill : '');
+                var val = mode === 'edit' ? (row[fd.key] == null ? '' : row[fd.key]) : (i === (narrowFirst ? 1 : 0) && prefill && !fd.options ? prefill : '');
                 var wide = (fd.key === 'description') || (!narrowFirst && f.length % 2 === 1 && i === f.length - 1 && f.length > 1);
                 h += '<label class="sap-vh__ffield' + (wide ? ' is-wide' : '') + '"><span class="sap-vh__flabel">' + esc(fd.label) +
                     (fd.required ? ' <span class="sap-vh__freq" aria-hidden="true">*</span>' : (mode === 'new' || !ro ? '' : '')) +
                     (!fd.required && !ro ? ' <span class="sap-vh__fopt">opcional</span>' : '') + '</span>' +
-                    '<input class="sap-vh__finput' + (fd.key === 'code' ? ' is-mono' : '') + '" data-key="' + esc(fd.key) + '"' + (fd.maxlength ? ' maxlength="' + fd.maxlength + '"' : '') +
-                    (ro ? ' readonly' : '') + (fd.required ? ' aria-required="true"' : '') + ' value="' + esc(val) + '"></label>';
+                    (fd.options ? '<select class="sap-vh__finput" data-key="' + esc(fd.key) + '"' + (ro ? ' disabled' : '') + '>' +
+                        fd.options.filter(function (op) { return !(mode === 'edit' && row && String(op.v) === String(row.id)); }).map(function (op) {
+                            return '<option value="' + esc(op.v) + '"' + (String(op.v) === String(val) ? ' selected' : '') + '>' + esc(op.t) + '</option>';
+                        }).join('') + '</select></label>' : '') +
+                    (fd.options ? '' : '<input class="sap-vh__finput' + (fd.key === 'code' ? ' is-mono' : '') + '" data-key="' + esc(fd.key) + '"' + (fd.maxlength ? ' maxlength="' + fd.maxlength + '"' : '') +
+                    (ro ? ' readonly' : '') + (fd.required ? ' aria-required="true"' : '') + ' value="' + esc(val) + '"></label>');
             });
             var hint = std && mode === 'edit' ? 'Tipo estándar: solo cambia la descripción.' : (mode === 'edit' ? 'Enter guarda · Esc cancela' : 'Queda activo y elegido al guardar.');
             h += '</div><div class="sap-vh__factions"><span class="sap-vh__fhint" data-vh-err>' + esc(hint) + '</span>' +
@@ -407,7 +420,7 @@
                 '<button type="button" class="sap-vh__fbtn sap-vh__fbtn--pri" data-vh-save>' + (mode === 'edit' ? 'Guardar cambios' : 'Guardar ' + noun()[0]) + '</button></div>';
             form.innerHTML = h;
             form.hidden = false;
-            var first = form.querySelector('input:not([readonly])'); if (first) { first.focus(); try { first.setSelectionRange(first.value.length, first.value.length); } catch (er) {} }
+            var first = form.querySelector('input:not([readonly]), select:not([disabled])'); if (first) { first.focus(); try { first.setSelectionRange(first.value.length, first.value.length); } catch (er) {} }
             form.querySelector('[data-vh-cancel]').addEventListener('click', hideForm);
             form.querySelector('[data-vh-save]').addEventListener('click', submitForm);
             form.onkeydown = function (e) { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); submitForm(); } };
@@ -418,7 +431,7 @@
         function submitForm() {
             var fm = state.formMode || { mode: 'new' };
             var payload = {};
-            form.querySelectorAll('input[data-key]').forEach(function (i) { if (!i.readOnly || fm.mode === 'new') payload[i.getAttribute('data-key')] = i.value.trim(); });
+            form.querySelectorAll('[data-key]').forEach(function (i) { if ((!i.readOnly && !i.disabled) || fm.mode === 'new') payload[i.getAttribute('data-key')] = i.value.trim(); });
             var err = form.querySelector('[data-vh-err]');
             err.classList.remove('is-bad');
             if (fm.mode === 'edit') {
@@ -448,6 +461,8 @@
             });
         }
         function deleteRow(row, btn) {
+            // En uso (tiene productos o subcategorías): no se arma la confirmación, se explica por qué.
+            if (row.inUse) { say('warn', row.inUse); return; }
             // Dos pasos, como el diseño: el primer clic pide «Confirmar eliminación» (4 s).
             if (state.pendingDelete !== row.id) {
                 state.pendingDelete = row.id;

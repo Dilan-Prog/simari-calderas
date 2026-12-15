@@ -75,7 +75,7 @@
                     <div class="sapf-field" id="fld-stock" data-field="stock" data-tab="precio" data-required data-stock>
                         <label for="sapfStock">{{ $isCreate ? 'Existencia inicial' : 'Existencia' }} <span class="sapf-req" data-stock-req>*</span></label>
                         <input type="text" inputmode="numeric" id="sapfStock" name="stock" value="{{ (int) $product->stock }}" data-track data-int>
-                        <p class="sapf-help" data-stock-help>Puede ser 0.</p>
+                        <p class="sapf-help" data-stock-help>Puede ser 0 si se vende bajo pedido.</p>
                     </div>
                     @php
                         $unitCode = $product->stock_unit ?: 'pieza';

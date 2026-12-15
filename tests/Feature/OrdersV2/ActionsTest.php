@@ -164,6 +164,21 @@ class ActionsTest extends TestCase
         $this->assertSame(0, Shipment::count() + Pickup::count() + MaterialRequirement::count() + Receivable::count());
     }
 
+    public function test_requisicion_rechazada_deshabilita_y_rechaza_las_acciones(): void
+    {
+        [$admin, $order] = $this->order();
+        $order->update(['status' => 'rechazado', 'reject_reason' => '02 · El cliente canceló o pospuso la compra']);
+
+        $state = $this->getJson(route('admin.orders-v2.actions', $order))->assertOk()->json();
+        foreach (['shipment', 'pickup', 'mrp', 'receivable'] as $k) {
+            $this->assertFalse($state[$k]['enabled'], $k);
+            $this->assertStringContainsString('rechazada', $state[$k]['reason']);
+        }
+        $this->postJson(route('admin.orders-v2.actions.receivable', $order))->assertStatus(409);
+        $this->postJson(route('admin.orders-v2.actions.shipment', $order), ['guia' => 'X'])->assertStatus(409);
+        $this->assertSame(0, Shipment::count() + Receivable::count());
+    }
+
     public function test_permisos_del_modulo_destino(): void
     {
         [$admin, $order] = $this->order();

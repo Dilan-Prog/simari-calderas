@@ -141,3 +141,29 @@
 @media print {
     .ql-kpis { display: none !important; }
 }
+
+/* Panel lateral «Flujo de documentos» (fila activa): Cotización → Requisición → OC → Entrega → Factura/CxC. */
+.ql-body { display: grid; grid-template-columns: minmax(0, 1fr) 272px; gap: 12px; align-items: start; }
+.ql-body.is-flow-off { grid-template-columns: minmax(0, 1fr); }
+.ql-body.is-flow-off .ql-flow { display: none; }
+.ql-flow { position: sticky; top: 8px; background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; font-size: 12px; min-width: 0; }
+.ql-flow__head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; padding: 8px 10px; border-bottom: 1px solid #eef0f3; }
+.ql-flow__title { white-space: nowrap; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #374151; }
+.ql-flow__num { order: 3; flex-basis: 100%; font-weight: 600; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; color: #6b7280; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ql-flow__close { margin-left: auto; font-size: 16px; line-height: 1; }
+.ql-flow__body { padding: 10px; }
+.ql-flow__empty { margin: 0; color: #6b7280; line-height: 1.45; }
+.ql-flow__steps { list-style: none; margin: 0; padding: 0; }
+.ql-flow__step { position: relative; padding: 0 0 12px 18px; }
+.ql-flow__step::before { content: ''; position: absolute; left: 4px; top: 4px; width: 8px; height: 8px; border-radius: 50%; background: #d1d5db; }
+.ql-flow__step.is-done::before { background: #16a34a; }
+.ql-flow__step:not(:last-child)::after { content: ''; position: absolute; left: 7px; top: 14px; bottom: 0; width: 2px; background: #e5e7eb; }
+.ql-flow__lbl { font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #6b7280; }
+.ql-flow__node { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin-top: 3px; }
+.ql-flow__node a { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-weight: 600; color: #c2410c; text-decoration: none; }
+.ql-flow__node a:hover, .ql-flow__node a:focus-visible { text-decoration: underline; }
+.ql-flow__node.is-current a { color: #111827; }
+.ql-flow__sub { flex-basis: 100%; color: #6b7280; font-size: 11px; }
+.ql-flow__none { margin-top: 3px; color: #9ca3af; font-style: italic; }
+@media (max-width: 1100px) { .ql-body { grid-template-columns: minmax(0, 1fr); } .ql-flow { position: static; } }
+@media print { .ql-flow { display: none; } .ql-body { grid-template-columns: minmax(0, 1fr); } }

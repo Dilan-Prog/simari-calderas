@@ -3,13 +3,16 @@
 namespace App\Http\Controllers\Backend\QuotesV2;
 
 use App\Http\Controllers\Controller;
+use App\Exports\QuotesV2\QuotesSheetExport;
 use App\Models\Quote;
 use App\Services\Quotes\QuoteV2Presenter;
 use App\Support\QuoteCatalogs;
+use App\Support\SapDate;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Maatwebsite\Excel\Facades\Excel;
 
 /**
  * Cotizaciones v2 — Vista general («Índice de cotizaciones», VentasCRM-quotes.dc.html).
@@ -57,6 +60,8 @@ class ListController extends Controller
                 'deleteUndo' => route('admin.quotes-v2.delete.undo'),
                 'layouts' => route('admin.quotes-v2.layouts.index'),
                 'classic' => route('admin.quotes.index', ['clasica' => 1]),
+                'export' => route('admin.quotes-v2.export'),
+                'flow' => route('admin.quotes-v2.flow', ['quote' => '__ID__']),
                 'tableExport' => \Illuminate\Support\Facades\Route::has('admin.sap.table-export') ? route('admin.sap.table-export') : null,
             ],
             'statuses' => collect(QuoteCatalogs::STATUS)->map(fn ($v, $k) => ['value' => $k, 'label' => $v[0], 'tone' => $v[1]])->values(),
@@ -72,6 +77,12 @@ class ListController extends Controller
         ];
 
         return view('admin.quotes-v2.index', ['config' => $config]);
+    }
+
+    /** Panel «Flujo de documentos» de la fila activa. */
+    public function flow(Quote $quote): JsonResponse
+    {
+        return response()->json(\App\Services\Quotes\QuoteFlowPanel::build($quote));
     }
 
     public function data(Request $request): JsonResponse
@@ -102,6 +113,52 @@ class ListController extends Controller
             'kpis' => $this->kpis(),
             'system_total' => Quote::count(),
         ]);
+    }
+
+    /** Columnas exportables (clave de la hoja => encabezado). */
+    private const EXPORT_COLUMNS = [
+        'quote_number' => 'Folio', 'guest_name' => 'Receptor', 'guest_company' => 'Empresa', 'total' => 'Total MXN',
+        'status' => 'Estado', 'valid_until' => 'Válido hasta', 'created_by' => 'Elaboró', 'follow_up' => 'Seguimiento',
+        'created_at' => 'Fecha de creación',
+    ];
+
+    /**
+     * «Exportar» de la Vista general: Excel (.xlsx) o CSV con las columnas visibles (cols[], en su orden) y
+     * las filas seleccionadas (ids[]) o, sin selección, todas las filtradas (mismos filtros y orden que la hoja).
+     */
+    public function export(Request $request)
+    {
+        $cols = array_values(array_unique(array_filter((array) $request->input('cols', []), fn ($k) => is_string($k) && isset(self::EXPORT_COLUMNS[$k]))));
+        if (! $cols) {
+            $cols = array_keys(self::EXPORT_COLUMNS);
+        }
+        $ids = array_values(array_filter(array_map('intval', (array) $request->input('ids', []))));
+        $query = $ids ? Quote::query()->whereIn('id', $ids) : $this->filtered($request);
+        $sortCol = self::SORTABLE[$request->input('sort_col')] ?? 'created_at';
+        $dir = $request->input('sort_dir') === 'asc' ? 'asc' : 'desc';
+        $quotes = $query->orderBy($sortCol, $dir)->orderBy('id', $dir)
+            ->with(['createdBy:id,first_name,last_name,email', 'customer:id,email', 'salesOrders:id,quote_id'])
+            ->limit(20000)->get();
+        $due = QuoteV2Presenter::taskDueByLead($quotes->pluck('lead_id')->filter()->unique()->values()->all());
+        $follow = ['pending' => 'Pendiente', 'today' => 'Hoy', 'ok' => 'Al día', 'none' => '—'];
+
+        $rows = $quotes->map(function ($q) use ($cols, $due, $follow) {
+            $r = QuoteV2Presenter::row($q, $due);
+
+            return array_map(fn ($k) => match ($k) {
+                'total' => $r['total_mxn'],
+                'status' => $r['status_label'],
+                'follow_up' => $follow[$r['follow_up']] ?? '—',
+                'valid_until', 'created_at' => SapDate::d($r[$k]) ?? '',
+                default => (string) ($r[$k] ?? ''),
+            }, $cols);
+        })->all();
+
+        $csv = $request->input('format') === 'csv';
+        $name = 'cotizaciones_' . ($ids ? 'seleccion' : 'hoja') . '_' . now()->format('Y-m-d') . ($csv ? '.csv' : '.xlsx');
+        $export = new QuotesSheetExport(array_map(fn ($k) => self::EXPORT_COLUMNS[$k], $cols), $rows);
+
+        return Excel::download($export, $name, $csv ? \Maatwebsite\Excel\Excel::CSV : \Maatwebsite\Excel\Excel::XLSX);
     }
 
     /** Filtros de la Vista general (búsqueda, estatus, periodo, elaboró, seguimiento, KPI y filtro por columna). */

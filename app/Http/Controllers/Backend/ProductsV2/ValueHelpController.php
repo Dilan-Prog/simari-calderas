@@ -43,6 +43,9 @@ class ValueHelpController extends Controller
         'out_of_stock' => ['Agotado', 'Sin inventario disponible', '#dc2626'],
     ];
 
+    /** Módulo de permisos de cada catálogo (mismos nombres que sus pantallas clásicas). */
+    public const MODULES = ['brands' => 'brands', 'categories' => 'categories', 'suppliers' => 'suppliers'];
+
     /** Encabezado del diálogo por lista: título, sustantivo [singular, plural], placeholder, ancho y predeterminado. */
     private const META = [
         'brands' => ['Seleccionar marca', ['marca', 'marcas'], 'Buscar por marca…', null, null],
@@ -75,7 +78,11 @@ class ValueHelpController extends Controller
         $data['meta'] = array_filter([
             'title' => $title, 'noun' => $noun, 'placeholder' => $ph, 'width' => $width,
             'default' => $default ? ['id' => $default[0], 'label' => $default[1]] : null,
+            // Motivo que se muestra en el tooltip de + ✎ ⏻ cuando la lista no lo permite.
+            'locked' => $this->lockedReasons($entity, $data) ?: null,
         ]);
+        // El servidor decide el alta por permisos: el campo ya no necesita allow-create.
+        $data['allowCreate'] = ! empty($data['createFields']);
 
         return response()->json($data);
     }
@@ -86,8 +93,14 @@ class ValueHelpController extends Controller
         $user = $request->user();
         abort_unless($user && ($user->hasPermission('products', 'edit') || $user->hasPermission('products', 'create')), 403);
 
+        $module = self::MODULES[$entity] ?? null;
+        if ($module) {
+            abort_unless($user->hasPermission($module, 'create'), 403, 'No tienes permiso para dar de alta en esta lista.');
+        }
+
         return match ($entity) {
             'brands' => $this->createBrand($request),
+            'categories' => $this->createCategory($request),
             'suppliers' => $this->createSupplier($request),
             'tags' => $this->createTag($request),
             'material-types' => $this->createMaterialType($request),
@@ -107,23 +120,28 @@ class ValueHelpController extends Controller
             'products' => (int) ($counts[$b->id] ?? 0),
             'status' => $b->is_active ? 'Activa' : 'Inactiva',
             'inactive' => ! $b->is_active,
+            'inUse' => ($counts[$b->id] ?? 0) > 0 ? '«' . $b->name . '» tiene productos asociados: no se puede eliminar, solo desactivar.' : null,
         ])->values();
 
-        return [
+        $fields = [['key' => 'name', 'label' => 'Nombre', 'required' => true, 'maxlength' => 120]];
+
+        return array_filter([
             'columns' => [
                 ['key' => 'name', 'label' => 'Marca'],
                 ['key' => 'products', 'label' => 'Productos', 'type' => 'number', 'width' => '84px'],
                 ['key' => 'status', 'label' => 'Estatus', 'status' => true, 'width' => '92px'],
             ],
             'rows' => $rows,
-            'createFields' => [['key' => 'name', 'label' => 'Marca', 'required' => true, 'maxlength' => 120]],
-        ];
+        ]) + $this->crudUrls('brands', $fields, $fields, true);
     }
 
     private function categories(): array
     {
         $all = Category::query()->orderBy('sort_order')->orderBy('name')->get(['id', 'parent_id', 'name', 'is_active'])->keyBy('id');
         $counts = Products::query()->selectRaw('category_id, COUNT(*) c')->groupBy('category_id')->pluck('c', 'category_id');
+        $extra = \Illuminate\Support\Facades\Schema::hasTable('product_category_map')
+            ? \Illuminate\Support\Facades\DB::table('product_category_map')->selectRaw('category_id, COUNT(*) c')->groupBy('category_id')->pluck('c', 'category_id')
+            : collect();
 
         $path = function ($cat) use ($all) {
             $names = [];
@@ -137,22 +155,51 @@ class ValueHelpController extends Controller
             return implode(' › ', $names);
         };
 
-        $rows = $all->map(function ($c) use ($path, $counts, $all) {
+        $rows = $all->map(function ($c) use ($path, $counts, $extra, $all) {
             $full = $path($c);
             $parent = $c->parent_id && $all->get($c->parent_id) ? $path($all->get($c->parent_id)) : '—';
+
+            $kids = $all->where('parent_id', $c->id)->count();
+            $n = (int) ($counts[$c->id] ?? 0) + (int) ($extra[$c->id] ?? 0);
 
             return [
                 'id' => $c->id,
                 'label' => $full,
                 'name' => $c->name,
                 'parent' => $parent,
+                'parent_id' => $c->parent_id ? (string) $c->parent_id : '',
                 'products' => (int) ($counts[$c->id] ?? 0),
                 'status' => $c->is_active ? 'Activa' : 'Inactiva',
                 'inactive' => ! $c->is_active,
+                'inUse' => $kids ? '«' . $c->name . '» tiene subcategorías: no se puede eliminar.'
+                    : ($n ? '«' . $c->name . '» tiene productos: no se puede eliminar, solo desactivar.' : null),
             ];
         })->sortBy('label', SORT_NATURAL | SORT_FLAG_CASE)->values();
 
-        return [
+        // Padre: hasta 3 niveles, así que solo se ofrecen categorías de nivel 1 o 2.
+        $depth = function ($c) use ($all) {
+            $d = 1;
+            $seen = [];
+            while ($c && $c->parent_id && ! isset($seen[$c->id]) && $d < 10) {
+                $seen[$c->id] = true;
+                $c = $all->get($c->parent_id);
+                $d++;
+            }
+
+            return $d;
+        };
+        $options = [['v' => '', 't' => '— Ninguna (categoría principal) —']];
+        foreach ($rows as $r) {
+            if ($depth($all->get($r['id'])) <= 2) {
+                $options[] = ['v' => (string) $r['id'], 't' => $r['label']];
+            }
+        }
+        $fields = [
+            ['key' => 'name', 'label' => 'Nombre', 'required' => true, 'maxlength' => 120],
+            ['key' => 'parent_id', 'label' => 'Categoría padre', 'options' => $options],
+        ];
+
+        return array_filter([
             'columns' => [
                 ['key' => 'name', 'label' => 'Categoría'],
                 ['key' => 'parent', 'label' => 'Padre (ruta)', 'width' => '180px'],
@@ -160,7 +207,7 @@ class ValueHelpController extends Controller
                 ['key' => 'status', 'label' => 'Estatus', 'status' => true, 'width' => '92px'],
             ],
             'rows' => $rows,
-        ];
+        ]) + $this->crudUrls('categories', $fields, $fields, true);
     }
 
     private function suppliers(): array
@@ -170,14 +217,23 @@ class ValueHelpController extends Controller
             'id' => $s->id,
             'label' => $s->company_name,
             'name' => $s->company_name,
+            'company_name' => $s->company_name,
             'rfc' => $s->rfc,
+            'contact_name' => $s->contact_name,
             'contact' => $s->contact_name,
             'phone' => $s->phone,
             'status' => $labels[$s->status] ?? ucfirst((string) $s->status),
             'inactive' => $s->status !== 'active',
         ])->values();
 
-        return [
+        $fields = [
+            ['key' => 'company_name', 'label' => 'Razón social', 'required' => true, 'maxlength' => 150],
+            ['key' => 'rfc', 'label' => 'RFC', 'maxlength' => 20],
+            ['key' => 'contact_name', 'label' => 'Contacto', 'maxlength' => 150],
+            ['key' => 'phone', 'label' => 'Teléfono', 'maxlength' => 20],
+        ];
+
+        return array_filter([
             'columns' => [
                 ['key' => 'name', 'label' => 'Proveedor'],
                 ['key' => 'rfc', 'label' => 'RFC', 'mono' => true, 'width' => '128px'],
@@ -186,13 +242,7 @@ class ValueHelpController extends Controller
                 ['key' => 'status', 'label' => 'Estatus', 'status' => true, 'width' => '96px'],
             ],
             'rows' => $rows,
-            'createFields' => [
-                ['key' => 'company_name', 'label' => 'Razón social', 'required' => true, 'maxlength' => 150],
-                ['key' => 'rfc', 'label' => 'RFC', 'maxlength' => 20],
-                ['key' => 'contact_name', 'label' => 'Contacto', 'maxlength' => 150],
-                ['key' => 'phone', 'label' => 'Teléfono', 'maxlength' => 20],
-            ],
-        ];
+        ]) + $this->crudUrls('suppliers', $fields, $fields, false);
     }
 
     private function tags(): array
@@ -223,7 +273,7 @@ class ValueHelpController extends Controller
                 ['key' => 'products', 'label' => 'Productos', 'type' => 'number', 'width' => '96px'],
             ],
             'rows' => $rows,
-            'createFields' => [['key' => 'name', 'label' => 'Etiqueta nueva', 'required' => true, 'maxlength' => 60]],
+            'createFields' => $this->canCreateProducts() ? [['key' => 'name', 'label' => 'Etiqueta nueva', 'required' => true, 'maxlength' => 60]] : null,
         ];
     }
 
@@ -265,7 +315,7 @@ class ValueHelpController extends Controller
                 ['key' => 'name', 'label' => 'Nombre', 'required' => true, 'maxlength' => 60, 'standardReadonly' => true],
                 ['key' => 'description', 'label' => 'Descripción', 'maxlength' => 255],
             ] : null,
-            'createFields' => [
+            'createFields' => ! $this->canCreateProducts() ? null : [
                 ['key' => 'code', 'label' => 'Código', 'required' => true, 'maxlength' => 6],
                 ['key' => 'name', 'label' => 'Nombre', 'required' => true, 'maxlength' => 60],
                 ['key' => 'description', 'label' => 'Descripción', 'maxlength' => 255],
@@ -360,6 +410,71 @@ class ValueHelpController extends Controller
         ];
     }
 
+    // ---------------------------------------------------------------- permisos y motivos
+
+    private function canDo(string $module, string $action): bool
+    {
+        $user = request()->user();
+
+        return (bool) ($user && $user->hasPermission($module, $action));
+    }
+
+    private function canCreateProducts(): bool
+    {
+        return $this->canDo('products', 'edit') || $this->canDo('products', 'create');
+    }
+
+    /**
+     * createFields / editUrl / toggleUrl / deleteUrl de un catálogo con su propio módulo
+     * de permisos. Cada pieza solo va si el usuario puede hacer esa acción.
+     */
+    private function crudUrls(string $entity, array $createFields, array $editFields, bool $withDelete): array
+    {
+        $module = self::MODULES[$entity];
+        $args = ['entity' => $entity, 'id' => 0];
+        $canEdit = $this->canDo($module, 'edit');
+
+        return array_filter([
+            'createFields' => $this->canCreateProducts() && $this->canDo($module, 'create') ? $createFields : null,
+            'editFields' => $canEdit ? $editFields : null,
+            'editUrl' => $canEdit ? route('admin.products-v2.f4.update', $args) : null,
+            'toggleUrl' => $canEdit ? route('admin.products-v2.f4.toggle', $args) : null,
+            'deleteUrl' => $withDelete && $this->canDo($module, 'delete') ? route('admin.products-v2.f4.destroy', $args) : null,
+        ]);
+    }
+
+    /** Por qué + ✎ ⏻ están apagados en esta lista (tooltip). Vacío = usa el texto genérico. */
+    private function lockedReasons(string $entity, array $data): array
+    {
+        $fixed = 'Lista fija del sistema: no se edita desde aquí.';
+        $noPerm = 'No tienes permiso para esto en ' . (['brands' => 'Marcas', 'categories' => 'Categorías', 'suppliers' => 'Proveedores'][$entity] ?? 'Productos') . '.';
+
+        return match ($entity) {
+            'currencies', 'units', 'availability' => ['new' => $fixed, 'edit' => $fixed, 'toggle' => $fixed],
+            'products' => ['new' => 'Lista de productos del catálogo: aquí solo se elige.', 'edit' => 'Lista de productos del catálogo: aquí solo se elige.', 'toggle' => 'Lista de productos del catálogo: aquí solo se elige.'],
+            'tags' => array_filter([
+                'new' => empty($data['createFields']) ? 'No tienes permiso para editar productos.' : null,
+                'edit' => 'Sin editar ni eliminar: no hay catálogo de etiquetas, cada producto guarda las suyas como texto libre. Para quitar una, desmárcala aquí.',
+                'toggle' => 'Las etiquetas no se activan ni desactivan: son texto libre del producto.',
+            ]),
+            'suppliers' => array_filter([
+                'new' => empty($data['createFields']) ? $noPerm : null,
+                'edit' => empty($data['editUrl']) ? $noPerm : null,
+                'toggle' => empty($data['toggleUrl']) ? $noPerm : null,
+            ]),
+            'brands', 'categories' => array_filter([
+                'new' => empty($data['createFields']) ? $noPerm : null,
+                'edit' => empty($data['editUrl']) ? $noPerm : null,
+                'toggle' => empty($data['toggleUrl']) ? $noPerm : null,
+            ]),
+            'material-types' => array_filter([
+                'edit' => empty($data['editUrl']) ? 'No tienes permiso para editar productos.' : null,
+                'toggle' => empty($data['toggleUrl']) ? 'No tienes permiso para editar productos.' : null,
+            ]),
+            default => [],
+        };
+    }
+
     // ---------------------------------------------------------------- altas rápidas
 
     private function createBrand(Request $request): JsonResponse
@@ -410,6 +525,28 @@ class ValueHelpController extends Controller
             'rfc' => $supplier->rfc, 'contact' => $supplier->contact_name, 'phone' => $supplier->phone,
             'status' => 'Activo', 'inactive' => false,
         ]], 201);
+    }
+
+    private function createCategory(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'parent_id' => ['nullable', 'integer', 'exists:product_categories,id'],
+        ], [
+            'name.required' => 'Escribe el nombre de la categoría.',
+            'parent_id.exists' => 'La categoría padre no existe.',
+        ]);
+        $parent = ! empty($data['parent_id']) ? Category::find($data['parent_id']) : null;
+        F4CatalogController::assertDepth($parent);
+        $category = new Category();
+        $category->name = trim($data['name']);
+        $category->slug = \App\Http\Controllers\Backend\CategoryController::uniqueSlug($parent, Str::slug($category->name));
+        $category->parent_id = $parent?->id;
+        $category->is_active = true;
+        $category->sort_order = 0;
+        $category->save();
+
+        return response()->json(['row' => F4CatalogController::categoryRow($category)], 201);
     }
 
     /** Las etiquetas viven en products.tags (JSON): el alta solo regresa la etiqueta escrita. */
