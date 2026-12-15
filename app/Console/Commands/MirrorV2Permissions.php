@@ -33,6 +33,7 @@ class MirrorV2Permissions extends Command
     public const MIRROR = [
         'audiences-v2' => 'audiences',
         'payables-v2' => 'payables',
+        'payments-v2' => 'payments',
     ];
 
     /** Módulos v2 cuya pantalla clásica no tiene permiso propio: los abre todo el panel. */

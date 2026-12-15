@@ -407,6 +407,14 @@ return [
         'route' => 'admin.payments.index',
         'order' => 40,
     ],
+    // Rediseño SAP de Pagos (15 dic 2026): interruptor por rol de la vista nueva (/admin/pagos-v2), que además exige
+    // el setting ui.sap_payments = 1 y el permiso clásico payments. Ver App\Support\SapPaymentsUi.
+    'payments-v2' => [
+        'name'  => 'Pagos (vista SAP)',
+        'icon'  => 'badge-dollar-sign',
+        'route' => 'admin.payments-v2.index',
+        'order' => 40,
+    ],
     'warehouse-transfers' => [
         'name'  => 'Traspasos de Almacén',
         'icon'  => 'arrow-left-right',

@@ -39,7 +39,7 @@
         :crumbs="[['Finanzas', route('admin.finance.dashboard')], [$cfg['title'], null]]">
         <a href="{{ route($r . '.export', request()->query()) }}" class="erp-btn">Exportar CSV</a>
         @if ($user->hasPermission('payments', 'create'))
-            <a href="{{ route('admin.payments.create', ['direction' => $isRec ? 'in' : 'out']) }}" class="erp-btn">{{ $isRec ? 'Registrar cobro' : 'Registrar pago' }}</a>
+            <a href="{{ \App\Support\SapPaymentsUi::createUrl(['direction' => $isRec ? 'in' : 'out']) }}" class="erp-btn">{{ $isRec ? 'Registrar cobro' : 'Registrar pago' }}</a>
         @endif
         @if ($user->hasPermission($cfg['perm'], 'create'))
             <a href="{{ route($r . '.create') }}" class="erp-btn erp-btn--primary">+ Nueva {{ $cfg['singular'] }}</a>
@@ -89,7 +89,7 @@
             @endif
             <x-erp.batch-bar noun="documentos">
                 <button type="button" class="erp-btn erp-btn--sm" data-fin-batch-pay
-                        data-url="{{ route('admin.payments.create') }}" data-direction="{{ $isRec ? 'in' : 'out' }}" data-party-param="{{ $pc }}">
+                        data-url="{{ \App\Support\SapPaymentsUi::createUrl() }}" data-direction="{{ $isRec ? 'in' : 'out' }}" data-party-param="{{ $pc }}">
                     {{ $isRec ? 'Registrar cobro' : 'Registrar pago' }}
                 </button>
             </x-erp.batch-bar>

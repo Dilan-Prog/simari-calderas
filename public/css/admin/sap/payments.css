@@ -1,0 +1,25 @@
+/* Pagos v2 — complementos de la hoja (payables-list.css) y de la ficha (payables-ficha.css). Finanzas-payments.dc.html. */
+.pv-pill--info { color: #1d4ed8; background: #e8effd; }
+.pv-pill--brand { color: #c2410c; background: #ffedd5; }
+.pm-warn { color: #a16207; font-weight: 700; }
+.pm-row-cancel td { color: #6b7280; }
+.pm-row-cancel td.pv-c-amount span { text-decoration: line-through; }
+
+/* Ficha */
+.pmf-party { display: contents; }
+.pmf-party[hidden] { display: none; }
+.pmf .pyf-fld.is-off .pyf-in { background: #f5f6f8; color: #9ca3af; }
+.pmf-switch { display: inline-flex; align-items: center; gap: 8px; min-height: 30px; cursor: pointer; font-size: 13px; color: #17191c; }
+.pmf-switch input { width: 16px; height: 16px; accent-color: #c2410c; }
+.pmf-switch__t { font-weight: 600; }
+.pmf-alloc { width: 120px; height: 26px; text-align: right; }
+.pmf-alloc:disabled { background: #f5f6f8; color: #9ca3af; }
+.pmf-late td:first-child { box-shadow: inset 3px 0 0 #dc2626; }
+.pmf-overdue { margin-left: 6px; padding: 1px 6px; border-radius: 999px; font-size: 11px; font-weight: 700; color: #b91c1c; background: #fde8e8; }
+.pmf-act--pri { color: #fff !important; background: #c2410c !important; border-color: #c2410c !important; }
+.pmf-act--pri:disabled { opacity: .5; }
+.pmf-soon { margin-left: 8px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; color: #4b5563; background: #f0f1f3; }
+.pmf-band--ok { color: #15803d; background: #e6f4ea; border-color: #bbe5c7; }
+.pmf-err { color: #b91c1c !important; font-weight: 600; }
+.pmf .pyf-fld.is-err .pyf-in { border-color: #dc2626; }
+@media print { .pmf-alloc, .pyf-act { display: none !important; } }
