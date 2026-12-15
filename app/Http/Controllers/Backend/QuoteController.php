@@ -137,6 +137,7 @@ class QuoteController extends Controller
             'guest_rfc'        => 'nullable|string|max:20',
             'valid_until'      => 'nullable|date',
             'delivery_time'    => 'nullable|string|max:150',
+            'delivery_date'    => 'nullable|date',
             'tax_rate'         => 'required|numeric|min:0|max:100',
             'discount_total'   => 'nullable|numeric|min:0',
             // FIX: ISR retention — only meaningful (and only enabled in the
@@ -167,7 +168,7 @@ class QuoteController extends Controller
 
         $data = $request->only([
             'customer_id', 'guest_name', 'guest_email', 'guest_phone', 'guest_company',
-            'guest_rfc', 'valid_until', 'delivery_time', 'tax_rate', 'discount_total', 'isr_retention_rate',
+            'guest_rfc', 'valid_until', 'delivery_time', 'delivery_date', 'tax_rate', 'discount_total', 'isr_retention_rate',
             'currency', 'exchange_rate', 'notes', 'terms_conditions', 'service_page_id',
         ]) + \App\Support\QuoteCatalogs::extract($request);
         $data['items'] = $items;
@@ -499,6 +500,7 @@ class QuoteController extends Controller
             'guest_rfc'        => 'nullable|string|max:20',
             'valid_until'      => 'nullable|date',
             'delivery_time'    => 'nullable|string|max:150',
+            'delivery_date'    => 'nullable|date',
             'tax_rate'         => 'required|numeric|min:0|max:100',
             'discount_total'   => 'nullable|numeric|min:0',
             'isr_retention_rate' => 'nullable|numeric|min:0|max:100',
@@ -543,7 +545,7 @@ class QuoteController extends Controller
 
         $data = $request->only([
             'customer_id', 'guest_name', 'guest_email', 'guest_phone', 'guest_company',
-            'guest_rfc', 'valid_until', 'delivery_time', 'tax_rate', 'discount_total', 'isr_retention_rate',
+            'guest_rfc', 'valid_until', 'delivery_time', 'delivery_date', 'tax_rate', 'discount_total', 'isr_retention_rate',
             'currency', 'exchange_rate', 'notes', 'terms_conditions', 'service_page_id',
         ]) + \App\Support\QuoteCatalogs::extract($request);
         $data['items'] = $items;

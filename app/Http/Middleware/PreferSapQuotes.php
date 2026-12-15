@@ -34,7 +34,7 @@ class PreferSapQuotes
 
         $target = match ($request->route()?->getName()) {
             'admin.quotes.index'  => route('admin.quotes-v2.index', $request->query()),
-            'admin.quotes.create' => route('admin.quotes-v2.create', $request->only(['customer_id', 'deal_id', 'from_lead', 'from_email', 'delivery_time', 'valid_until', 'validity_days'])),
+            'admin.quotes.create' => route('admin.quotes-v2.create', $request->only(['customer_id', 'deal_id', 'from_lead', 'from_email', 'delivery_date', 'valid_until', 'validity_days'])),
             'admin.quotes.show'   => route('admin.quotes-v2.show', $quoteId),
             'admin.quotes.edit'   => route('admin.quotes-v2.edit', $quoteId),
             default               => null,
