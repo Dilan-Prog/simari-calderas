@@ -459,7 +459,7 @@ class ClientFichaData
                 }
             }
             $rows = $q->with('paymentMethod')->orderByDesc('payment_date')->orderByDesc('id')->limit(self::LIMIT)->get()->map(fn (Payment $p) => [
-                'url' => $this->url('admin.payments.show', $p->id), 'cells' => [
+                'url' => \App\Support\SapPaymentsUi::showUrl($p->id), 'cells' => [
                     $this->dateCell($p->payment_date ?? $p->created_at), ['v' => (string) $p->number, 'mono' => true],
                     collect([$p->paymentMethod->name ?? null, $p->reference ? 'Ref. ' . $p->reference : null])->filter()->implode(' · ') ?: 'Pago recibido',
                     ['v' => Payment::statusLabel((string) $p->status), 'chip' => Payment::statusTone((string) $p->status)],

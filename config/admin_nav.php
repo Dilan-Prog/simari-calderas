@@ -430,6 +430,14 @@ return [
                     ]],
                 ['key' => 'payments', 'label' => 'Pagos', 'icon' => 'banknote', 'permission' => 'payments', 'route' => 'admin.payments.index',
                     'summary' => 'Pagos recibidos y realizados, aplicados a sus cuentas.',
+                    'sap' => [
+                        'switch' => \App\Support\SapPaymentsUi::class,
+                        'route' => 'admin.payments-v2.index',
+                        'actions' => [
+                            ['key' => 'create', 'route' => 'admin.payments-v2.create'],
+                            ['key' => 'export', 'route' => 'admin.payments-v2.export'],
+                        ],
+                    ],
                     'actions' => [
                         ['key' => 'create', 'route' => 'admin.payments.create'],
                         ['key' => 'export', 'route' => 'admin.payments.export'],

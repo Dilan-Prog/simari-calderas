@@ -108,7 +108,7 @@ class DeleteController extends Controller
         if ($apps->isEmpty()) {
             return [];
         }
-        $payUrl = fn ($id) => Route::has('admin.payments.show') ? route('admin.payments.show', $id) : null;
+        $payUrl = fn ($id) => \App\Support\SapPaymentsUi::showUrl((int) $id);
         $n = $apps->count();
         $first = $apps->first();
         $sum = round((float) $apps->sum('amount_applied'), 2);

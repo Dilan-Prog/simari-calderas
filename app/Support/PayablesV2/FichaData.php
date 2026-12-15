@@ -159,7 +159,7 @@ class FichaData
 
             return [
                 'number' => $pm->number,
-                'url' => Route::has('admin.payments.show') ? route('admin.payments.show', $pm->id) : null,
+                'url' => \App\Support\SapPaymentsUi::showUrl($pm->id),
                 'date' => SapDate::d($pm->payment_date),
                 'method' => trim(($pm->paymentMethod?->name ?: 'Sin método') . ($ref !== '' ? ' · ' . $ref : '')),
                 'amount' => self::money($a->amount_applied),

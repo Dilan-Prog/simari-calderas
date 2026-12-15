@@ -58,13 +58,13 @@ Route::controller(PaymentController::class)
     ->prefix('pagos')
     ->name('payments.')
     ->group(function () {
-        Route::get('/', 'index')->name('index');
+        Route::get('/', 'index')->name('index')->middleware('sap.payments.prefer');
         Route::get('/exportar', 'export')->name('export');
         Route::get('/documentos-abiertos', 'openDocuments')->name('open-documents');
         Route::get('/conciliacion', 'reconciliation')->name('reconciliation');
-        Route::get('/nuevo', 'create')->name('create')->middleware('permission:payments,create');
+        Route::get('/nuevo', 'create')->name('create')->middleware(['permission:payments,create', 'sap.payments.prefer']);
         Route::post('/', 'store')->name('store')->middleware('permission:payments,create');
-        Route::get('/{id}', 'show')->whereNumber('id')->name('show');
+        Route::get('/{id}', 'show')->whereNumber('id')->name('show')->middleware('sap.payments.prefer');
         Route::get('/{id}/comprobante', 'proof')->whereNumber('id')->name('proof');
         Route::post('/{id}/aplicar', 'apply')->whereNumber('id')->name('apply')->middleware('permission:payments,edit');
         Route::delete('/{id}/aplicaciones/{application}', 'unapply')->whereNumber('id')->whereNumber('application')->name('unapply')->middleware('permission:payments,edit');
