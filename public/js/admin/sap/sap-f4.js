@@ -264,7 +264,10 @@
                 h += '</tr>';
             });
             h += '</tbody></table>';
+            // Si el foco estaba en la tabla (clic o flechas), vuelve a la tabla nueva: si no, cae en <body> y Enter/flechas/Esc dejan de responder.
+            var hadFocus = body.contains(document.activeElement);
             body.innerHTML = h;
+            if (hadFocus) { var g = body.querySelector('.sap-vh__grid'); if (g) g.focus({ preventScroll: true }); }
             var a = body.querySelector('tr.is-active');
             if (a && a.scrollIntoView) a.scrollIntoView({ block: 'nearest' });
         }
@@ -323,9 +326,6 @@
             // El segundo clic de un doble clic elige aquí: render() rehace las filas y el «dblclick» puede no llegar.
             if (!multi && e.detail >= 2) { if (choose()) handle.close('select'); return; }
             if (multi) toggle(row); else render();
-            // render() reemplaza la tabla que tenía el foco: sin esto el foco cae en <body> y Enter, flechas y Esc dejan de responder.
-            var g = body.querySelector('.sap-vh__grid');
-            if (g && !handle.el.contains(document.activeElement)) g.focus({ preventScroll: true });
         });
         body.addEventListener('dblclick', function (e) {
             var tr = e.target.closest('tr[data-i]');
