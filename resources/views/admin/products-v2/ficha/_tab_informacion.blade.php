@@ -33,9 +33,9 @@
 
                 <div class="sapf-field" id="fld-sku" data-field="sku" data-tab="informacion">
                     <span class="sapf-labelrow"><label for="sapfSku">SKU <span class="sapf-req">*</span></label>
-                        <span class="sapf-badge is-info">{{ $isCreate ? 'Automático' : 'Asignado' }}</span></span>
-                    <input type="text" id="sapfSku" name="sku" value="{{ $product->sku }}" readonly class="is-locked is-mono">
-                    <p class="sapf-help">{{ $isCreate ? 'Consecutivo: se asigna al guardar.' : 'No se cambia: lo usan cotizaciones y facturas.' }}</p>
+                        <span class="sapf-badge is-info" @if ($isCreate) title="Lo asigna el sistema al abrir «Crear»: el siguiente consecutivo después del último producto." @endif>{{ $isCreate ? 'Automático' : 'Asignado' }}</span></span>
+                    <input type="text" id="sapfSku" name="sku" value="{{ $product->sku }}" readonly class="is-locked is-mono" aria-required="true" aria-describedby="msg-sku" title="{{ $isCreate ? 'Consecutivo automático: no se edita' : 'El SKU no se cambia' }}">
+                    @if ($isCreate)<p class="sapf-help" id="msg-sku" title="Formato ALMC-0000: consecutivo del último producto + 1. Obligatorio y único (máx. 100). Solo lectura.">Consecutivo automático · ALMC-0000</p>@else<p class="sapf-help" id="msg-sku">No se cambia: lo usan cotizaciones y facturas.</p>@endif
                 </div>
 
             <div class="sapf-field" id="fld-slug" data-field="slug" data-tab="informacion">

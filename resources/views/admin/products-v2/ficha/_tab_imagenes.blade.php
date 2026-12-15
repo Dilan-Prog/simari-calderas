@@ -2,8 +2,8 @@
 <section class="sapf-panel" data-sap-tab-panel="imagenes" id="sapfPanelImagenes" hidden>
     <div class="sapf-card has-bar" id="fld-images" data-field="images" data-tab="imagenes">
         <div class="sapf-card-bar">
-            <h2 class="sapf-card-title">Galería · <span id="sapfImgCount">{{ $product->images->count() }}</span></h2>
-            <p class="sapf-card-note">@if ($isView)Arrastra o usa las flechas para reordenar: el orden se guarda al momento. La posición 1 es la portada.@else Arrastra o usa las flechas para reordenar (en celular, mantén presionado). La posición 1 es la portada. JPG o PNG de hasta 2 MB.@endif</p>
+            <h2 class="sapf-card-title">Galería · <span id="sapfImgCount">{{ $product->images->count() }}</span>@unless ($isView) <span class="sapf-req" aria-hidden="true">*</span>@endunless</h2>
+            <p class="sapf-card-note">@if ($isView)Arrastra o usa las flechas para reordenar: el orden se guarda al momento. La posición 1 es la portada.@else La primera imagen es la portada. JPG, PNG o WebP de hasta 5 MB.@endif</p>
         </div>
 
         <ul class="sapf-gallery" id="sapfGallery" aria-label="Imágenes del producto">
@@ -31,7 +31,7 @@
             <strong class="sapf-dropzone-title">Suelta aquí las imágenes</strong>
             <span class="sapf-dropzone-sub">o pega con Ctrl+V · entran al final · la primera es la portada</span>
             <button type="button" class="sapf-btn is-sm" id="sapfPickImages">Elegir archivos</button>
-            <input type="file" id="sapfImageInput" accept="image/jpeg,image/png" multiple hidden>
+            <input type="file" id="sapfImageInput" accept="image/jpeg,image/png,image/webp" multiple hidden>
         </div>
         <div id="sapfDeletedImages"></div>
     </div>

@@ -504,7 +504,7 @@
     function syncStockRule() {
         var req = stockRequired();
         qsa('[data-stock-req]').forEach(function (n) { n.hidden = !req; });
-        qsa('[data-stock-help]').forEach(function (n) { n.textContent = req ? 'Puede ser 0.' : 'Un servicio no lleva existencia.'; });
+        qsa('[data-stock-help]').forEach(function (n) { n.textContent = req ? 'Puede ser 0 si se vende bajo pedido.' : 'Un servicio no lleva existencia.'; });
     }
 
     /* Estatus del encabezado según Activo. */
@@ -834,8 +834,8 @@
         if (!canTouchImages || IS_VIEW) { status('Toca «Editar» para agregar imágenes.', 'info'); return; }
         var added = 0;
         Array.prototype.forEach.call(fileList || [], function (f) {
-            if (!/^image\/(jpeg|png)$/.test(f.type)) { status('«' + f.name + '» no es JPG ni PNG.', 'warn'); return; }
-            if (f.size > C.imageMaxBytes) { status('«' + f.name + '» pesa más de 2 MB.', 'warn'); return; }
+            if (!/^image\/(jpeg|png|webp)$/.test(f.type)) { status('«' + f.name + '» no es JPG, PNG ni WebP.', 'warn'); return; }
+            if (f.size > C.imageMaxBytes) { status('«' + f.name + '» pesa más de 5 MB.', 'warn'); return; }
             var li = el('li', 'sapf-tile is-new');
             li.setAttribute('data-new', String(++newSeq));
             li.setAttribute('draggable', 'true');
@@ -1242,6 +1242,12 @@
         if (C.hasMaterialTypes && !draft && f4Wrap('material_type_id') && !f4Value('material_type_id')) add('material_type_id', 'Elige el tipo de material.');
         if (!f4Value('brand_id')) add('brand_id', 'Elige la marca.');
         if (!f4Value('category_id')) add('category_id', 'Elige la categoría principal.');
+        // Crear (diseño ProductoCrear): portada, título SEO y meta descripción son obligatorios; el borrador no los pide.
+        if (IS_CREATE && !draft) {
+            if (!qsa('#sapfGallery > li').length) add('images', 'Sube al menos una imagen; la primera es la portada.');
+            if (seoTitle && !seoTitle.value.trim()) add('seo_title', 'Escribe el título SEO.');
+            if (seoDesc && !seoDesc.value.trim()) add('seo_description', 'Escribe la meta descripción.');
+        }
         if (slugInput && slugInput.value && slugState.checked === slugInput.value.trim() && !slugState.available && slugState.usedBy) {
             add('slug', 'Este slug ya lo usa «' + slugState.usedBy.name + '»; usa uno distinto.');
         }
@@ -1591,6 +1597,7 @@
 
     var S0 = sap();
     if (S0.dirty && S0.dirty.onSave) S0.dirty.onSave(function () { return save({}); });
+    if (IS_CREATE && !qs('.sap-banner, [data-flash]')) status('Nuevo producto · los campos con * son obligatorios. El SKU es consecutivo; slug y título SEO se sugieren del nombre.', 'info');
 
     /* ───────────── acciones de la barra ───────────── */
     function copyProduct() {

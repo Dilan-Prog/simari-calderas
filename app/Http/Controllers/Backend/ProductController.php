@@ -1217,7 +1217,7 @@ class ProductController extends Controller
             'primary_supplier_sku' => 'nullable|string|max:100',
             'expected_updated_at'  => 'nullable|string|max:40',
             'images'            => 'nullable|array',
-            'images.*'          => 'image|mimes:jpeg,jpg,png|max:2048',
+            'images.*'          => 'image|mimes:jpeg,jpg,png,webp|max:5120',
             'image_urls'        => 'nullable|array',
             'image_urls.*'      => 'url|max:2048',
             // FIX: images reused from the "Biblioteca" picker are sent as
@@ -1537,7 +1537,7 @@ class ProductController extends Controller
             'primary_supplier_sku' => 'nullable|string|max:100',
             'expected_updated_at'  => 'nullable|string|max:40',
             'images'            => 'nullable|array',
-            'images.*'          => 'image|mimes:jpeg,jpg,png|max:2048',
+            'images.*'          => 'image|mimes:jpeg,jpg,png,webp|max:5120',
             'image_urls'        => 'nullable|array',
             'image_urls.*'      => 'url|max:2048',
             'existing_image_ids'   => 'nullable|array',

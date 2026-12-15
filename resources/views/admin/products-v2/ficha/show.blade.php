@@ -91,7 +91,7 @@
         'canSeeCosts'   => $canSeeCosts,
         'hasMaterialTypes' => $hasMaterialTypes,
         'isActive'      => (bool) ($product->is_active ?? true),
-        'imageMaxBytes' => 2 * 1024 * 1024,
+        'imageMaxBytes' => 5 * 1024 * 1024,
         'docMaxBytes'   => 5 * 1024 * 1024,
         // Fase 6: bloqueo de edición, borrador como versión aparte y plantillas de specs.
         'lock'          => $lock ?? null,
@@ -122,7 +122,7 @@
 @endpush
 
 @section('content')
-<x-sap.page :f4-selects="true" :sap-dates="true" :title="$title" :breadcrumb="$breadcrumb" :actions="$actions" :mode="$mode" module="Ecommerce › Productos" :back="$backUrl" :classic-url="$config['classicEditUrl']" :up="$backUrl" find-scope="campos del producto">
+<x-sap.page :f4-selects="true" :sap-dates="true" :title="$title" :breadcrumb="$breadcrumb" :actions="$actions" :mode="$mode" module="Ecommerce › Productos" :back="$backUrl" :classic-url="$config['classicEditUrl']" :up="$backUrl" find-scope="campos del producto" :toolbar-label="$isCreate ? 'Acciones del nuevo producto' : 'Acciones del producto'">
     <x-slot:header>
         @include('admin.products-v2.ficha._header')
     </x-slot:header>

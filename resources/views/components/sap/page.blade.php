@@ -12,6 +12,7 @@
     'statusTone' => 'ok',
     'statusMeta' => null,
     'findScope' => 'en esta pantalla',
+    'toolbarLabel' => null, // aria-label de la barra de acciones; por omisión «Acciones de {título}»
     'sapDates' => false,    // true: todo input[type=date] de la página se vuelve campo DD/MM/AAAA con calendario (sap-datepicker.js)
     'f4Selects' => false,   // true: todo <select> de la página se pinta con lupa F4 (SAP.f4.select), ver sap-f4.js
 ])
@@ -156,7 +157,7 @@
     <x-sap.standard-bar :title="$title" :back="$stbBack" :up="$stbUp" :exit="$stbExit" :find-scope="$findScope" :search="! $headerOn" />
 
     <nav class="sap-actionbar" aria-label="Acciones">
-        <div class="sap-actionbar__buttons" role="toolbar" aria-label="Acciones de {{ $title ?: 'la pantalla' }}">
+        <div class="sap-actionbar__buttons" role="toolbar" aria-label="{{ $toolbarLabel ?: 'Acciones de ' . ($title ?: 'la pantalla') }}">
             @foreach ($items as $it)
                 @if ($it['type'] === 'sep')
                     <span class="sap-actionbar__sep" aria-hidden="true"></span>
