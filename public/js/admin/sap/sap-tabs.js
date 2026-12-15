@@ -58,9 +58,21 @@
         if (badge.title) el.setAttribute('title', badge.title); else el.removeAttribute('title');
     }
 
+    /* Contador aparte del estado (✓ / punto / errores): solo existe en pestañas que lo declaran con 'count'. */
+    function setCount(key, n) {
+        var b = bar();
+        if (!b) return;
+        var el = b.querySelector('[data-sap-tab="' + key + '"] [data-sap-tab-count]');
+        if (!el) return;
+        n = parseInt(n, 10) || 0;
+        el.hidden = n <= 0;
+        el.textContent = n > 0 ? String(n) : '';
+    }
+
     SAP.tabs = {
         show: show,
         setBadge: setBadge,
+        setCount: setCount,
         current: function () { var b = bar(); return b ? b.getAttribute('data-active') : null; }
     };
 

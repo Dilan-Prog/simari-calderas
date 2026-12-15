@@ -27,7 +27,7 @@
             ['id' => 'redo', 'label' => 'Rehacer', 'icon' => 'redo', 'shortcut' => 'Ctrl+Y', 'group' => 3, 'enabled' => false],
             ['id' => 'copy', 'label' => 'Copiar', 'icon' => 'copy', 'group' => 4, 'enabled' => false, 'tooltip' => 'Disponible después de crear el producto'],
             ['id' => 'delete', 'label' => 'Eliminar', 'icon' => 'trash', 'group' => 4, 'enabled' => false, 'danger' => true, 'tooltip' => 'Disponible después de crear el producto', 'permission' => ['products', 'delete']],
-            ['id' => 'print', 'label' => 'Imprimir', 'icon' => 'printer', 'shortcut' => 'Ctrl+P', 'group' => 5, 'enabled' => false, 'tooltip' => 'Disponible después de crear el producto'],
+            ['id' => 'print', 'label' => 'Imprimir', 'icon' => 'printer', 'shortcut' => 'Ctrl+P', 'group' => 5, 'enabled' => false, 'iconOnly' => true, 'tooltip' => 'Disponible después de crear el producto'],
         ];
     } else {
         $common = [
@@ -35,8 +35,8 @@
             ['id' => 'delete', 'label' => 'Eliminar', 'icon' => 'trash', 'shortcut' => 'Supr', 'group' => 4, 'danger' => true, 'permission' => ['products', 'delete']],
             ['id' => 'history', 'label' => 'Historial', 'icon' => 'history', 'shortcut' => 'Ctrl+Shift+H', 'group' => 5],
             ['id' => 'refresh', 'label' => 'Actualizar', 'icon' => 'refresh', 'shortcut' => 'F5', 'group' => 5],
-            ['id' => 'print', 'label' => 'Imprimir', 'icon' => 'printer', 'shortcut' => 'Ctrl+P', 'group' => 6],
-            ['id' => 'preview', 'label' => 'Vista previa', 'icon' => 'external', 'shortcut' => 'Ctrl+Shift+P', 'group' => 6,
+            ['id' => 'print', 'label' => 'Imprimir', 'icon' => 'printer', 'shortcut' => 'Ctrl+P', 'group' => 6, 'iconOnly' => true, 'tooltip' => 'Imprimir la ficha (Ctrl+P)'],
+            ['id' => 'preview', 'label' => 'Vista previa', 'icon' => 'eye', 'shortcut' => 'Ctrl+Shift+P', 'group' => 6, 'iconOnly' => true, 'tooltip' => 'Vista previa en la tienda',
                 'href' => ($product->slug && R::has('product.show')) ? route('product.show', $product->slug) : null],
         ];
         if ($isView) {
@@ -61,7 +61,12 @@
 
     $tabDefs = [];
     foreach ($tabs as $key => $label) {
-        $tabDefs[] = ['key' => $key, 'label' => $label, 'badge' => null];
+        $def = ['key' => $key, 'label' => $label, 'badge' => null];
+        // Contadores del diseño (aparte del punto de estado): imágenes, documentos cargados y bloques asignados.
+        if ($key === 'imagenes') $def['count'] = $product->images->count();
+        if ($key === 'especificaciones') $def['count'] = $product->documents->count();
+        if ($key === 'bloques') $def['count'] = (int) ($blockCount ?? 0);
+        $tabDefs[] = $def;
     }
 
     $saveUrl = $isCreate ? route('admin.products.store') : route('admin.products.update', $pid);

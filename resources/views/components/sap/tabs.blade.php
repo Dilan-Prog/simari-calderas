@@ -1,5 +1,5 @@
 @props([
-    'tabs' => [],        // [['key'=>'informacion','label'=>'Información básica','badge'=>null|['type'=>'count','value'=>3]]]
+    'tabs' => [],        // [['key'=>'informacion','label'=>'Información básica','badge'=>null|['type'=>'count','value'=>3], 'count'=>?int]] · 'count' agrega un contador aparte del estado
     'active' => null,
     'pageKey' => null,   // clave para recordar la última pestaña (localStorage)
 ])
@@ -24,6 +24,10 @@
             <span class="sap-tab__label">{{ $t['label'] }}</span>
             <span class="sap-tab__badge" data-sap-tab-badge
                   @if ($b) data-type="{{ $b['type'] }}" @else hidden @endif>@if ($b){{ $b['type'] === 'ok' ? '✓' : ($b['type'] === 'pending' ? '' : ($b['value'] ?? '')) }}@endif</span>
+            @if (array_key_exists('count', $t))
+                @php $cn = (int) ($t['count'] ?? 0); @endphp
+                <span class="sap-tab__count" data-sap-tab-count @if ($cn <= 0) hidden @endif>{{ $cn > 0 ? $cn : '' }}</span>
+            @endif
         </button>
     @endforeach
 </div>

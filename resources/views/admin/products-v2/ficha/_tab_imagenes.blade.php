@@ -6,7 +6,27 @@
             <p class="sapf-card-note">@if ($isView)Arrastra o usa las flechas para reordenar: el orden se guarda al momento. La posición 1 es la portada.@else La primera imagen es la portada. JPG, PNG o WebP de hasta 5 MB.@endif</p>
         </div>
 
-        <ul class="sapf-gallery" id="sapfGallery" aria-label="Imágenes del producto">
+        {{-- Selección múltiple: clic, Ctrl/Cmd+clic (agrega o quita) y Shift+clic (rango); Esc limpia. --}}
+        <div class="sapf-imgsel" id="sapfImgSel" role="toolbar" aria-label="Acciones de las imágenes seleccionadas" hidden>
+            <span class="sapf-imgsel-n"><b data-imgsel-count>0</b> <span data-imgsel-label>imágenes seleccionadas</span></span>
+            <button type="button" class="sapf-btn is-sm" data-imgsel="start" title="La primera seleccionada queda como portada">Mover al inicio</button>
+            <button type="button" class="sapf-btn is-sm" data-imgsel="end">Mover al final</button>
+            @unless ($isView)
+                <button type="button" class="sapf-btn is-sm is-danger-outline" data-imgsel="remove">Quitar (<span data-imgsel-count>0</span>)</button>
+            @endunless
+            <button type="button" class="sapf-link" data-imgsel="clear" title="Esc">Quitar selección</button>
+        </div>
+        @unless ($isView)
+            <div class="sapf-ordernote" id="sapfOrderNote" role="status" hidden>
+                <span class="sapf-ordernote-dot" aria-hidden="true"></span>
+                <span>Orden modificado</span>
+                <span aria-hidden="true">·</span>
+                <button type="button" class="sapf-link" data-order-save>Guardar</button>
+            </div>
+        @endunless
+
+        <ul class="sapf-gallery" id="sapfGallery" aria-label="Imágenes del producto" data-multiselect
+            title="Clic selecciona · Ctrl+clic agrega o quita · Shift+clic selecciona un rango">
             @foreach ($product->images as $i => $img)
                 <li class="sapf-tile" data-image-id="{{ $img->id }}" draggable="{{ $isView && !$canEdit ? 'false' : 'true' }}" tabindex="0"
                     aria-label="{{ $product->name }}, posición {{ $i + 1 }} de {{ $product->images->count() }}{{ $i === 0 ? ', portada' : '' }}">
@@ -32,6 +52,11 @@
             <span class="sapf-dropzone-sub">o pega con Ctrl+V · entran al final · la primera es la portada</span>
             <button type="button" class="sapf-btn is-sm" id="sapfPickImages">Elegir archivos</button>
             <input type="file" id="sapfImageInput" accept="image/jpeg,image/png,image/webp" multiple hidden>
+        </div>
+        <div class="sapf-upbar" id="sapfUploadBar" role="progressbar" aria-label="Subiendo archivos" hidden>
+            <span class="sapf-upbar-label">Subiendo…</span>
+            <span class="sapf-upbar-track"><span class="sapf-upbar-fill" data-upbar-fill></span></span>
+            <span class="sapf-upbar-pct" data-upbar-pct></span>
         </div>
         <div id="sapfDeletedImages"></div>
     </div>
