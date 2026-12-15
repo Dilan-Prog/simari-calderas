@@ -56,6 +56,7 @@
                                 @endif
                             </span>
                         </div>
+                        @unless ($ro)
                         <div class="qd-f">
                             <span class="qd-f__l">Entrega rápida</span>
                             <span class="qd-chips" role="group" aria-label="Entrega rápida">
@@ -65,6 +66,7 @@
                                 @endforeach
                             </span>
                         </div>
+                        @endunless
                     </div>
                 </div>
                 <div class="qd-sep">

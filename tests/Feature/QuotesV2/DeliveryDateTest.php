@@ -57,6 +57,11 @@ class DeliveryDateTest extends TestCase
             $this->assertMatchesRegularExpression('/data-set-date="delivery_date" data-days="' . $days . '"[^>]*>' . preg_quote($label, '/') . '</', $html);
         }
         $this->assertStringNotContainsString('data-value="Inmediato"', $html);
+
+        // En Ver (solo lectura) no aparece «Entrega rápida».
+        $ver = $this->actingAs($admin)->get(route('admin.quotes-v2.show', $q))->assertOk()->getContent();
+        $this->assertStringNotContainsString('data-set-date=', $ver);
+        $this->assertStringNotContainsString('Entrega rápida</span>', $ver);
     }
 
     public function test_pdf_y_vista_usan_la_fecha_y_las_anteriores_su_texto(): void

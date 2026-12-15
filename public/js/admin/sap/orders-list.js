@@ -727,11 +727,12 @@
     function actionBtns(id) { return Array.prototype.slice.call(document.querySelectorAll('[data-sap-action="' + id + '"]')); }
     function syncRqActions() {
         if (!grid) return;
-        var n = targetRows().length;
-        var checked = grid.checkedIds().length;
+        // Aprobar (n): n = requisiciones en Revisión entre las marcadas (o la fila activa); sin ninguna, deshabilitado.
+        var n = targetRows().filter(function (id) { var r = grid.rowById(id); return r && r.status === 'pendiente'; }).length;
         actionBtns('rq-approve').forEach(function (b) {
             var lbl = b.querySelector('.sap-btn__label');
-            if (lbl) lbl.textContent = checked ? 'Aprobar (' + checked + ')' : 'Aprobar';
+            if (lbl) lbl.textContent = n ? 'Aprobar (' + n + ')' : 'Aprobar';
+            b.title = n ? '' : 'Marca requisiciones en Revisión para aprobarlas';
             b.setAttribute('aria-label', lbl ? lbl.textContent : 'Aprobar');
         });
         if (SAP.actions) SAP.actions.setEnabled('rq-approve', !!can.edit && n > 0);
