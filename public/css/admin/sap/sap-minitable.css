@@ -44,3 +44,6 @@ th:not(.is-sorted) .sap-mt__arrow { display: none; }
 .sap-mt__num { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; }
 .sap-mt__sel { margin-left: auto; color: #4b5563; }
 .sap-mt__empty { padding: 16px 14px; font-size: 12.5px; color: #4b5563; background: #ffffff; border-radius: 0 0 7px 7px; }
+
+/* Sin botones (tabla vacía) la barra no se pinta como franja gris. */
+.sap-mt__bar:not(:has(*)) { display: none; }
