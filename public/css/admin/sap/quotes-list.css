@@ -147,9 +147,9 @@
 .ql-body.is-flow-off { grid-template-columns: minmax(0, 1fr); }
 .ql-body.is-flow-off .ql-flow { display: none; }
 .ql-flow { position: sticky; top: 8px; background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; font-size: 12px; min-width: 0; }
-.ql-flow__head { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid #eef0f3; }
-.ql-flow__title { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #374151; }
-.ql-flow__num { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; color: #6b7280; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ql-flow__head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; padding: 8px 10px; border-bottom: 1px solid #eef0f3; }
+.ql-flow__title { white-space: nowrap; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #374151; }
+.ql-flow__num { order: 3; flex-basis: 100%; font-weight: 600; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; color: #6b7280; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ql-flow__close { margin-left: auto; font-size: 16px; line-height: 1; }
 .ql-flow__body { padding: 10px; }
 .ql-flow__empty { margin: 0; color: #6b7280; line-height: 1.45; }

@@ -81,6 +81,7 @@ class QuoteListFlowExportTest extends TestCase
         $this->assertSame(route('admin.orders-v2.show', $order), $req['url']);
 
         $this->assertSame('OC-2026-0007', $steps['po']['nodes'][0]['number']);
+        $this->assertSame('Pendiente (proveedor)', $steps['po']['nodes'][0]['status']);
         $this->assertSame(route('admin.orders-v2.show', $order) . '?tab=ordenes', $steps['po']['nodes'][0]['url']);
 
         $ent = $steps['delivery']['nodes'][0];
@@ -92,6 +93,7 @@ class QuoteListFlowExportTest extends TestCase
         $this->assertStringStartsWith('CXC-', $cxc['number']);
         $this->assertNotNull($cxc['url']);
         $this->assertSame('Sin factura', $cxc['sub']);
+        $this->assertSame('Pendiente', $cxc['status']);
     }
 
     public function test_flujo_respeta_el_permiso_de_cotizaciones(): void
