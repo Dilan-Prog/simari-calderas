@@ -309,7 +309,7 @@
             }, function () { busy = false; errBox.hidden = false; errBox.textContent = 'Sin conexión: no se creó la entrega.'; return false; });
         }
 
-        var handle = SAP.dialog.open({
+        var handle = SAP.dialog.open({ closeOnBackdrop: false, // con datos capturados: un clic fuera (p. ej. donde estaba el botón antes del aviso) no cierra ni pierde la entrega
             title: 'Crear entrega (parcial)',
             hint: C.number || '',
             content: box,
@@ -386,7 +386,7 @@
                 return false;
             }, function () { err.textContent = 'Sin conexión: no se rechazó.'; err.hidden = false; return false; });
         }
-        var h = SAP.dialog.open({
+        var h = SAP.dialog.open({ closeOnBackdrop: false,
             title: 'Rechazar requisición', hint: C.number || '', content: box, width: 520, className: 'ov-dialog',
             buttons: [
                 { label: 'Cancelar', onClick: function () { return true; } },
@@ -491,7 +491,7 @@
             });
         }
 
-        var handle = SAP.dialog.open({
+        var handle = SAP.dialog.open({ closeOnBackdrop: false,
             title: 'Cambiar estado',
             hint: C.number || '',
             content: box,

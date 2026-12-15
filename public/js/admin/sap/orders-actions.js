@@ -203,7 +203,7 @@
             if (p.recipient_email) b.recipient_email = p.recipient_email;
             return b;
         };
-        SAP.dialog.open({
+        SAP.dialog.open({ closeOnBackdrop: false,
             title: 'Crear envío', hint: state.order.number, content: box, width: 620, className: 'oa-dialog',
             buttons: [
                 { label: 'Cancelar', onClick: function () { return true; } },
@@ -229,7 +229,7 @@
             + field('address', 'Dirección', p.address, { textarea: true, wide: true, req: true })
             + '</div><div class="oa-error" role="alert" hidden></div>'
             + '<p class="oa-more"><a href="' + esc(s.moduleUrl) + '">Abrir el formulario completo de Recolecciones</a></p>';
-        SAP.dialog.open({
+        SAP.dialog.open({ closeOnBackdrop: false,
             title: 'Crear recolección', hint: state.order.number, content: box, width: 620, className: 'oa-dialog',
             buttons: [
                 { label: 'Cancelar', onClick: function () { return true; } },
@@ -268,7 +268,7 @@
             + '<p class="oa-note">' + (pv.source === 'quote' ? 'Importe de la cotización origen (las partidas de la requisición no tienen precio).' : 'Importe de las partidas de la requisición (precio × cantidad − descuento) más IVA.') + '</p>'
             + '<div class="oa-grid">' + field('credit_days', 'Días de crédito', 0, { type: 'number', min: 0 }) + '</div>'
             + '<div class="oa-error" role="alert" hidden></div>';
-        SAP.dialog.open({
+        SAP.dialog.open({ closeOnBackdrop: false,
             title: 'Generar cuenta por cobrar', hint: state.order.number, content: box, width: 440, className: 'oa-dialog',
             buttons: [
                 { label: 'Cancelar', onClick: function () { return true; } },
