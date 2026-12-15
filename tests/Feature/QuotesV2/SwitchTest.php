@@ -76,10 +76,15 @@ class SwitchTest extends TestCase
         $this->enableQuotesV2(false);
         $admin = $this->makeAdmin();
         $this->actingAs($admin)->get(route('admin.quotes.create'))->assertOk(); // sin solo v2: la clásica sigue
+        // Setting guarda un caché estático por proceso: se apaga al final aunque falle, para no afectar a las pruebas clásicas.
         \App\Models\Setting::set('ui.sap_nav_only_v2', '1');
-        $this->assertTrue(\App\Support\SapQuotesUi::defaultOn());
-        $this->actingAs($admin)->get(route('admin.quotes.create', ['delivery_date' => '2027-01-15', 'from_lead' => 7]))
-            ->assertRedirect(route('admin.quotes-v2.create', ['from_lead' => 7, 'delivery_date' => '2027-01-15']));
+        try {
+            $this->assertTrue(\App\Support\SapQuotesUi::defaultOn());
+            $this->actingAs($admin)->get(route('admin.quotes.create', ['delivery_date' => '2027-01-15', 'from_lead' => 7]))
+                ->assertRedirect(route('admin.quotes-v2.create', ['from_lead' => 7, 'delivery_date' => '2027-01-15']));
+        } finally {
+            \App\Models\Setting::set('ui.sap_nav_only_v2', '0');
+        }
     }
 
     public function test_crear_acepta_tiempo_de_entrega_y_vigencia_prellenados_y_editables(): void
