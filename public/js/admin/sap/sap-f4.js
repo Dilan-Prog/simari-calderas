@@ -231,7 +231,7 @@
             var h = '<table class="sap-vh__grid" role="grid" tabindex="0" aria-label="' + esc(noun()[1]) + ': flechas para moverte, Enter o doble clic para elegir"' + (multi ? ' aria-multiselectable="true"' : '') + '><colgroup><col style="width:34px">' + (multi ? '<col style="width:30px">' : '');
             cols.forEach(function (c) { h += '<col' + (c.width ? ' style="width:' + esc(c.width) + '"' : '') + '>'; });
             h += '</colgroup><thead><tr><th scope="col" class="sap-vh__rnh"><span class="sap-sr-only">Fila</span></th>';
-            if (multi) h += '<th scope="col" class="sap-vh__ckh"><span class="sr-only">Marcar</span></th>';
+            if (multi) h += '<th scope="col" class="sap-vh__ckh"><span class="sap-sr-only">Marcar</span></th>';
             cols.forEach(function (c) {
                 var on = state.sortKey === c.key;
                 h += '<th scope="col" aria-sort="' + (on ? (state.sortDir > 0 ? 'ascending' : 'descending') : 'none') + '" class="' + (on ? 'is-sorted' : '') + '">' +
@@ -320,11 +320,16 @@
             if (!tr) return;
             state.active = +tr.getAttribute('data-i');
             var row = state.view[state.active];
+            // El segundo clic de un doble clic elige aquí: render() rehace las filas y el «dblclick» puede no llegar.
+            if (!multi && e.detail >= 2) { if (choose()) handle.close('select'); return; }
             if (multi) toggle(row); else render();
+            // render() reemplaza la tabla que tenía el foco: sin esto el foco cae en <body> y Enter, flechas y Esc dejan de responder.
+            var g = body.querySelector('.sap-vh__grid');
+            if (g && !handle.el.contains(document.activeElement)) g.focus({ preventScroll: true });
         });
         body.addEventListener('dblclick', function (e) {
             var tr = e.target.closest('tr[data-i]');
-            if (!tr) return;
+            if (!tr || !handle.el.isConnected) return;
             state.active = +tr.getAttribute('data-i');
             if (!multi && choose()) handle.close('select');
         });
@@ -383,7 +388,7 @@
             var f = (mode === 'edit' ? state.editFields : state.createFields) || [];
             state.formMode = { mode: mode, row: row || null };
             var std = !!(row && row.standard);
-            var title = mode === 'edit' ? 'Editar «' + (row.label || row.id) + '»' : 'Nuevo ' + noun()[0];
+            var title = mode === 'edit' ? 'Editar «' + (row.label || row.id) + '»' : 'Crear ' + noun()[0];   // «Crear etiqueta», igual que el botón (no «Nuevo etiqueta»)
             var narrowFirst = f.length && f[0].key === 'code';
             var h = '<span class="sap-vh__ftitle">' + esc(title) + '</span><div class="sap-vh__fgrid' + (narrowFirst ? ' is-code' : '') + '">';
             f.forEach(function (fd, i) {
