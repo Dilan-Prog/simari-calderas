@@ -311,9 +311,9 @@
         var wa = L.wa || {};
         var h = '<div class="d-surf d-line" style="flex-shrink: 0; display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: #ffffff; border-bottom: 1px solid #eef0f2; flex-wrap: wrap;">'
             + '<span style="width: 42px; height: 42px; border-radius: 50%; background: #ffedd5; color: #c2410c; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 800; flex-shrink: 0;">' + esc(initials(L.name)) + '</span>'
-            + '<div style="min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px;"><div style="display: flex; align-items: center; gap: 8px; min-width: 0;">'
-            + '<h2 class="d-ink" style="margin: 0; font-size: 16px; font-weight: 800; color: #17191c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;">' + esc(L.name) + '</h2>'
-            + '<p class="d-mut" style="margin: 0; font-size: 12.5px; color: #6b7280; white-space: nowrap;">' + esc(L.subtitle) + '</p>'
+            + '<div style="min-width: 200px; flex: 1 1 200px; display: flex; flex-direction: column; gap: 3px;"><div style="display: flex; align-items: center; gap: 8px; min-width: 0;">'
+            + '<h2 class="d-ink" style="margin: 0; font-size: 16px; font-weight: 800; color: #17191c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 4em; flex: 0 1 auto;">' + esc(L.name) + '</h2>'
+            + '<p class="d-mut" style="margin: 0; font-size: 12.5px; color: #6b7280; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 3 auto;" title="' + esc(L.subtitle) + '">' + esc(L.subtitle) + '</p>'
             + '<span title="' + esc(L.ch.label) + '" style="display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0;">' + chIcons(L.ch, 12) + '</span>'
             + (wa.channel ? '<span title="Canal de WhatsApp de esta conversación: ' + esc(wa.channelLabel || '') + '" style="display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 800; letter-spacing: .04em; line-height: 1.5; background: ' + (wa.channel === 'qr' ? '#dcfce7' : '#e0f2fe') + '; color: ' + (wa.channel === 'qr' ? '#15803d' : '#0369a1') + '; flex-shrink: 0;">' + (wa.channel === 'qr' ? 'QR' : 'API') + '</span>' : '')
             + '</div>';
@@ -602,9 +602,9 @@
         // Lead
         var sel = 'height: 34px; border: 1px solid #d4d7dc; border-radius: 8px; padding: 0 8px; font: 400 13.5px Inter, sans-serif; color: #17191c; background: #ffffff;';
         var l = '<div style="padding: 0 12px 12px; display: flex; flex-direction: column; gap: 10px;">'
-            + '<label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: #374151;">Etapa (Embudo de Venta)<select data-f4-select class="lw-f d-field" data-a="stageSel"' + (CAN.edit && (L.stages || []).length ? '' : ' disabled') + ' style="' + sel + '">'
+            + '<label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: #374151;">Etapa (Embudo de Venta)<select class="lw-f d-field" data-a="stageSel"' + (CAN.edit && (L.stages || []).length ? ' data-f4-select' : ' disabled') + ' style="' + sel + '">'
             + ((L.stages || []).length ? L.stages.map(function (s) { return '<option value="' + s.id + '"' + (s.id === L.stageId ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') : '<option>—</option>') + '</select></label>'
-            + '<label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: #374151;">Responsable<select data-f4-select class="lw-f d-field" data-a="assignSel"' + (CAN.edit ? '' : ' disabled') + ' style="' + sel + '"><option value="">Sin asignar</option>'
+            + '<label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: #374151;">Responsable<select class="lw-f d-field" data-a="assignSel"' + (CAN.edit ? ' data-f4-select' : ' disabled') + ' style="' + sel + '"><option value="">Sin asignar</option>'
             + (D.users || []).map(function (u) { return '<option value="' + u.id + '"' + (String(u.id) === String(L.assignee) ? ' selected' : '') + '>' + esc(u.name) + '</option>'; }).join('') + '</select></label>'
             + '<dl style="margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 13px;">' + DT + 'Creado</dt><dd class="d-ink" style="' + DD + '">' + esc(dash(L.created)) + '</dd></dl></div>';
         h += card('lead', 'Lead', l, true);
@@ -1262,9 +1262,11 @@
         post(idUrl(U.customer, L.id), fd, { follow: false }).then(function (res) {
             if (!res) return;
             if (!res.ok) { S.custErr = errText(res); renderModal(); return; }
-            S.cu = null; S.custErr = ''; S.newDealOpen = true;
+            // «+ Nuevo negocio» se abre solo si el lead aún no tiene negocio (si ya lo tiene, queda cerrado).
+            var hasDeal = !!(L.deals && L.deals.length);
+            S.cu = null; S.custErr = ''; S.newDealOpen = hasDeal ? null : true;
             closeModal();
-            say('ok', L.name + ' ya es cliente · ahora puedes crear su negocio');
+            say('ok', L.name + ' ya es cliente' + (hasDeal ? '' : ' · ahora puedes crear su negocio'));
             load({ lead: L.id, keepDrafts: true });
         });
     }

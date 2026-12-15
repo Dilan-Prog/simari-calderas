@@ -712,9 +712,10 @@ Route::controller(WhatsappFunnelController::class)
     ->prefix('embudo-de-venta')
     ->name('whatsapp-funnel.')
     ->group(function () {
-        Route::get('/', 'index')->name('index');
+        // Con el Embudo v2 encendido, el tablero y la Configuración clásicos llevan a la vista nueva (sap.funnel.prefer).
+        Route::get('/', 'index')->name('index')->middleware('sap.funnel.prefer');
         // Configuración del embudo: qué WhatsApp se usa y desde qué correo se contesta.
-        Route::get('/configuracion', [\App\Http\Controllers\Backend\FunnelSettingsController::class, 'edit'])->name('settings')->middleware('permission:sales-funnel,edit');
+        Route::get('/configuracion', [\App\Http\Controllers\Backend\FunnelSettingsController::class, 'edit'])->name('settings')->middleware(['permission:sales-funnel,edit', 'sap.funnel.prefer']);
         Route::post('/configuracion', [\App\Http\Controllers\Backend\FunnelSettingsController::class, 'update'])->name('settings.update')->middleware('permission:sales-funnel,edit');
         Route::post('/configuracion/probar-correo', [\App\Http\Controllers\Backend\FunnelSettingsController::class, 'testMail'])->name('settings.test-mail')->middleware(['permission:sales-funnel,edit', 'throttle:6,1']);
         // Fase 14 (quick action "WhatsApp" de la tarjeta de Deal): busca o
