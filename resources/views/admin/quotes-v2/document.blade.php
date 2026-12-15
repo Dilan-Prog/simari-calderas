@@ -35,7 +35,8 @@
         'isr' => $num($val('isr_retention_rate', 0)),
         'discount_percent' => $val('discount_percent', $isCreate ? 0 : null),
         'valid_until' => $val('valid_until', $isCreate ? $d['valid_until'] : null),
-        'delivery_time' => $val('delivery_time', ''),
+        'delivery_time' => $val('delivery_time', ''), // texto anterior (solo lectura)
+        'delivery_date' => $val('delivery_date', null),
         'warranty' => $val('warranty', $isCreate ? $d['warranty'] : null),
         'payment_terms' => $val('payment_terms', $isCreate ? '50 % de anticipo con la orden de compra y 50 % contra entrega' : ''),
         'notes' => $val('notes', ''),

@@ -41,6 +41,7 @@ class Quote extends Model
         'total',
         'valid_until',
         'delivery_time',
+        'delivery_date',
         'sent_at',
         'last_reminder_sent_at',
         'accepted_at',
@@ -87,6 +88,7 @@ class Quote extends Model
         'isr_retention_total'  => 'decimal:2',
         'total'                => 'decimal:2',
         'valid_until'          => 'date',
+        'delivery_date'        => 'date',
         'terms_selection'      => 'array',
         'sent_at'              => 'datetime',
         'last_reminder_sent_at' => 'datetime',
@@ -188,6 +190,25 @@ class Quote extends Model
             return true;
         }
         return in_array($this->status, ['draft', 'sent']);
+    }
+
+    /**
+     * Entrega general para vistas y PDF: la fecha (DD/MM/AAAA) si la hay; si no, el texto anterior
+     * (delivery_time, cotizaciones previas a la fecha). null si no hay ninguno.
+     */
+    public function deliveryLabel(): ?string
+    {
+        if ($this->delivery_date) {
+            return \App\Support\SapDate::d($this->delivery_date);
+        }
+
+        return filled($this->delivery_time) ? (string) $this->delivery_time : null;
+    }
+
+    /** «Fecha de entrega» con fecha; «Tiempo de entrega» con el texto anterior. */
+    public function deliveryCaption(): string
+    {
+        return $this->delivery_date ? 'Fecha de entrega' : 'Tiempo de entrega';
     }
 
     public function getIsExpiredAttribute(): bool

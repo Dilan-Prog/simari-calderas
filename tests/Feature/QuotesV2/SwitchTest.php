@@ -73,21 +73,21 @@ class SwitchTest extends TestCase
 
     public function test_crear_acepta_tiempo_de_entrega_y_vigencia_prellenados_y_editables(): void
     {
-        // Contrato del Embudo «Crear cotización»: ?delivery_time=…&validity_days=n (o ?valid_until=DD/MM/AAAA).
+        // Contrato del Embudo «Crear cotización»: ?delivery_date=aaaa-mm-dd&validity_days=n (o ?valid_until=DD/MM/AAAA).
         $this->enableQuotesV2(true);
         $admin = $this->makeAdmin();
-        $params = ['customer_id' => 5, 'delivery_time' => '4 a 6 semanas', 'validity_days' => 45];
+        $params = ['customer_id' => 5, 'delivery_date' => today()->addDays(20)->toDateString(), 'validity_days' => 45];
         $this->actingAs($admin)->get(route('admin.quotes.create', $params))->assertRedirect(route('admin.quotes-v2.create', $params));
 
-        $doc = $this->actingAs($admin)->get(route('admin.quotes-v2.create', ['delivery_time' => '4 a 6 semanas', 'validity_days' => 45]))->assertOk()
-            ->assertSee('value="4 a 6 semanas"', false)
+        $doc = $this->actingAs($admin)->get(route('admin.quotes-v2.create', ['delivery_date' => today()->addDays(20)->toDateString(), 'validity_days' => 45]))->assertOk()
+            ->assertSee(\App\Support\SapDate::d(today()->addDays(20)))
             ->assertSee(\App\Support\SapDate::d(today()->addDays(45)))
             ->viewData('doc');
-        $this->assertSame('4 a 6 semanas', $doc['quote']['delivery_time']);
+        $this->assertSame(today()->addDays(20)->toDateString(), $doc['quote']['delivery_date']);
         $this->assertSame(today()->addDays(45)->toDateString(), $doc['quote']['valid_until']);
         $this->assertTrue($doc['quote']['editable']); // siguen editables en la cotización
-        $html = $this->actingAs($admin)->get(route('admin.quotes-v2.create', ['delivery_time' => 'X']))->getContent();
-        $this->assertDoesNotMatchRegularExpression('/name="delivery_time"[^>]*disabled/', $html);
+        $html = $this->actingAs($admin)->get(route('admin.quotes-v2.create'))->getContent();
+        $this->assertDoesNotMatchRegularExpression('/data-name="delivery_date"[^>]*sap-dp--disabled|id="qd-lead"[^>]*disabled/', $html);
 
         // valid_until DD/MM/AAAA manda sobre validity_days; fechas pasadas o inválidas se ignoran (queda hoy + 30).
         $fut = today()->addDays(10);

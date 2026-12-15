@@ -60,6 +60,7 @@ class QuoteService
                 'total'             => $totals['total'],
                 'valid_until'       => $data['valid_until'] ?? null,
                 'delivery_time'     => self::deliveryText($data['delivery_time'] ?? null),
+                'delivery_date'     => $data['delivery_date'] ?? null,
                 'notes'             => $data['notes'] ?? null,
                 'terms_conditions'  => $data['terms_conditions'] ?? null,
                 'terms_selection'   => $data['terms_selection'] ?? null,
@@ -139,6 +140,9 @@ class QuoteService
             ] + (array_key_exists('delivery_time', $data)
                 // Solo si viene: la app móvil / API que no lo manda no lo borra.
                 ? ['delivery_time' => self::deliveryText($data['delivery_time'])]
+                : []) + (array_key_exists('delivery_date', $data)
+                // Entrega general como fecha (Cotizaciones v2); quien no la manda no la borra.
+                ? ['delivery_date' => $data['delivery_date'] ?: null]
                 : []) + self::sapFields($data));
 
             // Las partidas se recrean: el tiempo de entrega de cada una se conserva cuando el llamador

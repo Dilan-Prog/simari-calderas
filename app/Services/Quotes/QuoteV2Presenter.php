@@ -365,6 +365,7 @@ class QuoteV2Presenter
             'discount_total' => (float) $q->discount_total,
             'valid_until' => $q->valid_until?->toDateString(),
             'delivery_time' => $q->delivery_time,
+            'delivery_date' => $q->delivery_date?->toDateString(),
             'warranty' => $q->warranty,
             'payment_terms' => $q->payment_terms,
             'notes' => $q->notes,
