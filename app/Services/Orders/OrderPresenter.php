@@ -250,17 +250,44 @@ class OrderPresenter
 
     public const PO_STATUS = ['pending' => ['Pendiente', 'warn'], 'accepted' => ['Aceptada', 'ok'], 'rejected' => ['Rechazada', 'bad']];
 
+    /**
+     * Estado visible de una OC en Requisiciones v2. En purchase_orders solo hay pending/accepted/rejected y
+     * «Aceptar» en Compras ES la recepción (PurchaseOrderService::applyStockReceipt da la entrada al inventario).
+     * v2 no recibe mercancía: si la requisición ya se entregó y la OC sigue pendiente, se dice tal cual
+     * («Sin recepción · requisición entregada») en vez de «Pendiente», y la sugerencia lleva a Compras.
+     *
+     * @return array{0: string, 1: string, 2: ?string} [etiqueta, tono, sugerencia]
+     */
+    public static function poStatus(?string $poStatus, ?string $orderStatus): array
+    {
+        if ($poStatus === 'accepted') {
+            return ['Recibida', 'ok', 'Aceptada en Compras: la mercancía ya entró al inventario'];
+        }
+        if ($poStatus === 'rejected') {
+            return ['Rechazada', 'bad', 'El proveedor la rechazó'];
+        }
+        if ($poStatus === 'pending' && $orderStatus === SalesOrder::ST_DELIVERED) {
+            return ['Sin recepción · requisición entregada', 'warn', 'Acepta la OC en Compras para registrar la entrada al inventario'];
+        }
+        if ($poStatus === 'pending' && $orderStatus === SalesOrder::ST_PARTIAL) {
+            return ['Pendiente · entregas parciales', 'warn', 'Acepta la OC en Compras al recibir la mercancía'];
+        }
+        [$l, $t] = self::PO_STATUS[$poStatus] ?? [$poStatus ?: 'Pendiente', 'neu'];
+
+        return [$l === 'Pendiente' ? 'Pendiente (proveedor)' : $l, $t, $poStatus === 'pending' ? 'Esperando al proveedor; se recibe al aceptarla en Compras' : null];
+    }
+
     /** OC para la pestaña «Órdenes de compra» de la ficha. */
     public static function purchaseOrderRows(SalesOrder $o): array
     {
         $href = \Illuminate\Support\Facades\Route::has('admin.purchase-orders.show');
 
-        return self::purchaseOrders($o)->map(function ($po) use ($href) {
+        return self::purchaseOrders($o)->map(function ($po) use ($href, $o) {
             $po->loadMissing(['supplier', 'items']);
-            [$label, $tone] = self::PO_STATUS[$po->status] ?? [$po->status, 'neu'];
+            [$label, $tone, $hint] = self::poStatus($po->status, $o->status);
 
             return [
-                'id' => $po->id, 'number' => $po->po_number,
+                'id' => $po->id, 'number' => $po->po_number, 'status_hint' => $hint,
                 'supplier' => $po->supplier ? ($po->supplier->company_name ?: $po->supplier->contact_name) : null,
                 'supplier_id' => $po->supplier_id,
                 'order_date' => $po->order_date?->format('Y-m-d'),

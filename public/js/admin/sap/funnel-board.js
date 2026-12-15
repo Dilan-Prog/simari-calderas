@@ -672,7 +672,7 @@
             var go = function (dealId) {
                 var qs = 'customer_id=' + encodeURIComponent(it.customerId);
                 if (dealId) qs += '&deal_id=' + encodeURIComponent(dealId);
-                // Tiempo de entrega y vigencia: prellenan Cotizaciones · Crear (siguen editables ahí).
+                // Fecha de entrega y vigencia: prellenan Cotizaciones · Crear (siguen editables ahí).
                 var lead = SAP.date && SAP.date.get ? SAP.date.get(f(box, 'lead')) : '', vig = f(box, 'vig').value;
                 if (lead) qs += '&delivery_date=' + encodeURIComponent(lead);
                 if (vig) qs += '&validity_days=' + encodeURIComponent(vig);

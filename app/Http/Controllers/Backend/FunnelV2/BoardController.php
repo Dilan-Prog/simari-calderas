@@ -103,7 +103,8 @@ class BoardController extends Controller
                 'settingsClassic' => route('admin.whatsapp-funnel.settings'),
                 'pipelines' => Route::has('admin.pipelines-v2.index') ? route('admin.pipelines-v2.index') : (Route::has('admin.pipelines.index') ? route('admin.pipelines.index') : null),
                 'inbox' => $this->inboxUrl(),
-                'quote' => route('admin.quotes.create'),
+                // Cotizaciones v2 directo (la clásica ignora la fecha de entrega); clásica solo si v2 no aplica al usuario.
+                'quote' => \App\Support\SapQuotesUi::enabled($request->user()) ? route('admin.quotes-v2.create') : route('admin.quotes.create'),
                 'dealShow' => Route::has('admin.deals-v2.show') ? route('admin.deals-v2.show', ['deal' => '__ID__']) : route('admin.deals.show', ['deal' => '__ID__']),
                 'tableExport' => Route::has('admin.sap.table-export') ? route('admin.sap.table-export') : null,
             ],

@@ -109,6 +109,7 @@ class RequisitionFlowTest extends TestCase
         $this->assertSame('ordenes', $page['tabs'][2]['key']);
         $this->assertSame(1, $page['tabs'][2]['count']);
         $this->assertSame('OC-2026-0001', $page['flow']['cards'][2]['f']);
+        $this->assertSame('Pendiente (proveedor)', $page['flow']['cards'][2]['st']);
         $this->assertSame('Siguiente paso: Crear entrega (parcial)', $page['flow']['note']);
         $this->assertTrue($page['deliveries']['canRegister']);
 
@@ -133,6 +134,14 @@ class RequisitionFlowTest extends TestCase
         $page = OrderObjectPage::build($order->fresh(), ['user' => $admin]);
         $this->assertSame(2, $page['deliveries']['count']);
         $this->assertSame('Flujo completo', $page['flow']['note']);
+        // La OC sigue sin recibirse en Compras: v2 lo dice tal cual y sugiere aceptarla allá.
+        $this->assertSame('Sin recepción · requisición entregada', $page['flow']['cards'][2]['st']);
+        $this->assertStringContainsString('Compras', $page['flow']['cards'][2]['tip']);
+        $this->assertSame('Sin recepción · requisición entregada', $page['purchase']['rows'][0]['status_label']);
+        // Aceptada en Compras (= recepción con entrada al inventario) ⇒ Recibida.
+        $po->forceFill(['status' => 'accepted'])->save();
+        $page = OrderObjectPage::build($order->fresh(), ['user' => $admin]);
+        $this->assertSame(['Recibida', 'ok'], [$page['flow']['cards'][2]['st'], $page['flow']['cards'][2]['tone']]);
 
         // Lista: columna «Orden de compra» con el folio de la OC.
         $row = collect($this->getJson(route('admin.orders-v2.data'))->assertOk()->json('rows'))->firstWhere('id', $order->id);

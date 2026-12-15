@@ -668,7 +668,7 @@ class OrderObjectPage
         [$sl, $st] = OrderPresenter::statusChip($cur);
         $cards[] = ['k' => '2', 't' => 'Requisición', 'f' => $o->order_number, 'st' => $sl, 'tone' => $st, 'd' => 'Creada ' . self::date($o->created_at, true), 'href' => null, 'current' => true];
         $cards[] = $po0
-            ? ['k' => '3', 't' => 'Orden de compra', 'f' => $po0['number'] . (count($pos) > 1 ? ' +' . (count($pos) - 1) : ''), 'st' => $po0['status_label'] . ' (proveedor)', 'tone' => $po0['status_tone'],
+            ? ['k' => '3', 't' => 'Orden de compra', 'f' => $po0['number'] . (count($pos) > 1 ? ' +' . (count($pos) - 1) : ''), 'st' => $po0['status_label'], 'tone' => $po0['status_tone'], 'tip' => $po0['status_hint'] ?? null,
                 'd' => ($po0['supplier'] ?? '—') . ' · requerida ' . (self::date($po0['expected_date']) ?? '—'), 'href' => $po0['href'], 'tab' => 'ordenes']
             : ['k' => '3', 't' => 'Orden de compra', 'f' => $lost ? 'No aplica' : 'Por crear', 'st' => $lost ? $sl : ($isApr ? 'Lista para crear' : 'Requiere Aprobada'),
                 'tone' => $lost ? 'bad' : ($isApr ? 'ok' : 'neu'), 'd' => $isApr ? 'Usa «Crear Orden de Compra»' : ($lost ? '—' : 'Primero aprobar la requisición'), 'href' => null, 'tab' => 'ordenes'];

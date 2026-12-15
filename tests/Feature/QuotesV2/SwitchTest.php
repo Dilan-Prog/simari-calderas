@@ -71,6 +71,17 @@ class SwitchTest extends TestCase
         $this->withSession([])->actingAs($admin)->get(route('admin.quotes.create', ['embed' => 1]))->assertOk();
     }
 
+    public function test_solo_v2_hace_predeterminada_la_vista_nueva_sin_el_interruptor_default(): void
+    {
+        $this->enableQuotesV2(false);
+        $admin = $this->makeAdmin();
+        $this->actingAs($admin)->get(route('admin.quotes.create'))->assertOk(); // sin solo v2: la clásica sigue
+        \App\Models\Setting::set('ui.sap_nav_only_v2', '1');
+        $this->assertTrue(\App\Support\SapQuotesUi::defaultOn());
+        $this->actingAs($admin)->get(route('admin.quotes.create', ['delivery_date' => '2027-01-15', 'from_lead' => 7]))
+            ->assertRedirect(route('admin.quotes-v2.create', ['from_lead' => 7, 'delivery_date' => '2027-01-15']));
+    }
+
     public function test_crear_acepta_tiempo_de_entrega_y_vigencia_prellenados_y_editables(): void
     {
         // Contrato del Embudo «Crear cotización»: ?delivery_date=aaaa-mm-dd&validity_days=n (o ?valid_until=DD/MM/AAAA).

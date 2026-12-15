@@ -33,7 +33,7 @@
                         <span class="ov-c mute" role="cell">{{ $txt($w['expected_txt'] ?? null) }}</span>
                         <span class="ov-c" role="cell" title="{{ $w['payment_terms'] ?? '' }}">{{ $txt($w['payment_terms'] ?? null) }}</span>
                         <span class="ov-c r b7" role="cell">{{ $money($w['total'] ?? null) }}</span>
-                        <span class="ov-c" role="cell"><span class="ov-pill" style="color: {{ $wp['fg'] }}; background: {{ $wp['bg'] }};"><i style="background: {{ $wp['dot'] }};"></i>{{ $w['status_label'] ?? '' }}</span></span>
+                        <span class="ov-c" role="cell" title="{{ $w['status_hint'] ?? '' }}"><span class="ov-pill" style="color: {{ $wp['fg'] }}; background: {{ $wp['bg'] }};"><i style="background: {{ $wp['dot'] }};"></i>{{ $w['status_label'] ?? '' }}</span></span>
                     </div>
                 @endforeach
                 @if (! $poRows)

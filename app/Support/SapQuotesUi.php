@@ -24,9 +24,10 @@ class SapQuotesUi
         return self::truthy(Setting::get(self::SETTING_KEY, '0'));
     }
 
+    /** Predeterminada si `ui.sap_quotes_default` está encendido o si la navegación es «solo v2» (ui.sap_nav_only_v2). */
     public static function defaultOn(): bool
     {
-        return self::truthy(Setting::get(self::DEFAULT_KEY, '0'));
+        return self::truthy(Setting::get(self::DEFAULT_KEY, '0')) || SapNav::onlyV2();
     }
 
     public static function enabled(?User $user = null): bool

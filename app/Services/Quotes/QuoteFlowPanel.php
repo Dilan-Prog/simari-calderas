@@ -34,16 +34,17 @@ class QuoteFlowPanel
         })->values()->all()];
 
         $ids = $orders->pluck('id')->all();
+        $orderStatus = $orders->pluck('status', 'id')->all();
 
         $pos = collect();
         if ($ids && Schema::hasTable('purchase_orders') && Schema::hasColumn('purchase_orders', 'sales_order_id')) {
             $pos = \App\Models\PurchaseOrder::whereIn('sales_order_id', $ids)->orderBy('id')->get();
         }
-        $steps[] = ['key' => 'po', 'label' => 'Orden de compra', 'empty' => $ids ? 'Sin orden de compra' : '—', 'nodes' => $pos->map(function ($p) {
+        $steps[] = ['key' => 'po', 'label' => 'Orden de compra', 'empty' => $ids ? 'Sin orden de compra' : '—', 'nodes' => $pos->map(function ($p) use ($orderStatus) {
             // Mismo catálogo que la pestaña «Órdenes de compra» de la requisición.
-            [$label, $tone] = \App\Services\Orders\OrderPresenter::PO_STATUS[$p->status] ?? [ucfirst((string) $p->status ?: 'pendiente'), 'neu'];
+            [$label, $tone] = \App\Services\Orders\OrderPresenter::poStatus($p->status, $orderStatus[$p->sales_order_id] ?? null);
 
-            return self::node($p->po_number, $label . ' (proveedor)', $tone,
+            return self::node($p->po_number, $label, $tone,
                 self::url('admin.orders-v2.show', $p->sales_order_id, ['tab' => 'ordenes']), SapDate::d($p->order_date ?? $p->created_at));
         })->values()->all()];
 
