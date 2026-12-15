@@ -84,10 +84,10 @@
     /** Celdas del diseño: folio mono, tipo y estatus en píldora, monto con su moneda, «Sin aplicar» en ámbar si > 0. */
     function decorate() {
         var cols = grid.visibleColumns();
-        $('tr[data-ri]', grid.tbody).forEach(function (tr) {
+        $$('tr[data-ri]', grid.tbody).forEach(function (tr) {
             var row = grid.rows[+tr.getAttribute('data-ri')];
             if (!row) return;
-            $('td[data-ci]', tr).forEach(function (td) {
+            $$('td[data-ci]', tr).forEach(function (td) {
                 var c = cols[+td.getAttribute('data-ci')];
                 if (!c) return;
                 td.classList.add('pv-c-' + c.key);
