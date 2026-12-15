@@ -27,7 +27,7 @@
     };
     var FIELD_LBL = {
         customer_id: 'Cliente', contact_id: 'Contacto', valid_until: 'Vigencia', currency: 'Moneda', exchange_rate: 'Tipo de cambio', tax_rate: 'IVA',
-        discount_percent: 'Desc. global', delivery_time: 'Entrega general', warranty: 'Garantía', payment_terms: 'Forma de pago',
+        discount_percent: 'Desc. global', delivery_time: 'Entrega general', delivery_date: 'Entrega general', warranty: 'Garantía', payment_terms: 'Forma de pago',
         notes: 'Notas para el cliente', internal_notes: 'Notas internas', term_ids: 'Términos', terms_custom: 'Texto adicional', guest_rfc: 'RFC',
         tax_regime: 'Régimen', cfdi_use: 'Uso CFDI', fiscal_zip: 'CP fiscal', sat_payment_method: 'Método de pago', sat_payment_form: 'Forma de pago SAT',
         isr_retention_rate: 'Ret. ISR', advance_percent: 'Anticipo', credit_days: 'Días de crédito', shipping_method: 'Envío',
@@ -84,6 +84,8 @@
         var i = input(name);
         return i ? String(i.value).trim() : '';
     }
+    /** Entrega general para la rejilla: la fecha DD/MM/AAAA; sin fecha, el texto anterior de la cotización (delivery_time). */
+    function generalLead() { var d = get('delivery_date'); return d ? dtxt(d) : String(Q.delivery_time || ''); }
     function setInput(name, value) { var i = input(name); if (i) i.value = value == null ? '' : value; }
     function setRadio(name, value) { $$('input[type="radio"][name="' + name + '"]', form).forEach(function (r) { r.checked = r.value === value; }); }
 
@@ -134,7 +136,7 @@
     function pushHeader(force) {
         var wh = headerWarehouse();
         var h = { currency: get('currency') || 'MXN', exchangeRate: get('exchange_rate'), taxRate: get('tax_rate'), isrRate: get('isr_retention_rate') || 0,
-            discountPercent: get('discount_percent') || 0, generalLead: get('delivery_time'), warehouse_id: wh ? wh.id : null, warehouse_code: wh ? wh.code : '' };
+            discountPercent: get('discount_percent') || 0, generalLead: generalLead(), warehouse_id: wh ? wh.id : null, warehouse_code: wh ? wh.code : '' };
         var k = JSON.stringify(h);
         if (!force && k === headerKey) return;
         headerKey = k;
@@ -216,6 +218,8 @@
         if (rfc && !RFC_RE.test(rfc)) add('guest_rfc', 'facturacion', 'El RFC no tiene formato válido: 12 caracteres para persona moral, 13 para persona física.');
         var sc = v('shipping_cost');
         if (sc !== '' && (num(sc) == null || num(sc) < 0)) add('shipping_cost', 'envio', 'Escribe el costo de envío (0 si va incluido).');
+        var dlv = v('delivery_date');
+        if (dlv && dlv < today() && dlv !== (Q.delivery_date || '') && Q.status !== 'accepted') add('delivery_date', 'condiciones', 'La entrega general (' + dtxt(dlv) + ') ya pasó; elige hoy o una fecha posterior.');
         if (!items.count()) add('items', 'items', 'Agrega al menos una partida: escribe un material en la primera fila vacía.');
         if (kind === 'send') {
             var vu = v('valid_until');
@@ -580,7 +584,7 @@
                 availKey = '';
                 return;
             }
-            var key = ids.join(',') + '|' + ls.map(function (l) { return l.product_id + ':' + l.qty + ':' + (lineWarehouseId(l) || '') + ':' + (l.delivery_date || l.lead || ''); }).join(',') + '|' + get('delivery_time');
+            var key = ids.join(',') + '|' + ls.map(function (l) { return l.product_id + ':' + l.qty + ':' + (lineWarehouseId(l) || '') + ':' + (l.delivery_date || l.lead || ''); }).join(',') + '|' + get('delivery_date');
             if (key === availKey && !now) return;
             availKey = key;
             var qs = ids.map(function (id) { return 'product_ids[]=' + encodeURIComponent(id); }).join('&');
@@ -589,7 +593,7 @@
                 var W = r.data.warehouses || [], S = r.data.stock || {};
                 var byId = {};
                 W.forEach(function (w) { byId[w.id] = w; });
-                var general = get('delivery_time');
+                var general = generalLead();
                 var short = 0, review = 0;
                 var body = ls.filter(function (l) { return l.product_id; }).map(function (l) {
                     var s = S[l.product_id] || { total: 0, by_warehouse: {} };
@@ -1071,6 +1075,15 @@
             refresh();
         });
         form.addEventListener('click', function (e) {
+            // Entrega rápida: hoy + n días → Entrega general (fecha).
+            var dchip = e.target.closest('[data-set-date]');
+            if (dchip && !dchip.disabled) {
+                var w = dp(dchip.getAttribute('data-set-date'));
+                if (w) SAP.datepicker.set(w, SAP.datepicker.add(today(), Number(dchip.getAttribute('data-days')) || 0));
+                var old = form.querySelector('[data-lead-old]'); if (old) old.hidden = true;
+                refresh();
+                return;
+            }
             var chip = e.target.closest('[data-set-field]');
             if (chip && !chip.disabled) {
                 setInput(chip.getAttribute('data-set-field'), chip.getAttribute('data-value'));
@@ -1148,7 +1161,7 @@
         var itemsEl = document.querySelector('[data-qv2-items]');
         var wh0 = headerWarehouse();
         var head = { currency: get('currency') || 'MXN', exchangeRate: get('exchange_rate'), taxRate: get('tax_rate'), isrRate: get('isr_retention_rate') || 0,
-            discountPercent: get('discount_percent') || 0, generalLead: get('delivery_time'), warehouse_id: wh0 ? wh0.id : null, warehouse_code: wh0 ? wh0.code : '' };
+            discountPercent: get('discount_percent') || 0, generalLead: generalLead(), warehouse_id: wh0 ? wh0.id : null, warehouse_code: wh0 ? wh0.code : '' };
         if (window.QuotesItems && itemsEl) {
             try {
                 items = window.QuotesItems.mount(itemsEl, {

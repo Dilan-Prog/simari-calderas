@@ -42,7 +42,7 @@ class DocumentController extends Controller
 
     /**
      * Prellenado de condiciones al abrir Crear (contrato del Embudo «Crear cotización» y de otras pantallas):
-     *   ?delivery_time=2 a 3 semanas            → Entrega general (texto, máx. 150)
+     *   ?delivery_date=30/12/2026 | 2026-12-30  → Entrega general (fecha; hoy o después)
      *   ?valid_until=30/12/2026 | 2026-12-30    → Vigencia (DD/MM/AAAA o aaaa-mm-dd; hoy o después)
      *   ?validity_days=30                        → Vigencia = hoy + n días (1–365), si no viene valid_until
      * Lo que no sea válido se ignora (queda el predeterminado); los campos siguen editables en la cotización.
@@ -50,9 +50,9 @@ class DocumentController extends Controller
     public static function conditionsPrefill(Request $request): array
     {
         $out = [];
-        $lead = trim((string) $request->query('delivery_time', ''));
-        if ($lead !== '') {
-            $out['delivery_time'] = mb_substr($lead, 0, 150);
+        $del = $request->filled('delivery_date') ? \App\Support\SapDate::parse($request->query('delivery_date')) : null;
+        if ($del && $del >= today()->toDateString()) {
+            $out['delivery_date'] = $del;
         }
         $iso = $request->filled('valid_until') ? \App\Support\SapDate::parse($request->query('valid_until')) : null;
         if ($iso && $iso >= today()->toDateString()) {

@@ -248,9 +248,11 @@
                 <label class="fv2-lbl fv2-lbl--full">Negocio
                     <select data-f4-select class="fv2-fld fv2-in fv2-in--sel" data-f="deal"></select>
                 </label>
-                {{-- Se mandan a Cotizaciones · Crear (?delivery_time= y ?validity_days=) y ahí siguen editables. --}}
-                <label class="fv2-lbl" title="Entrega general de la cotización; se puede cambiar en la cotización">Tiempo de entrega general<input class="fv2-fld fv2-in" data-f="lead" maxlength="150" list="fv2-qt-leads" placeholder="Ej.: 2 a 3 semanas" autocomplete="off"></label>
-                <datalist id="fv2-qt-leads"><option value="Inmediata"><option value="1 semana"><option value="2 a 3 semanas"><option value="4 a 6 semanas"><option value="8 a 10 semanas"></datalist>
+                {{-- Se mandan a Cotizaciones · Crear (?delivery_date=aaaa-mm-dd y ?validity_days=) y ahí siguen editables. --}}
+                <div class="fv2-lbl" title="Entrega general de la cotización (fecha); se puede cambiar en la cotización">
+                    <span id="fv2-qt-lead-l">Tiempo de entrega general</span>
+                    <x-sap.date name="qt_delivery_date" id="fv2-qt-lead" title="Entrega general" min="today" data-f="lead" aria-labelledby="fv2-qt-lead-l" />
+                </div>
                 <label class="fv2-lbl" title="Hasta cuándo es válida la cotización; se puede cambiar en la cotización">Vigencia
                     <select data-f4-select data-f4-title="Vigencia de la cotización" class="fv2-fld fv2-in fv2-in--sel" data-f="vig">
                         <option value="15">15 días</option><option value="30" selected>30 días</option><option value="45">45 días</option><option value="60">60 días</option><option value="90">90 días</option>

@@ -311,10 +311,10 @@ thead { display: table-header-group; }
             <div class="cond-value">{{ $quote->valid_until->format('d/m/Y') }}</div>
         </div>
         @endif
-        @if(filled($quote->delivery_time))
+        @if(filled($quote->deliveryLabel()))
         <div class="cond-item">
-            <div class="cond-label">Tiempo de entrega</div>
-            <div class="cond-value">{{ $quote->delivery_time }}</div>
+            <div class="cond-label">{{ $quote->deliveryCaption() }}</div>
+            <div class="cond-value">{{ $quote->deliveryLabel() }}</div>
         </div>
         @endif
         {{-- Cotizaciones v2 (decisión D7): garantía y forma de pago, solo si se capturaron. --}}
