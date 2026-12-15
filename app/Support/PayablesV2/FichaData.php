@@ -195,6 +195,8 @@ class FichaData
                     $url = null;
                     if ($l['type'] === 'doc') {
                         $url = route('admin.payables-v2.show', $l['id']);
+                    } elseif ($l['type'] === 'payment') {
+                        $url = \App\Support\SapPaymentsUi::showUrl((int) $l['id']);
                     } elseif (Route::has($l['route'])) {
                         $url = route($l['route'], $l['id']);
                     }
