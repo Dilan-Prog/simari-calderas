@@ -6,7 +6,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\CreatesProductBlockFixtures;
 use Tests\TestCase;
 
-/** Ficha de producto: los productos en dólares avisan que el precio depende del tipo de cambio del día. */
+/** Ficha de producto: todos los productos (USD y MXN) avisan que el precio depende del tipo de cambio del día. */
 class ProductExchangeRateNoteTest extends TestCase
 {
     use RefreshDatabase;
@@ -22,10 +22,11 @@ class ProductExchangeRateNoteTest extends TestCase
             ->assertSeeInOrder(['Precio + IVA', self::NOTE]);
     }
 
-    public function test_producto_en_pesos_no_muestra_la_nota(): void
+    public function test_producto_en_pesos_tambien_muestra_la_nota(): void
     {
         $p = $this->makeProduct(['currency' => 'MXN']);
 
-        $this->get(route('product.show', $p->slug))->assertOk()->assertDontSee(self::NOTE);
+        $this->get(route('product.show', $p->slug))->assertOk()
+            ->assertSeeInOrder(['Precio + IVA', self::NOTE]);
     }
 }
