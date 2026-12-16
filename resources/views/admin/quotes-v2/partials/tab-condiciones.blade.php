@@ -2,8 +2,6 @@
 @php
     $termSel = $q['term_ids'] ?? null;
     $appliesTxt = ['product' => 'Solo productos', 'service' => 'Solo servicios', 'both' => 'Productos y servicios'];
-    // Entrega rápida: fechas calculadas desde hoy (llenan «Entrega general» con DD/MM/AAAA).
-    $deliveryChips = [['Hoy', 0], ['+1 semana', 7], ['+2 semanas', 14], ['+3 semanas', 21], ['+4 semanas', 28], ['+6 semanas', 42]];
     $payChips = [['100 % anticipado', 100], ['50 % de anticipo y 50 % contra entrega', 50], ['Crédito a 30 días', 0]];
 @endphp
 <section class="qd-panel" data-qd-panel="condiciones" id="qd-panel-condiciones" role="tabpanel" aria-labelledby="qd-tab-condiciones" @if ($activeTab !== 'condiciones') hidden @endif>
@@ -56,17 +54,6 @@
                                 @endif
                             </span>
                         </div>
-                        @unless ($ro)
-                        <div class="qd-f">
-                            <span class="qd-f__l">Entrega rápida</span>
-                            <span class="qd-chips" role="group" aria-label="Entrega rápida">
-                                @foreach ($deliveryChips as [$cl, $cd])
-                                    <button type="button" class="qd-qchip" data-set-date="delivery_date" data-days="{{ $cd }}" @disabled($ro)
-                                            title="{{ $cd ? 'Entrega general = hoy + ' . $cd . ' días' : 'Entrega general = hoy' }}">{{ $cl }}</button>
-                                @endforeach
-                            </span>
-                        </div>
-                        @endunless
                     </div>
                 </div>
                 <div class="qd-sep">
@@ -83,12 +70,12 @@
                         </span>
                     </div>
                     <div class="qd-grid" style="grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3px 8px;">
-                        <div class="qd-f" id="fld-internal_notes" data-field="internal_notes" data-tab="condiciones">
+                        <div class="qd-f qd-f--top" id="fld-internal_notes" data-field="internal_notes" data-tab="condiciones">
                             <label for="qd-inotes">Notas internas</label>
                             <textarea id="qd-inotes" class="qd-in qd-ta" name="internal_notes" rows="1" placeholder="Opcional · solo para el equipo, no sale en el PDF" @disabled($ro)>{{ $v['internal_notes'] }}</textarea>
                         </div>
-                        <div class="qd-f" id="fld-notes" data-field="notes" data-tab="condiciones">
-                            <label for="qd-notes" title="Notas para el cliente (se imprimen)">Notas para el cliente <span class="qd-opt">(se imprimen)</span></label>
+                        <div class="qd-f qd-f--top" id="fld-notes" data-field="notes" data-tab="condiciones">
+                            <label for="qd-notes">Notas para el cliente <span class="qd-opt">(se imprimen en el PDF)</span></label>
                             <textarea id="qd-notes" class="qd-in qd-ta" name="notes" rows="1" placeholder="Opcional · salen en el PDF" @disabled($ro)>{{ $v['notes'] }}</textarea>
                         </div>
                     </div>
@@ -114,8 +101,8 @@
                     @endforelse
                 </div>
                 <span class="qd-note" id="qdTermsNote"></span>
-                <div class="qd-f qd-f--wide" id="fld-terms_custom" data-field="terms_custom" data-tab="condiciones">
-                    <label for="qd-tcustom">Texto adicional <span class="qd-opt" title="opcional">(opc.)</span></label>
+                <div class="qd-f qd-f--wide qd-f--top" id="fld-terms_custom" data-field="terms_custom" data-tab="condiciones">
+                    <label for="qd-tcustom">Texto adicional <span class="qd-opt">(opcional)</span></label>
                     <textarea id="qd-tcustom" class="qd-in qd-ta" name="terms_custom" rows="1" placeholder="Condición especial solo para esta cotización" @disabled($ro)>{{ $q['terms_custom'] ?? '' }}</textarea>
                 </div>
             </div>

@@ -157,6 +157,9 @@
 .qd-lf--client .sap-f4__display { font-weight: 600; font-size: 12.5px; }
 .qd-fw { min-width: 0; }
 .qd-fw > .qd-f { width: 100%; }
+/* Etiqueta arriba del campo (notas, texto adicional): la etiqueta completa, sin cortarse con «…». */
+.qd-f.qd-f--top { grid-template-columns: minmax(0, 1fr); row-gap: 3px; }
+.qd-f.qd-f--top > label { white-space: normal; overflow: visible; text-overflow: clip; }
 .qd-fw--short .qd-f { grid-template-columns: auto minmax(0, 1fr); }
 .qd .sap-dp__display { height: 22px; }
 

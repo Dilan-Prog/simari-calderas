@@ -1075,15 +1075,6 @@
             refresh();
         });
         form.addEventListener('click', function (e) {
-            // Entrega rápida: hoy + n días → Entrega general (fecha).
-            var dchip = e.target.closest('[data-set-date]');
-            if (dchip && !dchip.disabled) {
-                var w = dp(dchip.getAttribute('data-set-date'));
-                if (w) SAP.datepicker.set(w, SAP.datepicker.add(today(), Number(dchip.getAttribute('data-days')) || 0));
-                var old = form.querySelector('[data-lead-old]'); if (old) old.hidden = true;
-                refresh();
-                return;
-            }
             var chip = e.target.closest('[data-set-field]');
             if (chip && !chip.disabled) {
                 setInput(chip.getAttribute('data-set-field'), chip.getAttribute('data-value'));
