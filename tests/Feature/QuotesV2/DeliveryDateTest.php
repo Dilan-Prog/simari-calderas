@@ -6,7 +6,7 @@ use App\Support\SapDate;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-/** Condiciones · «Entrega general» como fecha (quotes.delivery_date) y «Entrega rápida» con fechas desde hoy. */
+/** Condiciones · «Entrega general» como fecha (quotes.delivery_date) (sin chips de «Entrega rápida»: se quitaron el 16 dic 2026). */
 class DeliveryDateTest extends TestCase
 {
     use RefreshDatabase;
@@ -43,7 +43,7 @@ class DeliveryDateTest extends TestCase
         $this->actingAs($admin)->putJson(route('admin.quotes.update', $q), array_merge($p, ['delivery_date' => 'pronto']))->assertStatus(422);
     }
 
-    public function test_condiciones_muestra_fecha_chips_de_fechas_y_el_texto_anterior_como_nota(): void
+    public function test_condiciones_muestra_la_fecha_sin_entrega_rapida_y_el_texto_anterior_como_nota(): void
     {
         $admin = $this->makeAdmin();
         $q = $this->makeQuote(['delivery_time' => '4 a 6 semanas', 'delivery_date' => today()->addDays(14)->toDateString()], $admin);
@@ -53,9 +53,9 @@ class DeliveryDateTest extends TestCase
         $this->assertStringContainsString('value="' . SapDate::d(today()->addDays(14)) . '"', $html);
         $this->assertStringNotContainsString('name="delivery_time"', $html); // el texto ya no se edita
         $this->assertStringContainsString('Antes: «4 a 6 semanas»', $html);
-        foreach (['Hoy' => 0, '+1 semana' => 7, '+2 semanas' => 14, '+3 semanas' => 21, '+4 semanas' => 28, '+6 semanas' => 42] as $label => $days) {
-            $this->assertMatchesRegularExpression('/data-set-date="delivery_date" data-days="' . $days . '"[^>]*>' . preg_quote($label, '/') . '</', $html);
-        }
+        // «Entrega rápida» (Hoy, +1 semana…) se quitó: la fecha se elige con el calendario.
+        $this->assertStringNotContainsString('data-set-date=', $html);
+        $this->assertStringNotContainsString('Entrega rápida</span>', $html);
         $this->assertStringNotContainsString('data-value="Inmediato"', $html);
 
         // En Ver (solo lectura) no aparece «Entrega rápida».
