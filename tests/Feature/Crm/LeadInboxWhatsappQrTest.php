@@ -2,7 +2,12 @@
 
 namespace Tests\Feature\Crm;
 
+use App\Models\Customer;
+use App\Models\Deal;
 use App\Models\Lead;
+use App\Models\Pipeline;
+use App\Models\PipelineStage;
+use App\Models\Quote;
 use App\Models\Role;
 use App\Models\Setting;
 use App\Models\User;
@@ -369,5 +374,130 @@ class LeadInboxWhatsappQrTest extends TestCase
         $html = $this->page($lead);
         $this->assertStringContainsString('data-wa-attach', $html);
         $this->assertStringContainsString('enctype="multipart/form-data"', $html);
+    }
+    // ── Clip > «Cotización del cliente» ─────────────────────────────────
+
+    private function customer(string $email): Customer
+    {
+        return Customer::create([
+            'first_name' => 'Ana', 'last_name' => 'Torres', 'email' => $email, 'company' => 'Empresa', 'phone' => '4491234567',
+            'document_type' => 'ine', 'source' => 'admin', 'status' => 'active',
+        ]);
+    }
+
+    private function quote(Customer $customer, string $number, array $over = []): Quote
+    {
+        return Quote::create(array_merge([
+            'quote_number' => $number, 'created_by_user_id' => $this->admin->id, 'customer_id' => $customer->id, 'status' => 'sent',
+            'guest_name' => 'Ana Torres', 'currency' => 'MXN', 'subtotal' => 1000, 'discount_total' => 0, 'tax_rate' => 16, 'tax_total' => 160, 'total' => 1160,
+        ], $over));
+    }
+
+    public function test_envia_la_cotizacion_del_cliente_como_pdf_con_el_texto_de_pie(): void
+    {
+        $base = sys_get_temp_dir() . '/wa-up-' . uniqid();
+        config(['uploads.base_path' => $base]);
+        Http::fake(['qr.test/*' => Http::response(['success' => true, 'id' => 'BAE5COT'])]);
+        $account = $this->qrAccount();
+        $customer = $this->customer('ana@empresa.com');
+        $quote = $this->quote($customer, 'COT-2026-0001', ['notes' => 'NOTA INTERNA SECRETA']);
+        $lead = $this->lead(['customer_id' => $customer->id]);
+        $conv = $this->conversationWithInbound($account, $lead, 1);
+        $tmpBefore = glob(sys_get_temp_dir() . '/cot-pdf-*') ?: [];
+
+        $this->actingAs($this->admin)->post(route('admin.leads-inbox.whatsapp.send', $lead), ['type' => 'text', 'text' => 'Te comparto tu cotización', 'quote_id' => $quote->id])
+            ->assertRedirect(route('admin.leads-inbox.index', ['lead' => $lead->id]))
+            ->assertSessionHas('success', 'Cotización enviada por WhatsApp.');
+
+        Http::assertSent(fn (HttpRequest $r) => $r->url() === 'http://qr.test/sessions/sess-1/send-media'
+            && $r['filename'] === 'COT-2026-0001.pdf' && $r['mimetype'] === 'application/pdf'
+            && $r['caption'] === 'Te comparto tu cotización' && str_starts_with(base64_decode($r['data']), '%PDF'));
+
+        $msg = $conv->messages()->where('sender_type', 'agent')->firstOrFail();
+        $this->assertSame('BAE5COT', $msg->external_message_id);
+        $this->assertSame('document', $msg->message_type);
+        $this->assertStringContainsString('/whatsapp-media/', (string) $msg->media_url);
+        $this->assertSame('NOTA INTERNA SECRETA', $quote->fresh()->notes, 'Las notas internas no se tocan en BD.');
+        // El PDF temporal se borra al terminar.
+        $this->assertSame($tmpBefore, glob(sys_get_temp_dir() . '/cot-pdf-*') ?: []);
+
+        \Illuminate\Support\Facades\File::deleteDirectory($base);
+    }
+
+    public function test_una_cotizacion_de_otro_cliente_no_se_envia(): void
+    {
+        Http::fake();
+        $account = $this->qrAccount();
+        $mine = $this->customer('mio@empresa.com');
+        $other = $this->customer('otro@empresa.com');
+        $foreign = $this->quote($other, 'COT-OTRO');
+        $lead = $this->lead(['customer_id' => $mine->id]);
+        $conv = $this->conversationWithInbound($account, $lead, 1);
+
+        $this->actingAs($this->admin)->post(route('admin.leads-inbox.whatsapp.send', $lead), ['type' => 'text', 'text' => 'Hola', 'quote_id' => $foreign->id])
+            ->assertSessionHas('error', 'La cotización seleccionada no pertenece al cliente de este lead.');
+
+        // Lead sin cliente: tampoco.
+        $orphan = $this->lead(['contact_phone' => '449 765 4321', 'phone_normalized' => '+524497654321']);
+        $this->actingAs($this->admin)->post(route('admin.leads-inbox.whatsapp.send', $orphan), ['type' => 'text', 'quote_id' => $foreign->id])
+            ->assertSessionHas('error');
+
+        Http::assertNothingSent();
+        $this->assertSame(0, $conv->messages()->where('sender_type', 'agent')->count());
+    }
+
+    public function test_la_cotizacion_solo_se_manda_por_whatsapp_qr(): void
+    {
+        Http::fake();
+        $account = $this->metaAccount();
+        $customer = $this->customer('ana@empresa.com');
+        $quote = $this->quote($customer, 'COT-2026-0009');
+        $lead = $this->lead(['customer_id' => $customer->id]);
+        $this->conversationWithInbound($account, $lead, 1);
+
+        $this->actingAs($this->admin)->post(route('admin.leads-inbox.whatsapp.send', $lead), ['type' => 'text', 'quote_id' => $quote->id])
+            ->assertSessionHas('error', 'Por ahora los archivos solo se pueden enviar por WhatsApp QR. Por la API oficial manda el archivo por correo o desde el teléfono.');
+        Http::assertNothingSent();
+    }
+
+    public function test_el_menu_del_clip_lista_las_cotizaciones_del_cliente_primero_las_de_un_negocio(): void
+    {
+        $account = $this->qrAccount();
+        $customer = $this->customer('ana@empresa.com');
+        $other = $this->customer('otro@empresa.com');
+        $linked = $this->quote($customer, 'COT-2026-0001', ['status' => 'accepted', 'total' => 2500]);
+        $recent = $this->quote($customer, 'COT-2026-0002', ['status' => 'draft']);
+        $this->quote($other, 'COT-AJENA');
+        $pipeline = Pipeline::create(['name' => 'Ventas', 'channel' => Pipeline::CHANNEL_DEALS, 'is_active' => true]);
+        $stage = PipelineStage::create(['pipeline_id' => $pipeline->id, 'name' => 'Prospecto', 'slug' => 'prospecto', 'order' => 0]);
+        $deal = Deal::create(['pipeline_id' => $pipeline->id, 'pipeline_stage_id' => $stage->id, 'name' => 'Caldera planta norte', 'status' => 'open', 'customer_id' => $customer->id]);
+        $deal->quotes()->attach($linked->id);
+        $lead = $this->lead(['customer_id' => $customer->id]);
+        $this->conversationWithInbound($account, $lead, 1);
+
+        $html = $this->page($lead);
+
+        $this->assertStringContainsString('data-wa-attmenu', $html);
+        $this->assertStringContainsString('Archivo de tu equipo', $html);
+        $this->assertStringContainsString('Cotización del cliente', $html);
+        $this->assertStringContainsString('name="quote_id"', $html);
+        $this->assertStringContainsString('data-wa-quote-name="COT-2026-0001.pdf"', $html);
+        $this->assertStringContainsString('Negocio ' . $deal->fresh()->folio . ' · Caldera planta norte', $html);
+        $this->assertStringContainsString('$2,500.00 MXN', $html);
+        $this->assertStringContainsString(Quote::statusLabel('accepted'), $html);
+        $this->assertStringNotContainsString('COT-AJENA', $html);
+        // La ligada a un negocio va primero aunque la otra sea más reciente.
+        $this->assertLessThan(strpos($html, 'data-wa-quote="' . $recent->id . '"'), strpos($html, 'data-wa-quote="' . $linked->id . '"'));
+    }
+
+    public function test_sin_cliente_el_menu_explica_que_no_hay_cotizaciones(): void
+    {
+        $account = $this->qrAccount();
+        $lead = $this->lead();
+        $this->conversationWithInbound($account, $lead, 1);
+
+        $html = $this->page($lead);
+        $this->assertStringContainsString('Este lead no tiene un cliente vinculado', $html);
+        $this->assertStringNotContainsString('data-wa-quote=', $html);
     }
 }

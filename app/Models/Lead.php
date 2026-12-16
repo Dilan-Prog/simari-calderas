@@ -63,6 +63,21 @@ class Lead extends Model
         );
     }
 
+    private static ?bool $hasMerge = null;
+
+    /**
+     * «Unificar» duplicados (leads.merged_into_id / merged_at). En producción las migraciones no corren solas:
+     * mientras la columna no exista no se detectan duplicados ni se puede unificar, y nada se filtra.
+     */
+    public static function supportsMerge(): bool
+    {
+        return self::$hasMerge ??= (bool) Cache::remember(
+            'leads.has_merge',
+            600,
+            fn () => Schema::hasColumn('leads', 'merged_into_id')
+        );
+    }
+
     protected $fillable = [
         'source', 'status',
         'contact_name', 'contact_company', 'contact_position', 'contact_phone', 'phone_normalized', 'contact_whatsapp', 'whatsapp_normalized', 'contact_email', 'contact_website',
@@ -79,6 +94,7 @@ class Lead extends Model
         'last_activity_at' => 'datetime',
         'reply_pending_at' => 'datetime',
         'inbox_closed_at'  => 'datetime',
+        'merged_at'        => 'datetime',
         'first_click'      => 'array',
         'last_click'       => 'array',
     ];
@@ -98,6 +114,26 @@ class Lead extends Model
     public function deals(): HasMany
     {
         return $this->hasMany(Deal::class, 'lead_id')->latest('id');
+    }
+
+    /**
+     * Negocios que se muestran en la ficha: los del lead (deals.lead_id), el negocio
+     * principal heredado (leads.deal_id) y los del mismo cliente aunque se hayan creado
+     * desde Negocios, una cotización u otro lead. El más reciente primero.
+     */
+    public function relatedDealsQuery(): \Illuminate\Database\Eloquent\Builder
+    {
+        return Deal::query()
+            ->where(function ($q) {
+                $q->where('lead_id', $this->id);
+                if ($this->deal_id) {
+                    $q->orWhere('id', $this->deal_id);
+                }
+                if ($this->customer_id) {
+                    $q->orWhere('customer_id', $this->customer_id);
+                }
+            })
+            ->latest('id');
     }
 
     public function whatsappConversation(): BelongsTo
@@ -141,9 +177,47 @@ class Lead extends Model
         return $this->hasMany(GoogleConversionUpload::class);
     }
 
+    /** Abiertos: estado vivo y que no se hayan unificado en otro lead (los unificados quedan archivados). */
     public function scopeOpen($query)
     {
-        return $query->whereIn('status', self::OPEN_STATUSES);
+        return $query->whereIn($this->qualifyColumn('status'), self::OPEN_STATUSES)->notMerged();
+    }
+
+    /** Leads que no se han unificado en otro (sin la columna aún, todos). */
+    public function scopeNotMerged($query)
+    {
+        return self::supportsMerge() ? $query->whereNull($this->qualifyColumn('merged_into_id')) : $query;
+    }
+
+    /** Lead en el que se unificó este (archivado por «Unificar»). */
+    public function mergedInto(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'merged_into_id');
+    }
+
+    public function isMerged(): bool
+    {
+        return self::supportsMerge() && $this->merged_into_id !== null;
+    }
+
+    /**
+     * Lead vigente: si este se unificó en otro, el lead conservado (siguiendo la cadena si el conservado
+     * también se unificó después). Sin unificar, él mismo.
+     */
+    public function mergeTarget(): self
+    {
+        $lead = $this;
+        $seen = [];
+        while ($lead->isMerged() && ! isset($seen[$lead->id])) {
+            $seen[$lead->id] = true;
+            $next = self::find($lead->merged_into_id);
+            if (! $next) {
+                break;
+            }
+            $lead = $next;
+        }
+
+        return $lead;
     }
 
     /**
@@ -152,6 +226,9 @@ class Lead extends Model
      */
     public function scopeInbox($query, string $inbox)
     {
+        // Los leads unificados en otro ya no están en ninguna bandeja (lista, conteos, KPIs).
+        $query->notMerged();
+
         return $inbox === self::INBOX_CORREO
             ? $query->where('source', 'correo')
             : $query->where(fn ($q) => $q->where('source', '!=', 'correo')->orWhereNull('source'));
@@ -182,6 +259,81 @@ class Lead extends Model
     public static function inboxOf(?string $source): string
     {
         return $source === 'correo' ? self::INBOX_CORREO : self::INBOX_ENTRADA;
+    }
+
+    /** La otra bandeja: «correo» para un lead de entrada y «entrada» para uno de correo. */
+    public function otherInbox(): string
+    {
+        return self::inboxOf($this->source) === self::INBOX_CORREO ? self::INBOX_ENTRADA : self::INBOX_CORREO;
+    }
+
+    /**
+     * «También está en Correo / Entrada»: leads del mismo contacto en la OTRA bandeja (solo lectura, nunca fusiona).
+     * Coincide por mismo cliente, mismo correo (sin mayúsculas ni espacios) o mismo teléfono / WhatsApp por
+     * sus últimos 10 dígitos. Una sola consulta sobre columnas indexadas (customer_id, contact_email,
+     * phone_normalized, whatsapp_normalized): los teléfonos se comparan contra las formas E.164 que deja
+     * LeadService::normalizePhone para esos 10 dígitos (+52, +521 histórico, +1) en lugar de un LIKE '%…'.
+     * Para los de correo trae además el asunto del último correo, cuántos correos hay y cuándo fue el último.
+     * El más reciente primero.
+     *
+     * @return \Illuminate\Database\Eloquent\Collection<int, Lead>
+     */
+    public function crossInboxMatches(int $limit = 5): \Illuminate\Database\Eloquent\Collection
+    {
+        $customerId = $this->customer_id;
+        $email = mb_strtolower(trim((string) $this->contact_email));
+        $email = str_contains($email, '@') ? $email : '';
+
+        $phones = [];
+        foreach ([$this->phone_normalized, $this->whatsapp_normalized, $this->contact_phone, $this->contact_whatsapp] as $p) {
+            $digits = substr(preg_replace('/\D+/', '', (string) $p), -10);
+            if (strlen($digits) !== 10) {
+                continue;
+            }
+            foreach (['+52', '+521', '+1'] as $cc) {
+                $phones[] = $cc . $digits;
+            }
+            if ($p === $this->phone_normalized || $p === $this->whatsapp_normalized) {
+                $phones[] = (string) $p;
+            }
+        }
+        $phones = array_values(array_unique($phones));
+
+        if (! $customerId && $email === '' && ! $phones) {
+            return new \Illuminate\Database\Eloquent\Collection();
+        }
+
+        $other = $this->otherInbox();
+        $q = self::query()
+            ->inbox($other)
+            ->whereKeyNot($this->id)
+            ->where(function ($w) use ($customerId, $email, $phones) {
+                if ($customerId) {
+                    $w->orWhere('customer_id', $customerId);
+                }
+                if ($email !== '') {
+                    $w->orWhere('contact_email', $email);
+                }
+                if ($phones) {
+                    $w->orWhereIn('phone_normalized', $phones)->orWhereIn('whatsapp_normalized', $phones);
+                }
+            })
+            ->orderByDesc('last_activity_at')
+            ->orderByDesc('id')
+            ->limit($limit);
+
+        if ($other === self::INBOX_CORREO) {
+            $in = fn () => LeadInboundEmail::query()->whereColumn('lead_inbound_emails.lead_id', 'leads.id');
+            $out = fn () => LeadOutboundEmail::query()->whereColumn('lead_outbound_emails.lead_id', 'leads.id');
+            $q->select('leads.*')->addSelect([
+                'cross_in_subject'  => $in()->whereNotNull('subject')->select('subject')->orderByDesc('received_at')->orderByDesc('id')->limit(1),
+                'cross_out_subject' => $out()->whereNotNull('subject')->select('subject')->orderByDesc('sent_at')->orderByDesc('id')->limit(1),
+                'cross_in_count'    => $in()->selectRaw('COUNT(*)'),
+                'cross_out_count'   => $out()->selectRaw('COUNT(*)'),
+            ]);
+        }
+
+        return $q->get();
     }
 
     public function isOpen(): bool

@@ -96,6 +96,7 @@ class LeadInboxController extends Controller
                 'sin_atender' => $q->where('status', 'nuevo'),
                 'mios'        => $q->where('assigned_to', $request->user()?->id ?? 0),
                 'sin_asignar' => $q->whereNull('assigned_to'),
+                'duplicados'  => app(\App\Services\LeadDuplicateService::class)->applyFilter($q, $inbox),
                 default       => null,
             };
         }
@@ -116,6 +117,11 @@ class LeadInboxController extends Controller
 
     public function index(Request $request)
     {
+        // Lead unificado en otro (enlace viejo, aviso, pestaña abierta): se abre el lead que se conservó.
+        if ($merged = $this->mergedRedirect($request)) {
+            return $merged;
+        }
+
         $view = $request->input('view') === 'embudo' ? 'embudo' : 'bandeja';
         $inbox = $this->inboxFor($request);
         // El menú lateral lo lee para resaltar la bandeja correcta aunque la URL solo traiga ?lead=.
@@ -174,6 +180,9 @@ class LeadInboxController extends Controller
             'mios'        => Lead::inbox($inbox)->inboxActive()->open()->where('assigned_to', $uid)->count(),
             'sin_asignar' => Lead::inbox($inbox)->inboxActive()->open()->whereNull('assigned_to')->count(),
             'cerradas'    => Lead::supportsInboxClose() ? Lead::inbox($inbox)->inboxClosed()->open()->count() : 0,
+            'duplicados'  => Lead::supportsMerge()
+                ? app(\App\Services\LeadDuplicateService::class)->applyFilter(Lead::inbox($inbox)->inboxActive()->open(), $inbox)->count()
+                : 0,
         ];
 
         $times = Lead::inbox($inbox)->whereNotNull('first_contact_at')->where('created_at', '>=', now()->subDays(30))
@@ -316,8 +325,31 @@ class LeadInboxController extends Controller
         }
     }
 
+    /** ?lead= de un lead unificado: redirige al lead conservado (misma bandeja y filtros) con un aviso. */
+    private function mergedRedirect(Request $request)
+    {
+        if (! Lead::supportsMerge() || ! $request->filled('lead')) {
+            return null;
+        }
+        $lead = Lead::find((int) $request->input('lead'));
+        if (! $lead || ! $lead->isMerged()) {
+            return null;
+        }
+        $target = $lead->mergeTarget();
+        if ($target->is($lead)) {
+            return null;
+        }
+
+        return redirect()->route('admin.leads-inbox.index', array_merge($request->query(), ['lead' => $target->id, 'inbox' => Lead::inboxOf($target->source)]))
+            ->with('success', 'El lead #' . $lead->id . ' se unificó en el lead #' . $target->id . '.');
+    }
+
     public function show(Lead $lead)
     {
+        if ($lead->isMerged() && ! ($target = $lead->mergeTarget())->is($lead)) {
+            return redirect()->route('admin.leads-inbox.show', $target)
+                ->with('success', 'El lead #' . $lead->id . ' se unificó en el lead #' . $target->id . '.');
+        }
         \App\Models\AdminNotification::markSubjectRead(auth()->id(), 'lead', $lead->id);
         LeadService::clearReplyPending($lead);
         $lead->load(['assignee', 'customer', 'deal', 'deals.quotes', 'deals.stage', 'whatsappConversation', 'poolCalculatorLead', 'calls', 'tasks', 'conversionUploads', 'noteEntries.author']);
@@ -603,6 +635,24 @@ class LeadInboxController extends Controller
             ->with('success', 'Conversación cerrada. Volverá a la bandeja cuando el cliente escriba de nuevo.');
     }
 
+    public function destroy(Request $request, Lead $lead)
+    {
+        $name = $lead->display_name;
+        $inbox = Lead::inboxOf($lead->source);
+        $this->leads->deleteLead($lead, $request->user());
+
+        $message = 'Lead «' . $name . '» eliminado.';
+        if ($request->boolean('embed')) {
+            // Dentro de la Ficha del lead del Embudo (iframe): se recarga el tablero de fuera.
+            return response()->view('admin.leads-inbox.deleted-embed', ['message' => $message]);
+        }
+
+        $params = $this->inboxReturnParams($request, $lead);
+        $params['inbox'] = $inbox;
+
+        return redirect()->route('admin.leads-inbox.index', $params)->with('success', $message);
+    }
+
     public function reopenConversation(Request $request, Lead $lead)
     {
         $this->leads->reopenInbox($lead);
@@ -838,8 +888,10 @@ class LeadInboxController extends Controller
         $data = $request->validate([
             'type'          => 'required|in:text,template',
             // Con archivo (solo WhatsApp QR) el texto es opcional: va como pie del archivo.
-            'text'          => 'nullable|string|max:4000|required_without_all:file,template_name',
+            'text'          => 'nullable|string|max:4000|required_without_all:file,quote_id,template_name',
             'file'          => 'nullable|file|max:16384',
+            // Cotización del cliente del lead (clip > «Cotización del cliente»): se manda su PDF.
+            'quote_id'      => 'nullable|integer',
             'template_name' => ['required_if:type,template', 'nullable', 'string', 'max:150', 'regex:/^[a-z0-9_]+$/'],
             'language'      => ['nullable', 'string', 'max:10', 'regex:/^[a-z]{2,3}(_[A-Za-z]{2})?$/'],
             'params'        => 'nullable|array|max:10',
@@ -850,15 +902,24 @@ class LeadInboxController extends Controller
 
         // Doble clic en Enviar: el mismo mensaje del mismo usuario al mismo lead en pocos segundos se envia una sola vez.
         $upload = $request->file('file');
+        $quoteId = ! $upload && $data['type'] === 'text' ? (int) ($data['quote_id'] ?? 0) : 0;
         $fingerprint = sha1(json_encode([$data['type'], trim((string) ($data['text'] ?? '')), $data['template_name'] ?? null, $data['params'] ?? [],
-            $upload ? [$upload->getClientOriginalName(), $upload->getSize()] : null]));
+            $upload ? [$upload->getClientOriginalName(), $upload->getSize()] : null, $quoteId ?: null]));
         $dupKey = "lead-wa-send:{$request->user()?->id}:{$lead->id}:{$fingerprint}";
         if (! Cache::add($dupKey, 1, 10)) {
             return $back;
         }
 
         $sent = false;
+        $quotePdfs = app(\App\Services\QuotePdfService::class);
+        $quotePdf = null;
         try {
+            // Solo cotizaciones del cliente del lead (misma regla que el correo).
+            $quote = $quoteId ? $quotePdfs->forCustomer($lead->customer_id, [$quoteId])->first() : null;
+            if ($quoteId && ! $quote) {
+                return $back->withInput()->with('error', 'La cotización seleccionada no pertenece al cliente de este lead.');
+            }
+
             // WhatsApp QR caído (reinicio del servicio): se intenta retomar la sesión antes de rechazar.
             if (($qrAccount = $this->whatsappAccountFor($lead)) && $qrAccount->isQr()) {
                 app(\App\Services\WhatsappBaileysService::class)->ensureReady($qrAccount);
@@ -891,11 +952,14 @@ class LeadInboxController extends Controller
                     return $back->withInput()->with('error', 'Completa todos los parámetros de la plantilla.');
                 }
                 $message = $service->sendTemplateMessage($conversation, $data['template_name'], $params, $data['language'] ?? 'es_MX');
-            } elseif ($upload) {
+            } elseif ($upload || $quote) {
                 if (! $service instanceof \App\Services\WhatsappBaileysService) {
                     return $back->withInput()->with('error', 'Por ahora los archivos solo se pueden enviar por WhatsApp QR. Por la API oficial manda el archivo por correo o desde el teléfono.');
                 }
-                $message = $service->sendMediaMessage($conversation, $upload, $data['text'] ?? null);
+                if ($quote) {
+                    $quotePdf = $quotePdfs->temporaryUpload($quote);
+                }
+                $message = $service->sendMediaMessage($conversation, $upload ?? $quotePdf, $data['text'] ?? null);
             } else {
                 $message = $service->sendTextMessage($conversation, trim($data['text']));
             }
@@ -929,8 +993,9 @@ class LeadInboxController extends Controller
 
             $sent = true;
 
-            return $back->with('success', $data['type'] === 'template' ? 'Plantilla enviada por WhatsApp.' : ($upload ? 'Archivo enviado por WhatsApp.' : 'Mensaje enviado por WhatsApp.'));
+            return $back->with('success', $data['type'] === 'template' ? 'Plantilla enviada por WhatsApp.' : ($upload ? 'Archivo enviado por WhatsApp.' : ($quote ? 'Cotización enviada por WhatsApp.' : 'Mensaje enviado por WhatsApp.')));
         } finally {
+            $quotePdfs->discard($quotePdf);
             // Si no se envio (error del proveedor, validacion, excepcion) se puede reintentar de inmediato.
             if (! $sent) {
                 Cache::forget($dupKey);

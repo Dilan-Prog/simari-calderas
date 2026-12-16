@@ -55,6 +55,16 @@
     @endif
     <div class="product-price-box__price">${{ number_format($product->base_price, 2) }} {{ $currency }}</div>
     <div class="product-price-box__iva">Precio + IVA</div>
+    {{-- En todos los productos (USD y MXN): los precios dependen del tipo de cambio de Configuración > Ecommerce. --}}
+    <div class="product-price-box__fx-note" role="note">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="11" x2="12" y2="17"/><circle cx="12" cy="7.5" r="0.6" fill="currentColor"/></svg>
+        <span>El precio está sujeto al tipo de cambio del día, ya que es un producto en dólares.</span>
+    </div>
+    <style>
+        .eq-shop-product .product-price-box__iva + .product-price-box__fx-note,
+        .product-price-box__fx-note{display:flex;align-items:flex-start;gap:6px;margin:-4px 0 12px;font-size:12.5px;line-height:1.4;color:#6b7280}
+        .product-price-box__fx-note svg{flex:0 0 auto;margin-top:2px;color:#ff6213}
+    </style>
     @php
         // Misma precedencia que el carrito (Products::shippingInfo()):
         // costo propio del producto > Regla de Envío de su marca > de su

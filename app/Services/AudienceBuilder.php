@@ -268,7 +268,7 @@ class AudienceBuilder
             return null;
         }
 
-        $q = Lead::query();
+        $q = Lead::query()->notMerged(); // los leads unificados en otro son el mismo contacto
         if ($this->isManual($spec)) {
             $q->whereIn('leads.id', DB::table('audience_members')->select('lead_id')->where('audience_id', $spec['audience_id']));
         } else {
