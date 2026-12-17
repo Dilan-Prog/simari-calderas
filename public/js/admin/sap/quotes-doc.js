@@ -1129,6 +1129,20 @@
             if (i >= 0) v = v.slice(0, i + 1) + v.slice(i + 1).replace(/\./g, '');
             if (v !== t.value) t.value = v;
         }, true);
+        // Notas (cliente e internas): solo letras, números, espacios y puntuación común (igual que
+        // QuoteCatalogs::NOTE_REGEX); lo demás se quita al escribir o pegar, con aviso.
+        var NOTE_BAD = /[^\p{L}\p{M}\p{N}\s.,;:¿?¡!()\-_\/%$"'@+*=&°#º–—•“”‘’…·×]/gu;
+        form.addEventListener('input', function (e) {
+            var t = e.target;
+            if (!t.hasAttribute || !t.hasAttribute('data-qd-note')) return;
+            var v = t.value.replace(NOTE_BAD, '');
+            if (v !== t.value) {
+                var pos = t.selectionStart - (t.value.length - v.length);
+                t.value = v;
+                try { t.setSelectionRange(pos, pos); } catch (x) { /* sin cursor */ }
+                status('Caracter no permitido en las notas: solo letras, números y puntuación común', 'warn', { timeout: 3000 });
+            }
+        }, true);
         var sideEl = document.getElementById('qdDocSide');
         if (sideEl) sideEl.addEventListener('click', function (e) { if (e.target.closest('[data-qd-act="pdf"]')) pdf(); });
         form.addEventListener('keydown', function (e) {

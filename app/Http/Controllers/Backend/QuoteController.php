@@ -146,7 +146,7 @@ class QuoteController extends Controller
             'isr_retention_rate' => 'nullable|numeric|min:0|max:100',
             'currency'         => 'required|in:MXN,USD',
             'exchange_rate'    => 'required|numeric|min:0.01',
-            'notes'            => 'nullable|string',
+            'notes'            => \App\Support\QuoteCatalogs::noteRule(\App\Support\QuoteCatalogs::NOTES_MAX),
             'terms_conditions' => 'nullable|string',
             'terms_present'    => 'nullable|boolean',
             'term_ids'         => 'nullable|array',
@@ -155,7 +155,7 @@ class QuoteController extends Controller
             'items_json'       => 'required|json',
             'deal_id'          => 'nullable|exists:deals,id',
             'embed'            => 'nullable|boolean',
-        ] + \App\Support\QuoteCatalogs::rules());
+        ] + \App\Support\QuoteCatalogs::rules(), \App\Support\QuoteCatalogs::messages());
 
         $items = json_decode($request->items_json, true);
 
@@ -506,14 +506,14 @@ class QuoteController extends Controller
             'isr_retention_rate' => 'nullable|numeric|min:0|max:100',
             'currency'         => 'required|in:MXN,USD',
             'exchange_rate'    => 'required|numeric|min:0.01',
-            'notes'            => 'nullable|string',
+            'notes'            => \App\Support\QuoteCatalogs::noteRule(\App\Support\QuoteCatalogs::NOTES_MAX),
             'terms_conditions' => 'nullable|string',
             'terms_present'    => 'nullable|boolean',
             'term_ids'         => 'nullable|array',
             'term_ids.*'       => 'integer|exists:quote_terms,id',
             'terms_custom'     => 'nullable|string|max:20000',
             'items_json'       => 'required|json',
-        ] + \App\Support\QuoteCatalogs::rules());
+        ] + \App\Support\QuoteCatalogs::rules(), \App\Support\QuoteCatalogs::messages());
 
         // Cotizaciones v2: control optimista. Si otro usuario guardó después de abrir la pantalla → 409.
         if ($request->filled('expected_updated_at') && $quote->updated_at) {

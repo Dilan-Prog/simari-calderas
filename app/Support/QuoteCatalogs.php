@@ -138,7 +138,7 @@ class QuoteCatalogs
             'discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'warranty' => ['nullable', 'string', 'max:60'],
             'payment_terms' => ['nullable', 'string', 'max:500'],
-            'internal_notes' => ['nullable', 'string', 'max:20000'],
+            'internal_notes' => self::noteRule(self::INTERNAL_NOTES_MAX),
             'cfdi_use' => ['nullable', Rule::in(array_keys(self::cfdiUses()))],
             'tax_regime' => ['nullable', Rule::in(array_keys(self::taxRegimes()))],
             'fiscal_zip' => ['nullable', 'regex:/^\d{5}$/'],
@@ -162,6 +162,34 @@ class QuoteCatalogs
             'service_technician_ids' => ['nullable', 'array'],
             'service_technician_ids.*' => ['integer', 'distinct', 'exists:users,id'],
             'expected_updated_at' => ['nullable', 'string'],
+        ];
+    }
+
+    /**
+     * Validación de dominio de las notas (16 dic 2026): «Notas para el cliente» (sale en el PDF) y «Notas
+     * internas». Solo letras (con acentos y ñ), números, espacios, saltos de línea y la puntuación de uso común;
+     * no se aceptan etiquetas HTML, < > { } [ ] \ | ^ ~ ` ni emojis. El mismo juego de caracteres lo filtra
+     * quotes-doc.js al escribir (NOTE_CHARS).
+     */
+    public const NOTES_MAX = 2000;
+    public const INTERNAL_NOTES_MAX = 5000;
+    public const NOTE_REGEX = '/^[\p{L}\p{M}\p{N}\s.,;:¿?¡!()\-_\/%$"\'@+*=&°#º–—•“”‘’…·×]*$/u';
+
+    public static function noteRule(int $max): array
+    {
+        return ['nullable', 'string', 'max:' . $max, 'regex:' . self::NOTE_REGEX];
+    }
+
+    /** Mensajes en español de las reglas de cabecera (se pasan a validate()). */
+    public static function messages(): array
+    {
+        $chars = 'Solo letras, números, espacios y la puntuación común (. , ; : ¿ ? ¡ ! ( ) - _ / % $ " \' @ + * = & ° #).';
+
+        return [
+            'notes.regex' => 'Notas para el cliente: hay caracteres no permitidos. ' . $chars,
+            'notes.max' => 'Notas para el cliente: máximo ' . self::NOTES_MAX . ' caracteres.',
+            'internal_notes.regex' => 'Notas internas: hay caracteres no permitidos. ' . $chars,
+            'internal_notes.max' => 'Notas internas: máximo ' . self::INTERNAL_NOTES_MAX . ' caracteres.',
         ];
     }
 
