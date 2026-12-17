@@ -225,7 +225,7 @@
             var vu = v('valid_until');
             if (!vu) add('valid_until', 'line', 'Indica hasta cuándo es válida la cotización.');
             else if (vu < today() && Q.status !== 'accepted') add('valid_until', 'line', 'La vigencia ya pasó (' + dtxt(vu) + '); elige una fecha futura.');
-            if (!v('payment_terms')) add('payment_terms', 'condiciones', 'Escribe la forma de pago que verá el cliente.');
+            if (!v('payment_terms')) add('payment_terms', 'condiciones', 'Elige la forma de pago que verá el cliente (F4).');
             var anyTerm = $$('#fld-terms input[type="checkbox"]', form).filter(function (c) { return !c.disabled; });
             if (anyTerm.length && !anyTerm.some(function (c) { return c.checked; })) add('terms', 'condiciones', 'Marca al menos un término y condición.');
             if (v('shipping_method') && v('shipping_method') !== 'almacen' && sc === '') add('shipping_cost', 'envio', 'Escribe el costo de envío (0 si va incluido).');
@@ -1042,6 +1042,13 @@
             if (row) setRadio('_deal_mode', 'link');
         } else if (name === 'project_id') {
             setRadio('_proj_mode', row ? 'link' : get('_proj_mode'));
+        } else if (name === 'payment_terms') {
+            // La forma de pago elegida en la F4 fija el anticipo, como lo hacían los chips (si la forma de pago lo trae).
+            if (row) {
+                var pt = (DOC.catalogs && DOC.catalogs.payment_terms) || {};
+                var adv = row.advance_percent != null ? row.advance_percent : pt[row.id];
+                if (adv != null && adv !== '') setInput('advance_percent', String(adv));
+            }
         }
         refresh();
     }

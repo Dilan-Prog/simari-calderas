@@ -63,6 +63,18 @@ class QuoteCatalogs
         'Sin garantía' => 'Sin garantía',
     ];
 
+    /**
+     * Forma de pago (F4 del diseño): texto => anticipo % que implica. Desde el 16 dic 2026 el catálogo vive en
+     * quote_payment_terms (QuotePaymentTerm, se administra desde la F4); esta lista son las estándar (antes chips
+     * fijos), la semilla de esa tabla y el respaldo mientras no exista. La regla de guardado (rules(): string
+     * max:500) acepta cualquier texto: nuevas formas de pago y las ya guardadas.
+     */
+    public const PAYMENT_TERMS = [
+        '100 % anticipado' => 100,
+        '50 % de anticipo y 50 % contra entrega' => 50,
+        'Crédito a 30 días' => 0,
+    ];
+
     /** Envío: método → [etiqueta, descripción]. Predeterminado: flete propio. */
     public const SHIPPING_METHODS = [
         'almacen' => ['Recoge en almacén', 'El cliente recoge en nuestro almacén'],
