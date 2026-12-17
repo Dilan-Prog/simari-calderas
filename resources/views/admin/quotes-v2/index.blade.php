@@ -180,10 +180,7 @@
                     </button>
                 </div>
                 <div class="pl-alv__right">
-                    <button type="button" class="pl-alv__btn pl-alv__ed" data-alv="help" aria-label="Edición en celda: doble clic o F2 para editar; Enter baja, Tab a la derecha, Esc cancela">
-                        {!! $svg('pencil', 13) !!} Edición en celda
-                        <span class="pl-tip pl-tip--right" role="tooltip"><span class="pl-tip__t">Edición en celda</span><span class="pl-tip__d">Doble clic o F2 edita Receptor, Empresa, Válido hasta y Estado · Enter baja · Tab a la derecha · Esc cancela. La celda cambiada queda marcada en la esquina.</span><span class="pl-tip__how">Se aplica con «Guardar»</span></span>
-                    </button>
+                    {{-- Se quitó el botón «Edición en celda» (16 dic 2026). --}}
                 </div>
             </div>
 
