@@ -122,7 +122,7 @@ class QuoteListFlowExportTest extends TestCase
         $body = $this->csvBody($csv);
         $head = strtok(ltrim($body, "\u{FEFF}"), "\n");
         $this->assertSame(['Folio', 'Receptor', 'Estado', 'Válido hasta'], str_getcsv(trim($head)));
-        $this->assertStringContainsString('Enviada', $body);
+        $this->assertStringContainsString('En tratamiento', $body);
         $this->assertStringContainsString('Ana Exporta', $body);
         $this->assertStringContainsString('20/01/2027', $body);
         $this->assertStringNotContainsString('Beto Borrador', $body);

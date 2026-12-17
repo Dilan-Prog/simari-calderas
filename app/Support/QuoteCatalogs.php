@@ -12,13 +12,21 @@ use Illuminate\Validation\Rule;
  */
 class QuoteCatalogs
 {
-    /** status => [etiqueta, tono] (tonos de ClientCatalogs::TONES). */
+    /**
+     * status => [etiqueta, tono] (tonos de ClientCatalogs::TONES). Etiquetas con la nomenclatura de SAP ECC /
+     * S/4HANA para la oferta (estatus global de tratamiento A/B/C, motivo de rechazo y fin de validez), desde el
+     * 16 dic 2026. Las claves guardadas en quotes no cambian.
+     *   draft → A «Abierta» (sin tratar: en captura, aún no va al cliente)
+     *   sent → B «En tratamiento» (enviada, en espera de respuesta del cliente)
+     *   accepted → C «Tratada completamente» (aceptada: genera requisición / pedido)
+     *   rejected → «Rechazada» (motivo de rechazo) · expired → «Validez vencida» (pasó «Válido hasta»)
+     */
     public const STATUS = [
-        'draft' => ['Borrador', 'neu'],
-        'sent' => ['Enviada', 'info'],
-        'accepted' => ['Aceptada', 'ok'],
+        'draft' => ['Abierta', 'neu'],
+        'sent' => ['En tratamiento', 'info'],
+        'accepted' => ['Tratada completamente', 'ok'],
         'rejected' => ['Rechazada', 'bad'],
-        'expired' => ['Vencida', 'warn'],
+        'expired' => ['Validez vencida', 'warn'],
     ];
 
     /**

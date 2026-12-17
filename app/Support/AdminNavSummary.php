@@ -307,7 +307,7 @@ class AdminNavSummary
 
     private function quoteStatus(?string $s): string
     {
-        return ['draft' => 'Borrador', 'sent' => 'Enviada', 'accepted' => 'Aceptada', 'rejected' => 'Rechazada', 'expired' => 'Vencida'][$s] ?? (string) $s;
+        return \App\Support\QuoteCatalogs::STATUS[(string) $s][0] ?? (string) $s;
     }
 
     private function link(string $route, array $params): ?string

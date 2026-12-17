@@ -239,11 +239,12 @@ class Quote extends Model
     public static function statusLabel(string $status): string
     {
         return match($status) {
-            'draft'    => 'Borrador',
-            'sent'     => 'Enviada',
-            'accepted' => 'Aceptada',
+            // Nomenclatura SAP ECC / S/4HANA (ver QuoteCatalogs::STATUS).
+            'draft'    => 'Abierta',
+            'sent'     => 'En tratamiento',
+            'accepted' => 'Tratada completamente',
             'rejected' => 'Rechazada',
-            'expired'  => 'Vencida',
+            'expired'  => 'Validez vencida',
             default    => $status,
         };
     }
