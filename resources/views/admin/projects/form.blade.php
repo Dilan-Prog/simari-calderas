@@ -37,6 +37,7 @@
     @endif
 
     <form method="POST" action="{{ $isEdit ? route('admin.projects.update', $project) : route('admin.projects.store') }}" class="prj-form" data-project-form>
+        @if (request()->boolean('popup'))<input type="hidden" name="popup" value="1">@endif
         @csrf
         @if ($isEdit) @method('PUT') @endif
         @if (!empty($preset['quote_id'])) <input type="hidden" name="from_quote" value="{{ $preset['quote_id'] }}"> @endif

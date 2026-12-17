@@ -134,7 +134,43 @@
         // El alta la habilita el campo (allow-create) o el servidor (allowCreate, según los permisos del usuario).
         function canCreate() { return !!((o.allowCreate || state.allowCreate) && state.createFields && state.createFields.length); }
         // o.onCreate: el alta la hace quien abrió la ayuda (p. ej. la ficha completa de Nuevo producto); la ayuda se cierra.
-        function customCreate() { if (!o.onCreate) return false; handle.close(); o.onCreate(state.q || ''); return true; }
+        function customCreate() {
+            if (state.meta && state.meta.createPage) { openPage(state.meta.createPage, 'Crear ' + noun()[0], true); return true; }
+            if (!o.onCreate) return false; handle.close(); o.onCreate(state.q || ''); return true;
+        }
+        // meta.createPage / meta.editPage (con __ID__): la forma completa en una ventana de casi toda la pantalla
+        // (iframe). La página guardada avisa con postMessage {type:'sap:record-saved', id}; la lista se recarga y
+        // el registro nuevo queda elegido.
+        function openPage(url, title, isNew) {
+            var frame = document.createElement('iframe');
+            frame.className = 'sap-vh-page__frame';
+            frame.title = title;
+            frame.src = url;
+            var saved = false;
+            function onMsg(e) {
+                if (e.source !== frame.contentWindow || e.origin !== window.location.origin) return;
+                var d = e.data || {};
+                if (d.type !== 'sap:record-saved' || d.id == null) return;
+                saved = true;
+                ph.close();
+                var id = String(d.id);
+                afterLoad = function () {
+                    var i = state.view.findIndex(function (r) { return r.id === id; });
+                    if (i < 0) { say('ok', 'Guardado · ' + (d.label || id)); return; }
+                    state.active = i; render();
+                    if (isNew && !multi) { if (choose()) handle.close(); }
+                    else say('ok', 'Guardado · ' + (d.label || id));
+                };
+                load(id);
+            }
+            window.addEventListener('message', onMsg);
+            var ph = SAP.dialog.open({
+                title: title, hint: 'Al guardar regresa a la lista · Esc cierra', content: frame,
+                className: 'sap-vh-page', layer: 'confirm',
+                onClose: function () { window.removeEventListener('message', onMsg); if (!saved) say('info', 'Sin cambios'); }
+            });
+        }
+        var afterLoad = null;
 
         function load(keepId) {
             // La lista es grande y la busca el servidor (?q=), no solo las filas cargadas: meta.server_search
@@ -168,6 +204,7 @@
                 var cur = id ? state.view.findIndex(function (row) { return row.id === id; }) : state.view.findIndex(function (row) { return marked[row.id]; });
                 state.active = Math.max(0, cur);
                 render();
+                if (afterLoad) { var fn = afterLoad; afterLoad = null; fn(); }
             });
         }
 
@@ -176,10 +213,11 @@
             var btns = [];
 var lk = (state.meta && state.meta.locked) || {};
             function why(k) { return lk[k] || 'Esta lista no se edita desde aquí.'; }
-            btns.push(o.onCreate ? ['new', o.createLabel || ('Crear ' + noun()[0]), o.createTip || 'Abre el alta completa.', IC.plus]
+            var mp = state.meta || {};
+            btns.push(mp.createPage ? ['new', 'Crear ' + noun()[0], 'Abre la forma completa en una ventana grande; al guardar queda elegido.', IC.plus] : o.onCreate ? ['new', o.createLabel || ('Crear ' + noun()[0]), o.createTip || 'Abre el alta completa.', IC.plus]
                 : canCreate() ? ['new', 'Crear ' + noun()[0], 'Alta rápida: se agrega a la lista y queda elegida.', IC.plus]
                 : ['new', 'Crear ' + noun()[0], why('new'), IC.plus, false, true]);
-            btns.push((state.editUrl && state.editFields) ? ['edit', 'Editar ' + noun()[0], 'Edita la fila activa.', IC.pencil]
+            btns.push(mp.editPage ? ['edit', 'Editar ' + noun()[0], 'Abre la forma completa del registro activo en una ventana grande.', IC.pencil] : (state.editUrl && state.editFields) ? ['edit', 'Editar ' + noun()[0], 'Edita la fila activa.', IC.pencil]
                 : ['edit', 'Editar ' + noun()[0], why('edit'), IC.pencil, false, true]);
             btns.push(state.toggleUrl ? ['toggle', 'Activar o desactivar', 'Desactivada se ve en gris y no se ofrece al elegir.', IC.power, true]
                 : ['toggle', 'Activar o desactivar', why('toggle'), IC.power, true, true]);
@@ -387,6 +425,7 @@ var lk = (state.meta && state.meta.locked) || {};
             var a = b.getAttribute('data-vh-act');
             var row = state.view[state.active];
             if (a === 'new') { if (!customCreate()) showForm('new', state.q); }
+            else if (a === 'edit' && row && state.meta && state.meta.editPage) openPage(state.meta.editPage.replace('__ID__', encodeURIComponent(row.id)), 'Editar ' + noun()[0] + ' · ' + (row.label || row.id), false);
             else if (a === 'edit' && row) showForm('edit', null, row);
             else if (a === 'toggle' && row) toggleActive(row);
             else if (a === 'delete' && row) deleteRow(row, b);

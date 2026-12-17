@@ -280,6 +280,13 @@ class ValueHelpController extends Controller
                 ['key' => 'status', 'label' => 'Estatus', 'width' => '110px'],
             ],
             'rows' => $rows,
+            // Crear / Editar proyecto: la forma completa de Proyectos en una ventana grande (embed + popup).
+            'meta' => array_filter([
+                'noun' => ['proyecto', 'proyectos'],
+                'createPage' => $request->user()?->hasPermission('projects', 'create') ? route('admin.projects.create', ['embed' => 1, 'popup' => 1]) : null,
+                'editPage' => $request->user()?->hasPermission('projects', 'edit') ? str_replace('/0/', '/__ID__/', route('admin.projects.edit', ['project' => 0, 'embed' => 1, 'popup' => 1])) : null,
+                'locked' => ['new' => 'Necesitas permiso para crear proyectos.', 'edit' => 'Necesitas permiso para editar proyectos.'],
+            ]),
         ];
     }
 
