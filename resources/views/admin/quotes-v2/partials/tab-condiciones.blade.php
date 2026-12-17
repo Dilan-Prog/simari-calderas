@@ -2,7 +2,6 @@
 @php
     $termSel = $q['term_ids'] ?? null;
     $appliesTxt = ['product' => 'Solo productos', 'service' => 'Solo servicios', 'both' => 'Productos y servicios'];
-    $payChips = [['100 % anticipado', 100], ['50 % de anticipo y 50 % contra entrega', 50], ['Crédito a 30 días', 0]];
 @endphp
 <section class="qd-panel" data-qd-panel="condiciones" id="qd-panel-condiciones" role="tabpanel" aria-labelledby="qd-tab-condiciones" @if ($activeTab !== 'condiciones') hidden @endif>
     <div class="qd-grid" style="grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);">
@@ -57,17 +56,13 @@
                     </div>
                 </div>
                 <div class="qd-sep">
-                    <div class="qd-f" id="fld-payment_terms" data-field="payment_terms" data-tab="condiciones">
-                        <label for="qd-pay">Forma de pago <span class="qd-req" aria-hidden="true">*</span></label>
-                        <span class="qd-inrow">
-                            <input id="qd-pay" class="qd-in" name="payment_terms" maxlength="500" value="{{ $v['payment_terms'] }}" placeholder="Ej.: 50 % de anticipo y 50 % contra entrega" @disabled($ro)>
-                            <span class="qd-chips" role="group" aria-label="Formas de pago frecuentes (fijan el anticipo)">
-                                @foreach ($payChips as [$pl, $pa])
-                                    <button type="button" class="qd-qchip" data-set-field="payment_terms" data-value="{{ $pl }}" data-advance="{{ $pa }}" @disabled($ro)
-                                            title="Fija el anticipo en {{ $pa }} %">{{ $pl }}</button>
-                                @endforeach
-                            </span>
-                        </span>
+                    {{-- Forma de pago: ayuda F4 con catálogo propio (quote_payment_terms; crear, editar, eliminar, activar/desactivar).
+                         Se guarda el TEXTO; una forma de pago capturada antes como texto libre se sigue mostrando y guardando tal cual.
+                         Al elegir una con anticipo %, quotes-doc.js llena «Anticipo» (como hacían los chips). --}}
+                    <div class="qd-fw" id="fld-payment_terms" data-field="payment_terms" data-tab="condiciones">
+                        <x-sap.f4-field class="qd-f" id="f4-payment_terms" name="payment_terms" label="Forma de pago" entity="payment-terms" :url="$f4('payment-terms')"
+                            :value="$v['payment_terms']" :display="$v['payment_terms']" :disabled="$ro" :required="true" placeholder="Elegir… (F4)"
+                            title="Seleccionar forma de pago" clear-label="Limpiar forma de pago" />
                     </div>
                     <div class="qd-grid" style="grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3px 8px;">
                         <div class="qd-f qd-f--top" id="fld-internal_notes" data-field="internal_notes" data-tab="condiciones">
