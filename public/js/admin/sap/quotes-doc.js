@@ -342,7 +342,11 @@
         try { var u = new URL(window.location.href); u.searchParams.set('cab', key); history.replaceState(history.state, '', u.toString()); } catch (e) {}
         if (window.QuoteTechs) window.QuoteTechs.onTab(key);
         if (key === 'pedido') loadAvailability(true);
-        if (key === 'documentos') { var fr = $('#qdPdfThumb'); if (fr && !fr.getAttribute('src')) fr.setAttribute('src', fr.getAttribute('data-src')); }
+        // Documentos: partidas al 60 % y la columna Descargas + PDF al 40 %.
+        var docs = key === 'documentos', row = $('#qdItemsRow'), side = $('#qdDocSide');
+        if (row) row.classList.toggle('is-docs', docs);
+        if (side) side.hidden = !docs;
+        if (docs) { var fr = $('#qdPdfThumb'); if (fr && !fr.getAttribute('src')) fr.setAttribute('src', fr.getAttribute('data-src')); }
     }
     function unfoldHead() { var b = $('#qdHeadToggle'); if (b && b.getAttribute('aria-expanded') === 'false') toggleHead(); }
     function toggleHead() {
@@ -1107,6 +1111,8 @@
             var act = e.target.closest('[data-qd-act]');
             if (act) { var a = act.getAttribute('data-qd-act'); if (a === 'pdf') pdf(); else if (a === 'followup-run') followUp(); }
         });
+        var sideEl = document.getElementById('qdDocSide');
+        if (sideEl) sideEl.addEventListener('click', function (e) { if (e.target.closest('[data-qd-act="pdf"]')) pdf(); });
         form.addEventListener('keydown', function (e) {
             var tab = e.target.closest('[data-qd-tab]');
             if (!tab) return;

@@ -163,9 +163,13 @@
 
         {{-- Zona 2 y 3 · Posiciones (rejilla, detalle de posición y totales): agente ITEMS. --}}
         {{-- Con la pestaña «Servicio técnico» activa, la lista de técnicos (partials/techs) ocupa este lugar. --}}
-        <div class="qd-items" id="qdItems">
-            @includeIf('admin.quotes-v2.partials.items', ['doc' => $doc])
-            @include('admin.quotes-v2.partials.techs')
+        {{-- Pestaña Documentos: partidas (60 %) y a la derecha Descargas + PDF (40 %). --}}
+        <div class="qd-itemsrow {{ $activeTab === 'documentos' ? 'is-docs' : '' }}" id="qdItemsRow">
+            <div class="qd-items" id="qdItems">
+                @includeIf('admin.quotes-v2.partials.items', ['doc' => $doc])
+                @include('admin.quotes-v2.partials.techs')
+            </div>
+            @include('admin.quotes-v2.partials.docside')
         </div>
     </div>
 </x-sap.page>

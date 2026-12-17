@@ -326,3 +326,14 @@
     .qd-panel .qd-grid { grid-template-columns: minmax(0, 1fr) !important; }
     .qd-flow { display: none; }
 }
+
+/* Pestaña Documentos: partidas y posición 60 %, Descargas + PDF 40 % (PDF alto, ocupa el resto de la columna). */
+.qd-itemsrow { min-width: 0; }
+.qd-itemsrow.is-docs { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 8px; align-items: stretch; }
+.qd-itemsrow > .qd-items { min-width: 0; }
+.qd-docside { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.qd-docside[hidden] { display: none; }
+.qd-docside__pdf { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+.qd-docside__pdf .qd-card__b { flex: 1 1 auto; display: flex; }
+.qd-docside .qd-pdfthumb { height: auto; min-height: 520px; flex: 1 1 auto; }
+@media (max-width: 1100px) { .qd-itemsrow.is-docs { grid-template-columns: minmax(0, 1fr); } }
