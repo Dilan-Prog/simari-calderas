@@ -80,15 +80,15 @@
     var canEdit = !!perms.edit;
     var columns = [
         { key: 'quote_number', label: 'Folio', title: 'Folio', type: 'text', frozen: true, link: true, width: 120, sortable: true, filterable: true },
-        { key: 'guest_name', label: 'Receptor', title: 'Receptor', type: 'text', editable: true, required: true, width: 190, sortable: true, filterable: true },
-        { key: 'guest_company', label: 'Empresa', title: 'Empresa', type: 'text', editable: true, width: 200, sortable: true, filterable: true },
+        { key: 'guest_name', label: 'Receptor', title: 'Receptor', type: 'text', required: true, width: 190, sortable: true, filterable: true },
+        { key: 'guest_company', label: 'Empresa', title: 'Empresa', type: 'text', width: 200, sortable: true, filterable: true },
         { key: 'total', label: 'Total MXN', title: 'Total (MXN)', type: 'money', sum: true, width: 130, sortable: true, filterable: true },
         {
-            key: 'status', label: 'Estado', title: 'Estado', type: 'enum', editable: true, width: 104, sortable: true, filterable: true, labelKey: 'status_label',
+            key: 'status', label: 'Estado', title: 'Estado', type: 'enum', width: 104, sortable: true, filterable: true, labelKey: 'status_label',
             // Desde la hoja solo se marca Enviada, Rechazada o Validez vencida (Tratada completamente genera el pedido en la cotización).
             options: (cfg.statuses || []).map(function (s) { return { value: s.value, label: s.label, inactive: s.value === 'draft' || s.value === 'accepted' }; })
         },
-        { key: 'valid_until', label: 'Válido hasta', title: 'Válido hasta', type: 'date', editable: true, width: 108, sortable: true, filterable: true },
+        { key: 'valid_until', label: 'Válido hasta', title: 'Válido hasta', type: 'date', width: 108, sortable: true, filterable: true },
         { key: 'created_by', label: 'Elaboró', title: 'Elaboró', type: 'text', width: 140, sortable: true, filterable: true },
         {
             key: 'follow_up', label: 'Seguimiento', title: 'Seguimiento', type: 'enum', width: 104,
