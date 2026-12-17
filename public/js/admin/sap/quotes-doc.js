@@ -1111,6 +1111,24 @@
             var act = e.target.closest('[data-qd-act]');
             if (act) { var a = act.getAttribute('data-qd-act'); if (a === 'pdf') pdf(); else if (a === 'followup-run') followUp(); }
         });
+        // Campos numéricos (IVA %, Desc. global %, Tipo de cambio): solo dígitos y un punto decimal. Se bloquea la
+        // tecla y, al pegar o autollenar, se limpia lo que no sea número (la coma se toma como punto).
+        form.addEventListener('keydown', function (e) {
+            var t = e.target;
+            if (!t.classList || !t.classList.contains('qd-num') || e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return;
+            if (/[0-9]/.test(e.key)) return;
+            if ((e.key === '.' || e.key === ',') && t.value.indexOf('.') < 0) return;
+            e.preventDefault();
+            status('Solo números en «' + ((t.closest('.qd-f') || {}).textContent || '').trim().split('\n')[0] + '»', 'warn', { timeout: 2500 });
+        }, true);
+        form.addEventListener('input', function (e) {
+            var t = e.target;
+            if (!t.classList || !t.classList.contains('qd-num')) return;
+            var v = t.value.replace(/,/g, '.').replace(/[^0-9.]/g, '');
+            var i = v.indexOf('.');
+            if (i >= 0) v = v.slice(0, i + 1) + v.slice(i + 1).replace(/\./g, '');
+            if (v !== t.value) t.value = v;
+        }, true);
         var sideEl = document.getElementById('qdDocSide');
         if (sideEl) sideEl.addEventListener('click', function (e) { if (e.target.closest('[data-qd-act="pdf"]')) pdf(); });
         form.addEventListener('keydown', function (e) {
