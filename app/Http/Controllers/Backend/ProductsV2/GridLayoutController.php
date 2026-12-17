@@ -103,7 +103,7 @@ class GridLayoutController extends Controller
         return $request->validate([
             'name'       => [$req, 'string', 'max:60', 'regex:/\S/'],
             'config'     => [$req, 'array'],
-            'config.columns' => ['sometimes', 'array', 'max:60'],
+            'config.columns' => ['sometimes', 'array', 'max:120'],
             'config.columns.*.key' => ['required_with:config.columns', 'string', 'max:40'],
             'config.columns.*.visible' => ['sometimes', 'boolean'],
             'config.columns.*.width' => ['sometimes', 'nullable', 'integer', 'min:36', 'max:600'],

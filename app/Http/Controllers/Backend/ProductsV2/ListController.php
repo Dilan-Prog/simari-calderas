@@ -111,7 +111,7 @@ class ListController extends Controller
         $page = min(max(1, (int) $request->input('page', 1)), $lastPage);
 
         $products = $query
-            ->with(['brand:id,name'])
+            ->with(['brand:id,name', 'images:id,product_id,alt_text,sort_order'])
             ->skip(($page - 1) * $perPage)
             ->take($perPage)
             ->get();
@@ -121,8 +121,10 @@ class ListController extends Controller
         $modifiedBy = $this->lastModifiedBy($ids);
         $categoryPaths = $this->categoryPaths();
         $materialTypes = $this->materialTypeLabels();
+        $unitsSold = ProductFilters::unitsSoldFor($ids);
+        $categoryChains = $this->categoryChains();
 
-        $rows = $products->map(function (Products $p) use ($favorites, $modifiedBy, $categoryPaths, $materialTypes, $canSeeCosts, $rate) {
+        $rows = $products->map(function (Products $p) use ($favorites, $modifiedBy, $categoryPaths, $categoryChains, $materialTypes, $unitsSold, $canSeeCosts, $rate) {
             $inMxn = (float) $p->price * ($p->currency === 'USD' ? $rate : 1);
             $row = [
                 'id'               => $p->id,
@@ -149,6 +151,7 @@ class ListController extends Controller
             if ($canSeeCosts) {
                 $row['cost'] = $p->cost !== null ? (float) $p->cost : null;
             }
+            $row += $this->extraValues($p, $unitsSold, $categoryChains[$p->category_id] ?? []);
             if ($materialTypes !== null) {
                 $row['material_type_id'] = $p->material_type_id;
                 $row['material_type_label'] = $materialTypes[$p->material_type_id] ?? '';
@@ -259,7 +262,8 @@ class ListController extends Controller
 
         $columns = collect($this->columns($canSeeCosts))->keyBy('key');
         foreach ((array) $request->input('cf', []) as $key => $expr) {
-            if (!is_string($key) || !is_scalar($expr) || trim((string) $expr) === '' || !$columns->has($key)) {
+            // Las columnas calculadas (Vendidos, Subcategoría, Modificado por…) no se filtran en SQL.
+            if (!is_string($key) || !is_scalar($expr) || trim((string) $expr) === '' || !$columns->has($key) || !$columns[$key]['filterable']) {
                 continue;
             }
             $this->applyColumnFilter($query, $columns[$key], trim((string) $expr));
@@ -277,6 +281,10 @@ class ListController extends Controller
             $values = array_values(array_filter(array_map('trim', explode(',', $expr)), fn ($v) => $v !== ''));
             if (!$values) {
                 return;
+            }
+            // Booleanos (Sí/No): «No» también incluye los NULL de productos viejos.
+            if (!empty($col['bool']) && in_array('0', $values, true)) {
+                $values[] = '__null__';
             }
             if (in_array('__null__', $values, true)) {
                 $values = array_values(array_diff($values, ['__null__']));
@@ -354,10 +362,12 @@ class ListController extends Controller
         $key = (string) $request->input('sort_col', '');
         $dir = strtolower((string) $request->input('sort_dir', 'asc')) === 'desc' ? 'desc' : 'asc';
 
-        $direct = ['sku', 'name', 'updated_at', 'stock', 'price', 'currency', 'is_active', 'availability', 'stock_unit'];
-        if ($canSeeCosts) {
-            $direct[] = 'cost';
-        }
+        // Columnas reales de `products` ordenables (incluye Costo solo si el usuario lo ve);
+        // las de catálogo (categoría, marca, tipo de material) y Valor inv. se ordenan aparte.
+        $special = ['inventory_value', 'category_id', 'brand_id', 'material_type_id'];
+        $direct = collect($this->columns($canSeeCosts))
+            ->filter(fn ($c) => $c['sortable'] && !in_array($c['key'], $special, true) && !in_array($c['key'], self::COMPUTED_COLUMNS, true))
+            ->pluck('key')->all();
 
         if (in_array($key, $direct, true)) {
             $query->orderBy('products.' . $key, $dir);
@@ -399,7 +409,15 @@ class ListController extends Controller
 
     // ── Catálogo de columnas (lo comparte el JS del grid) ───────────────────
 
+    /** columns() por petición (lo usan los filtros y el orden: arma opciones de categorías y marcas). */
+    private array $columnsCache = [];
+
     public function columns(bool $canSeeCosts): array
+    {
+        return $this->columnsCache[(int) $canSeeCosts] ??= $this->buildColumns($canSeeCosts);
+    }
+
+    private function buildColumns(bool $canSeeCosts): array
     {
         // Orden y anchos del diseño (ProductosVistaGeneral · hoja). «title» es el nombre largo que
         // usan el pie («Nombre (texto breve) · fila 3 de 40») y el diálogo de columnas.
@@ -432,7 +450,108 @@ class ListController extends Controller
         $cols[] = ['key' => 'inventory_value', 'label' => 'Valor inv.', 'title' => 'Valor de inventario (MXN)', 'type' => 'money', 'sum' => true, 'width' => 110, 'visible' => false];
         $cols[] = ['key' => 'fav', 'label' => '★', 'title' => 'Favorito', 'type' => 'fav', 'sortable' => false, 'filterable' => false, 'width' => 36, 'visible' => false];
 
+        // Resto de los campos del producto (los del listado clásico y del editor en lote, SEO incluido):
+        // ocultos por defecto. Editables solo los que el guardado en lote valida celda por celda.
+        $cols = array_merge($cols, array_map(fn ($c) => $c + ['visible' => false], self::extraColumns()));
+
         return array_map(fn ($c) => $c + ['title' => $c['label'], 'editable' => false, 'sortable' => true, 'filterable' => true, 'frozen' => false, 'sum' => false, 'required' => false, 'visible' => true], $cols);
+    }
+
+    /** Sí/No de las columnas booleanas (se guardan como '1'/'0', igual que Estatus). */
+    public const YES_NO = ['1' => 'Sí', '0' => 'No'];
+
+    /**
+     * Columnas que no son una columna de `products` (se calculan por fila): sin orden ni filtro.
+     * Las de texto largo se muestran recortadas a TEXT_PREVIEW caracteres y son de solo lectura.
+     */
+    public const COMPUTED_COLUMNS = ['units_sold', 'category_sub', 'category_child', 'gallery_alts'];
+    public const LONG_TEXT_COLUMNS = ['description', 'tags', 'specifications', 'faqs'];
+    public const TEXT_PREVIEW = 120;
+
+    /** Campos extra del producto (orden del diálogo: General, Precios e inventario, Organización, Tienda, SEO y redes). */
+    private static function extraColumns(): array
+    {
+        $yesNo = self::options(self::YES_NO);
+        $bool = fn (string $key, string $label, string $title, int $w = 84) => ['key' => $key, 'label' => $label, 'title' => $title, 'type' => 'enum', 'editable' => true, 'bool' => true, 'width' => $w, 'options' => $yesNo];
+        $computed = ['sortable' => false, 'filterable' => false];
+        $long = ['sortable' => false];
+
+        return [
+            // General
+            ['key' => 'model', 'label' => 'Modelo', 'type' => 'text', 'editable' => true, 'width' => 120],
+            ['key' => 'supplier_sku', 'label' => 'SKU Proveedor', 'title' => 'SKU del proveedor', 'type' => 'text', 'width' => 110],
+            ['key' => 'slug', 'label' => 'URL Slug', 'type' => 'text', 'width' => 180],
+            ['key' => 'short_description', 'label' => 'Descripción corta', 'type' => 'text', 'editable' => true, 'width' => 240],
+            ['key' => 'description', 'label' => 'Descripción completa', 'type' => 'text', 'width' => 260] + $long,
+            ['key' => 'warranty_text', 'label' => 'Garantía', 'type' => 'text', 'width' => 140],
+            // Precios e inventario
+            ['key' => 'compare_price', 'label' => 'Precio Comp.', 'title' => 'Precio de comparación', 'type' => 'money', 'editable' => true, 'width' => 96],
+            $bool('price_includes_tax', 'Incl. IVA', '¿Precio incluye IVA?', 72),
+            ['key' => 'shipping_cost', 'label' => 'Costo de envío', 'title' => 'Costo de envío adicional', 'type' => 'money', 'editable' => true, 'width' => 96],
+            ['key' => 'free_shipping_threshold', 'label' => 'Envío gratis desde', 'type' => 'money', 'editable' => true, 'width' => 110],
+            ['key' => 'units_sold', 'label' => 'Vendidos', 'title' => 'Unidades vendidas', 'type' => 'int', 'width' => 76] + $computed,
+            ['key' => 'reorder_point', 'label' => 'Pto. reorden', 'title' => 'Punto de reorden', 'type' => 'int', 'width' => 84],
+            ['key' => 'lead_time_text', 'label' => 'Tiempo de entrega', 'title' => 'Tiempo de entrega estimado', 'type' => 'text', 'editable' => true, 'width' => 130],
+            ['key' => 'weight', 'label' => 'Peso', 'type' => 'money', 'width' => 72],
+            ['key' => 'height', 'label' => 'Alto', 'type' => 'money', 'width' => 72],
+            ['key' => 'width', 'label' => 'Ancho', 'type' => 'money', 'width' => 72],
+            ['key' => 'length', 'label' => 'Largo', 'type' => 'money', 'width' => 72],
+            // Organización
+            ['key' => 'category_sub', 'label' => 'Subcategoría', 'type' => 'text', 'width' => 130] + $computed,
+            ['key' => 'category_child', 'label' => 'Categoría Hija', 'type' => 'text', 'width' => 130] + $computed,
+            ['key' => 'tags', 'label' => 'Tags', 'title' => 'Etiquetas (tags)', 'type' => 'text', 'width' => 180] + $long,
+            ['key' => 'specifications', 'label' => 'Especificaciones', 'type' => 'text', 'width' => 240] + $long,
+            // Tienda
+            $bool('publish_on_website', 'Publicado Web', 'Publicar en sitio web', 96),
+            $bool('is_featured', 'Destacado', 'Destacado'),
+            $bool('is_new', 'Nuevo', 'Nuevo', 64),
+            $bool('is_recommended', 'Recomendado', 'Recomendado', 96),
+            $bool('show_in_merchant_center', 'Merchant Center', 'Google Merchant Center', 110),
+            $bool('accepts_msi', 'Acepta MSI', 'Acepta meses sin intereses', 84),
+            // SEO y redes
+            ['key' => 'seo_title', 'label' => 'Título SEO', 'type' => 'text', 'editable' => true, 'width' => 200],
+            ['key' => 'seo_description', 'label' => 'Descripción SEO', 'type' => 'text', 'editable' => true, 'width' => 240],
+            ['key' => 'seo_keywords', 'label' => 'Keywords SEO', 'type' => 'text', 'editable' => true, 'width' => 180],
+            ['key' => 'og_title', 'label' => 'Título Social', 'title' => 'Título Social (Open Graph)', 'type' => 'text', 'editable' => true, 'width' => 200],
+            ['key' => 'og_description', 'label' => 'Descripción Social', 'title' => 'Descripción Social (Open Graph)', 'type' => 'text', 'editable' => true, 'width' => 240],
+            ['key' => 'og_image', 'label' => 'Imagen Social (URL)', 'type' => 'text', 'editable' => true, 'width' => 200],
+            ['key' => 'og_image_alt', 'label' => 'ALT de imagen OG', 'type' => 'text', 'editable' => true, 'width' => 160],
+            ['key' => 'cover_image_url', 'label' => 'Imagen de portada', 'title' => 'Imagen de portada (URL)', 'type' => 'text', 'width' => 200],
+            ['key' => 'cover_image_alt', 'label' => 'ALT de portada', 'type' => 'text', 'editable' => true, 'width' => 160],
+            ['key' => 'gallery_alts', 'label' => 'ALT de imágenes', 'title' => 'ALT de imágenes de la galería', 'type' => 'text', 'width' => 200] + $computed,
+            ['key' => 'canonical_url', 'label' => 'URL Canónica', 'type' => 'text', 'width' => 200],
+            ['key' => 'faqs', 'label' => 'FAQ', 'title' => 'Preguntas frecuentes (FAQ)', 'type' => 'text', 'width' => 240] + $long,
+        ];
+    }
+
+    /** Texto plano de un valor largo (HTML, arreglo o JSON) recortado para la celda. */
+    private static function preview(mixed $value): string
+    {
+        if (is_string($value) && $value !== '' && ($value[0] === '[' || $value[0] === '{')) {
+            $decoded = json_decode($value, true);
+            if (is_array($decoded)) {
+                $value = $decoded;
+            }
+        }
+        if (is_array($value)) {
+            $value = implode(' · ', array_filter(array_map(function ($item) {
+                if (!is_array($item)) {
+                    return trim((string) $item);
+                }
+                if (isset($item['question'])) {
+                    return trim($item['question'] . ' ' . ($item['answer'] ?? ''));
+                }
+                if (isset($item['key'])) {
+                    return trim($item['key'] . ': ' . ($item['value'] ?? ''));
+                }
+
+                return implode(' ', array_map(fn ($v) => is_scalar($v) ? (string) $v : '', $item));
+            }, $value), fn ($s) => $s !== ''));
+        }
+        $text = html_entity_decode(strip_tags(str_replace(['<br', '</p>', '</li>'], [' <br', ' </p>', ' </li>'], (string) $value)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $text = trim((string) preg_replace('/\s+/u', ' ', $text));
+
+        return Str::limit($text, self::TEXT_PREVIEW);
     }
 
     private static function options(array $map): array
@@ -458,15 +577,22 @@ class ListController extends Controller
     }
 
     private ?array $categoryPathCache = null;
+    private ?array $categoryChainCache = null;
 
     /** [id => «Padre › Hijo»] para todas las categorías, sin N+1. */
     private function categoryPaths(): array
     {
-        if ($this->categoryPathCache !== null) {
-            return $this->categoryPathCache;
+        return $this->categoryPathCache ??= array_map(fn ($parts) => implode(' › ', $parts), $this->categoryChains());
+    }
+
+    /** [id => ['Raíz', 'Sub', 'Hija']] (cadena de ancestros, de la raíz a la categoría), una sola consulta. */
+    private function categoryChains(): array
+    {
+        if ($this->categoryChainCache !== null) {
+            return $this->categoryChainCache;
         }
         $all = Category::query()->get(['id', 'name', 'parent_id'])->keyBy('id');
-        $paths = [];
+        $chains = [];
         foreach ($all as $id => $cat) {
             $parts = [$cat->name];
             $node = $cat;
@@ -475,10 +601,39 @@ class ListController extends Controller
                 $node = $all[$node->parent_id];
                 array_unshift($parts, $node->name);
             }
-            $paths[$id] = implode(' › ', $parts);
+            $chains[$id] = $parts;
         }
 
-        return $this->categoryPathCache = $paths;
+        return $this->categoryChainCache = $chains;
+    }
+
+    /** Valores de las columnas extra (extraColumns) de una fila. */
+    private function extraValues(Products $p, array $unitsSold, array $categoryChain): array
+    {
+        $num = fn ($v) => $v !== null && $v !== '' ? (float) $v : null;
+        $text = fn ($v) => $v !== null && $v !== '' ? (string) $v : '';
+
+        $row = [
+            'units_sold'      => (int) ($unitsSold[$p->id] ?? 0),
+            'category_sub'    => $categoryChain[1] ?? '',
+            'category_child'  => $categoryChain[2] ?? '',
+            'gallery_alts'    => Str::limit($p->images->pluck('alt_text')->filter(fn ($a) => trim((string) $a) !== '')->implode(' · '), self::TEXT_PREVIEW),
+        ];
+        foreach (['compare_price', 'shipping_cost', 'free_shipping_threshold', 'weight', 'height', 'width', 'length'] as $k) {
+            $row[$k] = $num($p->getAttribute($k));
+        }
+        foreach (['price_includes_tax', 'publish_on_website', 'is_featured', 'is_new', 'is_recommended', 'show_in_merchant_center', 'accepts_msi'] as $k) {
+            $row[$k] = $p->getAttribute($k) ? '1' : '0';
+        }
+        foreach (['model', 'supplier_sku', 'slug', 'short_description', 'warranty_text', 'lead_time_text', 'seo_title', 'seo_description',
+            'seo_keywords', 'og_title', 'og_description', 'og_image', 'og_image_alt', 'cover_image_url', 'cover_image_alt', 'canonical_url'] as $k) {
+            $row[$k] = $text($p->getAttribute($k));
+        }
+        foreach (self::LONG_TEXT_COLUMNS as $k) {
+            $row[$k] = self::preview($p->getAttribute($k));
+        }
+
+        return $row;
     }
 
     private ?bool $materialTypesEnabled = null;

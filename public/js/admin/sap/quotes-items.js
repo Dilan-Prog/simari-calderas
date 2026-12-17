@@ -840,7 +840,7 @@
                         var catIso = leadIso(l.lead, T);
                         var qk = [];
                         if (catIso) qk.push(['Catálogo', catIso, 'Catálogo «' + l.lead + '» · ' + dTxt(catIso)]);
-                        [['Hoy', 0], ['+1 sem', 7], ['+2 sem', 14], ['+4 sem', 28], ['+6 sem', 42]].forEach(function (c) { var d = dAdd(T, c[1]); qk.push([c[0], d, dTxt(d)]); });
+                        // Sin atajos Hoy / +1 sem… (se quitaron el 16 dic 2026): la fecha se elige con el calendario.
                         var chips = st.editable ? '<span class="qi-chipsrow">' + qk.map(function (c) {
                             return '<button type="button" class="qi-lchip' + (l.date === c[1] ? ' is-on' : '') + '" data-qi-ldate="' + c[1] + '" title="' + esc(c[2]) + '">' + esc(c[0]) + '</button>';
                         }).join('') + '</span>' : '';

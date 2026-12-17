@@ -38,7 +38,7 @@ class ValueHelpController extends Controller
         $data = match ($entity) {
             'customers' => $this->customers($request),
             'currencies' => $this->currencies(),
-            'warranties' => $this->fixed(QuoteCatalogs::WARRANTIES, 'Garantía', false),
+            'warranties' => $this->warranties($request),
             'tax-regimes' => $this->fixed(QuoteCatalogs::taxRegimes(), 'Régimen fiscal'),
             'cfdi-uses' => $this->fixed(QuoteCatalogs::cfdiUses(), 'Uso del CFDI'),
             'sat-payment-methods' => $this->fixed(QuoteCatalogs::SAT_PAYMENT_METHODS, 'Método de pago'),
@@ -86,6 +86,36 @@ class ValueHelpController extends Controller
                 : [['key' => 'name', 'label' => $noun]],
             'rows' => $rows,
         ];
+    }
+
+    /**
+     * Garantía con Crear / Editar / Activar-Desactivar (tabla quote_warranties; si aún no existe, la lista fija).
+     * El id de la fila es el TEXTO, que es lo que se guarda en quotes.warranty. Las inactivas vienen al final,
+     * en gris (`inactive`), para poder reactivarlas; la ayuda no deja elegirlas.
+     */
+    private function warranties(Request $request): array
+    {
+        if (! \App\Models\QuoteWarranty::tableExists()) {
+            return $this->fixed(QuoteCatalogs::WARRANTIES, 'Garantía', false);
+        }
+        $rows = \App\Models\QuoteWarranty::query()->ordered()->get()->map(fn ($w) => WarrantyController::row($w))->values();
+        $canEdit = WarrantyController::canManage($request->user());
+        $field = ['key' => 'name', 'label' => 'Garantía', 'required' => true, 'maxlength' => WarrantyController::MAX, 'placeholder' => '36 meses'];
+
+        return array_filter([
+            'columns' => [
+                ['key' => 'name', 'label' => 'Garantía'],
+                ['key' => 'status', 'label' => 'Estatus', 'status' => true, 'width' => '92px'],
+            ],
+            'rows' => $rows,
+            'createUrl' => $canEdit ? route('admin.quotes-v2.warranties.store') : null,
+            'allowCreate' => $canEdit ?: null,
+            'meta' => ['noun' => ['garantía', 'garantías']],
+            'editUrl' => $canEdit ? route('admin.quotes-v2.warranties.update', ['warranty' => 0]) : null,
+            'toggleUrl' => $canEdit ? route('admin.quotes-v2.warranties.toggle', ['warranty' => 0]) : null,
+            'createFields' => $canEdit ? [$field] : null,
+            'editFields' => $canEdit ? [$field] : null,
+        ]);
     }
 
     private function currencies(): array
