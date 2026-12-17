@@ -27,10 +27,21 @@ class WarrantyController extends Controller
 
     public static function row(QuoteWarranty $w): array
     {
-        return [
+        $std = self::isStandard($w->name);
+
+        return array_filter([
             'id' => $w->name, 'label' => $w->name, 'name' => $w->name, 'key' => $w->id,
             'status' => $w->is_active ? 'Activo' : 'Inactivo', 'inactive' => ! $w->is_active,
-        ];
+            'origin' => $std ? 'Estándar' : 'Creada',
+            // La ayuda F4 no arma la eliminación de las estándar: explica que solo se desactivan.
+            'inUse' => $std ? 'Garantía estándar: no se elimina; puedes desactivarla.' : null,
+        ], fn ($v) => $v !== null);
+    }
+
+    /** Las garantías estándar (QuoteCatalogs::WARRANTIES) no se eliminan; las creadas por el usuario sí. */
+    public static function isStandard(string $name): bool
+    {
+        return in_array(mb_strtolower($name), array_map('mb_strtolower', array_values(\App\Support\QuoteCatalogs::WARRANTIES)), true);
     }
 
     private function resolve(string $warranty): QuoteWarranty
@@ -88,6 +99,23 @@ class WarrantyController extends Controller
         $w->update(['name' => $data['name']]);
 
         return response()->json(['row' => self::row($w->fresh()), 'message' => 'Garantía actualizada.']);
+    }
+
+    /**
+     * Elimina una garantía creada por el usuario (las estándar solo se desactivan). Las cotizaciones guardan el
+     * texto, así que las que ya la usan la conservan.
+     */
+    public function destroy(Request $request, string $warranty): JsonResponse
+    {
+        abort_unless(self::canManage($request->user()), 403);
+        $w = $this->resolve($warranty);
+        if (self::isStandard($w->name)) {
+            return response()->json(['message' => "«{$w->name}» es una garantía estándar: no se elimina, puedes desactivarla."], 422);
+        }
+        $name = $w->name;
+        $w->delete();
+
+        return response()->json(['deleted' => true, 'message' => "Garantía «{$name}» eliminada. Las cotizaciones que ya la usan la conservan."]);
     }
 
     public function toggle(Request $request, string $warranty): JsonResponse
