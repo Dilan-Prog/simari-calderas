@@ -934,7 +934,15 @@
     }
     function changeStatus(st) {
         if (!U.status) return;
-        if (isDirty()) { status('Guarda los cambios antes de cambiar el estado.', 'warn'); return; }
+        // Con cambios sin guardar el aviso iba solo a la barra de estado y parecía que el botón no hacía nada:
+        // ahora un modal ofrece guardar primero y luego seguir con el cambio de estado.
+        if (isDirty()) {
+            SAP.confirm({ title: 'Tienes cambios sin guardar', message: 'Para cambiar el estado primero hay que guardar la cotización.', confirmLabel: 'Guardar y continuar' }).then(function (ok) {
+                if (!ok) return;
+                save('draft', { stay: true }).then(function (saved) { if (saved && !isDirty()) changeStatus(st); });
+            });
+            return;
+        }
         var msgs = {
             sent: ['¿Marcar como enviada?', 'La cotización pasa a Enviada (no manda correo) y reinicia el seguimiento automático.'],
             accepted: ['¿Marcar como aceptada?', 'Al aceptar se genera la requisición con las partidas de producto, en estado Revisión (por aprobar). No se puede deshacer.'],

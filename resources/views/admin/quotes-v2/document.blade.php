@@ -93,7 +93,7 @@
                 'tooltip' => $canSend ? 'Envía el PDF por correo al cliente' : 'Solo se envían borradores y enviadas'],
             ['id' => 'discard', 'label' => 'Descartar', 'icon' => 'discard', 'group' => 2, 'enabled' => false, 'tooltip' => 'Descartar los cambios'],
             ['id' => 'copy', 'label' => 'Copiar como nueva', 'icon' => 'copy', 'shortcut' => 'Ctrl+D', 'group' => 3, 'permission' => ['quotes', 'create']],
-            ['id' => 'status', 'label' => 'Cambiar estado', 'icon' => 'flow', 'group' => 3, 'menu' => $statusMenu, 'permission' => ['quotes', 'edit']],
+            ['id' => 'status', 'label' => 'Cambiar estado', 'icon' => 'flow', 'group' => 3, 'primary' => true, 'menu' => $statusMenu, 'permission' => ['quotes', 'edit']],
             ['id' => 'followup', 'label' => 'Ver seguimiento', 'icon' => 'history', 'group' => 3],
             ['id' => 'delete', 'label' => 'Eliminar', 'icon' => 'trash', 'group' => 4, 'href' => $deleteHref, 'permission' => ['quotes', 'delete'],
                 'tooltip' => 'Eliminar: cancelar (Rechazada) o marcar como vencida, con Deshacer'],
@@ -111,7 +111,7 @@
             ['id' => 'send', 'label' => $status === 'draft' ? 'Enviar al cliente' : 'Reenviar al cliente', 'icon' => 'external', 'group' => 2, 'enabled' => (bool) $canSend, 'permission' => ['quotes', 'edit'],
                 'tooltip' => $canSend ? 'Envía el PDF por correo al cliente' : 'Solo se envían borradores y enviadas'],
             ['id' => 'copy', 'label' => 'Copiar como nueva', 'icon' => 'copy', 'shortcut' => 'Ctrl+D', 'group' => 3, 'permission' => ['quotes', 'create']],
-            ['id' => 'status', 'label' => 'Cambiar estado', 'icon' => 'flow', 'group' => 3, 'menu' => $statusMenu, 'permission' => ['quotes', 'edit']],
+            ['id' => 'status', 'label' => 'Cambiar estado', 'icon' => 'flow', 'group' => 3, 'primary' => true, 'menu' => $statusMenu, 'permission' => ['quotes', 'edit']],
             ! empty($u['followUp']) && ! empty($perm['followup'])
                 ? ['id' => 'followup', 'label' => 'Dar seguimiento', 'icon' => 'flow', 'group' => 3, 'tooltip' => 'Dar seguimiento: pasa a la Bandeja de leads']
                 : ['id' => 'followup', 'label' => 'Ver seguimiento', 'icon' => 'history', 'group' => 3],
