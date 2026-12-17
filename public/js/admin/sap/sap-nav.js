@@ -233,7 +233,46 @@
         if (!n.url) return;
         post(cfg.recent, { key: n.key }).catch(function () {});
         closeAll();
+        if (inDocument() && window.SAP && SAP.dialog) { openInModal(n.url, n.label); return; }
         leaveTo(n.url);
+    }
+    /* Dentro de un documento (crear / editar / ver, p. ej. una cotización) Directorios abre la pantalla elegida en un
+       modal grande encima, sin salir ni perder lo capturado. Desde una lista navega como siempre. */
+    function inDocument() {
+        var p = document.querySelector('[data-sap-page][data-sap-mode]');
+        return !!p && window.self === window.top;
+    }
+    function openInModal(url, label) {
+        var u;
+        try { u = new URL(url, location.href); } catch (e) { leaveTo(url); return; }
+        if (u.origin !== location.origin) { leaveTo(url); return; }
+        u.searchParams.set('embed', '1');
+        var wrap = document.createElement('div');
+        wrap.className = 'sapnav-modal__wrap';
+        wrap.innerHTML = '<div class="sapnav-modal__load">Cargando…</div>';
+        var fr = document.createElement('iframe');
+        fr.className = 'sapnav-modal__frame';
+        fr.setAttribute('data-sap-embed-frame', '1');
+        fr.title = label || 'Directorios';
+        fr.src = u.toString();
+        var dlg;
+        fr.addEventListener('load', function () {
+            var l = wrap.querySelector('.sapnav-modal__load'); if (l) l.remove();
+            // El título del modal sigue a la pantalla abierta (p. ej. «Clientes · Vista general»), también si navegas dentro.
+            try { var t = fr.contentDocument.title, h = dlg && dlg.el && dlg.el.querySelector('.sap-dialog__title'); if (t && h) h.textContent = t; } catch (e) {}
+        });
+        wrap.appendChild(fr);
+        dlg = SAP.dialog.open({
+            title: label || 'Directorios', hint: 'Se abre encima del documento: lo que llevas capturado no se pierde · Esc cierra',
+            content: wrap, className: 'sapnav-modal', layer: 'dialog',
+            buttons: [
+                { label: 'Abrir en pantalla completa', onClick: function () {
+                    var cur; try { cur = new URL(fr.contentWindow.location.href); cur.searchParams.delete('embed'); cur = cur.toString(); } catch (e) { cur = url; }
+                    dlg.close(); leaveTo(cur);
+                } },
+                { label: 'Cerrar', primary: true, onClick: function () { dlg.close(); } }
+            ]
+        });
     }
     function goRecent(r) {
         var n = S.nodes[r.key];

@@ -17,7 +17,7 @@
                 @endif
                 @if (! empty($sv['href']))<a class="lnk" href="{{ $sv['href'] }}">Abrir servicio{{ ! empty($sv['number']) ? ' ' . $sv['number'] : '' }}</a>@endif
                 @if (! empty($sv['generateUrl']))
-                    <button type="button" class="lnk" data-ov-service title="Crea la orden de servicio técnico de la requisición con sus técnicos">Generar servicio</button>
+                    <button type="button" class="lnk" data-ov-service title="Crea la orden de servicio técnico de la requisición con sus técnicos"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9a5 5 0 0 1 10 0M5 9h14M12 4v2.5M8.5 9.5a3.5 3.5 0 0 0 7 0M4 21v-1a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v1"/></svg> Generar servicio</button>
                 @endif
             </span>
         </div>

@@ -18,7 +18,7 @@
                 <ul class="qd-list" id="qdSvcLines"></ul>
                 <span class="qd-note" id="qdSvcNote">Las partidas de servicio no entran a la requisición: generan un servicio técnico.</span>
                 @if (! empty($u['createService']) && ! $isCreate)
-                    <a class="qd-link" href="{{ $u['createService'] }}" data-sap-nav>Generar servicio técnico desde esta cotización →</a>
+                    <a class="qd-link" href="{{ $u['createService'] }}" data-sap-nav><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9a5 5 0 0 1 10 0M5 9h14M12 4v2.5M8.5 9.5a3.5 3.5 0 0 0 7 0M4 21v-1a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v1"/></svg> Generar servicio técnico desde esta cotización →</a>
                 @endif
             </div>
         </section>

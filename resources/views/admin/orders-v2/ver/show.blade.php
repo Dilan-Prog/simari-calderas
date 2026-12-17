@@ -157,7 +157,7 @@
     }
     if ($canEdit && ! empty($urls['service'])) {
         $svcNum = $page['service']['number'] ?? null;
-        $actions[] = ['id' => 'ov-service', 'label' => 'Generar servicio', 'icon' => 'settings', 'group' => 2,
+        $actions[] = ['id' => 'ov-service', 'label' => 'Generar servicio', 'icon' => 'technician', 'group' => 2,
             'tooltip' => $svcNum ? 'La requisición ya tiene el servicio técnico ' . $svcNum . ' · lo muestra en la pestaña Servicio técnico'
                 : 'Generar servicio: crea la orden de servicio técnico de la requisición con sus técnicos'];
     }
