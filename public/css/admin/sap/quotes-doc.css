@@ -339,6 +339,6 @@
 @media (max-width: 1100px) { .qd-itemsrow.is-docs { grid-template-columns: minmax(0, 1fr); } }
 
 /* Ayuda al pasar el mouse ~1.5 s sobre la etiqueta de un campo (quotes-help.js). */
-.qd-help { position: fixed; z-index: 2000; max-width: 300px; background: #1f2937; color: #f9fafb; border-radius: 6px; padding: 8px 10px; box-shadow: 0 6px 18px rgba(0,0,0,.22); font: 12px/1.4 Inter, sans-serif; display: flex; flex-direction: column; gap: 3px; pointer-events: none; }
+.qd-help { position: fixed; z-index: 2000; max-width: 300px; background: #ffffff; color: #1f2937; border: 1px solid #d1d5db; border-left: 3px solid #f97316; border-radius: 6px; padding: 8px 10px; box-shadow: 0 6px 18px rgba(0,0,0,.14); font: 12px/1.4 Inter, sans-serif; display: flex; flex-direction: column; gap: 3px; pointer-events: none; }
 .qd-help[hidden] { display: none; }
-.qd-help__t { font-weight: 700; color: #fdba74; }
+.qd-help__t { font-weight: 700; color: #9a3412; }

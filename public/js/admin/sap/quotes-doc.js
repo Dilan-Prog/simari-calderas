@@ -1243,4 +1243,41 @@
     SAP.quotesDoc = { save: save, refresh: refresh, showTab: showTab, payload: payload, items: function () { return items; } };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
     else init();
+
+    // Sin scroll de página: la tabla de partidas toma la altura que sobra (o cede la que falta) para que
+    // cabecera + partidas + detalle de la posición quepan en la pantalla. Si el usuario arrastra el borde
+    // de la tabla (resize), se respeta su altura hasta recargar.
+    (function fitItemsGrid() {
+        var main = document.querySelector('.admin-main') || document.scrollingElement;
+        var qd = document.getElementById('qdRoot');
+        if (!main || !qd || !window.ResizeObserver) return;
+        var userSized = false, busyFit = false, raf = 0;
+        function grid() { return qd.querySelector('#qdItems .qi-grid'); }
+        function fit() {
+            raf = 0;
+            var g = grid(), row = document.getElementById('qdItemsRow');
+            if (!g || userSized || (row && row.classList.contains('is-docs'))) return;
+            var sb = document.querySelector('.sap-statusbar');
+            var mTop = main.getBoundingClientRect ? main.getBoundingClientRect().top : 0;
+            var qBottom = qd.getBoundingClientRect().bottom + (main.scrollTop || 0) - mTop;
+            var avail = main.clientHeight - (sb ? sb.offsetHeight : 0) - 12;
+            var h = g.offsetHeight, nh = Math.max(110, Math.round(h + avail - qBottom));
+            if (Math.abs(nh - h) < 2) return;
+            busyFit = true;
+            qd.style.setProperty('--qi-grid-h', nh + 'px');
+            setTimeout(function () { busyFit = false; }, 0);
+        }
+        function later() { if (!raf) raf = setTimeout(fit, 30); }
+        var ro = new ResizeObserver(function (ents) {
+            ents.forEach(function (e) {
+            });
+            later();
+        });
+        // Se observa la raíz: avisa cuando las partidas terminan de montarse o cambian de alto (detalle, cabecera).
+        ro.observe(qd);
+        qd.addEventListener('mousedown', function (e) { var g0 = e.target.closest && e.target.closest('.qi-grid'); if (!g0) return; var r = g0.getBoundingClientRect(); if (e.clientY > r.bottom - 16 && e.clientX > r.right - 16) userSized = true; });
+        window.addEventListener('resize', later);
+        document.addEventListener('click', function () { setTimeout(later, 0); });
+        later(); setTimeout(later, 300);
+    })();
 })();
