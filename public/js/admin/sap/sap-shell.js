@@ -526,25 +526,40 @@
     };
 
     /** Navega respetando cambios sin guardar (modal propio, nunca el aviso nativo del navegador). */
-    function navigate(url) {
-        if (!dirty) { window.location.href = url; return; }
+    function navigate(url, opts) {
+        var reload = !!(opts && opts.reload);
+        var go0 = function () { if (reload) window.location.reload(); else window.location.assign(url); };
+        if (!dirty) { go0(); return; }
         var custom = leaveText ? leaveText() : null;
         if (custom) {
-            SAP.confirmLeave(custom).then(function (go) { if (go) { SAP.dirty.set(false); window.location.href = url; } });
+            SAP.confirmLeave(custom).then(function (go) { if (go) { SAP.dirty.set(false); go0(); } });
             return;
         }
         var title = (document.querySelector('[data-sap-title]') || {}).textContent || '';
         SAP.confirmSave(title.trim()).then(function (ans) {
             if (ans === 'cancel') return;
-            if (ans === 'no') { SAP.dirty.set(false); window.location.href = url; return; }
-            if (!saveHandler) { SAP.dirty.set(false); window.location.href = url; return; }
+            if (ans === 'no') { SAP.dirty.set(false); go0(); return; }
+            if (!saveHandler) { SAP.dirty.set(false); go0(); return; }
             Promise.resolve(saveHandler()).then(function (ok) {
-                if (ok) { SAP.dirty.set(false); window.location.href = url; }
+                if (ok) { SAP.dirty.set(false); go0(); }
                 else SAP.status('No se guardó: corrige los campos marcados antes de salir', 'bad');
             });
         });
     }
     SAP.navigate = navigate;
+
+    // Recargar con F5 / Ctrl+R (Cmd+R, Ctrl+Shift+R, Ctrl+F5) con cambios sin guardar: en lugar del aviso del
+    // navegador sale el diálogo propio «¿Desea guardar los cambios?». El botón ⟳ del navegador y cerrar la
+    // pestaña no se pueden interceptar: ahí sigue el aviso nativo (beforeunload).
+    document.addEventListener('keydown', function (e) {
+        if (!dirty) return;
+        var k = (e.key || '').toLowerCase();
+        var isReload = k === 'f5' || ((e.ctrlKey || e.metaKey) && k === 'r');
+        if (!isReload) return;
+        e.preventDefault(); e.stopPropagation();
+        if (document.querySelector('.sap-backdrop--confirm')) return;
+        navigate(window.location.href, { reload: true });
+    }, true);
 
     // Con cambios sin guardar, cualquier enlace que saca de la pantalla (logo/Inicio, Directorios, perfil, ruta,
     // enlaces del contenido) pasa por el modal de la app. Se escucha en burbuja y se respeta e.defaultPrevented:
