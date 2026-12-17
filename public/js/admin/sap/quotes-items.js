@@ -169,7 +169,7 @@
     // Columnas (CQ_COLS del diseño sin «Por» ni «Almacén»; IVA y Margen agregados).
     var COLS = [
         { k: 'pos', l: 'Pos', tip: 'Número de posición; avanza de 10 en 10, como en SAP.', w: 44, a: 'right' },
-        { k: 'sku', l: 'Material', tip: 'Clave del producto o servicio del catálogo; F4 o doble clic lo busca.', w: 112, ed: true },
+        { k: 'sku', l: 'SKU', tip: 'SKU del producto o servicio del catálogo; F4 o doble clic lo busca.', w: 112, ed: true },
         { k: 'name', l: 'Descripción', tip: 'Descripción que sale en el PDF. Con SKU del catálogo viene del catálogo y no se modifica; en líneas libres se escribe.', w: 0, ed: true },
         { k: 'qty', l: 'Cantidad', tip: 'Cantidad cotizada (número entero), en la unidad de medida de la posición.', w: 66, a: 'right', ed: true },
         { k: 'unit', l: 'UM', tip: 'Unidad de medida de venta: la unidad del producto (pieza, servicio, kg…).', w: 44, nosort: true },
@@ -188,8 +188,8 @@
         { n: 'Datos del material' }, { n: 'Cantidades' }, { n: 'Entrega' }, { n: 'Factura', soon: true },
         { n: 'Condiciones' }, { n: 'Historial de la partida' }, { n: 'Textos' }
     ];
-    var FIELD_LBL = { sku: 'Material', name: 'Descripción', qty: 'Cantidad', price: 'Precio neto', disc: 'Desc. %', date: 'Fecha de entrega', notes: 'Texto de posición' };
-    var HELP_EDIT = 'Material: lupa, F4 o doble clic busca el producto · Fecha: F4 calendario, Ctrl+V pega de Excel · F2 edita · Esc cancela';
+    var FIELD_LBL = { sku: 'SKU', name: 'Descripción', qty: 'Cantidad', price: 'Precio neto', disc: 'Desc. %', date: 'Fecha de entrega', notes: 'Texto de posición' };
+    var HELP_EDIT = 'SKU: lupa, F4 o doble clic busca el producto · Fecha: F4 calendario, Ctrl+V pega de Excel · F2 edita · Esc cancela';
     var HIDDEN_KEY = 'qv2.items.hidden';
 
     function colLbl(k) { for (var i = 0; i < COLS.length; i++) if (COLS[i].k === k) return COLS[i].l; return k; }
@@ -220,6 +220,7 @@
             f4Url: opts.f4Url || '',
             availabilityUrl: opts.availabilityUrl || '',
             productUrl: opts.productUrl || root.getAttribute('data-product-url') || '',
+            productCreateUrl: opts.productCreateUrl || '',
             serviceNewMode: !!opts.serviceNewMode,
             selRow: null, selCol: 'sku', editing: null, draft: '',
             marks: {}, sortKey: '', sortDir: 1, filterQ: '', filterOpen: false, colsOpen: false,
@@ -1171,9 +1172,48 @@
                 params: matParams(q),
                 clearLabel: 'Limpiar',
                 onSelect: function (rows) { applyRows(rk, rows); },
+                onCreate: st.productCreateUrl ? function () { openNewProduct(rk); } : null,
+                createLabel: 'Crear material',
+                createTip: 'Abre la ficha completa de Nuevo producto en una ventana grande; al guardarlo se agrega a la partida.',
                 onClear: function () {},
                 onClose: function () { setTimeout(function () { if (!st.editing) { try { gridEl.focus({ preventScroll: true }); } catch (e) { gridEl.focus(); } } }, 30); }
             });
+        }
+        // «Crear material» (lupa de partidas): la ficha completa de Nuevo producto en una ventana de casi toda la
+        // pantalla (iframe con embed=1&popup=1). Al guardar, la ficha avisa con postMessage y el material se
+        // busca por SKU y se pone en la partida (o en una nueva).
+        function openNewProduct(rk) {
+            if (!SAP.dialog || !st.productCreateUrl) return;
+            var frame = document.createElement('iframe');
+            frame.className = 'qi-newmat__frame';
+            frame.title = 'Nuevo producto';
+            frame.src = st.productCreateUrl;
+            var wrap = document.createElement('div');
+            wrap.className = 'qi-newmat__body';
+            wrap.appendChild(frame);
+            var done = false;
+            function onMsg(e) {
+                if (e.source !== frame.contentWindow || e.origin !== window.location.origin) return;
+                var d = e.data || {};
+                if (d.type !== 'sap:product-created') return;
+                done = true;
+                h.close();
+                if (d.active === false) { say('info', 'Se creó ' + (d.sku || 'el producto') + ' como borrador (inactivo): actívalo en Productos para poder cotizarlo'); return; }
+                if (d.sku) resolveMaterial(d.sku, rk);
+            }
+            window.addEventListener('message', onMsg);
+            var h = SAP.dialog.open({
+                title: 'Crear material · Nuevo producto',
+                hint: 'Al guardar, el producto se agrega a la partida · Esc cierra',
+                content: wrap,
+                className: 'qi-newmat',
+                onClose: function () {
+                    window.removeEventListener('message', onMsg);
+                    if (!done) say('info', 'Alta de material cancelada');
+                    setTimeout(function () { try { gridEl.focus({ preventScroll: true }); } catch (x) { gridEl.focus(); } }, 30);
+                }
+            });
+            say('info', 'Captura el nuevo producto; al guardarlo se agrega a la partida');
         }
         function resolveMaterial(text, rk) {
             var url = f4url('materials');
@@ -1348,6 +1388,8 @@
             if (!cell) return;
             var r = cell.getAttribute('data-r'), k = cell.getAttribute('data-k');
             if (k === 'name' && isItem(r) && st.editable && !isCat(lineByUid(r))) { startEdit(r, k, null); return; }
+            // Cantidad: un clic ya la abre para editar (antes pedía doble clic, F2 o teclear encima).
+            if (k === 'qty' && isItem(r) && canEdit(r, k)[0]) { if (!(st.editing && st.editing.row === r && st.editing.col === k)) startEdit(r, k, null); return; }
             selectCell(r, k);
         });
         gridEl.addEventListener('dblclick', function (e) {

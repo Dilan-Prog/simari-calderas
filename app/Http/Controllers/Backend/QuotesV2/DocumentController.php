@@ -114,6 +114,9 @@ class DocumentController extends Controller
             'f4' => route('admin.quotes-v2.f4', ['entity' => '__ENTITY__']),
             'customerContext' => route('admin.quotes-v2.customer-context', ['customer' => '__ID__']),
             'availability' => route('admin.quotes-v2.availability'),
+            // «Crear material» en la lupa de partidas: ficha completa de Nuevo producto en ventana grande (embed + popup).
+            'productCreate' => $R::has('admin.products-v2.create') && \App\Support\SapUi::enabled() && auth()->user()?->hasPermission('products', 'create')
+                ? route('admin.products-v2.create', ['embed' => 1, 'popup' => 1]) : null,
             'serviceTypes' => route('admin.quotes-v2.service-types.store'),
             'serviceTypeTpl' => route('admin.quotes-v2.service-types.update', ['serviceType' => '__ID__']),
             'serviceTypeToggleTpl' => route('admin.quotes-v2.service-types.toggle', ['serviceType' => '__ID__']),

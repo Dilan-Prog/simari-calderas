@@ -194,3 +194,10 @@ select.qi-fld { padding-right: 2px; }
     .qi-zhelp { display: none; }
     .qi-pos { width: 100%; max-width: none; }
 }
+
+/* «Crear material»: ventana de casi toda la pantalla con la ficha de Nuevo producto (iframe). */
+.sap-dialog.qi-newmat { width: 94vw; max-width: 94vw; height: 92vh; max-height: 92vh; display: flex; flex-direction: column; }
+.sap-dialog.qi-newmat .sap-dialog__body { flex: 1 1 auto; padding: 0; overflow: hidden; display: flex; }
+.qi-newmat__body { flex: 1 1 auto; display: flex; min-height: 0; }
+.qi-newmat__frame { flex: 1 1 auto; width: 100%; height: 100%; border: 0; display: block; }
+.sap-backdrop:has(> .qi-newmat) { padding: 3vh 3vw; align-items: center; }

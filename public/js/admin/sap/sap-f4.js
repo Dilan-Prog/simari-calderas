@@ -133,6 +133,8 @@
         function serverSide() { return !!(state.serverSearch || (state.meta && state.meta.server_search)); }
         // El alta la habilita el campo (allow-create) o el servidor (allowCreate, según los permisos del usuario).
         function canCreate() { return !!((o.allowCreate || state.allowCreate) && state.createFields && state.createFields.length); }
+        // o.onCreate: el alta la hace quien abrió la ayuda (p. ej. la ficha completa de Nuevo producto); la ayuda se cierra.
+        function customCreate() { if (!o.onCreate) return false; handle.close(); o.onCreate(state.q || ''); return true; }
 
         function load(keepId) {
             // La lista es grande y la busca el servidor (?q=), no solo las filas cargadas: meta.server_search
@@ -174,7 +176,8 @@
             var btns = [];
 var lk = (state.meta && state.meta.locked) || {};
             function why(k) { return lk[k] || 'Esta lista no se edita desde aquí.'; }
-            btns.push(canCreate() ? ['new', 'Crear ' + noun()[0], 'Alta rápida: se agrega a la lista y queda elegida.', IC.plus]
+            btns.push(o.onCreate ? ['new', o.createLabel || ('Crear ' + noun()[0]), o.createTip || 'Abre el alta completa.', IC.plus]
+                : canCreate() ? ['new', 'Crear ' + noun()[0], 'Alta rápida: se agrega a la lista y queda elegida.', IC.plus]
                 : ['new', 'Crear ' + noun()[0], why('new'), IC.plus, false, true]);
             btns.push((state.editUrl && state.editFields) ? ['edit', 'Editar ' + noun()[0], 'Edita la fila activa.', IC.pencil]
                 : ['edit', 'Editar ' + noun()[0], why('edit'), IC.pencil, false, true]);
@@ -383,7 +386,7 @@ var lk = (state.meta && state.meta.locked) || {};
             if (!b || b.disabled) return;
             var a = b.getAttribute('data-vh-act');
             var row = state.view[state.active];
-            if (a === 'new') showForm('new', state.q);
+            if (a === 'new') { if (!customCreate()) showForm('new', state.q); }
             else if (a === 'edit' && row) showForm('edit', null, row);
             else if (a === 'toggle' && row) toggleActive(row);
             else if (a === 'delete' && row) deleteRow(row, b);
