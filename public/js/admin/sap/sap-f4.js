@@ -454,7 +454,7 @@ var lk = (state.meta && state.meta.locked) || {};
                             return '<option value="' + esc(op.v) + '"' + (String(op.v) === String(val) ? ' selected' : '') + '>' + esc(op.t) + '</option>';
                         }).join('') + '</select></label>' : '') +
                     (fd.options ? '' : '<input class="sap-vh__finput' + (fd.key === 'code' ? ' is-mono' : '') + '" data-key="' + esc(fd.key) + '"' + (fd.maxlength ? ' maxlength="' + fd.maxlength + '"' : '') +
-                    (ro ? ' readonly' : '') + (fd.required ? ' aria-required="true"' : '') + ' value="' + esc(val) + '"></label>');
+                    (fd.numeric ? ' inputmode="numeric" data-vh-num' : '') + (ro ? ' readonly' : '') + (fd.required ? ' aria-required="true"' : '') + ' value="' + esc(val) + '"></label>');
             });
             var hint = std && mode === 'edit' ? 'Tipo estándar: solo cambia la descripción.' : (mode === 'edit' ? 'Enter guarda · Esc cancela' : 'Queda activo y elegido al guardar.');
             h += '</div><div class="sap-vh__factions"><span class="sap-vh__fhint" data-vh-err>' + esc(hint) + '</span>' +
@@ -465,6 +465,8 @@ var lk = (state.meta && state.meta.locked) || {};
             var first = form.querySelector('input:not([readonly]), select:not([disabled])'); if (first) { first.focus(); try { first.setSelectionRange(first.value.length, first.value.length); } catch (er) {} }
             form.querySelector('[data-vh-cancel]').addEventListener('click', hideForm);
             form.querySelector('[data-vh-save]').addEventListener('click', submitForm);
+            // Campos numéricos (fd.numeric, p. ej. Anticipo %): solo dígitos.
+            form.querySelectorAll('[data-vh-num]').forEach(function (i) { i.addEventListener('input', function () { var v = i.value.replace(/[^0-9]/g, ''); if (v !== i.value) i.value = v; }); });
             form.onkeydown = function (e) { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); submitForm(); } };
         }
         function errMsg(r) {

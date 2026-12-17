@@ -4,6 +4,7 @@ use App\Http\Controllers\Backend\ProductsV2\GridLayoutController;
 use App\Http\Controllers\Backend\QuotesV2\DeleteController;
 use App\Http\Controllers\Backend\QuotesV2\DocumentController;
 use App\Http\Controllers\Backend\QuotesV2\ListController;
+use App\Http\Controllers\Backend\QuotesV2\PaymentTermController;
 use App\Http\Controllers\Backend\QuotesV2\ServiceTypeController;
 use App\Http\Controllers\Backend\QuotesV2\ValueHelpController;
 use App\Http\Controllers\Backend\QuotesV2\WarrantyController;
@@ -46,6 +47,11 @@ Route::prefix('cotizaciones-v2')->name('quotes-v2.')->middleware(['permission:qu
     Route::put('/garantias/{warranty}', [WarrantyController::class, 'update'])->name('warranties.update');
     Route::post('/garantias/{warranty}/activar', [WarrantyController::class, 'toggle'])->name('warranties.toggle');
     Route::delete('/garantias/{warranty}', [WarrantyController::class, 'destroy'])->name('warranties.destroy');
+    // Formas de pago (F4 «Forma de pago»): {term} = texto de la forma de pago (id de la fila en la ayuda) o su id numérico.
+    Route::post('/formas-pago', [PaymentTermController::class, 'store'])->name('payment-terms.store');
+    Route::put('/formas-pago/{term}', [PaymentTermController::class, 'update'])->name('payment-terms.update');
+    Route::post('/formas-pago/{term}/activar', [PaymentTermController::class, 'toggle'])->name('payment-terms.toggle');
+    Route::delete('/formas-pago/{term}', [PaymentTermController::class, 'destroy'])->name('payment-terms.destroy');
 
     Route::get('/cliente/{customer}/contexto', [DocumentController::class, 'customerContext'])->name('customer-context')->whereNumber('customer');
     Route::get('/disponibilidad', [DocumentController::class, 'availability'])->name('availability');

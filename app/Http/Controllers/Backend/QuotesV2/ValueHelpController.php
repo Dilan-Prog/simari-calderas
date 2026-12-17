@@ -26,7 +26,7 @@ use Illuminate\Support\Facades\Schema;
 class ValueHelpController extends Controller
 {
     public const ENTITIES = [
-        'customers', 'currencies', 'warranties', 'tax-regimes', 'cfdi-uses', 'sat-payment-methods', 'sat-payment-forms',
+        'customers', 'currencies', 'warranties', 'payment-terms', 'tax-regimes', 'cfdi-uses', 'sat-payment-methods', 'sat-payment-forms',
         'isr-rates', 'addresses', 'contacts', 'deals', 'carriers', 'shipping-methods', 'service-types', 'technicians',
         'projects', 'materials', 'service-pages', 'warehouses',
     ];
@@ -39,6 +39,7 @@ class ValueHelpController extends Controller
             'customers' => $this->customers($request),
             'currencies' => $this->currencies(),
             'warranties' => $this->warranties($request),
+            'payment-terms' => $this->paymentTerms($request),
             'tax-regimes' => $this->fixed(QuoteCatalogs::taxRegimes(), 'Régimen fiscal'),
             'cfdi-uses' => $this->fixed(QuoteCatalogs::cfdiUses(), 'Uso del CFDI'),
             'sat-payment-methods' => $this->fixed(QuoteCatalogs::SAT_PAYMENT_METHODS, 'Método de pago'),
@@ -63,6 +64,7 @@ class ValueHelpController extends Controller
 
     private const TITLES = [
         'customers' => 'Seleccionar cliente', 'currencies' => 'Seleccionar moneda', 'warranties' => 'Seleccionar garantía',
+        'payment-terms' => 'Seleccionar forma de pago',
         'tax-regimes' => 'Seleccionar régimen fiscal', 'cfdi-uses' => 'Seleccionar uso del CFDI',
         'sat-payment-methods' => 'Seleccionar método de pago', 'sat-payment-forms' => 'Seleccionar forma de pago',
         'isr-rates' => 'Seleccionar retención de ISR', 'addresses' => 'Seleccionar dirección', 'contacts' => 'Seleccionar contacto',
@@ -117,6 +119,49 @@ class ValueHelpController extends Controller
             'deleteUrl' => $canEdit ? route('admin.quotes-v2.warranties.destroy', ['warranty' => 0]) : null,
             'createFields' => $canEdit ? [$field] : null,
             'editFields' => $canEdit ? [$field] : null,
+        ]);
+    }
+
+    /**
+     * Forma de pago con Crear / Editar / Eliminar / Activar-Desactivar (tabla quote_payment_terms; si aún no
+     * existe, la lista fija). Igual que warranties(): el id de la fila es el TEXTO, que es lo que se guarda en
+     * quotes.payment_terms; cada fila lleva advance_percent para que la cotización llene «Anticipo» al elegirla.
+     */
+    private function paymentTerms(Request $request): array
+    {
+        $columns = [
+            ['key' => 'name', 'label' => 'Forma de pago'],
+            ['key' => 'advance', 'label' => 'Anticipo %', 'type' => 'number', 'width' => '96px'],
+        ];
+        if (! \App\Models\QuotePaymentTerm::tableExists()) {
+            $rows = [];
+            foreach (QuoteCatalogs::PAYMENT_TERMS as $name => $adv) {
+                $rows[] = ['id' => $name, 'label' => $name, 'name' => $name, 'advance_percent' => $adv, 'advance' => $adv . ' %'];
+            }
+
+            return ['columns' => $columns, 'rows' => $rows];
+        }
+        $rows = \App\Models\QuotePaymentTerm::query()->ordered()->get()->map(fn ($t) => PaymentTermController::row($t))->values();
+        $canEdit = PaymentTermController::canManage($request->user());
+        $fields = [
+            ['key' => 'name', 'label' => 'Forma de pago', 'required' => true, 'maxlength' => PaymentTermController::MAX, 'placeholder' => 'Crédito a 60 días'],
+            ['key' => 'advance_percent', 'label' => 'Anticipo %', 'maxlength' => 3, 'placeholder' => '0 a 100', 'numeric' => true],
+        ];
+
+        return array_filter([
+            'columns' => array_merge($columns, [
+                ['key' => 'origin', 'label' => 'Origen', 'width' => '90px'],
+                ['key' => 'status', 'label' => 'Estatus', 'status' => true, 'width' => '92px'],
+            ]),
+            'rows' => $rows,
+            'createUrl' => $canEdit ? route('admin.quotes-v2.payment-terms.store') : null,
+            'allowCreate' => $canEdit ?: null,
+            'meta' => ['noun' => ['forma de pago', 'formas de pago']],
+            'editUrl' => $canEdit ? route('admin.quotes-v2.payment-terms.update', ['term' => 0]) : null,
+            'toggleUrl' => $canEdit ? route('admin.quotes-v2.payment-terms.toggle', ['term' => 0]) : null,
+            'deleteUrl' => $canEdit ? route('admin.quotes-v2.payment-terms.destroy', ['term' => 0]) : null,
+            'createFields' => $canEdit ? $fields : null,
+            'editFields' => $canEdit ? $fields : null,
         ]);
     }
 
