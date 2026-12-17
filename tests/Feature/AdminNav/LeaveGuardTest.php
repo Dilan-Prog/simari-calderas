@@ -26,7 +26,9 @@ class LeaveGuardTest extends TestCase
         $this->assertStringContainsString('SAP.isLeavingLink', $js);
         $this->assertStringContainsString('onLeave: function', $js);
         // Confirmar la salida apaga «sucio» antes de navegar: el beforeunload nativo ya no se dispara.
-        $this->assertMatchesRegularExpression('/SAP\.dirty\.set\(false\); window\.location\.href = url;/', $js);
+        $this->assertMatchesRegularExpression('/SAP\.dirty\.set\(false\); go0\(\);/', $js);
+        // F5 / Ctrl+R con cambios sin guardar: el diálogo propio, no el aviso del navegador.
+        $this->assertStringContainsString('navigate(window.location.href, { reload: true })', $js);
         // beforeunload sigue como respaldo para cerrar pestaña / recargar.
         $this->assertStringContainsString("addEventListener('beforeunload'", $js);
     }
