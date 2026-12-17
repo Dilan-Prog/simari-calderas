@@ -204,3 +204,18 @@ select.qi-fld { padding-right: 2px; }
 
 /* Botones de alternar activos (Ordenar, Filtrar, Totales, Elegir columnas, Fechas de entrega…): quedan marcados. */
 .qi-gb.is-on, .qi-gb[aria-expanded="true"] { background: #fff4ec; border-color: #f97316; color: #c2410c; box-shadow: inset 0 -2px 0 #f97316; }
+
+/* Filas de relleno hasta el fondo de la tabla (la fila Σ queda pegada abajo). */
+.qi-row--pad { pointer-events: none; background: #ffffff; }
+.qi-row--pad > span { background: transparent !important; }
+.qi-row--pad { box-sizing: border-box; min-height: 0; overflow: hidden; }
+
+/* Detalle de la posición en recuadros (Datos del material, Cantidades, Entrega): etiqueta de ancho fijo y el
+   valor a su lado; dos recuadros lado a lado, con ancho máximo para no dejar huecos en pantallas anchas. */
+.qi-dgrid--boxes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; max-width: 1180px; }
+.qi-box { border: 1px solid #e6e8eb; border-radius: 4px; background: #fcfcfd; padding: 6px 9px 7px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.qi-box__t { font: 700 10.5px Inter, sans-serif; letter-spacing: .04em; text-transform: uppercase; color: #6b7280; margin-bottom: 2px; }
+.qi-box .qi-kv, .qi-box .qi-cf { display: grid; grid-template-columns: 150px minmax(0, 1fr); column-gap: 8px; align-items: center; min-height: 22px; }
+.qi-box .qi-cf--num .qi-fld { max-width: 120px; }
+.qi-box .qi-dcol { gap: 4px; }
+@media (max-width: 900px) { .qi-dgrid--boxes { grid-template-columns: minmax(0, 1fr); } }
