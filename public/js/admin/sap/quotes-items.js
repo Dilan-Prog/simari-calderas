@@ -729,9 +729,6 @@
             if (o.icon) input = '<span class="qi-fldwrap">' + input + o.icon + '</span>';
             return '<div class="qi-cf' + (o.cls ? ' ' + o.cls : '') + '"><label class="qi-lbl" for="qi-d-' + rootId + '-' + id + '">' + esc(label) + '</label>' + input + (o.after || '') + '</div>';
         }
-        function box(title, inner) {
-            return '<section class="qi-box"><span class="qi-box__t">' + esc(title) + '</span>' + inner + '</section>';
-        }
         function kv(label, value, o) {
             o = o || {};
             return '<span class="qi-kv"><span class="qi-lbl">' + esc(label) + '</span><span class="qi-v' + (o.muted ? ' qi-v--muted' : '') + '" title="' + esc(value) + '">' + (o.html || esc(value)) + '</span></span>';
@@ -819,27 +816,21 @@
                 ? (l.product_id && st.productUrl ? '<a class="qi-link" target="_blank" rel="noopener" href="' + esc(st.productUrl.replace('__ID__', l.product_id)) + '">' + esc(l.sku) + '</a>' : '<span class="qi-mono">' + esc(l.sku) + '</span>')
                 : '<span class="qi-v--muted"><i>' + (l.kind === 'servicio' ? 'Servicio (página de servicio #' + esc(l.service_page_id) + ')' : 'Línea libre') + '</i></span>';
             switch (st.pTab) {
-                // Estructura en recuadros con título (como Condiciones comerciales): etiqueta a la izquierda con ancho
-                // fijo y el valor junto a ella, sin el espacio en blanco de la rejilla de 4 columnas.
                 case 0:
-                    return '<div class="qi-dgrid qi-dgrid--boxes">' +
-                        box('Material',
-                            fld('name', 'Descripción', l.name, { ro: isCat(l), title: isCat(l) ? CAT_TIP : (st.editable ? 'Línea libre: escribe la descripción' : '') }) +
-                            kv('SKU', '', { html: matHtml }) +
-                            kv('Tipo de posición', KIND_LBL[l.kind] || '—') +
-                            kv('Grupo de artículos', grpOf(l))) +
-                        box('Inventario',
-                            kv('Existencia total', l.kind === 'producto' && l.product_id && l.stock != null ? FI.format(l.stock) + ' ' + um[0] : 'No aplica (servicio o línea libre)', { muted: !(l.kind === 'producto' && l.product_id) }) +
-                            kv('Unidad de medida', um[0] + ' · ' + um[1])) +
+                    return '<div class="qi-dgrid qi-dgrid--mat">' +
+                        fld('name', 'DESCRIPCIÓN', l.name, { cls: 'qi-cf--wide', ro: isCat(l), title: isCat(l) ? CAT_TIP : (st.editable ? 'Línea libre: escribe la descripción' : '') }) +
+                        kv('MATERIAL', '', { html: matHtml }) +
+                        kv('TIPO DE POSICIÓN', KIND_LBL[l.kind] || '—') +
+                        kv('GRUPO DE ARTÍCULOS', grpOf(l)) +
+                        kv('EXISTENCIA TOTAL', l.kind === 'producto' && l.product_id && l.stock != null ? FI.format(l.stock) + ' ' + um[0] : 'No aplica (servicio o línea libre)', { muted: !(l.kind === 'producto' && l.product_id) }) +
+                        kv('UNIDAD DE MEDIDA', um[0] + ' · ' + um[1]) +
                         '</div>';
                 case 1:
-                    return '<div class="qi-dgrid qi-dgrid--boxes">' +
-                        box('Cantidad',
-                            fld('qty', 'Cantidad', String(l.qty || ''), { r: true, mode: 'numeric', cls: 'qi-cf--num' }) +
-                            kv('Unidad de medida', um[0] + ' · ' + um[1])) +
-                        box('Entregas',
-                            kv('Entregado', 'Sin entregas (cotización)', { muted: true }) +
-                            kv('Pendiente de entregar', FI.format(l.qty || 0) + ' ' + um[0])) +
+                    return '<div class="qi-dgrid">' +
+                        fld('qty', 'CANTIDAD', String(l.qty || ''), { r: true, mode: 'numeric' }) +
+                        kv('UNIDAD DE MEDIDA', um[0] + ' · ' + um[1]) +
+                        kv('ENTREGADO', 'Sin entregas (cotización)', { muted: true }) +
+                        kv('PENDIENTE DE ENTREGAR', FI.format(l.qty || 0) + ' ' + um[0]) +
                         '</div>';
                 case 2:
                     var T = todayIso(), left;
@@ -856,7 +847,7 @@
                             return '<button type="button" class="qi-lchip' + (l.date === c[1] ? ' is-on' : '') + '" data-qi-ldate="' + c[1] + '" title="' + esc(c[2]) + '">' + esc(c[0]) + '</button>';
                         }).join('') + '</span>' : '';
                         var calBtn = st.editable ? '<button type="button" class="qi-fldbtn" tabindex="-1" data-qi-dcal aria-label="Abrir calendario · fecha de entrega (F4)" title="Abrir calendario · fecha de entrega (F4)">' + svg(IC.cal, 12) + '</button>' : '';
-                        left = fld('date', 'Fecha de la posición', dTxt(l.date), {
+                        left = fld('date', 'FECHA DE ENTREGA DE LA POSICIÓN', dTxt(l.date), {
                             ro: true, icon: calBtn, title: leadTip(l),
                             ph: st.generalLead ? 'Vacía · toma el general: ' + st.generalLead : 'dd/mm/aaaa',
                             attrs: st.editable ? ' aria-haspopup="dialog" data-qi-dlead' : ''
@@ -864,9 +855,9 @@
                             '<span class="qi-eff">Efectivo: <b>' + esc(eff) + '</b></span>' +
                             '<span class="qi-eff">Catálogo: ' + (l.lead ? '<b>' + esc(l.lead) + '</b>' + (catIso ? '' : ' <span class="qi-v--muted">(sin fecha calculable)</span>') : '<span class="qi-v--muted">sin tiempo de entrega</span>') + '</span>';
                     }
-                    return '<div class="qi-dgrid qi-dgrid--boxes">' +
-                        box('Fecha de entrega', '<div class="qi-dcol">' + left + '</div>') +
-                        box('Disponibilidad', availHtml(x)) + '</div>';
+                    return '<div class="qi-dgrid qi-dgrid--2">' +
+                        '<div class="qi-dcol">' + left + '</div>' +
+                        '<div class="qi-dcol"><span class="qi-cap">DISPONIBILIDAD</span>' + availHtml(x) + '</div></div>';
                 case 3:
                     return '<div class="qi-soon">' + '<span class="qi-soon__ic">' + svg(IC.file, 16) + '</span><span><b>Factura <span class="qi-badge qi-badge--pill">Próximamente</span></b><br><span class="qi-v--muted">Próximamente podremos timbrar las facturas.</span></span></div>';
                 case 4:
