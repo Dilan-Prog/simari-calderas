@@ -261,7 +261,7 @@ class QuoteV2Presenter
             'terms' => $terms->map(fn ($t) => ['id' => $t->id, 'title' => $t->title, 'body' => $t->body, 'applies_to' => $t->applies_to, 'is_default' => (bool) $t->is_default])->values(),
             'catalogs' => [
                 'status' => collect(QuoteCatalogs::STATUS)->map(fn ($v, $k) => ['id' => $k, 'label' => $v[0], 'tone' => $v[1]])->values(),
-                'warranties' => array_values(QuoteCatalogs::WARRANTIES),
+                'warranties' => \App\Models\QuoteWarranty::activeNames(),
                 'shipping_methods' => collect(QuoteCatalogs::SHIPPING_METHODS)->map(fn ($v, $k) => ['id' => $k, 'label' => $v[0], 'description' => $v[1]])->values(),
                 'sat_payment_methods' => QuoteCatalogs::SAT_PAYMENT_METHODS,
                 'sat_payment_forms' => QuoteCatalogs::SAT_PAYMENT_FORMS,
