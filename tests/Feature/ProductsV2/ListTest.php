@@ -270,6 +270,102 @@ class ListTest extends TestCase
         $this->data($this->admin(), ['sort_col' => 'material_type_id'])->assertOk();
     }
 
+    public function test_extra_columns_exist_hidden_by_default(): void
+    {
+        $this->actingAs($this->admin());
+        $cols = collect(app(\App\Http\Controllers\Backend\ProductsV2\ListController::class)->columns(true))->keyBy('key');
+
+        // Los visibles de siempre no cambian.
+        foreach (['sku', 'name', 'updated_at', 'category_id', 'brand_id', 'stock_unit', 'stock', 'price', 'currency', 'cost', 'is_active', 'updated_by'] as $k) {
+            $this->assertTrue($cols[$k]['visible'], $k);
+        }
+        $extra = ['model', 'supplier_sku', 'slug', 'short_description', 'description', 'compare_price', 'price_includes_tax', 'shipping_cost',
+            'free_shipping_threshold', 'units_sold', 'lead_time_text', 'category_sub', 'category_child', 'tags', 'specifications',
+            'publish_on_website', 'is_featured', 'is_new', 'is_recommended', 'show_in_merchant_center', 'accepts_msi',
+            'seo_title', 'seo_description', 'seo_keywords', 'og_title', 'og_description', 'og_image', 'og_image_alt',
+            'cover_image_alt', 'gallery_alts', 'canonical_url', 'faqs'];
+        foreach ($extra as $k) {
+            $this->assertTrue($cols->has($k), "falta la columna $k");
+            $this->assertFalse($cols[$k]['visible'], "$k debe venir oculta");
+        }
+        $this->assertSame('Título SEO', $cols['seo_title']['label']);
+        $this->assertSame('Precio Comp.', $cols['compare_price']['label']);
+        $this->assertSame([['value' => '1', 'label' => 'Sí'], ['value' => '0', 'label' => 'No']], $cols['is_featured']['options']);
+        foreach (['units_sold', 'category_sub', 'category_child', 'gallery_alts'] as $k) {
+            $this->assertFalse($cols[$k]['sortable'], $k);
+            $this->assertFalse($cols[$k]['filterable'], $k);
+            $this->assertFalse($cols[$k]['editable'], $k);
+        }
+        $this->assertLessThanOrEqual(120, $cols->count()); // tope de columnas de un layout guardado
+    }
+
+    public function test_extra_columns_values_in_rows(): void
+    {
+        $root = $this->makeCategory(['name' => 'Calefacción']);
+        $sub = $this->makeCategory(['name' => 'Calderas', 'parent_id' => $root->id]);
+        $child = $this->makeCategory(['name' => 'De gas', 'parent_id' => $sub->id]);
+        $p = $this->makeProduct([
+            'category_id' => $child->id, 'sku' => 'X-1', 'model' => 'MX-200', 'compare_price' => 150.5,
+            'is_featured' => true, 'is_new' => false, 'seo_title' => 'Caldera MX', 'tags' => ['gas', 'hogar'],
+            'description' => '<p>Caldera <strong>eficiente</strong></p>' . str_repeat(' texto', 60),
+        ]);
+        DB::table('products')->where('id', $p->id)->update(['specifications' => json_encode([['key' => 'Potencia', 'value' => '20 kW']])]);
+        \App\Models\ProductImage::create(['product_id' => $p->id, 'image_url' => 'https://x.test/a.jpg', 'alt_text' => 'Vista frontal', 'sort_order' => 1]);
+        $quoteId = DB::table('quotes')->insertGetId([
+            'quote_number' => 'COT-0009', 'created_by_user_id' => $this->admin()->id, 'status' => \App\Support\QuoteSales::STATUS,
+            'guest_name' => 'Cliente', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('quote_items')->insert([
+            'quote_id' => $quoteId, 'product_id' => $p->id, 'product_name' => $p->name, 'quantity' => 3,
+            'unit_price' => 100, 'line_total' => 300, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $row = $this->data($this->admin())->assertOk()->json('rows.0');
+        $this->assertSame('MX-200', $row['model']);
+        $this->assertSame('Caldera MX', $row['seo_title']);
+        $this->assertSame('1', $row['is_featured']);
+        $this->assertSame('0', $row['is_new']);
+        $this->assertEquals(150.5, $row['compare_price']);
+        $this->assertSame(3, $row['units_sold']);
+        $this->assertSame('Calderas', $row['category_sub']);
+        $this->assertSame('De gas', $row['category_child']);
+        $this->assertSame('gas · hogar', $row['tags']);
+        $this->assertSame('Potencia: 20 kW', $row['specifications']);
+        $this->assertSame('Vista frontal', $row['gallery_alts']);
+        $this->assertStringStartsWith('Caldera eficiente texto', $row['description']);
+        $this->assertLessThanOrEqual(123, mb_strlen($row['description']));
+    }
+
+    public function test_extra_columns_sort_and_filter(): void
+    {
+        $admin = $this->admin();
+        $this->makeProduct(['sku' => 'B-1', 'is_featured' => true, 'seo_title' => 'Beta', 'compare_price' => 50]);
+        $this->makeProduct(['sku' => 'B-2', 'is_featured' => false, 'seo_title' => 'Alfa', 'compare_price' => 500]);
+
+        // Columnas reales: se ordenan y filtran en SQL.
+        $this->data($admin, ['sort_col' => 'seo_title', 'sort_dir' => 'asc'])->assertOk()->assertJsonPath('rows.0.sku', 'B-2');
+        $this->data($admin, ['cf' => ['is_featured' => '1']])->assertJsonPath('total', 1)->assertJsonPath('rows.0.sku', 'B-1');
+        $this->data($admin, ['cf' => ['is_featured' => '0']])->assertJsonPath('total', 1)->assertJsonPath('rows.0.sku', 'B-2');
+        $this->data($admin, ['cf' => ['compare_price' => '>100']])->assertJsonPath('total', 1)->assertJsonPath('rows.0.sku', 'B-2');
+        $this->data($admin, ['cf' => ['seo_title' => 'alf']])->assertJsonPath('total', 1);
+
+        // Edición en celda de las nuevas columnas editables: misma ruta del editor en lote.
+        $b1 = Products::where('sku', 'B-1')->first();
+        $this->actingAs($admin)->postJson(route('admin.products.bulk.save'), ['changes' => [
+            ['id' => $b1->id, 'field' => 'is_featured', 'value' => '0'],
+            ['id' => $b1->id, 'field' => 'seo_title', 'value' => 'Gamma'],
+        ]])->assertOk();
+        $b1->refresh();
+        $this->assertFalse($b1->is_featured);
+        $this->assertSame('Gamma', $b1->seo_title);
+
+        // Calculadas: no truenan (se ignora el orden/filtro).
+        foreach (['units_sold', 'category_sub', 'category_child', 'gallery_alts', 'updated_by'] as $k) {
+            $this->data($admin, ['sort_col' => $k, 'sort_dir' => 'desc'])->assertOk();
+            $this->data($admin, ['cf' => [$k => '>1']])->assertOk()->assertJsonPath('total', 2);
+        }
+    }
+
     public function test_index_renders(): void
     {
         if (!file_exists(resource_path('views/components/sap/page.blade.php'))) {
