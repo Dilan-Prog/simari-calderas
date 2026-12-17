@@ -1256,7 +1256,7 @@
         function fit() {
             raf = 0;
             var g = grid(), row = document.getElementById('qdItemsRow');
-            if (!g || userSized || (row && row.classList.contains('is-docs'))) return;
+            if (!g || userSized) return;
             var sb = document.querySelector('.sap-statusbar');
             var mTop = main.getBoundingClientRect ? main.getBoundingClientRect().top : 0;
             var qBottom = qd.getBoundingClientRect().bottom + (main.scrollTop || 0) - mTop;
@@ -1295,5 +1295,77 @@
         var b = document.querySelector('[data-qd-adv-f4]');
         if (b) b.addEventListener('click', openAdv);
         inp.addEventListener('keydown', function (e) { if (e.key === 'F4' || (e.altKey && e.key === 'ArrowDown')) { e.preventDefault(); openAdv(); } });
+    })();
+    // Servicio técnico · Hora y duración: modal propio (en lugar del reloj nativo del navegador).
+    // Hora en bloques (mañana / tarde), minutos 00-15-30-45, duración en botones o escrita, y resumen con la hora de término.
+    (function serviceTimePicker() {
+        var tin = document.getElementById('qd-svctime'), din = document.getElementById('qd-svcdur');
+        if (!tin || !SAP.dialog) return;
+        var DUR = ['1 h', '2 h', '3 h', '4 h', '6 h', '8 h', '1 día', '2 días'];
+        function pad(n) { return (n < 10 ? '0' : '') + n; }
+        function parseT(v) { var m = /^(\d{1,2}):?(\d{2})$/.exec(String(v || '').trim()); if (!m) return null; var h = +m[1], mi = +m[2]; return h < 24 && mi < 60 ? [h, mi] : null; }
+        function durH(v) { var m = /^(\d+(?:[.,]\d+)?)\s*(h|hr|hrs|horas?|d|días?|dias?)$/i.exec(String(v || '').trim()); if (!m) return null; var n = parseFloat(m[1].replace(',', '.')); return /^d/i.test(m[2]) ? n * 8 : n; }
+        function fire(el) { el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }
+        // Escribir a mano: solo dígitos y «:»; al salir se normaliza a HH:MM (930 → 09:30).
+        tin.addEventListener('input', function () { var c = tin.value.replace(/[^\d:]/g, ''); if (c !== tin.value) tin.value = c; });
+        tin.addEventListener('blur', function () { var t = parseT(tin.value); if (t) tin.value = pad(t[0]) + ':' + pad(t[1]); });
+        function open() {
+            if (tin.disabled) return;
+            var cur = parseT(tin.value) || [9, 0], h = cur[0], mi = cur[1], dur = (din && din.value) || '';
+            var w = document.createElement('div');
+            w.className = 'qd-tp';
+            function hourBtns(from, to) { var o = ''; for (var x = from; x <= to; x++) o += '<button type="button" class="qd-tp__b" data-h="' + x + '">' + pad(x) + ':00</button>'; return o; }
+            w.innerHTML =
+                '<div class="qd-tp__sum" data-sum></div>' +
+                '<div class="qd-tp__grid">' +
+                '  <section class="qd-tp__col"><span class="qd-tp__t">Hora de inicio</span>' +
+                '    <span class="qd-tp__sub">Mañana</span><div class="qd-tp__hours">' + hourBtns(6, 11) + '</div>' +
+                '    <span class="qd-tp__sub">Tarde</span><div class="qd-tp__hours">' + hourBtns(12, 17) + '</div>' +
+                '    <span class="qd-tp__sub">Noche</span><div class="qd-tp__hours">' + hourBtns(18, 22) + '</div>' +
+                '    <span class="qd-tp__sub">Minutos</span><div class="qd-tp__mins">' + [0, 15, 30, 45].map(function (m) { return '<button type="button" class="qd-tp__b" data-m="' + m + '">:' + pad(m) + '</button>'; }).join('') + '</div>' +
+                '  </section>' +
+                '  <section class="qd-tp__col"><span class="qd-tp__t">Duración estimada</span>' +
+                '    <div class="qd-tp__durs">' + DUR.map(function (d) { return '<button type="button" class="qd-tp__b" data-d="' + d + '">' + d + '</button>'; }).join('') + '</div>' +
+                '    <label class="qd-tp__sub" for="qd-tp-other">Otra duración</label>' +
+                '    <input id="qd-tp-other" class="qd-in" maxlength="20" placeholder="p. ej. 5 h o 3 días" data-other>' +
+                '    <span class="qd-tp__hint">Un día de servicio cuenta como 8 h de trabajo.</span>' +
+                '  </section>' +
+                '</div>';
+            var other = w.querySelector('[data-other]');
+            if (DUR.indexOf(dur) < 0) other.value = dur;
+            function paint() {
+                [].forEach.call(w.querySelectorAll('[data-h]'), function (b) { b.classList.toggle('is-on', +b.getAttribute('data-h') === h); });
+                [].forEach.call(w.querySelectorAll('[data-m]'), function (b) { b.classList.toggle('is-on', +b.getAttribute('data-m') === mi); });
+                [].forEach.call(w.querySelectorAll('[data-d]'), function (b) { b.classList.toggle('is-on', b.getAttribute('data-d') === dur); });
+                var dh = durH(dur), fin = '';
+                if (dh != null && dh <= 8) { var end = h * 60 + mi + Math.round(dh * 60); fin = ' · termina aprox. <b>' + pad(Math.floor(end / 60) % 24) + ':' + pad(end % 60) + '</b>'; }
+                else if (dh != null) fin = ' · <b>' + (Math.round(dh / 8 * 10) / 10) + ' días</b> de trabajo';
+                w.querySelector('[data-sum]').innerHTML = 'Inicio <b>' + pad(h) + ':' + pad(mi) + '</b>' + (dur ? ' · duración <b>' + esc(dur) + '</b>' + fin : ' · <span class="qd-tp__muted">sin duración</span>');
+            }
+            w.addEventListener('click', function (e) {
+                var b = e.target.closest('.qd-tp__b'); if (!b) return;
+                if (b.hasAttribute('data-h')) h = +b.getAttribute('data-h');
+                else if (b.hasAttribute('data-m')) mi = +b.getAttribute('data-m');
+                else if (b.hasAttribute('data-d')) { dur = b.getAttribute('data-d'); other.value = ''; }
+                paint();
+            });
+            other.addEventListener('input', function () { dur = other.value.trim(); paint(); });
+            paint();
+            var dlg = SAP.dialog.open({
+                title: 'Hora y duración del servicio', hint: 'Clic elige · Enter aplica · Esc cierra', content: w, className: 'qd-tpdlg',
+                buttons: [
+                    { label: 'Cancelar', onClick: function () { dlg.close(); } },
+                    { label: 'Aplicar', primary: true, onClick: function () {
+                        tin.value = pad(h) + ':' + pad(mi); fire(tin);
+                        if (din) { din.value = dur.slice(0, 20); fire(din); }
+                        dlg.close(); tin.focus();
+                    } }
+                ]
+            });
+            w.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target !== other) { e.preventDefault(); dlg.buttons && dlg.buttons[1] && dlg.buttons[1].click(); } });
+        }
+        var btn = document.querySelector('[data-qd-tp]');
+        if (btn) btn.addEventListener('click', open);
+        tin.addEventListener('keydown', function (e) { if (e.key === 'F4' || (e.altKey && e.key === 'ArrowDown')) { e.preventDefault(); open(); } });
     })();
 })();
