@@ -46,7 +46,7 @@
         'fiscal_zip' => $val('fiscal_zip', ''),
         'sat_payment_method' => $val('sat_payment_method', $isCreate ? $d['sat_payment_method'] : null),
         'sat_payment_form' => $val('sat_payment_form', $isCreate ? $d['sat_payment_form'] : null),
-        'credit_days' => $val('credit_days', $isCreate ? 30 : null),
+        'credit_days' => $val('credit_days', $isCreate ? 0 : null),
         'advance_percent' => $val('advance_percent', $isCreate ? 50 : null),
         'shipping_method' => $val('shipping_method', $isCreate ? $d['shipping_method'] : null),
         'shipping_carrier' => $val('shipping_carrier'),
