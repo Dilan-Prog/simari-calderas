@@ -366,3 +366,6 @@
 .qd-tp__b:focus-visible { outline: 2px solid #c2410c; outline-offset: 1px; }
 .qd-tp__hint { font-size: 11px; color: #6b7280; }
 @media (max-width: 640px) { .qd-tp__grid { grid-template-columns: minmax(0, 1fr); } .qd-tp__col + .qd-tp__col { border-left: 0; padding-left: 0; } }
+/* Hora y duración: la hora (con su botón de reloj) a ancho fijo y la duración ocupa el resto. */
+.qd-inrow > .qd-tpwrap { flex: 0 0 104px; width: 104px; min-width: 0; }
+.qd-inrow > #qd-svcdur { flex: 1 1 auto; min-width: 0; }
