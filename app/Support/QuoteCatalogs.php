@@ -17,13 +17,13 @@ class QuoteCatalogs
      * S/4HANA para la oferta (estatus global de tratamiento A/B/C, motivo de rechazo y fin de validez), desde el
      * 16 dic 2026. Las claves guardadas en quotes no cambian.
      *   draft → A «Abierta» (sin tratar: en captura, aún no va al cliente)
-     *   sent → B «En tratamiento» (enviada, en espera de respuesta del cliente)
+     *   sent → «Enviada» (se conserva: SAP no tiene estatus de enviada; en espera de respuesta)
      *   accepted → C «Tratada completamente» (aceptada: genera requisición / pedido)
      *   rejected → «Rechazada» (motivo de rechazo) · expired → «Validez vencida» (pasó «Válido hasta»)
      */
     public const STATUS = [
         'draft' => ['Abierta', 'neu'],
-        'sent' => ['En tratamiento', 'info'],
+        'sent' => ['Enviada', 'info'],
         'accepted' => ['Tratada completamente', 'ok'],
         'rejected' => ['Rechazada', 'bad'],
         'expired' => ['Validez vencida', 'warn'],

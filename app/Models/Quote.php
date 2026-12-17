@@ -241,7 +241,7 @@ class Quote extends Model
         return match($status) {
             // Nomenclatura SAP ECC / S/4HANA (ver QuoteCatalogs::STATUS).
             'draft'    => 'Abierta',
-            'sent'     => 'En tratamiento',
+            'sent'     => 'Enviada',
             'accepted' => 'Tratada completamente',
             'rejected' => 'Rechazada',
             'expired'  => 'Validez vencida',

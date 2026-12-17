@@ -68,7 +68,7 @@
 
     // Cambiar estado (PATCH admin.quotes.update-status): [id, texto, atajo, ícono, deshabilitada]
     $statusMenu = [];
-    foreach (['sent' => 'En tratamiento · marcar como enviada', 'accepted' => 'Tratada completamente · generar requisición', 'rejected' => 'Rechazada', 'expired' => 'Validez vencida'] as $sk => $sl) {
+    foreach (['sent' => 'Marcar como enviada', 'accepted' => 'Tratada completamente · generar requisición', 'rejected' => 'Rechazada', 'expired' => 'Validez vencida'] as $sk => $sl) {
         $statusMenu[] = [$sk, $sl, null, null, $sk === $status];
     }
     $deleteHref = $qid ? ($u['index'] . '?eliminar=' . $qid) : null;

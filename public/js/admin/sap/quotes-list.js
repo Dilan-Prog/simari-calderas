@@ -85,7 +85,7 @@
         { key: 'total', label: 'Total MXN', title: 'Total (MXN)', type: 'money', sum: true, width: 130, sortable: true, filterable: true },
         {
             key: 'status', label: 'Estado', title: 'Estado', type: 'enum', editable: true, width: 104, sortable: true, filterable: true, labelKey: 'status_label',
-            // Desde la hoja solo se marca En tratamiento, Rechazada o Validez vencida (Tratada completamente genera el pedido en la cotización).
+            // Desde la hoja solo se marca Enviada, Rechazada o Validez vencida (Tratada completamente genera el pedido en la cotización).
             options: (cfg.statuses || []).map(function (s) { return { value: s.value, label: s.label, inactive: s.value === 'draft' || s.value === 'accepted' }; })
         },
         { key: 'valid_until', label: 'Válido hasta', title: 'Válido hasta', type: 'date', editable: true, width: 108, sortable: true, filterable: true },
@@ -165,7 +165,7 @@
                 var fu = FOLLOW[row.follow_up] || FOLLOW.none;
                 s.className = 'ql-chip ql-chip--' + fu[1] + (row.follow_up === 'none' ? ' ql-chip--plain' : '');
                 s.textContent = fu[0];
-                if (!td.title) td.title = row.follow_up === 'pending' ? 'En tratamiento sin seguimiento o con tarea vencida' : row.follow_up === 'today' ? 'La tarea de seguimiento vence hoy' : row.follow_up === 'ok' ? 'Seguimiento al día en la Bandeja de leads' : 'Sin seguimiento';
+                if (!td.title) td.title = row.follow_up === 'pending' ? 'Enviada sin seguimiento o con tarea vencida' : row.follow_up === 'today' ? 'La tarea de seguimiento vence hoy' : row.follow_up === 'ok' ? 'Seguimiento al día en la Bandeja de leads' : 'Sin seguimiento';
             }
             ['valid_until', 'created_at'].forEach(function (k) {
                 var t = cell(k), sp = span(t);
@@ -620,7 +620,7 @@
         var accepted = ids.filter(function (id) { var r = grid.rowById(id); return r && r.status === 'accepted'; }).length;
         SAP.confirm({
             title: 'Marcar como ' + label,
-            message: plural(ids.length, 'cotización', 'cotizaciones') + ' pasarán a «' + (st === 'sent' ? 'En tratamiento' : 'Validez vencida') + '».' + (accepted ? ' Las aceptadas (' + accepted + ') se omiten.' : ''),
+            message: plural(ids.length, 'cotización', 'cotizaciones') + ' pasarán a «' + (st === 'sent' ? 'Enviada' : 'Validez vencida') + '».' + (accepted ? ' Las aceptadas (' + accepted + ') se omiten.' : ''),
             confirmLabel: 'Marcar como ' + label
         }).then(function (ok) {
             if (!ok) return;
@@ -684,7 +684,7 @@
         if (!row.has_email) { status('«' + row.quote_number + '» no tiene correo del cliente: agrégalo en la cotización para enviarla.', 'warn'); return; }
         SAP.confirm({
             title: 'Enviar por correo',
-            message: 'Se enviará «' + row.quote_number + '» con su PDF al correo de ' + (row.guest_name || 'el cliente') + '. La cotización queda En tratamiento.',
+            message: 'Se enviará «' + row.quote_number + '» con su PDF al correo de ' + (row.guest_name || 'el cliente') + '. La cotización queda como Enviada.',
             confirmLabel: 'Enviar'
         }).then(function (ok) {
             if (!ok) return;
@@ -959,7 +959,7 @@
         var wrap = document.createElement('div');
         wrap.innerHTML = '<ul class="sap-help-list">' +
             '<li><b>Editar:</b> doble clic, F2 o empieza a teclear en Receptor, Empresa, Válido hasta (DD/MM/AAAA) o Estado. Enter baja, Tab a la derecha, Esc cancela.</li>' +
-            '<li><b>Estado:</b> desde la hoja solo se marca En tratamiento, Rechazada o Validez vencida; «Tratada completamente» se hace en la cotización porque genera la requisición.</li>' +
+            '<li><b>Estado:</b> desde la hoja solo se marca Enviada, Rechazada o Validez vencida; «Tratada completamente» se hace en la cotización porque genera la requisición.</li>' +
             '<li><b>Seleccionar:</b> clic en una celda; Shift+clic o Shift+flechas para un rango; clic en el número de fila para la fila completa; Ctrl+clic agrega filas sueltas.</li>' +
             '<li><b>Copiar:</b> Ctrl+C copia la selección para pegarla en Excel.</li>' +
             '<li><b>Guardar:</b> «Guardar» aplica los cambios marcados. Ctrl+Z / Ctrl+Y deshacen y rehacen.</li>' +

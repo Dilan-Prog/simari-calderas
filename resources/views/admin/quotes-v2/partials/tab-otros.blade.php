@@ -9,7 +9,7 @@
     $events = [];
     if (! $isCreate) {
         if ($q['created_at'] ?? null) $events[] = [$when($q['created_at']), 'Creada por ' . ($q['created_by']['name'] ?? '—') . ' · Abierta'];
-        if ($q['sent_at'] ?? null) $events[] = [$when($q['sent_at']), 'Enviada al cliente · En tratamiento'];
+        if ($q['sent_at'] ?? null) $events[] = [$when($q['sent_at']), 'Enviada al cliente'];
         if ($q['accepted_at'] ?? null) $events[] = [$when($q['accepted_at']), 'Aceptada por el cliente · Tratada completamente'];
         foreach (($q['flow'] ?? []) as $n) {
             if (! empty($n['current'])) continue;
