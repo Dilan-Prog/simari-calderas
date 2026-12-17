@@ -21,19 +21,16 @@
             <div class="qd-card__b">
                 <div class="qd-f" id="fld-advance_percent" data-field="advance_percent" data-tab="cxc">
                     <label for="qd-adv">Anticipo %</label>
-                    <input id="qd-adv" class="qd-in qd-num" name="advance_percent" inputmode="decimal" value="{{ $v['advance_percent'] !== null ? $num($v['advance_percent']) : '' }}" placeholder="0" @disabled($ro)>
+                    <span class="sap-dp qd-advwrap {{ $ro ? 'sap-dp--disabled' : '' }}">
+                        <input id="qd-adv" class="qd-in qd-num sap-dp__display" name="advance_percent" inputmode="decimal" value="{{ $v['advance_percent'] !== null ? $num($v['advance_percent']) : '' }}" placeholder="0" title="Anticipo % · F4 abre la lista" @disabled($ro)>
+                        <button type="button" class="sap-dp__btn" data-qd-adv-f4 tabindex="-1" @disabled($ro) aria-label="Elegir el anticipo (F4)" title="Elegir el anticipo (F4)">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+                        </button>
+                    </span>
                 </div>
                 <div class="qd-f" id="fld-credit_days" data-field="credit_days" data-tab="cxc">
                     <label for="qd-cdays">Días de crédito</label>
                     <input id="qd-cdays" class="qd-in qd-num" name="credit_days" inputmode="numeric" value="{{ $v['credit_days'] }}" placeholder="0" @disabled($ro)>
-                </div>
-                <div class="qd-f">
-                    <span class="qd-f__l">Anticipo rápido</span>
-                    <span class="qd-chips">
-                        @foreach ([0, 30, 50, 100] as $a)
-                            <button type="button" class="qd-qchip" data-set-field="advance_percent" data-value="{{ $a }}" @disabled($ro)>{{ $a }} %</button>
-                        @endforeach
-                    </span>
                 </div>
                 <span class="qd-note" id="qdPayEcho"></span>
             </div>

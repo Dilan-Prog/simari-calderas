@@ -1280,4 +1280,20 @@
         document.addEventListener('click', function () { setTimeout(later, 0); });
         later(); setTimeout(later, 300);
     })();
+
+    // Anticipo %: lupa (F4) con la lista 0 % a 100 % de 10 en 10; también se puede escribir cualquier valor.
+    (function advanceF4() {
+        var inp = document.getElementById('qd-adv');
+        if (!inp || !SAP.f4) return;
+        function openAdv() {
+            if (inp.disabled) return;
+            var rows = [];
+            for (var p = 0; p <= 100; p += 10) rows.push({ id: String(p), label: p + ' %', pct: p + ' %', desc: p === 0 ? 'Sin anticipo (todo al facturar)' : p === 100 ? 'Pago total anticipado' : p + ' % antes de la entrega, ' + (100 - p) + ' % al facturar' });
+            SAP.f4.open({ title: 'Seleccionar anticipo', selected: [String(inp.value || '')], data: { columns: [{ key: 'pct', label: 'Anticipo', width: '90px' }, { key: 'desc', label: 'Plan de cobro' }], rows: rows },
+                onSelect: function (sel) { if (!sel || !sel[0]) return; inp.value = sel[0].id; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); inp.focus(); } });
+        }
+        var b = document.querySelector('[data-qd-adv-f4]');
+        if (b) b.addEventListener('click', openAdv);
+        inp.addEventListener('keydown', function (e) { if (e.key === 'F4' || (e.altKey && e.key === 'ArrowDown')) { e.preventDefault(); openAdv(); } });
+    })();
 })();
