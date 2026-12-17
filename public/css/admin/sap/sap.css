@@ -685,3 +685,11 @@ button:disabled .sap-soon, .is-disabled .sap-soon { opacity: 1; }
 .sap-dialog.sap-vh-page { width: 90vw; max-width: 90vw; height: 90vh; max-height: 90vh; display: flex; flex-direction: column; }
 .sap-dialog.sap-vh-page .sap-dialog__body { flex: 1 1 auto; padding: 0; overflow: hidden; display: flex; }
 .sap-vh-page__frame { flex: 1 1 auto; width: 100%; height: 100%; border: 0; display: block; }
+
+/* Directorios en modal (sap-nav.js openInModal): dentro de un documento, la pantalla elegida se abre encima. */
+.sap-backdrop:has(> .sapnav-modal) { padding: 3vh 3vw; align-items: center; }
+.sap-dialog.sapnav-modal { width: 94vw; max-width: 94vw; height: 92vh; max-height: 92vh; display: flex; flex-direction: column; }
+.sap-dialog.sapnav-modal .sap-dialog__body { flex: 1 1 auto; padding: 0; overflow: hidden; display: flex; }
+.sapnav-modal__wrap { position: relative; flex: 1 1 auto; display: flex; min-height: 0; }
+.sapnav-modal__frame { flex: 1 1 auto; width: 100%; height: 100%; border: 0; display: block; background: #fff; }
+.sapnav-modal__load { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #6b7280; font: 500 13px Inter, sans-serif; }

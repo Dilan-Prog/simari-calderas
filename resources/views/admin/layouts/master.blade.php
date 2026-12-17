@@ -17,7 +17,7 @@
             (function () {
                 try {
                     var fe = window.frameElement;
-                    if (!fe || fe.id !== 'wfLeadFrame' || /[?&]embed=1\b/.test(location.search)) return;
+                    if (!fe || (fe.id !== 'wfLeadFrame' && !fe.hasAttribute('data-sap-embed-frame')) || /[?&]embed=1\b/.test(location.search)) return;
                     var u = new URL(location.href);
                     u.searchParams.set('embed', '1');
                     location.replace(u.toString());
