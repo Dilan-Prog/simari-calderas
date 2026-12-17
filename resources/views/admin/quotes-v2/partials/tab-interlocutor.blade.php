@@ -6,13 +6,15 @@
         <section class="qd-card">
             <div class="qd-card__h"><span>Contacto y vendedor</span></div>
             <div class="qd-card__b" id="qdContactCard">
-                <div class="qd-f"><span class="qd-f__l">Contacto <span class="qd-info" title="Recibe el PDF de la cotización">i</span></span>
-                    <span class="qd-ro" data-k="name">{{ $contact['label'] ?? ($q['guest_name'] ?? '—') }}</span></div>
+                <div class="qd-f" id="fld-contact_id" data-field="contact_id" data-tab="interlocutor"><label class="qd-f__l" for="f4-contact_id-input">Contacto <span class="qd-info" title="Recibe el PDF de la cotización">i</span></label>
+                    <x-sap.f4-field id="f4-contact_id" name="contact_id" entity="contacts" :url="$f4('contacts')"
+                        :value="$contact['id'] ?? null" :display="$contact['label'] ?? null" :params="$custParams" :disabled="$ro"
+                        placeholder="Elegir… (F4) · sin contacto va al correo del cliente" clear-label="Limpiar contacto" title="Seleccionar contacto" /></div>
                 <div class="qd-f"><span class="qd-f__l">Puesto</span><span class="qd-ro" data-k="position">{{ $contact['position'] ?? '—' }}</span></div>
                 <div class="qd-f"><span class="qd-f__l">Correo</span><span class="qd-ro" data-k="email">{{ ($contact['email'] ?? null) ?: ($q['guest_email'] ?? '—') }}</span></div>
                 <div class="qd-f"><span class="qd-f__l">Teléfono</span><span class="qd-ro" data-k="phone">{{ ($contact['phone'] ?? null) ?: ($q['guest_phone'] ?? '—') }}</span></div>
                 <div class="qd-f"><span class="qd-f__l">Vendedor</span><span class="qd-ro"><b>{{ $sellerName }}</b></span></div>
-                <span class="qd-note">El contacto se elige en la línea de cabecera (F4); sin contacto, el PDF va al correo del cliente.</span>
+                <span class="qd-note">El contacto se elige aquí (F4); al elegir cliente se pone su contacto principal. Sin contacto, el PDF va al correo del cliente.</span>
             </div>
         </section>
 
