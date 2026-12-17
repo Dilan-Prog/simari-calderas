@@ -145,7 +145,7 @@ class ValueHelpController extends Controller
         $canEdit = PaymentTermController::canManage($request->user());
         $fields = [
             ['key' => 'name', 'label' => 'Forma de pago', 'required' => true, 'maxlength' => PaymentTermController::MAX, 'placeholder' => 'Crédito a 60 días'],
-            ['key' => 'advance_percent', 'label' => 'Anticipo %', 'maxlength' => 3, 'placeholder' => '0 a 100'],
+            ['key' => 'advance_percent', 'label' => 'Anticipo %', 'maxlength' => 3, 'placeholder' => '0 a 100', 'numeric' => true],
         ];
 
         return array_filter([
