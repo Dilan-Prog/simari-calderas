@@ -72,11 +72,11 @@
                     <div class="qd-grid" style="grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3px 8px;">
                         <div class="qd-f qd-f--top" id="fld-internal_notes" data-field="internal_notes" data-tab="condiciones">
                             <label for="qd-inotes">Notas internas</label>
-                            <textarea id="qd-inotes" class="qd-in qd-ta" name="internal_notes" rows="1" placeholder="Opcional · solo para el equipo, no sale en el PDF" @disabled($ro)>{{ $v['internal_notes'] }}</textarea>
+                            <textarea id="qd-inotes" class="qd-in qd-ta" name="internal_notes" rows="1" maxlength="{{ \App\Support\QuoteCatalogs::INTERNAL_NOTES_MAX }}" data-qd-note placeholder="Opcional · solo para el equipo, no sale en el PDF" @disabled($ro)>{{ $v['internal_notes'] }}</textarea>
                         </div>
                         <div class="qd-f qd-f--top" id="fld-notes" data-field="notes" data-tab="condiciones">
                             <label for="qd-notes">Notas para el cliente <span class="qd-opt">(se imprimen en el PDF)</span></label>
-                            <textarea id="qd-notes" class="qd-in qd-ta" name="notes" rows="1" placeholder="Opcional · salen en el PDF" @disabled($ro)>{{ $v['notes'] }}</textarea>
+                            <textarea id="qd-notes" class="qd-in qd-ta" name="notes" rows="1" maxlength="{{ \App\Support\QuoteCatalogs::NOTES_MAX }}" data-qd-note placeholder="Opcional · salen en el PDF" @disabled($ro)>{{ $v['notes'] }}</textarea>
                         </div>
                     </div>
                 </div>
