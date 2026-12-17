@@ -1,0 +1,69 @@
+/*
+ * Documentos de inventario (Logística › Gestión de materiales › Inventarios). Porte de Logistica-inventory.dc.html
+ * (aprobado 16 dic 2026): acceso estilo SAP (etiqueta 190 px + campo), hoja de posiciones, buscador del Kárdex y
+ * Conciliar inventario. Usa los campos pyf-* de payables-ficha.css. Prefijo ivd-.
+ */
+.ivd { display: flex; flex-direction: column; gap: 10px; padding: 10px 16px 16px; font-family: Inter, var(--sap-font, sans-serif); }
+.ivd-filter { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; background: #ffffff; border: 1px solid #e6e8eb; border-radius: 8px; padding: 8px 12px; }
+.ivd-filter__f { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; font-weight: 600; color: #374151; min-width: 220px; }
+.ivd-btn { height: 30px; border: 1px solid #d4d7dc; background: #ffffff; color: #374151; border-radius: 7px; font: 600 12.5px Inter, sans-serif; padding: 0 12px; cursor: pointer; display: inline-flex; align-items: center; text-decoration: none; }
+.ivd-btn:hover { background: #f8f9fa; }
+.ivd-btn--pri { border: 0; background: #ff6213; color: #ffffff; font-weight: 700; }
+.ivd-btn--pri:hover { background: #ea580c; }
+.ivd-btn--ghost { border-style: dashed; }
+.ivd-btn[disabled] { opacity: .5; cursor: not-allowed; }
+
+/* ---------- Acceso estilo SAP: etiqueta a la izquierda, campo angosto ---------- */
+.ivd-sap { max-width: 720px; }
+.ivd-sap .ivd-row { display: grid; grid-template-columns: 190px minmax(0, 260px) auto; align-items: center; gap: 0 12px; padding: 3px 12px; }
+.ivd-sap .ivd-row > label { font-size: 12.5px; font-weight: 600; color: #374151; }
+.ivd-sap .ivd-row .pyf-req { color: #b91c1c; }
+.ivd-sap .ivd-row__x { display: flex; gap: 6px; }
+.ivd-sap .ivd-row__msg { grid-column: 2 / -1; font-size: 11.5px; color: #b91c1c; }
+.ivd-sap .ivd-body { padding: 6px 0; }
+.ivd-check { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: #17191c; cursor: pointer; }
+.ivd-check input { width: 15px; height: 15px; accent-color: #ff6213; }
+.ivd-mini { height: 26px; border: 1px solid #d4d7dc; background: #ffffff; color: #374151; border-radius: 7px; font: 600 12px Inter, sans-serif; padding: 0 9px; cursor: pointer; white-space: nowrap; }
+.ivd-mini--add { border: 1px dashed #ff6213; background: #fff4ec; color: #c2410c; }
+
+/* ---------- Hoja de cálculo (posiciones y reconteo) ---------- */
+.ivd-sheet { overflow-x: auto; }
+.ivd-sheet table { width: 100%; border-collapse: collapse; font: 400 13px Inter, sans-serif; color: #17191c; }
+.ivd-sheet th { background: #f3f4f6; border: 1px solid #d4d7dc; padding: 5px 8px; text-align: left; font-size: 12px; font-weight: 700; color: #4b5563; white-space: nowrap; }
+.ivd-sheet th.is-r, .ivd-sheet td.is-r { text-align: right; }
+.ivd-sheet td { border: 1px solid #e6e8eb; padding: 0; height: 28px; }
+.ivd-sheet tr:nth-child(even) td { background: #fafbfc; }
+.ivd-sheet td.ivd-n { width: 36px; text-align: center; font-size: 12px; color: #6b7280; }
+.ivd-sheet td.ivd-txt { padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 0; color: #374151; }
+.ivd-sheet input { width: 100%; box-sizing: border-box; height: 28px; border: 0; padding: 0 8px; background: transparent; font: 500 12.5px ui-monospace, Consolas, monospace; color: #17191c; }
+.ivd-sheet input:focus { outline: 2px solid #ff6213; outline-offset: -2px; background: #ffffff; }
+.ivd-sheet input.is-num { text-align: right; font-weight: 600; }
+.ivd-sheet input.is-desc { font: 500 13px Inter, sans-serif; }
+.ivd-sku { position: relative; width: 200px; }
+.ivd-sku input { padding-right: 32px; text-transform: uppercase; font-weight: 600; }
+.ivd-sku.is-new input { box-shadow: inset 0 0 0 1.5px #f97316; }
+.ivd-lupa { position: absolute; right: 2px; top: 2px; bottom: 2px; width: 26px; border: 0; border-left: 1px solid #e6e8eb; background: #f8f9fa; color: #4b5563; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.ivd-new { flex-shrink: 0; font: 800 10px Inter, sans-serif; color: #c2410c; background: #ffedd5; border-radius: 4px; padding: 2px 5px; margin-left: 6px; }
+.ivd-newcell { display: flex; align-items: center; }
+.ivd-del { border: 0; background: transparent; color: #b91c1c; cursor: pointer; font: 700 15px Inter, sans-serif; width: 26px; height: 24px; }
+.ivd-sheet td.ivd-x { width: 36px; text-align: center; }
+.ivd-foot { padding: 6px 10px; display: flex; align-items: center; gap: 10px; border-top: 1px solid #e6e8eb; font-size: 12px; color: #4b5563; }
+.ivd-foot__sum { margin-left: auto; }
+.ivd-chip { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 700; border-radius: 999px; padding: 1px 8px; margin: 0 6px; }
+
+/* ---------- Kárdex ---------- */
+.ivd-finder { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 12px; }
+.ivd-finder label { font-size: 12.5px; font-weight: 700; color: #374151; }
+.ivd-finder .ivd-sku { width: 240px; }
+.ivd-finder .ivd-sku input { height: 30px; border: 1px solid #d4d7dc; border-radius: 7px; background: #ffffff; }
+.ivd-finder .ivd-sku.is-bad input { border-color: #b91c1c; }
+.ivd-finder .ivd-lupa { right: 1px; top: 1px; bottom: 1px; width: 30px; border-radius: 0 6px 6px 0; }
+.ivd-finder__desc { font-size: 12.5px; color: #4b5563; }
+.ivd-finder__desc.is-bad { color: #b91c1c; }
+
+/* ---------- Resumen (Conciliar) ---------- */
+.ivd-kv { padding: 6px 12px; display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: 12.5px; color: #4b5563; }
+.ivd-kv b { color: #17191c; font-variant-numeric: tabular-nums; text-align: right; }
+.ivd-note { padding: 6px 12px 10px; font-size: 11.5px; color: #6b7280; }
+.ivd-band { border-radius: 8px; padding: 8px 12px; font-size: 12.5px; background: #e6f4ea; color: #15803d; border: 1px solid #bbe5c8; }
+.ivd-band--warn { background: #fef3c7; color: #a16207; border-color: #fde68a; }
