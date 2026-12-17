@@ -1433,8 +1433,7 @@
             if (!cell) return;
             var r = cell.getAttribute('data-r'), k = cell.getAttribute('data-k');
             if (k === 'name' && isItem(r) && st.editable && !isCat(lineByUid(r))) { startEdit(r, k, null); return; }
-            // Cantidad: un clic ya la abre para editar (antes pedía doble clic, F2 o teclear encima).
-            if (k === 'qty' && isItem(r) && canEdit(r, k)[0]) { if (!(st.editing && st.editing.row === r && st.editing.col === k)) startEdit(r, k, null); return; }
+            // Cantidad: vuelve a doble clic, F2 o teclear encima (16 dic 2026: se quitó la edición con un clic).
             selectCell(r, k);
         });
         gridEl.addEventListener('dblclick', function (e) {

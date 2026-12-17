@@ -1,5 +1,5 @@
 {{-- Zona 1 · Cabecera (Cotizacion-crear.dc.html §1a-1c): franja «Datos de cabecera» con estatus, avance y flujo de
-     documentos; línea compacta (folio, cliente, contacto, fecha, vigencia, vendedor) y las 13 pestañas de cabecera.
+     documentos; línea compacta (folio, cliente, fecha, vigencia, vendedor) y las 13 pestañas de cabecera.
      Se omite «Clase» (decisión aprobada). --}}
 @php
     $cust = $q['customer'] ?? null;
@@ -87,11 +87,7 @@
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 7h20v10H2zM12 12h.01"/></svg>
             </span>
         </span>
-        <span class="qd-lf" id="fld-contact_id" data-field="contact_id" data-tab="line">
-            <x-sap.f4-field class="qd-inl" id="f4-contact_id" name="contact_id" label="CONTACTO" entity="contacts" :url="$f4('contacts')"
-                :value="$contact['id'] ?? null" :display="$contact['label'] ?? null" :params="$custParams" :disabled="$ro"
-                placeholder="Elegir… (F4)" clear-label="Limpiar contacto" title="Seleccionar contacto" />
-        </span>
+        {{-- Contacto: se quitó de esta línea (16 dic 2026); se elige en la pestaña Interlocutor / Contacto. --}}
         <span class="qd-lf">
             <span class="qd-lf__l">FECHA DOC.</span>
             <span class="qd-ro">{{ $docDateTxt }}</span>
