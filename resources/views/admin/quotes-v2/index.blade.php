@@ -19,7 +19,7 @@
         ['id' => 'create', 'label' => 'Crear', 'icon' => 'create', 'group' => 0, 'shortcut' => 'Ctrl+N/Ctrl+Shift+N', 'permission' => ['quotes', 'create'], 'href' => $config['urls']['create'], 'tooltip' => 'Nueva cotización (abre Cotizaciones · Crear)'],
         ['id' => 'view', 'label' => 'Ver', 'icon' => 'view', 'group' => 1, 'enabled' => 'one', 'tooltip' => 'Ver la cotización (elige una fila)'],
         ['id' => 'edit', 'label' => 'Editar', 'icon' => 'edit', 'group' => 1, 'enabled' => 'one', 'permission' => ['quotes', 'edit'], 'tooltip' => 'Editar la cotización (elige una fila)'],
-        ['id' => 'copy', 'label' => 'Copiar', 'icon' => 'copy', 'group' => 1, 'enabled' => 'one', 'shortcut' => 'Ctrl+D', 'permission' => ['quotes', 'create'], 'tooltip' => 'Copiar / duplicar: la copia queda como Borrador con la vigencia vacía'],
+        ['id' => 'copy', 'label' => 'Copiar', 'icon' => 'copy', 'group' => 1, 'enabled' => 'one', 'shortcut' => 'Ctrl+D', 'permission' => ['quotes', 'create'], 'tooltip' => 'Copiar / duplicar: la copia queda Abierta con la vigencia vacía'],
         ['id' => 'save', 'label' => 'Guardar', 'icon' => 'save', 'group' => 1, 'enabled' => false, 'shortcut' => 'Ctrl+S', 'permission' => ['quotes', 'edit'], 'tooltip' => 'Guardar: los cambios hechos en celdas de la hoja'],
         ['id' => 'discard', 'label' => 'Descartar', 'icon' => 'discard', 'group' => 1, 'enabled' => false, 'shortcut' => 'Ctrl+Shift+Z', 'permission' => ['quotes', 'edit'], 'tooltip' => 'Descartar los cambios de la hoja'],
         ['id' => 'undo', 'label' => 'Deshacer', 'icon' => 'undo', 'group' => 2, 'enabled' => false, 'shortcut' => 'Ctrl+Z', 'permission' => ['quotes', 'edit'], 'tooltip' => 'Deshacer el último cambio de la hoja'],

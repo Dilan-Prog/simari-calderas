@@ -928,7 +928,7 @@
         }
         return SAP.confirm({
             title: '¿Enviar la cotización al cliente?',
-            message: 'Se enviará ' + (Q.quote_number || 'la cotización') + ' con el PDF a ' + to + '. Queda como Enviada y empieza el seguimiento automático.',
+            message: 'Se enviará ' + (Q.quote_number || 'la cotización') + ' con el PDF a ' + to + '. Queda En tratamiento y empieza el seguimiento automático.',
             confirmLabel: after ? 'Guardar y enviar' : 'Enviar'
         });
     }
@@ -936,7 +936,7 @@
         if (!U.status) return;
         if (isDirty()) { status('Guarda los cambios antes de cambiar el estado.', 'warn'); return; }
         var msgs = {
-            sent: ['¿Marcar como enviada?', 'La cotización pasa a Enviada (no manda correo) y reinicia el seguimiento automático.'],
+            sent: ['¿Marcar como enviada?', 'La cotización pasa a En tratamiento (no manda correo) y reinicia el seguimiento automático.'],
             accepted: ['¿Marcar como aceptada?', 'Al aceptar se genera la requisición con las partidas de producto, en estado Revisión (por aprobar). No se puede deshacer.'],
             rejected: ['¿Marcar como rechazada?', 'La cotización pasa a Rechazada y deja de editarse.'],
             expired: ['¿Marcar como vencida?', 'La cotización pasa a Vencida.']
@@ -970,7 +970,7 @@
         fr.className = 'qd-pdfframe'; fr.title = 'Vista previa del PDF'; fr.src = src;
         SAP.dialog.open({
             title: 'Vista previa del PDF · ' + (folio || 'COT-BORRADOR'), content: fr, width: 900, className: 'qd-pdfdlg',
-            hint: download ? null : 'Borrador: refleja lo capturado, sin guardar',
+            hint: download ? null : 'Vista previa: refleja lo capturado, sin guardar',
             buttons: [
                 download ? { id: 'dl', label: 'Descargar PDF', left: true, onClick: function () { window.open(download, '_blank'); return false; } } : null,
                 { id: 'close', label: 'Cerrar', primary: true }
