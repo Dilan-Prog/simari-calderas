@@ -6,6 +6,7 @@ use App\Http\Controllers\Backend\QuotesV2\DocumentController;
 use App\Http\Controllers\Backend\QuotesV2\ListController;
 use App\Http\Controllers\Backend\QuotesV2\ServiceTypeController;
 use App\Http\Controllers\Backend\QuotesV2\ValueHelpController;
+use App\Http\Controllers\Backend\QuotesV2\WarrantyController;
 use Illuminate\Support\Facades\Route;
 
 // Cotizaciones — vista SAP (v2). Hereda prefijo /admin, nombre admin. y web+auth (glob de routes/admin.php).
@@ -40,6 +41,10 @@ Route::prefix('cotizaciones-v2')->name('quotes-v2.')->middleware(['permission:qu
     Route::put('/tipos-servicio/{serviceType}', [ServiceTypeController::class, 'update'])->name('service-types.update')->whereNumber('serviceType');
     Route::post('/tipos-servicio/{serviceType}/activar', [ServiceTypeController::class, 'toggle'])->name('service-types.toggle')->whereNumber('serviceType');
     Route::delete('/tipos-servicio/{serviceType}', [ServiceTypeController::class, 'destroy'])->name('service-types.destroy')->whereNumber('serviceType');
+    // Garantías (F4 «Garantía»): {warranty} = texto de la garantía (id de la fila en la ayuda) o su id numérico.
+    Route::post('/garantias', [WarrantyController::class, 'store'])->name('warranties.store');
+    Route::put('/garantias/{warranty}', [WarrantyController::class, 'update'])->name('warranties.update');
+    Route::post('/garantias/{warranty}/activar', [WarrantyController::class, 'toggle'])->name('warranties.toggle');
 
     Route::get('/cliente/{customer}/contexto', [DocumentController::class, 'customerContext'])->name('customer-context')->whereNumber('customer');
     Route::get('/disponibilidad', [DocumentController::class, 'availability'])->name('availability');

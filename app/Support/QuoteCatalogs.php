@@ -21,7 +21,11 @@ class QuoteCatalogs
         'expired' => ['Vencida', 'warn'],
     ];
 
-    /** Garantía (F4 del diseño). */
+    /**
+     * Garantía (F4 del diseño). Desde el 16 dic 2026 el catálogo vive en quote_warranties (QuoteWarranty, se
+     * administra desde la F4); esta lista es la semilla de esa tabla y el respaldo mientras no exista.
+     * La regla de guardado (rules(): string max:60) acepta cualquier texto: nuevas garantías y las ya guardadas.
+     */
     public const WARRANTIES = [
         '6 meses' => '6 meses',
         '12 meses' => '12 meses',
