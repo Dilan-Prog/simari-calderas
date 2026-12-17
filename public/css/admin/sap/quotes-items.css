@@ -201,3 +201,6 @@ select.qi-fld { padding-right: 2px; }
 .qi-newmat__body { flex: 1 1 auto; display: flex; min-height: 0; }
 .qi-newmat__frame { flex: 1 1 auto; width: 100%; height: 100%; border: 0; display: block; }
 .sap-backdrop:has(> .qi-newmat) { padding: 3vh 3vw; align-items: center; }
+
+/* Botones de alternar activos (Ordenar, Filtrar, Totales, Elegir columnas, Fechas de entrega…): quedan marcados. */
+.qi-gb.is-on, .qi-gb[aria-expanded="true"] { background: #fff4ec; border-color: #f97316; color: #c2410c; box-shadow: inset 0 -2px 0 #f97316; }
