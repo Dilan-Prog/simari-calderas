@@ -24,7 +24,10 @@ class WarrantyCatalogTest extends TestCase
         $admin = $this->makeAdmin();
         $r = $this->actingAs($admin)->getJson(route('admin.quotes-v2.f4', 'warranties'))->assertOk();
 
-        $this->assertSame(['6 meses', '12 meses', '18 meses', '24 meses', 'Sin garantía'], array_column($r->json('rows'), 'id'));
+        $expected = array_values(\App\Support\QuoteCatalogs::WARRANTIES);
+        $this->assertSame(['15 días', '1 mes', '2 meses'], array_slice($expected, 0, 3));
+        $this->assertSame(['24 meses', 'Sin garantía'], array_slice($expected, -2));
+        $this->assertSame($expected, array_column($r->json('rows'), 'id'));
         $this->assertSame(array_column($r->json('rows'), 'id'), array_column($r->json('rows'), 'label'));
         $this->assertNotNull($r->json('createUrl'));
         $this->assertNotNull($r->json('editUrl'));
@@ -96,7 +99,7 @@ class WarrantyCatalogTest extends TestCase
         $this->actingAs($u)->postJson(route('admin.quotes-v2.warranties.toggle', '12 meses'))->assertForbidden();
 
         $r = $this->actingAs($u)->getJson(route('admin.quotes-v2.f4', 'warranties'))->assertOk();
-        $this->assertCount(5, $r->json('rows'));
+        $this->assertCount(count(\App\Support\QuoteCatalogs::WARRANTIES), $r->json('rows'));
         $this->assertNull($r->json('createUrl'));
         $this->assertNull($r->json('editUrl'));
         $this->assertNull($r->json('toggleUrl'));
@@ -104,5 +107,25 @@ class WarrantyCatalogTest extends TestCase
         // Con permiso de editar cotizaciones sí puede.
         $editor = $this->userWith([['quotes', 'view'], ['quotes', 'edit'], ['quotes-v2', 'view']], 'Editor');
         $this->actingAs($editor)->postJson(route('admin.quotes-v2.warranties.store'), ['name' => '36 meses'])->assertCreated();
+    }
+
+    public function test_solo_se_eliminan_las_garantias_creadas_y_las_cotizaciones_conservan_el_texto(): void
+    {
+        $admin = $this->makeAdmin();
+        $this->actingAs($admin)->postJson(route('admin.quotes-v2.warranties.store'), ['name' => '9 semanas'])->assertCreated();
+        $q = $this->makeQuote(['warranty' => '9 semanas'], $admin);
+
+        $rows = collect($this->actingAs($admin)->getJson(route('admin.quotes-v2.f4', 'warranties'))->assertOk()->json('rows'))->keyBy('id');
+        $this->assertSame('Creada', $rows['9 semanas']['origin']);
+        $this->assertArrayNotHasKey('inUse', $rows['9 semanas']);
+        $this->assertSame('Estándar', $rows['12 meses']['origin']);
+        $this->assertNotEmpty($rows['12 meses']['inUse']);
+
+        $this->actingAs($admin)->deleteJson(route('admin.quotes-v2.warranties.destroy', '12 meses'))->assertStatus(422);
+        $this->assertTrue(QuoteWarranty::where('name', '12 meses')->exists());
+
+        $this->actingAs($admin)->deleteJson(route('admin.quotes-v2.warranties.destroy', '9 semanas'))->assertOk()->assertJson(['deleted' => true]);
+        $this->assertFalse(QuoteWarranty::where('name', '9 semanas')->exists());
+        $this->assertSame('9 semanas', $q->fresh()->warranty);
     }
 }

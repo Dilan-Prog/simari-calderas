@@ -105,6 +105,7 @@ class ValueHelpController extends Controller
         return array_filter([
             'columns' => [
                 ['key' => 'name', 'label' => 'Garantía'],
+                ['key' => 'origin', 'label' => 'Origen', 'width' => '90px'],
                 ['key' => 'status', 'label' => 'Estatus', 'status' => true, 'width' => '92px'],
             ],
             'rows' => $rows,
@@ -113,6 +114,7 @@ class ValueHelpController extends Controller
             'meta' => ['noun' => ['garantía', 'garantías']],
             'editUrl' => $canEdit ? route('admin.quotes-v2.warranties.update', ['warranty' => 0]) : null,
             'toggleUrl' => $canEdit ? route('admin.quotes-v2.warranties.toggle', ['warranty' => 0]) : null,
+            'deleteUrl' => $canEdit ? route('admin.quotes-v2.warranties.destroy', ['warranty' => 0]) : null,
             'createFields' => $canEdit ? [$field] : null,
             'editFields' => $canEdit ? [$field] : null,
         ]);

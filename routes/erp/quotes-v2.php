@@ -45,6 +45,7 @@ Route::prefix('cotizaciones-v2')->name('quotes-v2.')->middleware(['permission:qu
     Route::post('/garantias', [WarrantyController::class, 'store'])->name('warranties.store');
     Route::put('/garantias/{warranty}', [WarrantyController::class, 'update'])->name('warranties.update');
     Route::post('/garantias/{warranty}/activar', [WarrantyController::class, 'toggle'])->name('warranties.toggle');
+    Route::delete('/garantias/{warranty}', [WarrantyController::class, 'destroy'])->name('warranties.destroy');
 
     Route::get('/cliente/{customer}/contexto', [DocumentController::class, 'customerContext'])->name('customer-context')->whereNumber('customer');
     Route::get('/disponibilidad', [DocumentController::class, 'availability'])->name('availability');
