@@ -17,6 +17,7 @@
     var MODE = C.mode;
     var IS_VIEW = MODE === 'ver';
     var IS_CREATE = MODE === 'crear';
+    var IN_POPUP = window.parent !== window && /[?&]popup=1\b/.test(window.location.search);
     var MAX_HISTORY = 80;
 
     /* ───────────── utilidades ───────────── */
@@ -1781,6 +1782,13 @@
             }
             try { sessionStorage.setItem('sapf-flash', JSON.stringify({ msg: msg, tone: 'ok' })); } catch (x) { /* privado */ }
             var target;
+            // Alta desde la lupa de partidas de Cotizaciones (ventana con iframe, popup=1): avisa a la cotización.
+            if (IS_CREATE && IN_POPUP) {
+                try { sessionStorage.removeItem('sapf-flash'); } catch (x) { /* privado */ }
+                var activeEl = qs('input[name="is_active"]');
+                window.parent.postMessage({ type: 'sap:product-created', id: d.id || null, sku: sku, active: !(opts.draft || (activeEl && !activeEl.checked)) }, window.location.origin);
+                return true;
+            }
             if (IS_CREATE && opts.saveNew) target = C.createUrl;
             else if (IS_CREATE) target = d.redirect || (d.id ? C.showUrlBase + '/' + d.id + '?modo=ver' : C.showUrlBase);
             else target = window.location.href;

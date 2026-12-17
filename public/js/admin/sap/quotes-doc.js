@@ -1158,7 +1158,7 @@
                 items = window.QuotesItems.mount(itemsEl, {
                     items: Q.items || [], editable: !readonly, currency: head.currency, exchangeRate: head.exchangeRate, taxRate: head.taxRate,
                     isrRate: head.isrRate, discountPercent: head.discountPercent, generalLead: head.generalLead, warehouse_id: head.warehouse_id, warehouse_code: head.warehouse_code, perms: P, f4Url: U.f4,
-                    availabilityUrl: U.availability, serviceNewMode: DOC.service_new_mode, catalogs: DOC.catalogs
+                    availabilityUrl: U.availability, serviceNewMode: DOC.service_new_mode, catalogs: DOC.catalogs, productCreateUrl: U.productCreate || ''
                 });
             } catch (err) { if (window.console) console.error(err); items = null; }
         }
