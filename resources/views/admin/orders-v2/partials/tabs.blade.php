@@ -83,7 +83,7 @@
         <section class="qd-card">
             <div class="qd-card__h"><span>Servicio técnico</span>
                 @if ($isEdit && $svcUrl && ! $svcDoc && ! $cancelled && ($can['edit'] ?? true))
-                    <button type="button" class="qd-btn qd-btn--sm" data-od-act="service" title="Crea la orden de servicio técnico del pedido con sus técnicos (guarda antes los cambios)">Generar servicio</button>
+                    <button type="button" class="qd-btn qd-btn--sm" data-od-act="service" title="Crea la orden de servicio técnico del pedido con sus técnicos (guarda antes los cambios)"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9a5 5 0 0 1 10 0M5 9h14M12 4v2.5M8.5 9.5a3.5 3.5 0 0 0 7 0M4 21v-1a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v1"/></svg> Generar servicio</button>
                 @endif
             </div>
             <div class="qd-card__b" id="odSvcDoc">

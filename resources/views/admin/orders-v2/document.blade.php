@@ -68,7 +68,7 @@
         ]);
         if (! empty($u['service'])) {
             $svcDone = $o['service'] ?? null;
-            $actions[] = ['id' => 'service', 'label' => 'Generar servicio', 'icon' => 'settings', 'group' => 3, 'permission' => $perm,
+            $actions[] = ['id' => 'service', 'label' => 'Generar servicio', 'icon' => 'technician', 'group' => 3, 'permission' => $perm,
                 'enabled' => ! $svcDone && $status !== 'cancelado' && ! $ro,
                 'tooltip' => $svcDone ? 'El pedido ya tiene el servicio técnico ' . ($svcDone['number'] ?? '') . ' (pestaña Servicio técnico)'
                     : ($status === 'cancelado' ? 'El pedido está cancelado' : 'Genera la orden de servicio técnico del pedido con sus técnicos')];
