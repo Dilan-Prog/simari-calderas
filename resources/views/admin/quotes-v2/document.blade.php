@@ -184,5 +184,6 @@
         <script>if (!window.QuotesItems) document.write('<script src="{{ asset('js/admin/sap/quotes-items.js') }}?v={{ @filemtime(public_path('js/admin/sap/quotes-items.js')) }}"><\/script>');</script>
     @endif
     <script src="{{ asset('js/admin/sap/quotes-techs.js') }}?v={{ @filemtime(public_path('js/admin/sap/quotes-techs.js')) }}"></script>
+    <script src="{{ asset('js/admin/sap/quotes-help.js') }}?v={{ @filemtime(public_path('js/admin/sap/quotes-help.js')) }}"></script>
     <script src="{{ asset('js/admin/sap/quotes-doc.js') }}?v={{ @filemtime(public_path('js/admin/sap/quotes-doc.js')) }}"></script>
 @endpush

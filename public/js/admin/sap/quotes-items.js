@@ -580,8 +580,10 @@
             if (helpEl && SAP.status) helpEl.textContent = st.editable ? HELP_EDIT : 'Visualizar · flechas para moverte · RePág/AvPág cambian de posición';
         }
 
-        function btn(act, label, icon, title, extra) {
-            return '<button type="button" class="qi-gb' + (extra || '') + '" data-qi-act="' + act + '" title="' + esc(title) + '">' + svg(icon, 13) + esc(label) + '</button>';
+        // on: botón de alternar (Ordenar, Filtrar, Totales, Elegir columnas) → queda marcado mientras está activo.
+        function btn(act, label, icon, title, extra, on) {
+            var pr = on == null ? '' : ' aria-pressed="' + (on ? 'true' : 'false') + '"';
+            return '<button type="button" class="qi-gb' + (extra || '') + (on ? ' is-on' : '') + '" data-qi-act="' + act + '"' + pr + ' title="' + esc(title) + (on ? ' · activo' : '') + '">' + svg(icon, 13) + esc(label) + '</button>';
         }
         function renderBar(C) {
             var h = btn('detail', 'Detalle', IC.detail, 'Abrir el detalle de la posición seleccionada');
@@ -594,11 +596,11 @@
                 h += '<button type="button" class="qi-gb" data-qi-act="bulk" aria-haspopup="dialog" aria-expanded="' + (st.blkOpen ? 'true' : 'false') + '" title="Poner la misma fecha de entrega a todas las posiciones o una fecha por grupo de artículos">' + svg(IC.cal, 13) + 'Fechas de entrega…</button>';
             }
             h += '<span class="qi-sep" aria-hidden="true"></span>';
-            h += btn('sort', 'Ordenar', IC.sort, 'Ordenar por la columna seleccionada (asc. → desc. → posición)');
-            h += btn('filter', 'Filtrar', IC.filter, 'Filtrar');
-            h += btn('totals', 'Totales', IC.sigma, 'Mostrar u ocultar la fila de totales');
-            h += btn('cols', 'Elegir columnas', IC.cols, 'Elegir columnas');
             var hid = COLS.filter(function (c) { return (!c.costs || perms.costs) && st.hidden.indexOf(c.k) >= 0; }).length;
+            h += btn('sort', 'Ordenar', IC.sort, 'Ordenar por la columna seleccionada (asc. → desc. → posición)', '', !!st.sortKey);
+            h += btn('filter', 'Filtrar', IC.filter, 'Filtrar', '', !!(st.filterOpen || st.filterQ.trim()));
+            h += btn('totals', 'Totales', IC.sigma, 'Mostrar u ocultar la fila de totales', '', !!st.showTotals);
+            h += btn('cols', 'Elegir columnas', IC.cols, 'Elegir columnas', '', !!(st.colsOpen || hid));
             if (hid) h += '<span class="qi-hid">' + hid + (hid === 1 ? ' oculta' : ' ocultas') + '</span>';
             h += '<span class="qi-totals" data-qi-totals>';
             h += '<span>Subtotal <b>' + money(C.subtotal, st.currency) + '</b></span>';
