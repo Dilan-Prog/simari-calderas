@@ -334,11 +334,35 @@
 .qd-docside { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .qd-docside[hidden] { display: none; }
 .qd-docside__pdf { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
-.qd-docside__pdf .qd-card__b { flex: 1 1 auto; display: flex; }
-.qd-docside .qd-pdfthumb { height: auto; min-height: 520px; flex: 1 1 auto; }
+.qd-docside__pdf .qd-card__b { flex: 1 1 auto; display: flex; min-height: 0; }
+/* Sin alto mínimo: la vista previa toma el alto que dejan las partidas, para que no haya scroll de página. */
+.qd-docside .qd-pdfthumb { height: 0; min-height: 0; flex: 1 1 auto; }
+.qd-docside { min-height: 0; overflow: hidden; }
 @media (max-width: 1100px) { .qd-itemsrow.is-docs { grid-template-columns: minmax(0, 1fr); } }
 
 /* Ayuda al pasar el mouse ~1.5 s sobre la etiqueta de un campo (quotes-help.js). */
 .qd-help { position: fixed; z-index: 2000; max-width: 300px; background: #ffffff; color: #1f2937; border: 1px solid #d1d5db; border-left: 3px solid #f97316; border-radius: 6px; padding: 8px 10px; box-shadow: 0 6px 18px rgba(0,0,0,.14); font: 12px/1.4 Inter, sans-serif; display: flex; flex-direction: column; gap: 3px; pointer-events: none; }
 .qd-help[hidden] { display: none; }
 .qd-help__t { font-weight: 700; color: #9a3412; }
+
+/* Servicio técnico · modal Hora y duración (quotes-doc.js serviceTimePicker). */
+.sap-dialog.qd-tpdlg { width: 640px; max-width: calc(100% - 32px); }
+.qd-tp { display: flex; flex-direction: column; gap: 12px; font: 400 12.5px Inter, sans-serif; color: #1f2937; }
+.qd-tp__sum { background: #fff7ed; border: 1px solid #fed7aa; border-radius: 6px; padding: 8px 12px; font-size: 13.5px; }
+.qd-tp__sum b { color: #9a3412; }
+.qd-tp__muted { color: #6b7280; }
+.qd-tp__grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; }
+.qd-tp__col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.qd-tp__col + .qd-tp__col { border-left: 1px solid #e6e8eb; padding-left: 16px; }
+.qd-tp__t { font: 700 11px Inter, sans-serif; letter-spacing: .05em; text-transform: uppercase; color: #374151; }
+.qd-tp__sub { font: 600 11px Inter, sans-serif; color: #6b7280; margin-top: 2px; }
+.qd-tp__hours, .qd-tp__mins, .qd-tp__durs { display: grid; gap: 5px; }
+.qd-tp__hours { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.qd-tp__mins { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.qd-tp__durs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.qd-tp__b { height: 28px; border: 1px solid #d1d5db; border-radius: 5px; background: #fff; color: #1f2937; font: 600 12px Inter, sans-serif; font-variant-numeric: tabular-nums; cursor: pointer; padding: 0 4px; }
+.qd-tp__b:hover { border-color: #f97316; background: #fff7ed; color: #9a3412; }
+.qd-tp__b.is-on { background: #ff6213; border-color: #ff6213; color: #fff; }
+.qd-tp__b:focus-visible { outline: 2px solid #c2410c; outline-offset: 1px; }
+.qd-tp__hint { font-size: 11px; color: #6b7280; }
+@media (max-width: 640px) { .qd-tp__grid { grid-template-columns: minmax(0, 1fr); } .qd-tp__col + .qd-tp__col { border-left: 0; padding-left: 0; } }

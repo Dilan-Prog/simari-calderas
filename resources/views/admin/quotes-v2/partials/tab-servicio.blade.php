@@ -39,7 +39,14 @@
                     <div class="qd-f" id="fld-service_time" data-field="service_time" data-tab="servicio">
                         <label for="qd-svctime">Hora y duración</label>
                         <span class="qd-inrow">
-                            <input id="qd-svctime" type="time" class="qd-in" name="service_time" value="{{ $q['service_time'] ?? ($isCreate ? '09:00' : '') }}" @disabled($ro)>
+                            {{-- Hora: texto HH:MM con el selector propio (reloj → modal de hora y duración), en lugar del reloj nativo. --}}
+                            <span class="sap-dp qd-tpwrap {{ $ro ? 'sap-dp--disabled' : '' }}">
+                                <input id="qd-svctime" type="text" class="qd-in sap-dp__display" name="service_time" inputmode="numeric" maxlength="5" placeholder="HH:MM" autocomplete="off"
+                                       value="{{ substr((string) ($q['service_time'] ?? ($isCreate ? '09:00' : '')), 0, 5) }}" title="Hora (24 h, HH:MM) · F4 abre el selector" @disabled($ro)>
+                                <button type="button" class="sap-dp__btn" data-qd-tp tabindex="-1" @disabled($ro) aria-label="Elegir hora y duración (F4)" title="Elegir hora y duración (F4)">
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                                </button>
+                            </span>
                             <input id="qd-svcdur" class="qd-in" name="service_duration" maxlength="20" value="{{ $q['service_duration'] ?? ($isCreate ? '6 h' : '') }}" placeholder="Duración estimada" title="Duración estimada" @disabled($ro)>
                         </span>
                     </div>
