@@ -65,28 +65,8 @@
 </section>
 
 <section class="qd-panel" data-qd-panel="documentos" id="qd-panel-documentos" role="tabpanel" aria-labelledby="qd-tab-documentos" @if ($activeTab !== 'documentos') hidden @endif>
-    <div class="qd-grid" style="grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);">
-        <section class="qd-card">
-            <div class="qd-card__h"><span>PDF de la cotización</span>
-                <button type="button" class="qd-btn qd-btn--sm" data-qd-act="pdf">Ampliar</button></div>
-            <div class="qd-card__b">
-                @if (! empty($u['pdfPreview']))
-                    <iframe class="qd-pdfthumb" id="qdPdfThumb" title="PDF de la cotización" data-src="{{ $u['pdfPreview'] }}"></iframe>
-                @else
-                    <span class="qd-muted">La vista previa del PDF guardado aparece al guardar; «Vista previa PDF» muestra el borrador actual.</span>
-                @endif
-            </div>
-        </section>
-        <section class="qd-card">
-            <div class="qd-card__h"><span>Descargas</span></div>
-            <div class="qd-card__b">
-                @if (! empty($u['pdf']))
-                    <a class="qd-link" href="{{ $u['pdf'] }}?descargar=1">Descargar PDF de {{ $folio }}</a>
-                @endif
-                <span class="qd-note">El PDF lleva partidas, condiciones (garantía, forma de pago, entrega), notas para el cliente y términos.</span>
-            </div>
-        </section>
-    </div>
+    {{-- Documentos: Descargas y el PDF se muestran a la derecha de las partidas (40 %), ver partials/docside. --}}
+    <span class="qd-note">Descargas y PDF de la cotización a la derecha de las partidas.</span>
 </section>
 
 <section class="qd-panel" data-qd-panel="historial" id="qd-panel-historial" role="tabpanel" aria-labelledby="qd-tab-historial" @if ($activeTab !== 'historial') hidden @endif>
