@@ -87,10 +87,11 @@
             layer: 'f4',
             className: 'sap-vh',
             width: o.width || null,
+            // o.okLabel: texto del botón principal (p. ej. «Abrir en Editar» en Directorios › Editar).
             buttons: [
                 { id: 'clear', label: o.clearLabel || 'Limpiar', left: true, onClick: function () { return clearOrDefault(); } },
                 { id: 'cancel', label: 'Cancelar', onClick: function () {} },
-                { id: 'ok', label: multi ? 'Aplicar (0)' : 'Seleccionar', primary: true, onClick: function () { return choose(); } }
+                { id: 'ok', label: multi ? 'Aplicar (0)' : (o.okLabel || 'Seleccionar'), primary: true, onClick: function () { return choose(); } }
             ],
             onClose: o.onClose
         });
@@ -115,7 +116,7 @@
             var n = Object.keys(marked).filter(function (k) { return marked[k]; }).length;
             var row = state.view[state.active];
             var okTip = multi ? 'Aplica ' + n + ' ' + plural(n) + ' marcadas.' : (row ? 'Elegir «' + (row.label || row.id) + '» (Enter)' : 'Elige una fila.');
-            B.ok.innerHTML = svg(IC.check, 15, 2.4) + (multi ? 'Aplicar (' + n + ')' : 'Seleccionar') + tipHtml(okTip, '', 'br');
+            B.ok.innerHTML = svg(IC.check, 15, 2.4) + (multi ? 'Aplicar (' + n + ')' : (o.okLabel || 'Seleccionar')) + tipHtml(okTip, '', 'br');
         }
         paintFootButtons();
 

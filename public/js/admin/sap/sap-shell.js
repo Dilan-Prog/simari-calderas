@@ -607,6 +607,26 @@
         }, 0);
     });
 
+    // Directorios › Eliminar → «elige el registro» abre la ficha con ?accion=eliminar: se lanza el «Eliminar»
+    // de la propia pantalla (sus revisiones de dependencias) y se quita el parámetro de la URL.
+    (function () {
+        var m = /[?&]accion=eliminar(?:&|$)/.test(location.search);
+        if (!m) return;
+        try {
+            var u = new URL(location.href);
+            u.searchParams.delete('accion');
+            history.replaceState(history.state, '', u.pathname + (u.search || '') + u.hash);
+        } catch (e) {}
+        function fire() {
+            var b = document.querySelector('[data-sap-action="delete"]');
+            if (!b) { SAP.status && SAP.status('Esta pantalla no tiene «Eliminar».', 'warn'); return; }
+            if (b.disabled) { SAP.status && SAP.status(b.getAttribute('title') || 'Este registro no se puede eliminar.', 'warn'); return; }
+            runAction('delete');
+        }
+        // Después de que los scripts de la pantalla registraron su «Eliminar».
+        window.addEventListener('load', function () { setTimeout(fire, 150); });
+    })();
+
     // Reloj de la barra de estado
     function tick() {
         var s = document.querySelector('[data-sap-status-time]');
