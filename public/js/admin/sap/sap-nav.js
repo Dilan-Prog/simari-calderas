@@ -105,7 +105,7 @@
         ['mail', 'mail'], ['message', 'message'], ['calendar', 'calendar'], ['factory', 'factory'], ['ware', 'warehouse'], ['dollar', 'dollar'],
         ['tag', 'tag'], ['image', 'image'], ['setting', 'settings'], ['star', 'star'], ['list', 'list']];
     var ACT_ICON = {
-        'vista general': 'eye', 'ver': 'eye', 'crear': 'plus', 'nuevo': 'plus', 'nueva': 'plus', 'agregar': 'plus', 'editar': 'pencil',
+        'vista general': 'eye', 'visualizacion': 'eye', 'visualización': 'eye', 'ver': 'eye', 'crear': 'plus', 'nuevo': 'plus', 'nueva': 'plus', 'agregar': 'plus', 'editar': 'pencil',
         'editar plantilla': 'filepen', 'eliminar': 'trash', 'exportar': 'down', 'importar': 'up', 'configuracion': 'settings',
         'subir imagenes': 'imgplus', 'reordenar': 'sortud', 'tomar lead': 'hand', 'copiar': 'copy', 'duplicar': 'copy', 'imprimir': 'printer'
     };
@@ -568,7 +568,7 @@
             (d.loading ? '<span class="sapnav-s__muted">Cargando cifras…</span>' : (kpis ? '<div class="sapnav-s__kpis">' + kpis + '</div>' : '')) +
             (latest ? '<div class="sapnav-s__latest"><span class="sapnav-s__eyebrow">Lo último</span>' + latest + '</div>' : '') +
             '<div class="sapnav-s__btns">' +
-            (url ? '<a class="sapnav-btn1" href="' + esc(url) + '" data-sapnav-open="' + esc(n.key) + '">Abrir vista general</a>' : '') +
+            (url ? '<a class="sapnav-btn1" href="' + esc(url) + '" data-sapnav-open="' + esc(n.key) + '">Abrir visualización</a>' : '') +
             '<button type="button" class="sapnav-btn2" data-star="' + esc(n.key) + '" aria-pressed="' + (fav ? 'true' : 'false') + '" title="' + (fav ? 'Quitar de favoritos' : 'Agregar a favoritos') + '" aria-label="' + (fav ? 'Quitar de favoritos' : 'Agregar a favoritos') + '">' +
             svg(P.star, big ? 16 : 15, fav ? 'currentColor' : 'none') + (big ? (fav ? 'Quitar de favoritos' : 'Agregar a favoritos') : '') + '</button>' +
             '</div></div>';

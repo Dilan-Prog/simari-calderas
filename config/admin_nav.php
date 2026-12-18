@@ -37,11 +37,9 @@ return [
                     'sap' => [
                         'route' => 'admin.products-v2.index',
                         'actions' => [
+                            // 18 dic 2026: en el menú solo Crear (y Visualización al final). Importar, Papelera, Tipos de
+                            // material y Plantillas siguen existiendo dentro de Productos, pero ya no se ofrecen aquí.
                             ['key' => 'create', 'route' => 'admin.products-v2.create'],
-                            ['key' => 'import', 'route' => 'admin.products-v2.import'],
-                            ['key' => 'trash', 'label' => 'Papelera', 'icon' => 'trash-2', 'route' => 'admin.products-v2.trash', 'permission' => ['products', 'edit'], 'optional' => true],
-                            ['key' => 'material-types', 'label' => 'Tipos de material', 'icon' => 'tags', 'route' => 'admin.products-v2.material-types.index'],
-                            ['key' => 'spec-templates', 'label' => 'Plantillas de especificaciones', 'icon' => 'list-checks', 'route' => 'admin.products-v2.spec-templates', 'permission' => ['categories', 'edit'], 'optional' => true],
                         ],
                     ],
                 ],

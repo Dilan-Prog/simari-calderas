@@ -201,7 +201,13 @@ class AdminNavTest extends TestCase
         $this->resetSettingCache();
         AdminNav::flush();
         $this->assertSame(route('admin.products-v2.index'), $products()['url']);
-        $this->assertContains('ecommerce.products.import', array_column($products()['actions'], 'key'));
+        // 18 dic 2026: el menú solo ofrece Crear y, al final, Visualización (Importar, Papelera, Tipos de material
+        // y Plantillas quedan dentro de Productos).
+        $this->assertSame(
+            ['ecommerce.products.create', 'ecommerce.products.view'],
+            array_column($products()['actions'], 'key')
+        );
+        $this->assertSame('Visualización', $products()['actions'][1]['label']);
     }
 
     public function test_solo_modulos_sap_con_ui_sap_nav_only_v2(): void

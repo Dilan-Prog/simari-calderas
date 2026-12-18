@@ -24,7 +24,7 @@ class AdminNav
 {
     /** Etiqueta, ícono y acción de permiso por defecto de las acciones conocidas. */
     public const ACTION_DEFAULTS = [
-        'view'     => ['label' => 'Vista general', 'icon' => 'eye', 'perm' => 'view'],
+        'view'     => ['label' => 'Visualización', 'icon' => 'eye', 'perm' => 'view'],
         'create'   => ['label' => 'Crear', 'icon' => 'plus', 'perm' => 'create'],
         'edit'     => ['label' => 'Editar', 'icon' => 'pencil', 'perm' => 'edit'],
         'delete'   => ['label' => 'Eliminar', 'icon' => 'trash-2', 'perm' => 'delete'],
@@ -258,6 +258,15 @@ class AdminNav
             }
             $actions[] = $this->actionNode($key, $a, $aUrl);
         }
+        // Orden fijo de acciones (18 dic 2026): Crear, Editar, Eliminar, las demás y Visualización siempre al final.
+        $rank = ['create' => 0, 'edit' => 1, 'delete' => 2, 'view' => 9];
+        uksort($actions, function ($i, $j) use ($actions, $rank) {
+            $ki = substr(strrchr($actions[$i]['key'], '.'), 1);
+            $kj = substr(strrchr($actions[$j]['key'], '.'), 1);
+
+            return [$rank[$ki] ?? 5, $i] <=> [$rank[$kj] ?? 5, $j];
+        });
+        $actions = array_values($actions);
 
         $children = [];
         foreach (($def['children'] ?? []) as $child) {
