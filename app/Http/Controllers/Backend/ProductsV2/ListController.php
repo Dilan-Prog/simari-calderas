@@ -52,7 +52,7 @@ class ListController extends Controller
                 'gridKey'     => self::GRID_KEY,
                 'columns'     => $this->columns($canSeeCosts),
                 'perPage'     => self::PER_PAGE_OPTIONS,
-                'perPageDefault' => self::PER_PAGE_DEFAULT,
+                ...\App\Support\SapGridPrefs::perPageConfig(self::GRID_KEY, self::PER_PAGE_DEFAULT),
                 'perPageMax'  => self::PER_PAGE_MAX,
                 'canEdit'     => $this->can('products', 'edit'),
                 'canCreate'   => $this->can('products', 'create'),

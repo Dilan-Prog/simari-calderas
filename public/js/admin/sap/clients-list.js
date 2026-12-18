@@ -145,6 +145,7 @@
 
     // ── «Mostrar:» filas por página (con «Otro…») ─────────────────────────
     var perSel = $('[data-per-page]');
+    if (window.SAP && window.SAP.perPageDefault) window.SAP.perPageDefault(perSel, cfg);
     var otherBox = $('[data-per-other]');
     var otherIn = $('[data-per-other-n]');
     function ensurePerOption(n) {
