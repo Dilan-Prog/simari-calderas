@@ -61,6 +61,15 @@ class LoginController extends Controller
                 return redirect()->route('customer.dashboard');
             }
 
+            // ¿Es alguien del equipo Equiterm (usuario del panel, cualquier rol)? Entra por esta misma
+            // pantalla y va directo al panel: ya no hay enlace aparte en el footer ni en la página.
+            if (Auth::guard('web')->attempt($credentials, $request->boolean('remember'))) {
+                RateLimiter::clear($throttleKey);
+                $request->session()->regenerate();
+
+                return redirect()->route('admin.dashboard');
+            }
+
             RateLimiter::hit($throttleKey);
 
             throw ValidationException::withMessages([

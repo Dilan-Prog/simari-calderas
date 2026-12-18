@@ -97,17 +97,15 @@ class HeaderRenderTest extends TestCase
         $this->assertStringContainsString('Cerrar sesión', $html);
     }
 
-    public function test_con_el_ajuste_apagado_sigue_el_menu_lateral(): void
+    public function test_el_menu_lateral_quedo_retirado_aunque_el_ajuste_este_apagado(): void
     {
         $this->navOn(false);
 
         $res = $this->actingAs($this->user())->get(route('admin.nav.home'))->assertOk();
 
-        $res->assertSee('id="adminSidebar"', false)
-            ->assertDontSee('id="sapNav"', false)
-            ->assertDontSee('sap-nav-on', false)
-            // El buscador sigue disponible para las páginas SAP (botón Buscar), sin header.
-            ->assertSee('id="sapNavConfig"', false);
+        $res->assertSee('id="sapNav"', false)
+            ->assertSee('sap-nav-on', false)
+            ->assertDontSee('id="adminSidebar"', false);
     }
 
     public function test_inicio_y_preferencias_responden(): void
@@ -171,9 +169,6 @@ class HeaderRenderTest extends TestCase
         }
         Setting::set('ui.sap_products', '1');
         $admin = $this->user();
-
-        $this->navOn(false);
-        $this->actingAs($admin)->get(route('admin.products-v2.index'))->assertOk()->assertSee('data-sap-search', false);
 
         $this->navOn(true);
         $this->actingAs($admin)->get(route('admin.products-v2.index'))->assertOk()

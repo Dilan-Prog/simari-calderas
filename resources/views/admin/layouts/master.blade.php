@@ -6,7 +6,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}" />
     <title>@yield('title')</title>
     @php
-        // Header único sin menú lateral (setting ui.sap_nav). Nunca en páginas incrustadas (?embed=1).
+        // Header SAP: único modo del panel (menú lateral retirado). Nunca en páginas incrustadas (?embed=1).
         $sapNavOn = ! request()->boolean('embed') && \App\Http\Controllers\Backend\Nav\NavPagesController::headerOn();
         $sapNavAssets = auth()->check() && ! request()->boolean('embed');
     @endphp
