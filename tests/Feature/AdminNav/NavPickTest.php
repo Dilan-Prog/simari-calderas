@@ -49,7 +49,10 @@ class NavPickTest extends TestCase
         $this->actingAs($this->user('Administrador'));
 
         $this->get(route('admin.nav.pick', ['products', 'editar']))->assertOk()
-            ->assertSee('data-nav-pick', false)->assertSee('Abrir en Editar', false);
+            ->assertSee('data-nav-pick', false)->assertSee('Abrir en Editar', false)
+            // Pantalla en la misma ventana: pregunta + campo con lupa F4 (sin ventana flotante al entrar).
+            ->assertSee('¿Qué producto quieres editar?', false)->assertSee('data-sap-f4', false)
+            ->assertSee('__ID__?modo=editar', false);
 
         $r = $this->getJson(route('admin.nav.pick.rows', ['products', 'editar']))->assertOk();
         $row = collect($r->json('rows'))->firstWhere('id', (string) $p->id);
