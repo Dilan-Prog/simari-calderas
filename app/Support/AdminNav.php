@@ -258,6 +258,14 @@ class AdminNav
             }
             $actions[] = $this->actionNode($key, $a, $aUrl);
         }
+        // Editar / Eliminar de los módulos aprobados: abren la lupa para elegir el registro (NavPick, 18 dic 2026).
+        if ($sapOn && !$pending) {
+            foreach (['edit' => 'editar', 'delete' => 'eliminar'] as $aKey => $accion) {
+                if (NavPick::allows($def['key'], $accion, $user) && \Illuminate\Support\Facades\Route::has('admin.nav.pick')) {
+                    $actions[] = $this->actionNode($key, ['key' => $aKey], route('admin.nav.pick', [$def['key'], $accion]));
+                }
+            }
+        }
         // Orden fijo de acciones (18 dic 2026): Crear, Editar, Eliminar, las demás y Visualización siempre al final.
         $rank = ['create' => 0, 'edit' => 1, 'delete' => 2, 'view' => 9];
         uksort($actions, function ($i, $j) use ($actions, $rank) {
