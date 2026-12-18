@@ -50,6 +50,7 @@
         ['key' => 'cancelado', 'label' => 'Cancelada', 'tone' => 'bad'],
     ];
     $listCfg = [
+        ...\App\Support\SapGridPrefs::perPageConfig('orders-v2', 20),
         'urls' => $urls,
         'can' => $can,
         'statuses' => array_values((array) $statuses),

@@ -1216,5 +1216,63 @@
         sync();
     };
 
+    /**
+     * «Por defecto» junto a «Mostrar:» (18 dic 2026): guarda las filas por página elegidas como las de siempre de esta
+     * hoja, por usuario (user_preferences «grid.perpage.<hoja>», ver App\\Support\\SapGridPrefs). Desmarcar vuelve a
+     * las de fábrica. cfg: { perPageDefault, perPageSaved, perPageFactory, perPagePrefUrl } del config de la hoja.
+     */
+    SAP.perPageDefault = function (sel, cfg) {
+        if (!sel || !cfg || !cfg.perPagePrefUrl || sel.__sapPerDef) return;
+        sel.__sapPerDef = true;
+        var saved = cfg.perPageSaved === undefined ? null : cfg.perPageSaved;
+        var factory = cfg.perPageFactory || 20;
+        function ensure(v) {
+            v = String(v);
+            if (v === "all" || !/^\d+$/.test(v) || sel.querySelector("option[value=\"" + v + "\"]")) return;
+            var o = document.createElement("option"); o.value = v; o.textContent = v;
+            var before = Array.prototype.filter.call(sel.options, function (x) { return /^\d+$/.test(x.value) && +x.value > +v; })[0] || sel.querySelector("option[value=\"all\"]");
+            sel.insertBefore(o, before || null);
+        }
+        if (saved !== null) { ensure(saved); if (sel.value !== String(saved) && !sel.__sapPerTouched) sel.value = String(saved); }
+        var host = sel.closest(".pl-show") || sel.parentElement;
+        var box = document.createElement("label");
+        box.className = "pl-chk sap-perdef";
+        box.style.cssText = "font-size:12px;font-weight:600;color:#4b5563;white-space:nowrap;margin-left:4px";
+        box.innerHTML = "<input type=\"checkbox\" data-per-default> Por defecto";
+        host.appendChild(box);
+        var chk = box.querySelector("input");
+        var busy = false;
+        function effective() { return String(saved !== null ? saved : factory); }
+        function current() { var v = String(sel.value || ""); return v === "all" || /^\d+$/.test(v) ? v : ""; }
+        function sync() {
+            var v = current();
+            if (busy || v === "") return;
+            chk.checked = v === effective();
+            box.title = chk.checked
+                ? (saved !== null ? "Esta hoja abre con " + (v === "all" ? "todas las filas" : v + " filas") + ". Desmarca para volver a " + factory + "." : "Son las filas de fábrica de esta hoja (" + factory + ").")
+                : "Marca para que esta hoja abra siempre con " + (v === "all" ? "todas las filas" : v + " filas");
+        }
+        sel.addEventListener("change", function () { setTimeout(sync, 0); });
+        setInterval(sync, 800);
+        chk.addEventListener("change", function () {
+            var v = current();
+            if (v === "") { chk.checked = !chk.checked; if (SAP.status) SAP.status("Elige primero cuántas filas mostrar", "warn"); return; }
+            var want = chk.checked;
+            if (!want && saved === null) { chk.checked = true; if (SAP.status) SAP.status("Ya son las filas de fábrica de esta hoja (" + factory + ")", "info"); return; }
+            var value = want ? (v === "all" ? "all" : parseInt(v, 10)) : null;
+            busy = true; chk.disabled = true;
+            SAP.fetchJson(cfg.perPagePrefUrl, { method: "PUT", body: { per_page: value } }).then(function (res) {
+                busy = false; chk.disabled = false;
+                if (!res || !res.ok) { sync(); if (SAP.status) SAP.status((res && res.data && res.data.message) || "No se pudo guardar las filas por defecto", "bad"); return; }
+                saved = value;
+                cfg.perPageSaved = value;
+                cfg.perPageDefault = value === null ? factory : value;
+                sync();
+                if (SAP.status) SAP.status(value === null ? "Esta hoja vuelve a abrir con " + factory + " filas" : "Esta hoja abrirá siempre con " + (value === "all" ? "todas las filas" : value + " filas"), "ok");
+            });
+        });
+        sync();
+    };
+
     SAP.Grid = Grid;
 })();

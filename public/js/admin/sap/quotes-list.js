@@ -102,7 +102,7 @@
         columns: columns,
         dataUrl: urls.data,
         saveUrl: urls.cells,
-        perPage: 20,
+        perPage: cfg.perPageDefault || 20,
         canEdit: canEdit,
         initialActiveKey: 'guest_name',
         query: initialQuery(),
@@ -251,6 +251,7 @@
 
     // ── «Mostrar:» filas por página (con «Otro…») ─────────────────────────
     var perSel = $('[data-per-page]');
+    if (window.SAP && window.SAP.perPageDefault) window.SAP.perPageDefault(perSel, cfg);
     var otherBox = $('[data-per-other]');
     var otherIn = $('[data-per-other-n]');
     function ensurePerOption(n) {
@@ -327,7 +328,7 @@
         var l = b ? null : layouts.filter(function (x) { return String(x.id) === currentVariant; })[0];
         var conf = l ? l.config : null;
         grid.query = Object.assign({}, b ? b.q : ((conf && conf.query) || {}));
-        var per = conf && conf.perPage ? conf.perPage : 20;
+        var per = conf && conf.perPage ? conf.perPage : (cfg.perPageDefault || 20);
         if (+per >= 1000) perSel.value = 'all'; else { ensurePerOption(+per); perSel.value = String(per); }
         variantDirty = false;
         syncStatusMeta();

@@ -41,6 +41,7 @@ class ListController extends Controller
             ->map(fn ($u) => ['id' => $u->id, 'label' => QuoteV2Presenter::userName($u)])->values();
 
         $config = [
+            ...\App\Support\SapGridPrefs::perPageConfig('quotes-v2', 20),
             'urls' => [
                 'data' => route('admin.quotes-v2.data'),
                 'cells' => route('admin.quotes-v2.cells'),

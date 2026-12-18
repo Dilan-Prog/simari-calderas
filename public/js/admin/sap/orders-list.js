@@ -108,7 +108,7 @@
     var grid = new SAP.Grid($('[data-grid]'), {
         columns: columns,
         dataUrl: urls.data,
-        perPage: 20,
+        perPage: cfg.perPageDefault || 20,
         canEdit: false,
         initialActiveKey: 'customer',
         query: initialQuery(),
@@ -274,6 +274,7 @@
 
     // ── «Mostrar:» filas por página (con «Otro…») ─────────────────────────
     var perSel = $('[data-per-page]');
+    if (window.SAP && window.SAP.perPageDefault) window.SAP.perPageDefault(perSel, cfg);
     var otherBox = $('[data-per-other]');
     var otherIn = $('[data-per-other-n]');
     function ensurePerOption(n) {
@@ -354,7 +355,7 @@
         if (!b && !l) { b = BUILTIN[0]; currentVariant = ''; }
         var conf = l ? l.config : null;
         grid.query = Object.assign({}, b ? b.q : ((conf && conf.query) || {}));
-        var per = conf && conf.perPage ? conf.perPage : 20;
+        var per = conf && conf.perPage ? conf.perPage : (cfg.perPageDefault || 20);
         if (+per >= 1000) perSel.value = 'all'; else { ensurePerOption(+per); perSel.value = String(per); }
         variantDirty = false;
         syncStatusMeta();
