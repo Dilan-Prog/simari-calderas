@@ -28,6 +28,7 @@ class NavPickController extends Controller
             'verb' => $verb,
             'noun' => $def['noun'],
             'rowsUrl' => route('admin.nav.pick.rows', [$module, $accion]),
+            'goTemplate' => NavPick::goTemplate($module, $accion),
             'backUrl' => self::moduleUrl($module) ?? route('admin.nav.home'),
         ]);
     }

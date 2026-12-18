@@ -170,6 +170,17 @@ class NavPick
     }
 
     /** Filas para la lupa (F4) más la URL a la que lleva cada una. */
+    /** URL a la que lleva el registro elegido, con __ID__ en lugar del id (la pantalla la completa). */
+    public static function goTemplate(string $key, string $accion): string
+    {
+        $d = self::get($key);
+        $isEdit = $accion === 'editar';
+        $target = $isEdit ? $d['edit'] : $d['show'];
+        $extra = $isEdit ? ($target[2] ?? []) : ['accion' => 'eliminar'];
+
+        return route($target[0], array_merge([$target[1] => '__ID__'], $extra));
+    }
+
     public static function rows(string $key, string $accion, string $q = ''): array
     {
         $d = self::get($key);
@@ -196,6 +207,9 @@ class NavPick
             $r = ($d['row'])($m);
             $r['id'] = (string) $r['id'];
             $r['go'] = route($target[0], array_merge([$target[1] => $m->getKey()], $extra));
+            // Fechas de solo lectura que la pantalla muestra arriba del campo (DD/MM/AAAA HH:mm).
+            $r['created'] = $m->created_at ? $m->created_at->format('d/m/Y H:i') : null;
+            $r['updated'] = $m->updated_at ? $m->updated_at->format('d/m/Y H:i') : null;
 
             return $r;
         })->values()->all();
