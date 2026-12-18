@@ -37,6 +37,9 @@ $categorySource = ['model' => Category::class, 'label' => ['name'], 'subtitle' =
                    'search' => ['name', 'slug'], 'order' => ['name', 'asc']];
 $brandSource = ['model' => Brand::class, 'label' => ['name'], 'subtitle' => 'slug',
                 'search' => ['name', 'slug'], 'order' => ['name', 'asc']];
+// Tipo de material (vista SAP, 12 dic 2026): opcional; el panel pone FERT si no llega.
+$materialTypeSource = ['model' => \App\Models\MaterialType::class, 'label' => ['name'], 'subtitle' => 'code',
+                       'search' => ['name', 'code'], 'order' => ['name', 'asc'], 'where' => [['is_active', '=', 1]]];
 $productSource = ['model' => Products::class, 'label' => ['name'], 'subtitle' => 'sku',
                   'search' => ['name', 'sku', 'model'], 'order' => ['name', 'asc']];
 $collectionSource = ['model' => Collection::class, 'label' => ['name'], 'subtitle' => 'slug',
@@ -73,6 +76,8 @@ return [
              'help' => 'La categoría principal se excluye sola.'],
             ['key' => 'brand_id', 'label' => 'Marca', 'type' => 'relation', 'required' => true, 'section' => 'General',
              'source' => $brandSource],
+            ['key' => 'material_type_id', 'label' => 'Tipo de material', 'type' => 'relation', 'section' => 'General',
+             'source' => $materialTypeSource, 'help' => 'Opcional. Si no se elige, queda como Producto terminado.'],
             ['key' => 'short_description', 'label' => 'Descripción corta', 'type' => 'longtext', 'max' => 500, 'section' => 'General'],
             ['key' => 'description', 'label' => 'Descripción', 'type' => 'longtext', 'section' => 'General'],
 

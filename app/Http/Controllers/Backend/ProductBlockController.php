@@ -479,6 +479,7 @@ class ProductBlockController extends Controller
             'performed_by_user_id' => auth()->id(),
             'performed_at'         => now(),
             'ip_address'           => request()?->ip(),
+            'source'               => class_exists(\App\Support\ActivityContext::class) ? \App\Support\ActivityContext::source() : null,
             'user_agent'           => request()?->userAgent(),
         ]);
     }

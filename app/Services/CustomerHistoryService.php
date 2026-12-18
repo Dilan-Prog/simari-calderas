@@ -292,7 +292,7 @@ class CustomerHistoryService
     {
         return $this->pack(Payment::where('customer_id', $c->id), 'payment_date', fn (Payment $p) => $this->row(
             'payment', $p->payment_date ?? $p->created_at, $p->number, $p->reference ? 'Ref. ' . $p->reference : null,
-            Payment::statusLabel((string) $p->status), $this->money($p->amount, $p->currency), $this->url('admin.payments.show', $p->id)
+            Payment::statusLabel((string) $p->status), $this->money($p->amount, $p->currency), \App\Support\SapPaymentsUi::showUrl($p->id)
         ));
     }
 

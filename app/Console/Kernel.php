@@ -126,6 +126,18 @@ class Kernel extends ConsoleKernel
             ->withoutOverlapping()
             ->runInBackground();
 
+        // Recordatorios de Tareas v2 (15 min / 1 h / 1 día antes de la fecha límite).
+        $schedule->command('tasks:send-reminders')
+            ->everyMinute()
+            ->withoutOverlapping()
+            ->runInBackground();
+
+        // «Se cierra sola» de Tareas v2: cierra las tareas de «falta dato de contacto» cuando el dato ya existe.
+        $schedule->command('tasks:auto-close')
+            ->everyMinute()
+            ->withoutOverlapping()
+            ->runInBackground();
+
         // Purga visitas de anuncio (gclid/UTM) cuya ventana de 90 días para
         // subir conversiones offline a Google Ads ya expiró. Diario basta --
         // a diferencia de los ticks de arriba, no depende de reaccionar
@@ -165,6 +177,16 @@ class Kernel extends ConsoleKernel
         // (expires_at de POST /api/mobile/v1/login, docs/api-movil.md).
         $schedule->command('sanctum:prune-expired --hours=24')
             ->dailyAt('03:45')
+            ->withoutOverlapping();
+
+        // Productos v2: archivos del historial de exportaciones (7 días) y lotes de importación viejos.
+        $schedule->command('exports:purge')
+            ->dailyAt('04:10')
+            ->withoutOverlapping();
+
+        // Productos v2: purga la papelera (más de 30 días); omite los que ahora tienen bloqueos.
+        $schedule->command('products:purge-trash')
+            ->dailyAt('04:20')
             ->withoutOverlapping();
     }
 

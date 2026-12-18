@@ -110,6 +110,10 @@ class ProjectController extends Controller
             $this->projects->attach($project, $quote);
         }
 
+        if ($request->boolean('popup')) {
+            return $this->popupSaved($project, 'creado');
+        }
+
         return redirect()->route('admin.projects.show', $project)->with('success', 'Proyecto creado.');
     }
 
@@ -162,7 +166,21 @@ class ProjectController extends Controller
         $this->projects->update($project, $data, $request->input('phases', []));
         $this->projects->syncDocumentFlow($project);
 
+        if ($request->boolean('popup')) {
+            return $this->popupSaved($project, 'actualizado');
+        }
+
         return redirect()->route('admin.projects.show', $project)->with('success', 'Proyecto actualizado.');
+    }
+
+    /** Alta / edición desde la ayuda F4 de Cotizaciones (ventana con iframe, popup=1): avisa a la página que la abrió. */
+    private function popupSaved(Project $project, string $verb)
+    {
+        return view('admin.projects.popup-saved', [
+            'project' => $project,
+            'verb' => $verb,
+            'label' => trim($project->project_number . ' · ' . $project->name, ' ·'),
+        ]);
     }
 
     public function destroy(Project $project)

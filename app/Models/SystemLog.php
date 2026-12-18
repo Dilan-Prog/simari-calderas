@@ -14,6 +14,8 @@ class SystemLog extends Model
         'entity_type',
         'entity_id',
         'action',
+        'source',
+        'batch_id',
         'description',
         'old_value',
         'new_value',

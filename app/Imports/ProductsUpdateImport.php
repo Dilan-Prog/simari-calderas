@@ -9,6 +9,7 @@ use App\Models\Products;
 use App\Traits\ImageUploadTrait;
 use App\Traits\NormalizesProductFields;
 use App\Traits\ResolvesAdditionalCategories;
+use App\Imports\Concerns\ProductImportRules;
 use Maatwebsite\Excel\Concerns\RegistersEventListeners;
 use Maatwebsite\Excel\Concerns\RemembersRowNumber;
 use Maatwebsite\Excel\Concerns\SkipsFailures;
@@ -36,6 +37,7 @@ class ProductsUpdateImport implements ToModel, WithHeadingRow, WithValidation, W
     use ImageUploadTrait;
     use NormalizesProductFields;
     use ResolvesAdditionalCategories;
+    use ProductImportRules;
 
     private const STOCK_UNITS = ['pieza', 'juego', 'kit', 'metro', 'kg', 'litro'];
     private const CURRENCIES = ['MXN', 'USD'];
@@ -85,8 +87,15 @@ class ProductsUpdateImport implements ToModel, WithHeadingRow, WithValidation, W
         return ['Productos' => $this];
     }
 
+    /** Encabezados nuevos («SKU interno», «Descripción», «Descripción larga») y viejos: ver ProductImportHeaders. */
+    public function prepareForValidation(array $data, int $index): array
+    {
+        return \App\Support\ProductImportHeaders::normalize($data);
+    }
+
     public function model(array $row)
     {
+        $row = \App\Support\ProductImportHeaders::normalize($row);
         $skuKey = strtolower(trim($row['sku'] ?? ''));
         $productId = $this->existingSkuToId[$skuKey] ?? null;
 
@@ -203,6 +212,9 @@ class ProductsUpdateImport implements ToModel, WithHeadingRow, WithValidation, W
             $product->show_in_merchant_center = $this->normalizeProductBool($row['mostrar_merchant_center'], $product->show_in_merchant_center);
         }
 
+        // «Tipo de material»: celda vacía = no cambiar.
+        $this->applyMaterialType($product, $row, false);
+
         $product->save();
         $this->updatedCount++;
 
@@ -238,6 +250,12 @@ class ProductsUpdateImport implements ToModel, WithHeadingRow, WithValidation, W
      */
     public function afterImport(AfterImport $event): void
     {
+        $this->finish();
+    }
+
+    /** Imágenes por URL pendientes; público para el asistente de la vista SAP. */
+    public function finish(): void
+    {
         if (empty($this->pendingImageUrls)) {
             return;
         }
@@ -263,66 +281,13 @@ class ProductsUpdateImport implements ToModel, WithHeadingRow, WithValidation, W
 
     public function rules(): array
     {
-        return [
-            'sku' => 'required|string|max:100',
-            'categoria_principal' => ['nullable', function ($attribute, $value, $fail) {
-                if ($this->present($value) && !isset($this->categoriesByParentId[0][strtolower(trim($value))])) {
-                    $fail("La categoría principal \"{$value}\" no existe en el sistema (o no es una categoría de nivel 1).");
-                }
-            }],
-            'subcategoria' => 'nullable|string|max:120',
-            'categoria_hija' => 'nullable|string|max:120',
-            'marca' => ['nullable', function ($attribute, $value, $fail) {
-                if ($this->present($value) && !isset($this->brandsByName[strtolower(trim($value))])) {
-                    $fail("La marca \"{$value}\" no existe en el sistema.");
-                }
-            }],
-            'precio' => ['nullable', function ($attribute, $value, $fail) {
-                if ($this->present($value) && $this->sanitizePrice($value) === null) {
-                    $fail('El precio no es un número válido.');
-                }
-            }],
-            'costo' => ['nullable', function ($attribute, $value, $fail) {
-                if ($this->present($value) && $this->sanitizePrice($value) === null) {
-                    $fail('El costo no es un número válido.');
-                }
-            }],
-            'precio_comparativo' => ['nullable', function ($attribute, $value, $fail) {
-                if ($this->present($value) && $this->sanitizePrice($value) === null) {
-                    $fail('El precio comparativo no es un número válido.');
-                }
-            }],
-            'stock' => 'nullable|integer|min:0',
-            'unidad_stock' => ['nullable', function ($attribute, $value, $fail) {
-                if ($this->present($value) && !in_array(strtolower(trim($value)), array_map('strtolower', self::STOCK_UNITS), true)) {
-                    $fail("La unidad de stock \"{$value}\" no es válida.");
-                }
-            }],
-            'moneda' => ['nullable', function ($attribute, $value, $fail) {
-                if ($this->present($value) && !in_array(strtoupper(trim($value)), self::CURRENCIES, true)) {
-                    $fail("La moneda \"{$value}\" no es válida.");
-                }
-            }],
-            'imagen_url' => 'nullable|url|max:2048',
-            'costo_envio' => ['nullable', function ($attribute, $value, $fail) {
-                if ($this->present($value) && $this->sanitizePrice($value) === null) {
-                    $fail('El costo de envío no es un número válido.');
-                }
-            }],
-            'envio_gratis_desde' => ['nullable', function ($attribute, $value, $fail) {
-                if ($this->present($value) && $this->sanitizePrice($value) === null) {
-                    $fail('"Envío Gratis Desde" no es un número válido.');
-                }
-            }],
-            'punto_reorden' => 'nullable|integer|min:0',
-        ];
+        // Reglas compartidas con el asistente de importación de la vista SAP (ProductImportRules).
+        return $this->updateRowRules();
     }
 
     public function customValidationMessages(): array
     {
-        return [
-            'sku.required' => 'Falta el SKU del producto a actualizar.',
-        ];
+        return $this->updateRowMessages();
     }
 
     /**
@@ -335,16 +300,7 @@ class ProductsUpdateImport implements ToModel, WithHeadingRow, WithValidation, W
     {
         $validator->after(function ($validator) {
             foreach ($validator->getData() as $rowIndex => $row) {
-                $principal = $row['categoria_principal'] ?? null;
-                $sub = $row['subcategoria'] ?? null;
-                $child = $row['categoria_hija'] ?? null;
-
-                if (!$this->present($principal) && !$this->present($sub) && !$this->present($child)) {
-                    continue;
-                }
-
-                [, $errors] = $this->resolveCategoryChain($principal, $sub, $child, $this->categoriesByParentId);
-                foreach ($errors as $field => $message) {
+                foreach ($this->categoryChainRowErrors($row, true) as $field => $message) {
                     $validator->errors()->add("{$rowIndex}.{$field}", $message);
                 }
             }

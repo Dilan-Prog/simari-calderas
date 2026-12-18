@@ -139,6 +139,12 @@
               </div>
             </template>
           </div>
+        @elseif (Auth::guard('web')->check())
+          {{-- Usuario interno (cualquier rol) ya dentro: su panel, con los permisos de su rol. Antes vivía en el footer. --}}
+          <a href="{{ route('admin.dashboard') }}" class="eq-header__action" aria-label="Panel Admin">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+            <span class="eq-header__action-label">Panel Admin</span>
+          </a>
         @else
           <a href="{{ route('shop.login') }}" class="eq-header__action" aria-label="Iniciar sesión">
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.5-6 8-6s8 2 8 6" stroke-linecap="round"/></svg>

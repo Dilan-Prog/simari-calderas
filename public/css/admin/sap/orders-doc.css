@@ -1,0 +1,71 @@
+/* Pedidos v2 · documento Crear / Editar (Pedido-crear.dc.html).
+   Base: quotes-doc.css (qd-*) y quotes-items.css (qi-*). Aquí solo lo propio del pedido: od-* (cabecera y diálogos)
+   y oi-* (rejilla de posiciones con entregas). */
+
+/* ── Cabecera ─────────────────────────────────────────────────────────── */
+.od .od-line2 { border-top: 1px dashed #eef0f2; }
+.od .od-ref { display: inline-flex; align-items: center; gap: 6px; min-width: 90px; }
+.od .od-reflnk { margin-left: 4px; }
+.od-prog { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; white-space: nowrap; }
+.od-prog__bar { display: inline-block; width: 70px; height: 6px; border-radius: 3px; background: #e5e7eb; overflow: hidden; }
+.od-prog__bar > i { display: block; height: 100%; background: #16a34a; border-radius: 3px; transition: width .2s; }
+.od-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 6px; }
+.od-techs { display: flex; flex-wrap: wrap; gap: 4px; min-height: 22px; align-items: center; }
+
+/* ── Diálogo de inicio: con / sin referencia ─────────────────────────── */
+.od-start { display: flex; flex-direction: column; gap: 10px; font-size: 12px; color: #17191c; }
+.od-start__q { margin: 0; font-weight: 600; }
+.od-start__modes, .od-cs__list { display: flex; flex-direction: column; gap: 6px; }
+.od-mode { display: flex; align-items: flex-start; gap: 9px; width: 100%; text-align: left; border: 1px solid #d6d9de; border-radius: 4px;
+    background: #ffffff; padding: 8px 10px; cursor: pointer; font: 400 12px Inter, sans-serif; color: #17191c; }
+.od-mode:hover { border-color: #f9a26b; background: #fffaf6; }
+.od-mode:focus-visible { outline: none; box-shadow: 0 0 0 2px rgba(249, 115, 22, .3); }
+.od-mode.is-on { border-color: #f97316; background: #fff4ec; }
+.od-mode.is-dis { opacity: .55; cursor: not-allowed; background: #f7f8f9; }
+.od-mode.is-dis:hover { border-color: #d6d9de; }
+.od-mode__dot { flex: 0 0 auto; width: 12px; height: 12px; margin-top: 2px; border: 1.5px solid #9ca3af; border-radius: 50%; box-sizing: border-box; background: #ffffff; }
+.od-mode.is-on .od-mode__dot { border-color: #f97316; box-shadow: inset 0 0 0 2.5px #ffffff; background: #f97316; }
+.od-mode__t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.od-mode__t > span { color: #6b7280; font-size: 11.5px; }
+.od-start__ref { display: flex; flex-direction: column; gap: 4px; }
+.od-pick { display: flex; align-items: stretch; gap: 0; }
+.od-pick__in { cursor: pointer; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.od-pick__in[aria-invalid="true"] { border-color: #dc2626; background: #fef2f2; }
+.od-pick__btn { flex: 0 0 auto; height: 22px; width: 26px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #c9cdd3;
+    border-left: 0; border-radius: 0 3px 3px 0; background: #f7f8f9; color: #4b5563; cursor: pointer; }
+.od-pick__btn:hover { background: #fff4ec; color: #c2410c; }
+.od-start__sum { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 3px 10px; padding: 8px 10px; border: 1px solid #eef0f2;
+    border-radius: 4px; background: #f9fafb; align-items: baseline; }
+.od-start__keys { font-size: 11px; }
+
+/* ── Diálogo Registrar entrega ───────────────────────────────────────── */
+.od-dlv { display: flex; flex-direction: column; gap: 8px; font-size: 12px; color: #17191c; }
+.od-dlv__pos { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.od-dlv__nums { display: flex; gap: 14px; padding: 6px 10px; background: #f9fafb; border: 1px solid #eef0f2; border-radius: 4px; color: #4b5563; }
+.od-dlv__nums b { color: #17191c; font-variant-numeric: tabular-nums; }
+.od-dlv__grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 12px; }
+.od-dlv__grid .qd-f--wide { grid-column: 1 / -1; }
+.od-dlv__grid .qd-f { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.od-dlv__grid .qd-muted { font-size: 11px; }
+.od-dlv__grid .qd-r { text-align: right; font-variant-numeric: tabular-nums; }
+.od-dlv__grid [aria-invalid="true"] { border-color: #dc2626; background: #fef2f2; }
+.od-dlv__err { padding: 5px 8px; border: 1px solid #fecaca; background: #fef2f2; border-radius: 3px; }
+
+/* ── Posiciones (oi-*) ───────────────────────────────────────────────── */
+.oi .oi-row--locked { background-image: linear-gradient(90deg, rgba(22, 163, 74, .08), rgba(22, 163, 74, 0) 60px); }
+.oi .oi-lockpos { display: inline-flex; align-items: center; gap: 3px; color: #15803d; }
+.oi .oi-lockpos svg { flex: 0 0 auto; }
+.oi .oi-locktxt { display: inline-flex; align-items: center; gap: 4px; color: #15803d; }
+.oi .oi-gb--off { opacity: .5; }
+.oi .oi-dlvcap { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.oi .oi-lnk { border: 0; background: none; padding: 0; color: #c2410c; font: 600 11px Inter, sans-serif; cursor: pointer; text-decoration: underline; letter-spacing: 0; }
+.oi .oi-lnk[aria-disabled="true"] { color: #9ca3af; cursor: not-allowed; text-decoration: none; }
+.oi .oi-dlv .qi-cond__row { grid-template-columns: 86px 84px minmax(0, 1fr) 64px minmax(0, 1fr); }
+.oi .oi-dlv .qi-cond__row > :nth-child(2) { text-align: right; }
+.oi .oi-dlv .qi-cond__row--head > :nth-child(3), .oi .oi-dlv .qi-cond__row--head > :nth-child(5) { text-align: left; }
+.oi .oi-span3 { grid-column: span 3; font-style: italic; }
+
+/* Técnicos del pedido (pestaña Servicio técnico): chip con × para quitar. */
+.od-techchip { display: inline-flex; align-items: center; gap: 3px; }
+.od-techchip__x { border: 0; background: transparent; color: #c2410c; font: 700 12px/1 Inter, sans-serif; padding: 0 0 0 2px; cursor: pointer; }
+.od-techchip__x:hover, .od-techchip__x:focus-visible { color: #7c2d12; outline: none; }

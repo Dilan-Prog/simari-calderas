@@ -128,6 +128,9 @@
         </div>
 
         <div class="quick-actions">
+            @if (\App\Support\SapQuotesUi::enabled())
+            <a href="{{ route('admin.quotes-v2.show', $quote) }}" class="btn-action btn-action--secondary">Probar la vista nueva</a>
+            @endif
             @if(Route::has('admin.shipments.create'))
             <a href="{{ route('admin.shipments.create', ['quote' => $quote->id]) }}" class="btn-action btn-action--secondary">Crear envío</a>
             @endif
@@ -161,7 +164,7 @@
             @if($quote->status === 'accepted' && $quote->customer_id)
             <a href="{{ route('admin.technical-services.create', ['from_quote' => $quote->id]) }}"
                class="btn-action btn-action--primary">
-                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9a5 5 0 0 1 10 0M5 9h14M12 4v2.5M8.5 9.5a3.5 3.5 0 0 0 7 0M4 21v-1a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v1"/></svg>
                 Generar Servicio
             </a>
             @endif
@@ -278,10 +281,10 @@
                                 <div class="info-item__value">{{ $quote->valid_until->format('d/m/Y') }}</div>
                             </div>
                             @endif
-                            @if(filled($quote->delivery_time))
+                            @if(filled($quote->deliveryLabel()))
                             <div>
-                                <div class="info-item__label">Tiempo de entrega</div>
-                                <div class="info-item__value">{{ $quote->delivery_time }}</div>
+                                <div class="info-item__label">{{ $quote->deliveryCaption() }}</div>
+                                <div class="info-item__value">{{ $quote->deliveryLabel() }}</div>
                             </div>
                             @endif
                             <div>
@@ -439,10 +442,10 @@
                         <div class="info-item__label">Válido hasta</div>
                         <div class="info-item__value">{{ $quote->valid_until ? $quote->valid_until->format('d/m/Y') : '—' }}</div>
                     </div>
-                    @if(filled($quote->delivery_time))
+                    @if(filled($quote->deliveryLabel()))
                     <div>
-                        <div class="info-item__label">Tiempo de entrega</div>
-                        <div class="info-item__value">{{ $quote->delivery_time }}</div>
+                        <div class="info-item__label">{{ $quote->deliveryCaption() }}</div>
+                        <div class="info-item__value">{{ $quote->deliveryLabel() }}</div>
                     </div>
                     @endif
                     <div>

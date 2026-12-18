@@ -9,6 +9,7 @@ use App\Models\Products;
 use App\Traits\ImageUploadTrait;
 use App\Traits\NormalizesProductFields;
 use App\Traits\ResolvesAdditionalCategories;
+use App\Imports\Concerns\ProductImportRules;
 use Illuminate\Support\Str;
 use Maatwebsite\Excel\Concerns\RegistersEventListeners;
 use Maatwebsite\Excel\Concerns\RemembersRowNumber;
@@ -31,6 +32,7 @@ class ProductsImport implements ToModel, WithHeadingRow, WithValidation, WithBat
     use ImageUploadTrait;
     use NormalizesProductFields;
     use ResolvesAdditionalCategories;
+    use ProductImportRules;
 
     /** @var array<string,string> sku => URL de imagen pendiente de descargar (se resuelve en afterImport, una vez que los productos ya tienen id) */
     private array $pendingImageUrls = [];
@@ -74,11 +76,11 @@ class ProductsImport implements ToModel, WithHeadingRow, WithValidation, WithBat
             ->mapWithKeys(fn ($id, $name) => [strtolower(trim($name)) => $id])
             ->toArray();
 
-        $this->existingSkus = Products::pluck('sku')
+        $this->existingSkus = Products::withTrashed()->pluck('sku')
             ->mapWithKeys(fn ($sku) => [strtolower(trim($sku)) => true])
             ->toArray();
 
-        $this->existingSlugs = Products::pluck('slug')
+        $this->existingSlugs = Products::withTrashed()->pluck('slug')
             ->mapWithKeys(fn ($slug) => [$slug => true])
             ->toArray();
     }
@@ -94,8 +96,15 @@ class ProductsImport implements ToModel, WithHeadingRow, WithValidation, WithBat
         return ['Productos' => $this];
     }
 
+    /** Encabezados nuevos («SKU interno», «Descripción», «Descripción larga») y viejos: ver ProductImportHeaders. */
+    public function prepareForValidation(array $data, int $index): array
+    {
+        return \App\Support\ProductImportHeaders::normalize($data);
+    }
+
     public function model(array $row)
     {
+        $row = \App\Support\ProductImportHeaders::normalize($row);
         $skuKey = strtolower(trim($row['sku'] ?? ''));
 
         if (isset($this->existingSkus[$skuKey]) || isset($this->seenInFile[$skuKey])) {
@@ -168,6 +177,9 @@ class ProductsImport implements ToModel, WithHeadingRow, WithValidation, WithBat
         // ProductController), se asigna por propiedad directa.
         $product->availability = $this->normalizeProductAvailability($row['disponibilidad'] ?? null);
 
+        // «Tipo de material» (FERT, ERSA…): opcional; sin columna o vacía queda el predeterminado (FERT).
+        $this->applyMaterialType($product, $row, true);
+
         // Columna opcional "Categorías Adicionales": el producto aún no tiene
         // id (WithBatchInserts), se asignan en afterImport() por SKU.
         if (array_key_exists('categorias_adicionales', $row)) {
@@ -194,6 +206,16 @@ class ProductsImport implements ToModel, WithHeadingRow, WithValidation, WithBat
      * importación si una URL falla — se reporta en imageDownloadFailures.
      */
     public function afterImport(AfterImport $event): void
+    {
+        $this->finish();
+    }
+
+    /**
+     * Pendientes de después de insertar (categorías adicionales e imágenes por
+     * URL). Público para que el asistente de la vista SAP lo llame al terminar
+     * cada lote, sin pasar por el evento de Maatwebsite.
+     */
+    public function finish(): void
     {
         if ($this->pendingAdditionalCategories) {
             $products = Products::whereIn('sku', array_keys($this->pendingAdditionalCategories))->get(['id', 'sku', 'category_id']);
@@ -227,65 +249,13 @@ class ProductsImport implements ToModel, WithHeadingRow, WithValidation, WithBat
 
     public function rules(): array
     {
-        return [
-            'nombre' => 'required|string|max:255',
-            'sku' => 'required|string|max:100',
-            'categoria_principal' => ['required', function ($attribute, $value, $fail) {
-                if (!isset($this->categoriesByParentId[0][strtolower(trim($value ?? ''))])) {
-                    $fail("La categoría principal \"{$value}\" no existe en el sistema (o no es una categoría de nivel 1).");
-                }
-            }],
-            'subcategoria' => 'nullable|string|max:120',
-            'categoria_hija' => 'nullable|string|max:120',
-            'marca' => ['required', function ($attribute, $value, $fail) {
-                if (!isset($this->brandsByName[strtolower(trim($value ?? ''))])) {
-                    $fail("La marca \"{$value}\" no existe en el sistema.");
-                }
-            }],
-            'precio' => ['required', function ($attribute, $value, $fail) {
-                $clean = $this->sanitizePrice($value);
-                if ($clean === null || $clean < 0) {
-                    $fail('El precio no es un número válido.');
-                }
-            }],
-            'costo' => ['nullable', function ($attribute, $value, $fail) {
-                $clean = $this->sanitizePrice($value);
-                if ($value !== null && trim((string) $value) !== '' && ($clean === null || $clean < 0)) {
-                    $fail('El costo no es un número válido.');
-                }
-            }],
-            'precio_comparativo' => ['nullable', function ($attribute, $value, $fail) {
-                $clean = $this->sanitizePrice($value);
-                if ($value !== null && trim((string) $value) !== '' && ($clean === null || $clean < 0)) {
-                    $fail('El precio comparativo no es un número válido.');
-                }
-            }],
-            'stock' => 'nullable|integer|min:0',
-            'imagen_url' => 'nullable|url|max:2048',
-            'costo_envio' => ['nullable', function ($attribute, $value, $fail) {
-                $clean = $this->sanitizePrice($value);
-                if ($this->present($value) && ($clean === null || $clean < 0)) {
-                    $fail('El costo de envío no es un número válido.');
-                }
-            }],
-            'envio_gratis_desde' => ['nullable', function ($attribute, $value, $fail) {
-                $clean = $this->sanitizePrice($value);
-                if ($this->present($value) && ($clean === null || $clean < 0)) {
-                    $fail('"Envío Gratis Desde" no es un número válido.');
-                }
-            }],
-            'punto_reorden' => 'nullable|integer|min:0',
-        ];
+        // Reglas compartidas con el asistente de importación de la vista SAP (ProductImportRules).
+        return $this->createRowRules();
     }
 
     public function customValidationMessages(): array
     {
-        return [
-            'nombre.required' => 'Falta el nombre del producto.',
-            'sku.required' => 'Falta el SKU del producto.',
-            'precio.required' => 'Falta el precio del producto.',
-            'precio.numeric' => 'El precio no es un número válido.',
-        ];
+        return $this->createRowMessages();
     }
 
     /**
@@ -297,13 +267,7 @@ class ProductsImport implements ToModel, WithHeadingRow, WithValidation, WithBat
     {
         $validator->after(function ($validator) {
             foreach ($validator->getData() as $rowIndex => $row) {
-                [, $errors] = $this->resolveCategoryChain(
-                    $row['categoria_principal'] ?? null,
-                    $row['subcategoria'] ?? null,
-                    $row['categoria_hija'] ?? null,
-                    $this->categoriesByParentId
-                );
-                foreach ($errors as $field => $message) {
+                foreach ($this->categoryChainRowErrors($row, false) as $field => $message) {
                     $validator->errors()->add("{$rowIndex}.{$field}", $message);
                 }
             }

@@ -22,7 +22,13 @@ use App\Models\Collection;
 use App\Models\Supplier;
 use App\Models\SupplierProduct;
 use App\Models\SystemLog;
+use App\Models\MaterialType;
+use App\Support\ActivityContext;
+use App\Support\ProductAudit;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 
 class ProductController extends Controller
@@ -315,11 +321,12 @@ class ProductController extends Controller
         'seo_title', 'seo_description', 'seo_keywords', 'og_title', 'og_description', 'og_image', 'canonical_url',
         'cover_image_alt', 'og_image_alt', 'gallery_alts',
         'canonical_product_id', 'is_canonical', 'redirect_old_slug', 'supplier_id',
+        'material_type_id',
     ];
 
     private const BULK_EDIT_STOCK_UNITS = ['pieza', 'juego', 'kit', 'metro', 'kg', 'litro'];
     private const BULK_EDIT_CURRENCIES = ['MXN', 'USD'];
-    private const BULK_EDIT_AVAILABILITY = ['available', 'out_of_stock', 'on_order'];
+    private const BULK_EDIT_AVAILABILITY = ['draft', 'available', 'out_of_stock', 'on_order'];
 
     // Copiada a mano (no derivada de BULK_EDIT_FIELDS con array_diff) para
     // que un cambio futuro a una lista no afecte silenciosamente a la otra:
@@ -624,6 +631,14 @@ class ProductController extends Controller
 
                 return [true, (int) $value, null];
 
+            case 'material_type_id':
+                // Tipo de material (vista SAP): solo tipos activos al asignarlo en lote.
+                if (!MaterialType::where('id', $value)->where('is_active', true)->exists()) {
+                    return [false, null, 'Tipo de material no válido o inactivo.'];
+                }
+
+                return [true, (int) $value, null];
+
             case 'brand_id':
                 if (!Brand::where('id', $value)->exists()) {
                     return [false, null, 'Marca no válida.'];
@@ -663,7 +678,7 @@ class ProductController extends Controller
                 if ($v === '') {
                     return [false, null, 'El slug no puede quedar vacío.'];
                 }
-                if (Products::where('slug', $v)->where('id', '!=', $productId)->exists()) {
+                if (Products::withTrashed()->where('slug', $v)->where('id', '!=', $productId)->exists()) {
                     return [false, null, 'Ese slug ya lo usa otro producto.'];
                 }
 
@@ -794,8 +809,10 @@ class ProductController extends Controller
             }
         }
 
+        // Un mismo batch_id para todo el lote: el historial lo muestra como «En el mismo guardado».
+        $batchId = (string) Str::uuid();
         if (!empty($validByProductId)) {
-            DB::transaction(function () use ($validByProductId) {
+            ActivityContext::run('lote', fn () => DB::transaction(function () use ($validByProductId) {
                 foreach ($validByProductId as $id => $fields) {
                     $product = Products::find($id);
                     if (!$product) {
@@ -873,10 +890,10 @@ class ProductController extends Controller
                         $product->save();
                     }
                 }
-            });
+            }), $batchId);
         }
 
-        return response()->json(['success' => true, 'results' => $results]);
+        return response()->json(['success' => true, 'results' => $results, 'batch_id' => $batchId]);
     }
 
     /**
@@ -1121,7 +1138,7 @@ class ProductController extends Controller
 
         $request->validate([
             'name'              => 'required|string|max:255',
-            'sku'               => 'required|string|max:100|unique:products,sku',
+            'sku'               => ['bail', 'required', 'string', 'max:100', $this->trashedSkuRule(), 'unique:products,sku'],
             // FIX BUG 1: category_id is NOT NULL in the DB with an FK
             // (onDelete restrict) to product_categories, but had no
             // validation rule — a request bypassing the JS guard passed
@@ -1187,11 +1204,20 @@ class ProductController extends Controller
             'publish_on_website' => 'nullable|boolean',
             'show_in_merchant_center' => 'nullable|boolean',
             'accepts_msi'       => 'nullable|boolean',
-            'availability'      => 'nullable|in:available,on_order,out_of_stock',
+            'availability'      => 'nullable|in:draft,available,on_order,out_of_stock',
             'lead_time_text'    => 'nullable|string|max:150',
             'warranty_text'     => 'nullable|string|max:1000',
+            // Vista SAP (12 dic 2026): campos que la pantalla clásica no envía. Solo se tocan si llegan.
+            'material_type_id'  => 'nullable|integer|exists:material_types,id',
+            'weight'            => 'nullable|numeric|min:0',
+            'height'            => 'nullable|numeric|min:0',
+            'width'             => 'nullable|numeric|min:0',
+            'length'            => 'nullable|numeric|min:0',
+            'primary_supplier_id'  => 'nullable|integer|exists:suppliers,id',
+            'primary_supplier_sku' => 'nullable|string|max:100',
+            'expected_updated_at'  => 'nullable|string|max:40',
             'images'            => 'nullable|array',
-            'images.*'          => 'image|mimes:jpeg,jpg,png|max:2048',
+            'images.*'          => 'image|mimes:jpeg,jpg,png,webp|max:5120',
             'image_urls'        => 'nullable|array',
             'image_urls.*'      => 'url|max:2048',
             // FIX: images reused from the "Biblioteca" picker are sent as
@@ -1294,6 +1320,7 @@ class ProductController extends Controller
             ? ($request->lead_time_text ?: null)
             : null;
         $product->warranty_text     = filled($request->warranty_text) ? trim($request->warranty_text) : null;
+        $this->applySapFields($product, $request);
         // Save specifications
         if ($request->filled('spec_key')) {
             $specs = [];
@@ -1347,6 +1374,7 @@ class ProductController extends Controller
         $product->save();
 
         $this->syncAdditionalCategoriesFromRequest($product, $request);
+        $this->syncPrimarySupplierFromRequest($product, $request);
 
         $this->saveProductImages($product, $request, 0);
         $this->syncCoverAlt($product);
@@ -1356,6 +1384,10 @@ class ProductController extends Controller
             if ($request->hasFile($field)) {
                 $this->saveProductDocument($product, $request->file($field), $type);
             }
+        }
+
+        if ($request->expectsJson()) {
+            return $this->sapSavedResponse($product, 'Producto creado correctamente.');
         }
 
         return redirect()->route('admin.products.index')
@@ -1400,6 +1432,20 @@ class ProductController extends Controller
     {
         $product = Products::findOrFail($id);
 
+        // Control optimista (vista SAP): si la ficha se abrió antes de que otro usuario guardara, no se pisa.
+        if ($conflict = $this->staleEditConflict($product, $request)) {
+            return $conflict;
+        }
+
+        // Bloqueo completo de la ficha v2 (fase 6): 423 si otro usuario la tiene abierta en Editar.
+        // Nunca aplica a la app móvil, la API, importación, lote ni sistema (ver ProductLock::conflictResponse).
+        if (class_exists(\App\Models\ProductLock::class) && ($locked = \App\Models\ProductLock::conflictResponse($product, $request))) {
+            return $locked;
+        }
+
+        // Bitácora de lo que no son columnas: estado antes de guardar.
+        $auditBefore = $this->relatedAuditSnapshot($product);
+
         // Normalizar el slug ANTES de validar (ver nota en store()).
         if ($request->filled('slug')) {
             $request->merge(['slug' => Str::slug($request->slug)]);
@@ -1407,7 +1453,7 @@ class ProductController extends Controller
 
         $request->validate([
             'name'              => 'required|string|max:255',
-            'sku'               => 'required|string|max:100|unique:products,sku,' . $id,
+            'sku'               => ['bail', 'required', 'string', 'max:100', $this->trashedSkuRule((int) $id), 'unique:products,sku,' . $id],
             // FIX BUG 1: category_id is NOT NULL in the DB with an FK
             // (onDelete restrict) to product_categories, but had no
             // validation rule here either — same 500 QueryException risk
@@ -1478,11 +1524,20 @@ class ProductController extends Controller
             'publish_on_website' => 'nullable|boolean',
             'show_in_merchant_center' => 'nullable|boolean',
             'accepts_msi'       => 'nullable|boolean',
-            'availability'      => 'nullable|in:available,on_order,out_of_stock',
+            'availability'      => 'nullable|in:draft,available,on_order,out_of_stock',
             'lead_time_text'    => 'nullable|string|max:150',
             'warranty_text'     => 'nullable|string|max:1000',
+            // Vista SAP (12 dic 2026): campos que la pantalla clásica no envía. Solo se tocan si llegan.
+            'material_type_id'  => 'nullable|integer|exists:material_types,id',
+            'weight'            => 'nullable|numeric|min:0',
+            'height'            => 'nullable|numeric|min:0',
+            'width'             => 'nullable|numeric|min:0',
+            'length'            => 'nullable|numeric|min:0',
+            'primary_supplier_id'  => 'nullable|integer|exists:suppliers,id',
+            'primary_supplier_sku' => 'nullable|string|max:100',
+            'expected_updated_at'  => 'nullable|string|max:40',
             'images'            => 'nullable|array',
-            'images.*'          => 'image|mimes:jpeg,jpg,png|max:2048',
+            'images.*'          => 'image|mimes:jpeg,jpg,png,webp|max:5120',
             'image_urls'        => 'nullable|array',
             'image_urls.*'      => 'url|max:2048',
             'existing_image_ids'   => 'nullable|array',
@@ -1580,6 +1635,7 @@ class ProductController extends Controller
             ? ($request->lead_time_text ?: null)
             : null;
         $product->warranty_text     = filled($request->warranty_text) ? trim($request->warranty_text) : null;
+        $this->applySapFields($product, $request);
 
         // Save specifications
         if ($request->filled('spec_key')) {
@@ -1642,6 +1698,7 @@ class ProductController extends Controller
         $product->save();
 
         $this->syncAdditionalCategoriesFromRequest($product, $request);
+        $this->syncPrimarySupplierFromRequest($product, $request);
 
         if ($request->filled('delete_images')) {
             $toDelete = ProductImage::whereIn('id', $request->delete_images)
@@ -1678,10 +1735,154 @@ class ProductController extends Controller
             }
         }
 
+        $this->logRelatedChanges($product, $auditBefore);
+
+        if ($request->expectsJson()) {
+            return $this->sapSavedResponse($product->fresh(), 'Producto actualizado correctamente.');
+        }
+
         // Vuelve al listado tal como estaba (búsqueda, filtros y página) si
         // el usuario llegó desde ahí -- ver return_to en index.blade.php.
         return redirect($this->safeIndexReturnUrl($request->input('return_to')))
             ->with('success', 'Producto actualizado correctamente.');
+    }
+
+    /**
+     * Vista SAP (12 dic 2026): Tipo de material y peso/medidas. Solo se tocan si la petición trae el
+     * campo, así la pantalla clásica y la app móvil (que no los mandan) no borran lo ya guardado.
+     * Un producto nuevo sin tipo queda como FERT (Producto terminado). Al crear solo se aceptan tipos activos.
+     */
+    private function applySapFields(Products $product, Request $request): void
+    {
+        if ($request->has('material_type_id')) {
+            $typeId = $request->filled('material_type_id') ? (int) $request->input('material_type_id') : MaterialType::defaultId();
+            if ($typeId && !$product->exists && !MaterialType::where('id', $typeId)->where('is_active', true)->exists()) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'material_type_id' => 'Ese tipo de material está inactivo: actívalo para poder elegirlo.',
+                ]);
+            }
+            $product->material_type_id = $typeId;
+        }
+        if (!$product->exists && !$product->material_type_id) {
+            $product->material_type_id = MaterialType::defaultId();
+        }
+
+        foreach (['weight', 'height', 'width', 'length'] as $dimension) {
+            if ($request->has($dimension)) {
+                $product->{$dimension} = $request->filled($dimension) ? $request->input($dimension) : null;
+            }
+        }
+    }
+
+    /**
+     * Proveedor principal desde la ficha (vista SAP: «Proveedor» y «SKU del proveedor» en Crear).
+     * Igual que el editor en lote: crea o actualiza la fila de suppliers_products como principal y
+     * desmarca cualquier otro principal. Sin `primary_supplier_id` no hace nada.
+     */
+    private function syncPrimarySupplierFromRequest(Products $product, Request $request): void
+    {
+        if (!$request->filled('primary_supplier_id')) {
+            return;
+        }
+
+        $before = $this->primarySupplierSnapshot($product);
+        $row = SupplierProduct::updateOrCreate(
+            ['supplier_id' => (int) $request->input('primary_supplier_id'), 'product_id' => $product->id],
+            ['sku' => $request->filled('primary_supplier_sku') ? trim((string) $request->input('primary_supplier_sku')) : null, 'is_primary' => true]
+        );
+        // SKU elegido del catálogo del proveedor (lupa): su costo pasa al vínculo si aún no tiene.
+        if ($row->sku && $row->cost === null) {
+            $item = \App\Models\SupplierCatalogItem::where('supplier_id', $row->supplier_id)->where('sku', $row->sku)->first();
+            if ($item && $item->cost !== null) {
+                $row->cost = $item->cost;
+                $row->save();
+            }
+        }
+        SupplierProduct::demoteOtherPrimaries($product->id, $row->id);
+        ProductAudit::log($product, 'suppliers', $before, $this->primarySupplierSnapshot($product));
+    }
+
+    private function primarySupplierSnapshot(Products $product): ?array
+    {
+        $row = SupplierProduct::where('product_id', $product->id)->where('is_primary', true)->first();
+
+        return $row ? ['supplier_id' => (int) $row->supplier_id, 'sku' => $row->sku] : null;
+    }
+
+    /**
+     * Control optimista: si la petición trae `expected_updated_at` (la vista SAP lo manda con la
+     * hora de la versión que abrió) y el producto se guardó después, se rechaza con 409 en vez de
+     * pisar los cambios del otro usuario. Sin ese campo no cambia nada (pantalla clásica y app).
+     */
+    private function staleEditConflict(Products $product, Request $request)
+    {
+        if (!$request->filled('expected_updated_at') || !$product->updated_at) {
+            return null;
+        }
+        try {
+            $expected = Carbon::parse((string) $request->input('expected_updated_at'));
+        } catch (\Throwable $e) {
+            return null;
+        }
+        if ($product->updated_at->getTimestamp() <= $expected->getTimestamp()) {
+            return null;
+        }
+
+        $lastLog = SystemLog::with('performedBy:id,first_name,last_name')
+            ->where('entity_type', 'product')->where('entity_id', $product->id)
+            ->latest('id')->first();
+        $who = $lastLog?->performedBy ? trim($lastLog->performedBy->first_name . ' ' . $lastLog->performedBy->last_name) : null;
+        $message = 'Otro usuario guardó este producto' . ($who ? " ({$who})" : '') . ' a las '
+            . $product->updated_at->format('H:i') . ' después de que lo abriste. Recarga la ficha para ver sus cambios antes de guardar.';
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => $message,
+                'updated_by' => $who,
+                'updated_at' => $product->updated_at->toIso8601String(),
+            ], 409);
+        }
+
+        return back()->withInput()->withErrors(['expected_updated_at' => $message]);
+    }
+
+    /** Imágenes y documentos antes de guardar, para la bitácora de lo que no son columnas. */
+    private function relatedAuditSnapshot(Products $product): array
+    {
+        return [
+            'images' => ProductImage::where('product_id', $product->id)->orderBy('sort_order')->pluck('image_url', 'id')
+                ->map(fn ($url) => basename((string) $url))->all(),
+            'documents' => ProductDocument::where('product_id', $product->id)->orderBy('type')->get(['type', 'original_name'])
+                ->mapWithKeys(fn ($d) => [$d->type => $d->original_name])->all(),
+        ];
+    }
+
+    private function logRelatedChanges(Products $product, array $before): void
+    {
+        $after = $this->relatedAuditSnapshot($product);
+        foreach (['images', 'documents'] as $key) {
+            if ($before[$key] !== $after[$key]) {
+                ProductAudit::log($product, $key, $before[$key], $after[$key]);
+            }
+        }
+    }
+
+    /** Respuesta JSON de alta/edición para la vista SAP (la clásica sigue con redirect). */
+    private function sapSavedResponse(Products $product, string $message)
+    {
+        $redirect = Route::has('admin.products-v2.show')
+            ? route('admin.products-v2.show', $product->id)
+            : route('admin.products.edit', $product->id);
+
+        return response()->json([
+            'ok' => true,
+            'message' => $message,
+            'id' => $product->id,
+            'sku' => $product->sku,
+            'slug' => $product->slug,
+            'updated_at' => optional($product->updated_at)->toIso8601String(),
+            'redirect' => $redirect,
+        ]);
     }
 
     /**
@@ -1696,7 +1897,13 @@ class ProductController extends Controller
             return;
         }
 
+        $before = ProductAudit::sortedIds($product->additionalCategories()->pluck('product_categories.id'));
         $product->syncAdditionalCategories((array) $request->input('additional_category_ids', []));
+        $after = ProductAudit::sortedIds($product->additionalCategories()->pluck('product_categories.id'));
+        if ($product->wasRecentlyCreated && $after === []) {
+            return;
+        }
+        ProductAudit::log($product, 'additional_categories', $before, $after);
     }
 
     /**
@@ -1806,9 +2013,11 @@ class ProductController extends Controller
             ], 422);
         }
 
+        $beforeOrder = $product->images()->orderBy('sort_order')->pluck('id')->map(fn ($v) => (int) $v)->all();
         foreach (array_values($request->order) as $i => $imageId) {
             $images[$imageId]->update(['sort_order' => $i]);
         }
+        ProductAudit::log($product, 'images', ['order' => $beforeOrder], ['order' => array_map('intval', array_values($request->order))]);
 
         // La portada cambió de imagen: su ALT es el de la nueva primera.
         $firstId = array_values($request->order)[0];
@@ -1936,7 +2145,53 @@ class ProductController extends Controller
             $blockers[] = 'movimientos de inventario';
         }
 
+        // P-01 (12 dic 2026): mismas tablas que revisa la app móvil
+        // (ProductAdapter::extraDeleteBlockers). Casi todas tienen FK restrict
+        // (el borrado reventaba con un 500) y `boms` va en cascada: sin este
+        // bloqueo se perdían en silencio las listas de materiales del producto.
+        // Las existencias por almacén solo bloquean si hay cantidad; los
+        // renglones en 0 se limpian en deleteProductAndFiles().
+        $checks = [
+            ['boms', 'product_id', 'listas de materiales'],
+            ['bom_lines', 'component_product_id', 'renglones de listas de materiales'],
+            ['production_orders', 'product_id', 'órdenes de producción'],
+            ['production_order_components', 'component_product_id', 'componentes de órdenes de producción'],
+            ['warehouse_transfer_lines', 'product_id', 'traspasos de almacén'],
+            ['stock_count_lines', 'product_id', 'conteos físicos'],
+            ['store_order_items', 'product_id', 'pedidos de la tienda'],
+            ['cart_items', 'product_id', 'carritos de la tienda'],
+        ];
+        foreach ($checks as [$table, $column, $label]) {
+            if (Schema::hasTable($table) && DB::table($table)->where($column, $product->id)->exists()) {
+                $blockers[] = $label;
+            }
+        }
+        if (Schema::hasTable('warehouse_product_stock')
+            && DB::table('warehouse_product_stock')->where('product_id', $product->id)->where('quantity', '!=', 0)->exists()) {
+            $blockers[] = 'existencias en almacén';
+        }
+
         return $blockers;
+    }
+
+    /**
+     * Papelera (vista SAP, fase 6): el SKU de un producto en la papelera sigue reservado. Sin esta
+     * regla `unique:products,sku` respondería «ya está en uso» sin decir dónde; así se explica qué hacer.
+     */
+    private function trashedSkuRule(?int $ignoreId = null): \Closure
+    {
+        return function (string $attribute, $value, \Closure $fail) use ($ignoreId) {
+            if (! Schema::hasColumn('products', 'deleted_at') || ! is_string($value) || trim($value) === '') {
+                return;
+            }
+            $inTrash = Products::onlyTrashed()
+                ->where('sku', trim($value))
+                ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
+                ->exists();
+            if ($inTrash) {
+                $fail('Ese SKU está en la papelera: restáuralo o elimínalo definitivamente.');
+            }
+        };
     }
 
     private function deleteProductAndFiles(Products $product): void
@@ -1962,7 +2217,14 @@ class ProductController extends Controller
             ->whereIn('home_section_id', HomeSection::where('page', HomeSection::PAGE_PRODUCT_CUSTOM)->select('id'))
             ->pluck('home_section_id');
 
-        $product->delete();
+        // P-01: renglones de existencia en 0 (FK restrict) se borran antes.
+        if (Schema::hasTable('warehouse_product_stock')) {
+            DB::table('warehouse_product_stock')->where('product_id', $product->id)->where('quantity', 0)->delete();
+        }
+
+        // Definitivo aunque el modelo use SoftDeletes: la papelera es solo de la vista SAP (v2);
+        // el panel clásico y la app móvil siguen borrando en duro, como siempre.
+        $product->forceDelete();
 
         if ($customSectionIds->isNotEmpty()) {
             HomeSection::whereIn('id', $customSectionIds)->get()->each->delete();
@@ -2034,7 +2296,8 @@ class ProductController extends Controller
             'ids.*'          => 'integer|exists:products,id',
             'category_ids'   => 'required|array|min:1',
             'category_ids.*' => 'integer|exists:product_categories,id',
-            'mode'           => 'required|in:add,remove',
+            // replace (vista SAP, lote): las adicionales quedan exactamente como category_ids.
+            'mode'           => 'required|in:add,remove,replace',
         ], [
             'category_ids.required' => 'Elige al menos una categoría.',
             'category_ids.min'      => 'Elige al menos una categoría.',
@@ -2046,6 +2309,12 @@ class ProductController extends Controller
         $changed = 0;
         $skippedPrincipal = 0;
 
+        // Bitácora por producto (historial de la vista SAP): adicionales antes y después.
+        $snapshot = fn () => DB::table('product_category_map')->whereIn('product_id', $productIds)
+            ->orderBy('category_id')->get(['product_id', 'category_id'])->groupBy('product_id')
+            ->map(fn ($rows) => $rows->pluck('category_id')->map(fn ($v) => (int) $v)->all())->all();
+        $before = $snapshot();
+
         DB::transaction(function () use ($productIds, $categoryIds, $mode, &$changed, &$skippedPrincipal) {
             $principal = Products::whereIn('id', $productIds)->pluck('category_id', 'id');
             $existing = DB::table('product_category_map')
@@ -2054,6 +2323,12 @@ class ProductController extends Controller
                 ->get(['product_id', 'category_id'])
                 ->groupBy('product_id')
                 ->map(fn ($rows) => $rows->pluck('category_id')->map(fn ($v) => (int) $v)->all());
+
+            if ($mode === 'replace') {
+                $changed = DB::table('product_category_map')->whereIn('product_id', $productIds)
+                    ->whereNotIn('category_id', $categoryIds)->delete();
+                // Sigue como «add» para agregar las que falten.
+            }
 
             if ($mode === 'remove') {
                 $changed = DB::table('product_category_map')
@@ -2080,7 +2355,14 @@ class ProductController extends Controller
             foreach (array_chunk($rows, 500) as $chunk) {
                 DB::table('product_category_map')->insertOrIgnore($chunk);
             }
-            $changed = count($rows);
+            $changed += count($rows);
+        });
+
+        $after = $snapshot();
+        ActivityContext::run('lote', function () use ($productIds, $before, $after) {
+            foreach ($productIds as $pid) {
+                ProductAudit::log($pid, 'additional_categories', $before[$pid] ?? [], $after[$pid] ?? []);
+            }
         });
 
         if ($changed > 0) {

@@ -25,6 +25,18 @@ class Warehouse extends Model
         'is_active' => 'boolean',
     ];
 
+    /** Clave consecutiva del almacén (01, 02 … N), tomada de su id. */
+    public function getCodeAttribute(): string
+    {
+        return str_pad((string) $this->id, 2, "0", STR_PAD_LEFT);
+    }
+
+    /** Nombre con clave, como se muestra en Inventario: «01 · Almacén Principal». */
+    public function getLabelAttribute(): string
+    {
+        return $this->code . " · " . $this->name;
+    }
+
     public function movements()
     {
         return $this->hasMany(InventoryMovement::class, 'warehouse_id');

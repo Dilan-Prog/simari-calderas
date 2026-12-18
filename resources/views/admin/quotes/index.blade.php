@@ -29,6 +29,7 @@
 .quotes-subtitle { font-size: 14px; color: var(--text-description-color); margin: 0; }
 .quotes-btn-new { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; background: var(--button-primary-color); color: #fff; border: none; border-radius: 8px; font-size: 13px; font-weight: 500; font-family: var(--font-family); text-decoration: none; cursor: pointer; box-shadow: var(--shadow-md); transition: background .2s; white-space: nowrap; flex-shrink: 0; }
 .quotes-btn-new:hover { background: var(--button-primary-color-hover); color: #fff; }
+.quotes-btn-outline { display: inline-flex; align-items: center; height: 40px; padding: 0 14px; border: 1px solid var(--border-color, #d1d5db); border-radius: 8px; background: #fff; color: var(--text-color, #374151); font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap; flex-shrink: 0; }
 
 /* ── Filter card ─────────────────────────── */
 .quotes-filters-card { background: #fff; border-radius: 8px; box-shadow: var(--shadow-sm); padding: 16px; }
@@ -366,6 +367,10 @@
                     'seguimiento' => 'Seguimiento',
                 ],
             ])
+            {{-- Vista SAP (13 dic 2026): solo con el ajuste ui.sap_quotes encendido y el permiso quotes-v2. --}}
+            @if (\App\Support\SapQuotesUi::enabled())
+            <a href="{{ route('admin.quotes-v2.index') }}" class="quotes-btn-outline">Probar la vista nueva</a>
+            @endif
             <a href="{{ route('admin.quotes.create') }}" class="quotes-btn-new">
                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
                 Nueva Cotización

@@ -60,12 +60,49 @@ class Task extends Model
         'type',
         'priority',
         'related_reference',
+        'remind_offset',
+        'remind_via',
+        'reminded_at',
+        'auto_close_on',
+        'auto_closed_at',
     ];
 
     protected $casts = [
-        'due_at'    => 'datetime',
-        'closed_at' => 'datetime',
+        'due_at'      => 'datetime',
+        'closed_at'   => 'datetime',
+        'reminded_at' => 'datetime',
+        'auto_closed_at' => 'datetime',
     ];
+
+    /** Recordatorio antes de la fecha límite (Tareas v2): clave => [etiqueta, minutos]. */
+    const REMINDERS = [
+        '15m' => ['15 minutos antes', 15],
+        '1h'  => ['1 hora antes', 60],
+        '1d'  => ['1 día antes', 1440],
+    ];
+
+    /**
+     * Por dónde se avisa el recordatorio. La campana del panel siempre se usa; «correo» además envía un
+     * correo al responsable. WhatsApp no aplica: solo se envía a clientes desde sus conversaciones.
+     */
+    const REMIND_VIA = [
+        'panel' => 'Notificación en el panel',
+        'correo' => 'Correo',
+    ];
+
+    /** Folio visible de la tarea (TAR-0418). */
+    public function getFolioAttribute(): string
+    {
+        return 'TAR-' . str_pad((string) $this->id, 4, '0', STR_PAD_LEFT);
+    }
+
+    /** Momento en que toca avisar el recordatorio, o null si no tiene. */
+    public function remindAt(): ?\Illuminate\Support\Carbon
+    {
+        $min = self::REMINDERS[$this->remind_offset][1] ?? null;
+
+        return ($min && $this->due_at) ? $this->due_at->copy()->subMinutes($min) : null;
+    }
 
     public function taskable(): MorphTo
     {
@@ -102,6 +139,13 @@ class Task extends Model
      */
     protected static function booted(): void
     {
+        // Si cambia la fecha límite o el recordatorio, el aviso se vuelve a programar.
+        static::saving(function (Task $task) {
+            if ($task->exists && ($task->isDirty('due_at') || $task->isDirty('remind_offset')) && ! $task->isDirty('reminded_at')) {
+                $task->reminded_at = null;
+            }
+        });
+
         static::created(function (Task $task) {
             if (! auth()->check()) {
                 app(\App\Services\NotificationService::class)->notifyTask($task, 'Tarea nueva', $task->title, null, 'created');

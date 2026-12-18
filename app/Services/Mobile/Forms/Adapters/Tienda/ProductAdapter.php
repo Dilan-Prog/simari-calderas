@@ -30,7 +30,7 @@ class ProductAdapter extends TiendaAdapter
 {
     /** Campos de la app que se copian tal cual al request del panel. */
     private const SCALARS = [
-        'name', 'sku', 'model', 'category_id', 'brand_id', 'short_description', 'description',
+        'name', 'sku', 'model', 'category_id', 'brand_id', 'material_type_id', 'short_description', 'description',
         'price', 'compare_price', 'currency', 'stock_unit', 'reorder_point', 'availability',
         'lead_time_text', 'warranty_text', 'slug', 'seo_title', 'seo_description', 'seo_keywords',
         'cover_image_alt', 'shipping_cost', 'free_shipping_threshold',

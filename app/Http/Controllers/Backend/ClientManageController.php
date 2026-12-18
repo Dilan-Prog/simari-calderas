@@ -585,31 +585,21 @@ class ClientManageController extends Controller
      */
     public function destroy(string $id)
     {
-        // FIX QA-11: withCount(['orders', 'quotes', 'serviceReports']) crashed
-        // with a BadMethodCallException on every delete — none of those
-        // relations existed on Customer. Replaced with the relations that
-        // actually exist: 'services' (TechnicalService, this domain's real
-        // "order" concept) and 'serviceReports'. Dropped 'quotes' — Quote has
-        // no customer_id (guest-only fields), so it can't be counted per customer.
-        $customer = Customer::withCount([
-            'services',
-            'serviceReports',
-        ])->findOrFail($id);
-
-        // Detectar dependencias
-        $blocking = [];
-        if (($customer->services_count        ?? 0) > 0) $blocking[] = $customer->services_count . ' orden(es) de servicio';
-        if (($customer->service_reports_count ?? 0) > 0) $blocking[] = $customer->service_reports_count . ' reporte(s) de servicio';
+        // Revisa todo lo que bloquea (servicios, reportes de servicio, cuentas por cobrar, pagos y
+        // pedidos del sistema anterior). Antes solo veía servicios y reportes, y un cliente con CXC
+        // o pagos reventaba con un 500 por las FK RESTRICT. Misma regla en la app móvil (ClientAdapter).
+        $customer = Customer::findOrFail($id);
+        $guard = app(\App\Services\Customers\CustomerDeletionGuard::class);
+        $blocking = $guard->blockers($customer);
 
         if (!empty($blocking)) {
             return response()->json([
                 'success' => false,
-                'message' => "El cliente {$customer->first_name} {$customer->last_name} no puede ser eliminado porque tiene " . implode(', ', $blocking) . ' asignados.',
+                'message' => $guard->blockingMessage($customer, $blocking),
             ], 422);
         }
 
-        $customer->customer_addresses()->delete();
-        $customer->delete();
+        $guard->delete($customer);
 
         return response()->json(['success' => true]);
     }

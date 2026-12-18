@@ -39,12 +39,12 @@ class RoleController extends Controller
     {
         $groups = [
             'Ecommerce' => [
-                'dashboard', 'products', 'categories', 'brands', 'collections',
+                'dashboard', 'products', 'products-v2', 'products-costs', 'categories', 'brands', 'collections',
                 'service-pages', 'gallery', 'home-sections', 'orders', 'abandoned-carts',
                 'shipments', 'carriers', 'payment-methods', 'shipping-rules', 'menu', 'settings',
             ],
             'ERP y Servicios' => [
-                'quotes', 'sales-products', 'suppliers', 'purchase-orders', 'sales-orders',
+                'quotes', 'quotes-v2', 'sales-products', 'suppliers', 'purchase-orders', 'sales-orders', 'orders-v2',
                 'material-delivery-reports', 'chemical-planning', 'erp-settings',
                 'technical-services', 'service-reports', 'monitoring',
             ],
@@ -57,14 +57,14 @@ class RoleController extends Controller
                 'inventory', 'warehouse-transfers', 'stock-counts', 'pickups',
             ],
             'Finanzas' => [
-                'receivables', 'payables', 'payments',
+                'receivables', 'receivables-v2', 'payables', 'payables-v2', 'payments', 'payments-v2',
             ],
             'Administración' => [
-                'roles', 'users', 'credentials', 'google-ads', 'ad-tracking', 'email-marketing', 'audiences', 'analytics',
+                'roles', 'users', 'credentials', 'google-ads', 'ad-tracking', 'email-marketing', 'audiences', 'audiences-v2', 'analytics',
                 'crm-reports', 'statistics', 'audit', 'blog', 'seo', 'whatsapp',
             ],
             'CRM' => [
-                'clients', 'leads-inbox', 'emails', 'pipeline', 'sales-funnel', 'deals', 'automations',
+                'clients', 'clients-v2', 'leads-inbox', 'leads-inbox-v2', 'emails', 'pipeline', 'sales-funnel', 'sales-funnel-v2', 'deals', 'deals-v2', 'tasks-v2', 'automations',
                 'google-conversions', 'pool-calculator-leads',
             ],
         ];

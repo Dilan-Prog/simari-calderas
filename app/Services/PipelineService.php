@@ -33,8 +33,19 @@ class PipelineService
                 ]);
             }
 
+            if ($pipeline->is_default) {
+                $this->clearOtherDefaults($pipeline);
+            }
+
             return $pipeline->fresh('stages');
         });
+    }
+
+    /** Solo un pipeline predeterminado por canal (fase 0 de Negocios v2, D5). */
+    public function clearOtherDefaults(Pipeline $pipeline): void
+    {
+        Pipeline::where('channel', $pipeline->channel)->where('id', '!=', $pipeline->id)
+            ->where('is_default', true)->update(['is_default' => false]);
     }
 
     public function updatePipeline(Pipeline $pipeline, array $data): Pipeline
@@ -45,6 +56,10 @@ class PipelineService
                 'is_default' => $data['is_default'] ?? $pipeline->is_default,
                 'is_active'  => $data['is_active'] ?? $pipeline->is_active,
             ]);
+
+            if ($pipeline->is_default) {
+                $this->clearOtherDefaults($pipeline);
+            }
 
             // OJO: se compara con array_key_exists (no isset/??) porque
             // 'stages' => [] es una instrucción válida del usuario ("quité
@@ -81,7 +96,7 @@ class PipelineService
         $stagesToDelete = $existingStages->reject(fn ($stage) => in_array($stage->id, $incomingIds, true));
 
         foreach ($stagesToDelete as $stage) {
-            $count = $stage->deals()->count() + $stage->whatsappConversations()->count();
+            $count = $stage->deals()->withTrashed()->count() + $stage->whatsappConversations()->count();
 
             if ($count > 0) {
                 throw new \RuntimeException(
@@ -118,7 +133,7 @@ class PipelineService
                     'is_won'      => $stageData['is_won'] ?? false,
                     'is_lost'     => $stageData['is_lost'] ?? false,
                     'wip_limit'   => $stageData['wip_limit'] ?? null,
-                ]);
+                ] + (array_key_exists('required_fields', $stageData) ? ['required_fields' => $stageData['required_fields'] ?: null] : []));
             } else {
                 PipelineStage::create([
                     'pipeline_id' => $pipeline->id,
@@ -129,6 +144,7 @@ class PipelineService
                     'is_won'      => $stageData['is_won'] ?? false,
                     'is_lost'     => $stageData['is_lost'] ?? false,
                     'wip_limit'   => $stageData['wip_limit'] ?? null,
+                    'required_fields' => ($stageData['required_fields'] ?? null) ?: null,
                 ]);
             }
         }
@@ -175,21 +191,59 @@ class PipelineService
     public function deleteStage(PipelineStage $stage, ?int $reassignToStageId = null): void
     {
         DB::transaction(function () use ($stage, $reassignToStageId) {
-            $dealsCount = $stage->deals()->count();
+            // Incluye los negocios en la papelera: la FK RESTRICT también los cuenta (antes daba error 500).
+            $dealsCount = $stage->deals()->withTrashed()->count();
+            $trashed = $stage->deals()->onlyTrashed()->count();
 
             if ($dealsCount > 0) {
                 if ($reassignToStageId === null) {
                     throw new \RuntimeException(
-                        "La etapa '{$stage->name}' tiene {$dealsCount} negocio(s) asociado(s). ".
-                        'Reasigna los negocios a otra etapa antes de borrarla.'
+                        "La etapa '{$stage->name}' tiene {$dealsCount} negocio(s) asociado(s)"
+                        . ($trashed > 0 ? " ({$trashed} en la papelera)" : '') . '. '
+                        . 'Reasigna los negocios a otra etapa antes de borrarla.'
                     );
                 }
 
-                $stage->deals()->update(['pipeline_stage_id' => $reassignToStageId]);
+                $target = PipelineStage::find($reassignToStageId);
+                if (! $target || (int) $target->pipeline_id !== (int) $stage->pipeline_id || $target->id === $stage->id) {
+                    throw new \RuntimeException('La etapa destino debe ser otra etapa del mismo pipeline.');
+                }
+
+                // Reasignación con historial (fase 0 de Negocios v2, D5): cada negocio deja su movimiento.
+                $this->reassignDealsWithHistory($stage->deals()->withTrashed()->get(), $target);
             }
 
             $stage->delete();
         });
+    }
+
+    /**
+     * Mueve negocios (incluidos los de la papelera) a otra etapa, escribiendo el movimiento en
+     * deal_stage_history. Es limpieza administrativa: no valida campos obligatorios de la etapa.
+     */
+    public function reassignDealsWithHistory($deals, PipelineStage $target): void
+    {
+        $user = auth()->user() instanceof \App\Models\User ? auth()->id() : null;
+        foreach ($deals as $deal) {
+            $last = \App\Models\DealStageHistory::where('deal_id', $deal->id)->orderByDesc('moved_at')->first();
+            \App\Models\DealStageHistory::create([
+                'deal_id' => $deal->id,
+                'from_stage_id' => $deal->pipeline_stage_id,
+                'to_stage_id' => $target->id,
+                'moved_by' => $user,
+                'moved_at' => now(),
+                'duration_in_previous_stage_seconds' => $last?->moved_at ? now()->diffInSeconds($last->moved_at) : null,
+            ]);
+            $attrs = ['pipeline_stage_id' => $target->id, 'pipeline_id' => $target->pipeline_id];
+            if ($target->is_won || $target->is_lost) {
+                $attrs['status'] = $target->is_won ? 'won' : 'lost';
+                $attrs['closed_at'] = $deal->closed_at ?? now();
+            } elseif (in_array($deal->status, ['won', 'lost'], true)) {
+                $attrs['status'] = 'open';
+                $attrs['closed_at'] = null;
+            }
+            \App\Models\Deal::withTrashed()->whereKey($deal->id)->update($attrs);
+        }
     }
 
     /**
@@ -238,7 +292,7 @@ class PipelineService
             $isWhatsapp = $pipeline->channel === Pipeline::CHANNEL_WHATSAPP;
             $count = $isWhatsapp
                 ? $pipeline->whatsappConversations()->count()
-                : $pipeline->deals()->count();
+                : $pipeline->deals()->withTrashed()->count();
 
             if ($count > 0) {
                 if ($reassignToPipelineId === null) {
@@ -272,8 +326,13 @@ class PipelineService
                     \App\Models\WhatsappConversation::whereIn('pipeline_stage_id', $stageIds)
                         ->update(['pipeline_stage_id' => $targetStage->id, 'pipeline_id' => $targetPipeline->id]);
                 } else {
-                    \App\Models\Deal::whereIn('pipeline_stage_id', $stageIds)
-                        ->update(['pipeline_stage_id' => $targetStage->id, 'pipeline_id' => $targetPipeline->id]);
+                    // Ganados y perdidos van a la etapa de cierre equivalente del destino (si la tiene); el resto a la primera.
+                    $deals = \App\Models\Deal::withTrashed()->whereIn('pipeline_stage_id', $stageIds)->get();
+                    $dealService = app(DealService::class);
+                    foreach ($deals->groupBy(fn ($d) => in_array($d->status, ['won', 'lost'], true) ? $d->status : 'open') as $status => $group) {
+                        $to = $status === 'open' ? $targetStage : ($dealService->stageForStatus($targetPipeline->id, $status) ?? $targetStage);
+                        $this->reassignDealsWithHistory($group, $to);
+                    }
                 }
             }
 

@@ -163,11 +163,15 @@ class FunnelSettingsAndRolesTest extends TestCase
     {
         $href = route('admin.whatsapp-funnel.settings');
 
-        $this->actingAs($this->admin)->get(route('admin.tasks.index'))->assertOk()->assertSee($href, false);
+        // El menú lateral se retiró: la entrada vive en el menú del encabezado SAP (árbol de navegación).
+        $this->actingAs($this->admin);
+        $this->assertStringContainsString('"url":"' . $href . '"', json_encode($this->getJson(route('admin.nav.tree'))->assertOk()->json('sections'), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 
         $ver = $this->userWith(['sales-funnel:view']);
-        $this->actingAs($ver)->get(route('admin.tasks.index'))->assertOk()
-            ->assertSee(route('admin.whatsapp-funnel.index'), false)->assertDontSee($href, false);
+        $this->actingAs($ver);
+        $tree = json_encode($this->getJson(route('admin.nav.tree'))->assertOk()->json('sections'), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $this->assertStringContainsString('"url":"' . route('admin.whatsapp-funnel.index') . '"', $tree);
+        $this->assertStringNotContainsString('"url":"' . $href . '"', $tree);
     }
 
     public function test_guarda_whatsapp_y_buzon_y_las_respuestas_salen_de_ese_correo(): void

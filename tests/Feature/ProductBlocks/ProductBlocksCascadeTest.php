@@ -56,7 +56,8 @@ class ProductBlocksCascadeTest extends TestCase
         $this->assign($product, $custom, 1);
         $this->assign($other, $template, 0);
 
-        $product->delete();
+        // Borrado definitivo (el modelo usa SoftDeletes desde la papelera de la fase 6).
+        $product->forceDelete();
 
         $this->assertSame(0, ProductSectionAssignment::where('product_id', $product->id)->count());
         $this->assertSame(1, ProductSectionAssignment::count());

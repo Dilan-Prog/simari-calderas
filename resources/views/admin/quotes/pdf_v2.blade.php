@@ -348,16 +348,29 @@ thead { display: table-header-group; }
             <div class="cond-value">{{ $quote->valid_until->format('d/m/Y') }}</div>
         </div>
         @endif
-        @if(filled($quote->delivery_time))
+        @if(filled($quote->deliveryLabel()))
         <div class="cond-item">
-            <div class="cond-label">Tiempo de entrega</div>
-            <div class="cond-value">{{ $quote->delivery_time }}</div>
+            <div class="cond-label">{{ $quote->deliveryCaption() }}</div>
+            <div class="cond-value">{{ $quote->deliveryLabel() }}</div>
+        </div>
+        @endif
+        {{-- Cotizaciones v2 (decisión D7): garantía y forma de pago, solo si se capturaron. --}}
+        @if(filled($quote->warranty))
+        <div class="cond-item">
+            <div class="cond-label">Garantía</div>
+            <div class="cond-value">{{ $quote->warranty }}</div>
+        </div>
+        @endif
+        @if(filled($quote->payment_terms))
+        <div class="cond-item">
+            <div class="cond-label">Forma de pago</div>
+            <div class="cond-value">{{ $quote->payment_terms }}</div>
         </div>
         @endif
     </div>
 
     @php $longItems = []; @endphp
-    @php $showDelivery = $quote->items->contains(fn($i) => filled($i->delivery_time)); @endphp
+    @php $showDelivery = $quote->items->contains(fn($i) => filled($i->deliveryLabel())); @endphp
     {{-- Tabla de productos --}}
     <table class="items-table">
         <thead>
@@ -394,7 +407,7 @@ thead { display: table-header-group; }
                 <td class="td-sku">{{ $item->product_sku ?? '—' }}</td>
                 <td class="td-right" style="white-space:nowrap;">{{ $item->quantity }}</td>
                 @if($showDelivery)
-                <td class="td-delivery">{{ filled($item->delivery_time) ? $item->delivery_time : '—' }}</td>
+                <td class="td-delivery">{{ $item->deliveryLabel() ?? '—' }}</td>
                 @endif
                 <td class="td-right">{{ $quote->currency }} ${{ number_format($item->unit_price, 2) }}</td>
                 <td class="td-right" style="white-space:nowrap;">{{ $item->discount_percent > 0 ? $item->discount_percent . '%' : '—' }}</td>

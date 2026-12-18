@@ -111,7 +111,9 @@ class DocumentFlow
                 'label'   => $def['label'],
                 'number'  => (string) ($m->{$def['number']} ?? ('#' . $id)),
                 'status'  => $def['status'] ? ($m->{$def['status']} ?? null) : null,
-                'url'     => ($def['route'] && Route::has($def['route'])) ? route($def['route'], $id) : null,
+                // Pagos: la vista SAP (Pagos v2) cuando está activa para el usuario; si no, la clásica.
+                'url'     => $t === 'payment' ? \App\Support\SapPaymentsUi::showUrl($id)
+                    : (($def['route'] && Route::has($def['route'])) ? route($def['route'], $id) : null),
                 'current' => $t === $start && $id === (int) $doc->getKey(),
                 'stage'   => (int) $def['stage'],
             ];

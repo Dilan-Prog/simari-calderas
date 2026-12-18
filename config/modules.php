@@ -13,6 +13,14 @@ return [
         'route' => 'admin.clients.index',
         'order' => 2,
     ],
+    // Rediseño SAP de Clientes (13 dic 2026): interruptor por rol de la vista nueva (/admin/clientes-v2),
+    // que además exige el setting ui.sap_clients = 1. Ver App\Support\SapClientsUi.
+    'clients-v2' => [
+        'name'  => 'Clientes (vista SAP)',
+        'icon'  => 'users',
+        'route' => 'admin.clients-v2.index',
+        'order' => 2,
+    ],
     'suppliers' => [
         'name'  => 'Proveedores',
         'icon'  => 'building',
@@ -21,6 +29,21 @@ return [
     ],
     'products' => [
         'name'  => 'Productos',
+        'icon'  => 'package',
+        'route' => 'admin.products.index',
+        'order' => 4,
+    ],
+    // Rediseño SAP de Productos (12 dic 2026): interruptor por rol de la vista nueva (/admin/productos-v2),
+    // que además exige el setting ui.sap_products = 1. Ver App\Support\SapUi.
+    'products-v2' => [
+        'name'  => 'Productos (vista SAP)',
+        'icon'  => 'package',
+        'route' => 'admin.products-v2.index',
+        'order' => 4,
+    ],
+    // Ver y exportar el costo de los productos (Ver costos). Solo cuenta la acción 'view'.
+    'products-costs' => [
+        'name'  => 'Productos: ver costos',
         'icon'  => 'package',
         'route' => 'admin.products.index',
         'order' => 4,
@@ -69,6 +92,14 @@ return [
         'route' => 'quotes.index',
         'order' => 7,
     ],
+    // Rediseño SAP de Cotizaciones (13 dic 2026): interruptor por rol de la vista nueva (/admin/cotizaciones-v2),
+    // que además exige el setting ui.sap_quotes = 1. Ver App\Support\SapQuotesUi.
+    'quotes-v2' => [
+        'name'  => 'Cotizaciones (vista SAP)',
+        'icon'  => 'file-text',
+        'route' => 'admin.quotes-v2.index',
+        'order' => 7,
+    ],
     'service-pages' => [
         'name'  => 'Páginas de Servicio',
         'icon'  => 'file-code',
@@ -82,9 +113,17 @@ return [
         'order' => 8,
     ],
     'sales-orders' => [
-        'name'  => 'Pedidos',
+        'name'  => 'Requisiciones',
         'icon'  => 'shopping-bag',
         'route' => 'admin.sales-orders.index',
+        'order' => 8,
+    ],
+    // Rediseño SAP de Pedidos (13 dic 2026): interruptor por rol de la vista nueva (/admin/pedidos-v2),
+    // que además exige el setting ui.sap_orders = 1. Ver App\Support\SapOrdersUi.
+    'orders-v2' => [
+        'name'  => 'Requisiciones (vista SAP)',
+        'icon'  => 'shopping-bag',
+        'route' => 'admin.orders-v2.index',
         'order' => 8,
     ],
     'material-delivery-reports' => [
@@ -245,6 +284,23 @@ return [
         'route' => 'admin.deals.index',
         'order' => 28,
     ],
+    // Rediseño SAP de Negocios y Pipelines (13 dic 2026): interruptor por rol de la vista nueva
+    // (/admin/negocios-v2 y /admin/pipelines-v2), que además exige el setting ui.sap_deals = 1.
+    // Ver App\Support\SapDealsUi.
+    'deals-v2' => [
+        'name'  => 'Negocios y Pipelines (vista SAP)',
+        'icon'  => 'briefcase',
+        'route' => 'admin.deals-v2.index',
+        'order' => 28,
+    ],
+    // Rediseño SAP de Tareas (13 dic 2026): interruptor por rol de la vista nueva (/admin/tareas-v2),
+    // que además exige el setting ui.sap_tasks = 1. Tareas clásico no tiene permiso propio. Ver App\Support\SapTasksUi.
+    'tasks-v2' => [
+        'name'  => 'Tareas (vista SAP)',
+        'icon'  => 'list-todo',
+        'route' => 'admin.tasks-v2.index',
+        'order' => 28,
+    ],
     'automations' => [
         'name'  => 'Automatizaciones',
         'icon'  => 'zap',
@@ -323,16 +379,40 @@ return [
         'route' => 'admin.receivables.index',
         'order' => 38,
     ],
+    // Rediseño SAP de Cuentas por Cobrar (14 dic 2026): vista nueva /admin/cuentas-por-cobrar-v2, interruptor
+    // por rol + setting ui.sap_receivables (App\Support\SapReceivablesUi). Datos: permisos de receivables.
+    'receivables-v2' => [
+        'name'  => 'Cuentas por Cobrar (vista SAP)',
+        'icon'  => 'hand-coins',
+        'route' => 'admin.receivables-v2.index',
+        'order' => 38,
+    ],
     'payables' => [
         'name'  => 'Cuentas por Pagar',
         'icon'  => 'receipt',
         'route' => 'admin.payables.index',
         'order' => 39,
     ],
+    // Rediseño SAP de Cuentas por pagar (14 dic 2026): interruptor por rol de la vista nueva (/admin/cuentas-por-pagar-v2),
+    // que además exige el setting ui.sap_payables = 1 y el permiso clásico payables. Ver App\Support\SapPayablesUi.
+    'payables-v2' => [
+        'name'  => 'Cuentas por Pagar (vista SAP)',
+        'icon'  => 'receipt',
+        'route' => 'admin.payables-v2.index',
+        'order' => 39,
+    ],
     'payments' => [
         'name'  => 'Pagos',
         'icon'  => 'badge-dollar-sign',
         'route' => 'admin.payments.index',
+        'order' => 40,
+    ],
+    // Rediseño SAP de Pagos (15 dic 2026): interruptor por rol de la vista nueva (/admin/pagos-v2), que además exige
+    // el setting ui.sap_payments = 1 y el permiso clásico payments. Ver App\Support\SapPaymentsUi.
+    'payments-v2' => [
+        'name'  => 'Pagos (vista SAP)',
+        'icon'  => 'badge-dollar-sign',
+        'route' => 'admin.payments-v2.index',
         'order' => 40,
     ],
     'warehouse-transfers' => [
@@ -353,12 +433,37 @@ return [
         'route' => 'admin.leads-inbox.index',
         'order' => 43,
     ],
+    // Rediseño SAP de la Bandeja de leads (13 dic 2026): interruptor por rol de las vistas nuevas
+    // (/admin/leads-v2: Vista general, Inbox de correo, Inbox de entrada, Respuestas rápidas), que además
+    // exigen su setting ui.sap_leads* = 1. Ver App\Support\SapLeadsUi.
+    'leads-inbox-v2' => [
+        'name'  => 'Bandeja de Leads (vista SAP)',
+        'icon'  => 'inbox',
+        'route' => 'admin.leads-v2.index',
+        'order' => 43,
+    ],
     // Embudo de Venta (kanban de WhatsApp/leads). Antes colgaba del permiso 'whatsapp'; ahora es asignable por separado.
     'sales-funnel' => [
         'name'  => 'Embudo de Venta',
         'icon'  => 'filter',
         'route' => 'admin.whatsapp-funnel.index',
         'order' => 45,
+    ],
+    // Rediseño SAP del Embudo de Venta (13 dic 2026): interruptor por rol de la vista nueva (/admin/embudo-v2),
+    // que además exige el setting ui.sap_funnel = 1. Ver App\Support\SapFunnelUi.
+    'sales-funnel-v2' => [
+        'name'  => 'Embudo de Venta (vista SAP)',
+        'icon'  => 'filter',
+        'route' => 'admin.funnel-v2.index',
+        'order' => 45,
+    ],
+    // Vista nueva estilo SAP de Audiencias (/admin/audiencias-v2). Exige además el setting ui.sap_audiences = 1;
+    // «Agregar a audiencia…» en el Inbox v2 exige ui.sap_inbox_audience = 1. Ver App\\Support\\SapAudiencesUi.
+    'audiences-v2' => [
+        'name'  => 'Audiencias (vista SAP)',
+        'icon'  => 'users',
+        'route' => 'admin.audiences-v2.index',
+        'order' => 46,
     ],
     // Gestión de correos: cliente IMAP/SMTP del buzón (reemplaza Outlook para Ventas). Ver docs/correo/CONTRATO.md.
     'emails' => [

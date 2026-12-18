@@ -6,10 +6,13 @@ use App\Support\UploadPath;
 use App\Traits\LogsActivity;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Products extends Model
 {
-    use HasFactory, LogsActivity;
+    // SoftDeletes: papelera de la vista SAP (fase 6). El borrado del panel clásico y de la app
+    // móvil sigue siendo definitivo (forceDelete en ProductController::deleteProductAndFiles).
+    use HasFactory, LogsActivity, SoftDeletes;
 
     protected static function logEntityType(): string
     {
@@ -60,6 +63,14 @@ class Products extends Model
      */
     protected static function booted(): void
     {
+        // Disponibilidad «Borrador» (draft): en captura, no se muestra ni se vende.
+        // Se guarda siempre inactivo, venga de la ficha, la app, la importación o el lote.
+        static::saving(function (Products $product) {
+            if ($product->availability === 'draft') {
+                $product->is_active = false;
+            }
+        });
+
         static::saved(function (Products $product) {
             if ($product->wasRecentlyCreated || !$product->wasChanged('slug')) {
                 return;
@@ -86,6 +97,7 @@ class Products extends Model
     protected $fillable = [
         'category_id',
         'brand_id',
+        'material_type_id',
         'name',
         'slug',
         'sku',
@@ -324,6 +336,12 @@ class Products extends Model
     }
 
     // Belongs to a brand
+    /** Tipo de material estilo SAP (FERT, ERSA, …). Nullable. */
+    public function materialType()
+    {
+        return $this->belongsTo(MaterialType::class, 'material_type_id');
+    }
+
     public function brand()
     {
         return $this->belongsTo(Brand::class, 'brand_id');
@@ -601,7 +619,7 @@ class Products extends Model
     public function getIsPurchasableAttribute(): bool
     {
         return match ($this->availability) {
-            'out_of_stock' => false,
+            'out_of_stock', 'draft' => false,
             'on_order'     => true,
             default        => $this->stock > 0,
         };
@@ -618,6 +636,10 @@ class Products extends Model
 
     public function getAvailabilityLabelAttribute(): string
     {
+        if ($this->availability === 'draft') {
+            return 'Borrador';
+        }
+
         if ($this->availability === 'on_order') {
             return 'Sobre pedido';
         }

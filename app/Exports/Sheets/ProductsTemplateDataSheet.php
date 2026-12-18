@@ -25,9 +25,10 @@ class ProductsTemplateDataSheet implements FromArray, WithHeadings, WithTitle, W
     public function headings(): array
     {
         return [
-            'Nombre', 'SKU', 'Modelo', 'SKU Proveedor',
+            // Orden del diseño ProductosImportar (dic 2026): SKU interno, SKU de proveedor, Descripción (nombre), Modelo…
+            'SKU interno', 'SKU de proveedor', 'Descripción', 'Modelo',
             'Categoría Principal', 'Subcategoría', 'Categoría Hija', 'Marca',
-            'Descripción Corta', 'Descripción', 'Precio', 'Precio Comparativo',
+            'Descripción corta', 'Descripción larga', 'Precio', 'Precio Comparativo',
             'Costo', 'Stock', 'Unidad Stock', 'Moneda', 'Disponibilidad',
             'Activo', 'Destacado', 'Nuevo', 'Recomendado', 'Publicar Web', 'Imagen URL',
             'Costo Envío', 'Envío Gratis Desde', 'Punto Reorden', 'Mostrar Merchant Center',
@@ -47,7 +48,7 @@ class ProductsTemplateDataSheet implements FromArray, WithHeadings, WithTitle, W
 
         return [
             [
-                'Caldera Industrial 500L', $skus[0], 'CI-500', 'PROV-CI500',
+                $skus[0], 'PROV-CI500', 'Caldera Industrial 500L', 'CI-500',
                 $categories[0], '', '', $brands[0],
                 'Caldera industrial de alta eficiencia',
                 'Caldera de vapor industrial de 500 litros, ideal para procesos productivos continuos.',
@@ -57,7 +58,7 @@ class ProductsTemplateDataSheet implements FromArray, WithHeadings, WithTitle, W
                 '',
             ],
             [
-                'Calentador Solar 200L', $skus[1], 'CS-200', 'PROV-CS200',
+                $skus[1], 'PROV-CS200', 'Calentador Solar 200L', 'CS-200',
                 $categories[1], '', '', $brands[1],
                 'Sistema de calentamiento solar residencial',
                 'Calentador solar de tubos evacuados, capacidad 200 litros, incluye kit de instalación.',
@@ -67,7 +68,7 @@ class ProductsTemplateDataSheet implements FromArray, WithHeadings, WithTitle, W
                 '',
             ],
             [
-                'Caldereta a Gas 100L', $skus[2], 'CG-100', '',
+                $skus[2], '', 'Caldereta a Gas 100L', 'CG-100',
                 $categories[2], '', '', $brands[2],
                 'Caldereta compacta para uso comercial',
                 'Caldereta a gas natural/LP de 100 litros, encendido electrónico, panel digital.',
@@ -170,7 +171,7 @@ class ProductsTemplateDataSheet implements FromArray, WithHeadings, WithTitle, W
     public function columnWidths(): array
     {
         return [
-            'A' => 28, 'B' => 14, 'C' => 12, 'D' => 16, 'E' => 20, 'F' => 20, 'G' => 20, 'H' => 16,
+            'A' => 16, 'B' => 16, 'C' => 28, 'D' => 12, 'E' => 20, 'F' => 20, 'G' => 20, 'H' => 16,
             'I' => 30, 'J' => 45, 'K' => 12, 'L' => 14, 'M' => 12, 'N' => 10, 'O' => 14,
             'P' => 10, 'Q' => 16, 'R' => 10, 'S' => 12, 'T' => 10, 'U' => 14, 'V' => 14, 'W' => 40,
             'X' => 14, 'Y' => 16, 'Z' => 14, 'AA' => 20, 'AB' => 40,

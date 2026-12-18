@@ -76,11 +76,11 @@ class QuoteEmbedTest extends TestCase
         $deal = $this->deal();
 
         $res = $this->actingAs($this->admin)->get(route('admin.quotes.create', ['customer_id' => $c->id, 'deal_id' => $deal->id, 'embed' => 1]))->assertOk();
-        $res->assertDontSee('admin-sidebar')
+        $res->assertDontSee('id="sapNav"', false)
             ->assertSee('name="embed" value="1"', false)
             ->assertSee('name="deal_id" value="' . $deal->id . '"', false);
 
-        $this->actingAs($this->admin)->get(route('admin.quotes.create'))->assertOk()->assertSee('admin-sidebar');
+        $this->actingAs($this->admin)->get(route('admin.quotes.create'))->assertOk()->assertSee('id="sapNav"', false);
     }
 
     public function test_store_embed_liga_al_negocio_y_redirige(): void

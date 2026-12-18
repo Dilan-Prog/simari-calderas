@@ -54,6 +54,8 @@ trait NormalizesProductFields
     private function normalizeProductAvailability($value): string
     {
         $map = [
+            'borrador' => 'draft',
+            'draft' => 'draft',
             'disponible' => 'available',
             'agotado' => 'out_of_stock',
             'sobre_pedido' => 'on_order',

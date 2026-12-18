@@ -1,0 +1,106 @@
+{{-- Pestaña 0 · Condiciones comerciales: Datos comerciales (Moneda y precio · Plazos · Forma de pago · Notas) | Términos. --}}
+@php
+    $termSel = $q['term_ids'] ?? null;
+    $appliesTxt = ['product' => 'Solo productos', 'service' => 'Solo servicios', 'both' => 'Productos y servicios'];
+@endphp
+<section class="qd-panel" data-qd-panel="condiciones" id="qd-panel-condiciones" role="tabpanel" aria-labelledby="qd-tab-condiciones" @if ($activeTab !== 'condiciones') hidden @endif>
+    <div class="qd-grid" style="grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);">
+        <section class="qd-card">
+            <div class="qd-card__h"><span>Datos comerciales</span></div>
+            <div class="qd-card__b">
+                <div class="qd-grid" style="grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 8px;">
+                    <div class="qd-box"><span class="qd-box__t">Moneda y precio</span>
+                        <div class="qd-fw" id="fld-currency" data-field="currency" data-tab="condiciones">
+                            <x-sap.f4-field class="qd-f" id="f4-currency" name="currency" label="Moneda" entity="currencies" :url="$f4('currencies')"
+                                :value="$v['currency']" :display="$currencyLabels[$v['currency']] ?? $v['currency']" :disabled="$ro"
+                                placeholder="Elegir… (F4)" title="Seleccionar moneda" />
+                        </div>
+                        <div class="qd-f" id="fld-exchange_rate" data-field="exchange_rate" data-tab="condiciones">
+                            <label for="qd-fx">Tipo de cambio</label>
+                            <input id="qd-fx" class="qd-in qd-num" name="exchange_rate" inputmode="decimal" value="{{ $v['exchange_rate'] }}"
+                                   @if ($ro) disabled @elseif ($v['currency'] !== 'USD') readonly @endif title="MXN por dólar; solo aplica con USD">
+                        </div>
+                        <div class="qd-f" id="fld-tax_rate" data-field="tax_rate" data-tab="condiciones">
+                            <label for="qd-iva">IVA %</label>
+                            <input id="qd-iva" class="qd-in qd-num" name="tax_rate" inputmode="decimal" value="{{ $num($v['tax_rate']) }}" @disabled($ro)
+                                   title="Tasa de IVA de la cotización (Configuración: {{ $num($d['tax_rate']) }} %)">
+                        </div>
+                        <div class="qd-f" id="fld-discount_percent" data-field="discount_percent" data-tab="condiciones">
+                            <label for="qd-dg">Desc. global %</label>
+                            <input id="qd-dg" class="qd-in qd-num" name="discount_percent" inputmode="decimal" value="{{ $v['discount_percent'] !== null ? $num($v['discount_percent']) : '' }}"
+                                   placeholder="0" @disabled($ro) title="Descuento sobre el subtotal de las partidas (0 a 30 %); se guarda el porcentaje y el importe">
+                        </div>
+                    </div>
+                    <div class="qd-box"><span class="qd-box__t">Plazos</span>
+                        <div class="qd-grid" style="grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2px 8px;">
+                            <div class="qd-f" id="fld-valid_until2" data-field="valid_until" data-tab="condiciones">
+                                <label for="qd-valid2">Vigencia</label>
+                                @include('admin.quotes-v2.partials.date', ['name' => 'valid_until', 'id' => 'qd-valid2', 'title' => 'Vigencia', 'value' => $v['valid_until'], 'minToday' => ! $ro && $status !== 'accepted', 'disabled' => $ro, 'required' => true, 'bind' => 'valid_until', 'noName' => true])
+                            </div>
+                            <div class="qd-fw qd-fw--short" id="fld-warranty" data-field="warranty" data-tab="condiciones">
+                                <x-sap.f4-field class="qd-f" id="f4-warranty" name="warranty" label="Garantía" entity="warranties" :url="$f4('warranties')"
+                                    :value="$v['warranty']" :display="$v['warranty']" :disabled="$ro" placeholder="Elegir… (F4)" title="Seleccionar garantía" clear-label="Limpiar garantía" />
+                            </div>
+                        </div>
+                        <div class="qd-f" id="fld-delivery_date" data-field="delivery_date" data-tab="condiciones">
+                            <label for="qd-lead">Entrega general
+                                <span class="qd-info" title="Opcional. Las posiciones sin fecha de entrega propia toman esta fecha (en gris en la rejilla).">i</span></label>
+                            <span class="qd-inrow">
+                                @include('admin.quotes-v2.partials.date', ['name' => 'delivery_date', 'id' => 'qd-lead', 'title' => 'Entrega general', 'value' => $v['delivery_date'], 'minToday' => ! $ro && $status !== 'accepted', 'disabled' => $ro])
+                                @if (filled($v['delivery_time']))
+                                    {{-- Cotizaciones anteriores: el tiempo de entrega era texto; se muestra como nota, no se edita. --}}
+                                    <span class="qd-muted qd-lead-old" data-lead-old title="Tiempo de entrega capturado antes como texto; elige una fecha para reemplazarlo">Antes: «{{ $v['delivery_time'] }}»</span>
+                                @endif
+                            </span>
+                        </div>
+                    </div>
+                </div>
+                <div class="qd-sep">
+                    {{-- Forma de pago: ayuda F4 con catálogo propio (quote_payment_terms; crear, editar, eliminar, activar/desactivar).
+                         Se guarda el TEXTO; una forma de pago capturada antes como texto libre se sigue mostrando y guardando tal cual.
+                         Al elegir una con anticipo %, quotes-doc.js llena «Anticipo» (como hacían los chips). --}}
+                    <div class="qd-fw" id="fld-payment_terms" data-field="payment_terms" data-tab="condiciones">
+                        <x-sap.f4-field class="qd-f" id="f4-payment_terms" name="payment_terms" label="Forma de pago" entity="payment-terms" :url="$f4('payment-terms')"
+                            :value="$v['payment_terms']" :display="$v['payment_terms']" :disabled="$ro" :required="true" placeholder="Elegir… (F4)"
+                            title="Seleccionar forma de pago" clear-label="Limpiar forma de pago" />
+                    </div>
+                    <div class="qd-grid" style="grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3px 8px;">
+                        <div class="qd-f qd-f--top" id="fld-internal_notes" data-field="internal_notes" data-tab="condiciones">
+                            <label for="qd-inotes">Notas internas</label>
+                            <textarea id="qd-inotes" class="qd-in qd-ta" name="internal_notes" rows="1" maxlength="{{ \App\Support\QuoteCatalogs::INTERNAL_NOTES_MAX }}" data-qd-note placeholder="Opcional · solo para el equipo, no sale en el PDF" @disabled($ro)>{{ $v['internal_notes'] }}</textarea>
+                        </div>
+                        <div class="qd-f qd-f--top" id="fld-notes" data-field="notes" data-tab="condiciones">
+                            <label for="qd-notes">Notas para el cliente <span class="qd-opt">(se imprimen en el PDF)</span></label>
+                            <textarea id="qd-notes" class="qd-in qd-ta" name="notes" rows="1" maxlength="{{ \App\Support\QuoteCatalogs::NOTES_MAX }}" data-qd-note placeholder="Opcional · salen en el PDF" @disabled($ro)>{{ $v['notes'] }}</textarea>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="qd-card">
+            <div class="qd-card__h"><span>Términos y condiciones</span>
+                <span class="qd-muted" title="Los términos salen del catálogo de Configuración ERP; pasa el mouse sobre cada uno para leer el texto completo.">Catálogo ERP</span></div>
+            <div class="qd-card__b">
+                <input type="hidden" name="terms_present" value="1">
+                <div class="qd-terms" id="fld-terms" data-field="terms" data-tab="condiciones" tabindex="-1">
+                    @forelse ($doc['terms'] as $t)
+                        @php $checked = $isCreate ? true : (is_array($termSel) && in_array($t['id'], $termSel, true)); @endphp
+                        <label class="qd-term" title="{{ $t['body'] }}" data-applies="{{ $t['applies_to'] }}">
+                            <input type="checkbox" name="term_ids[]" value="{{ $t['id'] }}" @checked($checked) @disabled($ro)>
+                            <b>{{ $t['title'] }}</b>
+                            <span class="qd-badge">{{ $appliesTxt[$t['applies_to']] ?? $t['applies_to'] }}</span>
+                        </label>
+                    @empty
+                        <span class="qd-muted">No hay términos activos en Configuración ERP › Términos de cotización.</span>
+                    @endforelse
+                </div>
+                <span class="qd-note" id="qdTermsNote"></span>
+                <div class="qd-f qd-f--wide qd-f--top" id="fld-terms_custom" data-field="terms_custom" data-tab="condiciones">
+                    <label for="qd-tcustom">Texto adicional <span class="qd-opt">(opcional)</span></label>
+                    <textarea id="qd-tcustom" class="qd-in qd-ta" name="terms_custom" rows="1" placeholder="Condición especial solo para esta cotización" @disabled($ro)>{{ $q['terms_custom'] ?? '' }}</textarea>
+                </div>
+            </div>
+        </section>
+    </div>
+</section>

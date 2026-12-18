@@ -41,6 +41,7 @@ class Quote extends Model
         'total',
         'valid_until',
         'delivery_time',
+        'delivery_date',
         'sent_at',
         'last_reminder_sent_at',
         'accepted_at',
@@ -49,6 +50,32 @@ class Quote extends Model
         'terms_conditions',
         'terms_selection',
         'converted_to_order_id',
+        // Cotizaciones v2 (diseño SAP, 13 dic 2026). Ver 2026_12_13_600000_add_sap_fields_to_quotes.
+        'contact_id',
+        'discount_percent',
+        'warranty',
+        'payment_terms',
+        'internal_notes',
+        'cfdi_use',
+        'tax_regime',
+        'fiscal_zip',
+        'sat_payment_method',
+        'sat_payment_form',
+        'credit_days',
+        'advance_percent',
+        'shipping_method',
+        'shipping_carrier',
+        'shipping_address_id',
+        'shipping_cost',
+        'service_type_id',
+        'service_date',
+        'service_time',
+        'service_duration',
+        'technician_user_id',
+        'service_address_id',
+        // Cambios de diseño 13 dic (2026_12_13_700000): almacén de cabecera y varios técnicos.
+        'warehouse_id',
+        'service_technician_ids',
     ];
 
     protected $casts = [
@@ -61,11 +88,17 @@ class Quote extends Model
         'isr_retention_total'  => 'decimal:2',
         'total'                => 'decimal:2',
         'valid_until'          => 'date',
+        'delivery_date'        => 'date',
         'terms_selection'      => 'array',
         'sent_at'              => 'datetime',
         'last_reminder_sent_at' => 'datetime',
         'accepted_at'          => 'datetime',
         'rejected_at'          => 'datetime',
+        'discount_percent'     => 'decimal:2',
+        'advance_percent'      => 'decimal:2',
+        'shipping_cost'        => 'decimal:2',
+        'service_date'         => 'date',
+        'service_technician_ids' => 'array',
     ];
 
     public function createdBy(): BelongsTo
@@ -119,6 +152,33 @@ class Quote extends Model
         return $this->hasMany(SalesOrder::class);
     }
 
+    // ── Cotizaciones v2 (diseño SAP) ─────────────────────────────────────────
+
+    public function contact(): BelongsTo
+    {
+        return $this->belongsTo(CustomerContact::class, 'contact_id');
+    }
+
+    public function serviceType(): BelongsTo
+    {
+        return $this->belongsTo(ServiceType::class);
+    }
+
+    public function technician(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'technician_user_id');
+    }
+
+    public function shippingAddress(): BelongsTo
+    {
+        return $this->belongsTo(CustomerAddress::class, 'shipping_address_id');
+    }
+
+    public function serviceAddress(): BelongsTo
+    {
+        return $this->belongsTo(CustomerAddress::class, 'service_address_id');
+    }
+
     public function scopeByStatus($query, string $status)
     {
         return $query->where('status', $status);
@@ -130,6 +190,25 @@ class Quote extends Model
             return true;
         }
         return in_array($this->status, ['draft', 'sent']);
+    }
+
+    /**
+     * Entrega general para vistas y PDF: la fecha (DD/MM/AAAA) si la hay; si no, el texto anterior
+     * (delivery_time, cotizaciones previas a la fecha). null si no hay ninguno.
+     */
+    public function deliveryLabel(): ?string
+    {
+        if ($this->delivery_date) {
+            return \App\Support\SapDate::d($this->delivery_date);
+        }
+
+        return filled($this->delivery_time) ? (string) $this->delivery_time : null;
+    }
+
+    /** «Fecha de entrega» con fecha; «Tiempo de entrega» con el texto anterior. */
+    public function deliveryCaption(): string
+    {
+        return $this->delivery_date ? 'Fecha de entrega' : 'Tiempo de entrega';
     }
 
     public function getIsExpiredAttribute(): bool
@@ -160,11 +239,12 @@ class Quote extends Model
     public static function statusLabel(string $status): string
     {
         return match($status) {
-            'draft'    => 'Borrador',
+            // Nomenclatura SAP ECC / S/4HANA (ver QuoteCatalogs::STATUS).
+            'draft'    => 'Abierta',
             'sent'     => 'Enviada',
-            'accepted' => 'Aceptada',
+            'accepted' => 'Tratada completamente',
             'rejected' => 'Rechazada',
-            'expired'  => 'Vencida',
+            'expired'  => 'Validez vencida',
             default    => $status,
         };
     }

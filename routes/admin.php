@@ -110,13 +110,13 @@ Route::controller(UserManageController::class)
 Route::controller(ClientManageController::class)
     ->middleware('permission:clients')
     ->group(function () {
-        Route::get('/clientes', 'index')->name('clients.index');
+        Route::get('/clientes', 'index')->name('clients.index')->middleware('sap.clients.prefer');
         Route::post('/clientes/crear-usuario/', 'store')->name('clients.store')->middleware('permission:clients,create');
         Route::post('/clientes/parse-cfdi', 'parseCfdi')->name('clients.parse-cfdi');
         Route::get('/clientes/editar-cliente/{id}', 'edit')->name('clients.edit')->middleware('permission:clients,edit');
         Route::put('/clientes/editar-cliente/{id}', 'update')->name('clients.update')->middleware('permission:clients,edit');
         Route::delete('/clientes/eliminar-cliente/{id}', 'destroy')->name('clients.destroy')->middleware('permission:clients,delete');
-        Route::get('/clientes/informacion/{id}', 'information')->name('clients.information');
+        Route::get('/clientes/informacion/{id}', 'information')->name('clients.information')->middleware('sap.clients.prefer');
         Route::post('/clientes/{id}/acceso', 'grantAccess')->name('clients.grant-access')->middleware('permission:clients,edit');
         Route::patch('/clientes/{id}/estado', 'updateStatus')->name('clients.update-status')->middleware('permission:clients,edit');
         Route::patch('/clientes/{id}/portal', 'updatePortalAccess')->name('clients.update-portal-access')->middleware('permission:clients,edit');
@@ -208,10 +208,10 @@ Route::controller(SupplierProductImportExportController::class)
 Route::controller(ProductController::class)
     ->middleware('permission:products')
     ->group(function () {
-        Route::get('/productos', 'index')->name('products.index');
-        Route::get('/productos/nuevo', 'create')->name('products.create')->middleware('permission:products,create');
+        Route::get('/productos', 'index')->name('products.index')->middleware('sap.prefer');
+        Route::get('/productos/nuevo', 'create')->name('products.create')->middleware(['permission:products,create', 'sap.prefer']);
         Route::post('/productos/nuevo', 'store')->name('products.store')->middleware('permission:products,create');
-        Route::get('/productos/editar/{id}', 'edit')->name('products.edit')->middleware('permission:products,edit');
+        Route::get('/productos/editar/{id}', 'edit')->name('products.edit')->middleware(['permission:products,edit', 'sap.prefer']);
         Route::put('/productos/editar/{id}', 'update')->name('products.update')->middleware('permission:products,edit');
         Route::delete('/productos/eliminar/{id}', 'destroy')->name('products.destroy')->middleware('permission:products,delete');
         Route::post('/productos/{id}/imagenes/reordenar', 'reorderImages')->name('products.images.reorder')->middleware('permission:products,edit');
@@ -358,6 +358,7 @@ Route::controller(InventoryController::class)
     ->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/movimientos', 'store')->name('store')->middleware('permission:inventory,create');
+        Route::get('/kardex/{product}', 'kardex')->name('kardex');
         Route::get('/almacenes', 'warehousesIndex')->name('warehouses.index');
         Route::post('/almacenes', 'warehousesStore')->name('warehouses.store')->middleware('permission:inventory,create');
         Route::put('/almacenes/{id}', 'warehousesUpdate')->name('warehouses.update')->middleware('permission:inventory,edit');
@@ -369,6 +370,22 @@ Route::controller(InventoryController::class)
         Route::delete('/edicion-masiva/vistas/{id}', 'destroyBulkEditView')->name('bulk-edit.views.destroy')->middleware('permission:inventory,delete');
     });
 
+// Documentos de inventario (Logística › Gestión de materiales › Inventarios) — diseño aprobado 16 dic 2026.
+Route::controller(\App\Http\Controllers\Backend\InventoryDocumentController::class)
+    ->middleware('permission:inventory')
+    ->prefix('inventario/documentos')
+    ->name('inventory.docs.')
+    ->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/kardex', 'kardex')->name('kardex');
+        Route::get('/crear', 'create')->name('create')->middleware('permission:inventory,create');
+        Route::post('/', 'store')->name('store')->middleware('permission:inventory,create');
+        Route::get('/{document}/editar', 'edit')->name('edit')->whereNumber('document');
+        Route::put('/{document}', 'update')->name('update')->whereNumber('document')->middleware('permission:inventory,edit');
+        Route::post('/{document}/contabilizar', 'post')->name('post')->whereNumber('document')->middleware('permission:inventory,edit');
+        Route::delete('/{document}', 'destroy')->name('destroy')->whereNumber('document')->middleware('permission:inventory,delete');
+    });
+
 // ============================================================
 // Cotizaciones
 // ============================================================
@@ -377,17 +394,18 @@ Route::controller(QuoteController::class)
     ->prefix('cotizaciones')
     ->name('quotes.')
     ->group(function () {
-        Route::get('/', 'index')->name('index');
-        Route::get('/crear', 'create')->name('create')->middleware('permission:quotes,create');
+        // sap.quotes.prefer: con ui.sap_quotes_default encendido llevan a /admin/cotizaciones-v2 (?clasica=1 se queda).
+        Route::get('/', 'index')->name('index')->middleware('sap.quotes.prefer');
+        Route::get('/crear', 'create')->name('create')->middleware(['permission:quotes,create', 'sap.quotes.prefer']);
         Route::post('/', 'store')->name('store')->middleware('permission:quotes,create');
         Route::get('/buscar-productos', 'searchProducts')->name('search-products');
         Route::get('/buscar-servicios', 'searchServices')->name('search-services');
         Route::get('/terminos/preview', 'termsPreview')->name('terms-preview');
         // Vista previa del PDF con los datos sin guardar del asistente (create/edit); no persiste nada.
         Route::post('/vista-previa-pdf', 'pdfDraft')->name('pdf-draft');
-        Route::get('/{quote}', 'show')->name('show');
+        Route::get('/{quote}', 'show')->name('show')->middleware('sap.quotes.prefer');
         Route::get('/{quote}/guardada', 'embeddedSaved')->name('embedded-saved');
-        Route::get('/{quote}/editar', 'edit')->name('edit')->middleware('permission:quotes,edit');
+        Route::get('/{quote}/editar', 'edit')->name('edit')->middleware(['permission:quotes,edit', 'sap.quotes.prefer']);
         Route::put('/{quote}', 'update')->name('update')->middleware('permission:quotes,edit');
         Route::delete('/{quote}', 'destroy')->name('destroy')->middleware('permission:quotes,delete');
         Route::get('/{quote}/pdf', 'downloadPdf')->name('pdf');
@@ -409,7 +427,7 @@ Route::controller(PipelineController::class)
     ->prefix('pipelines')
     ->name('pipelines.')
     ->group(function () {
-        Route::get('/', 'index')->name('index');
+        Route::get('/', 'index')->name('index')->middleware('sap.deals.prefer');
         Route::post('/', 'store')->name('store')->middleware('permission:pipeline,create');
         Route::put('/{pipeline}', 'update')->name('update')->middleware('permission:pipeline,edit');
         Route::delete('/{pipeline}', 'destroy')->name('destroy')->middleware('permission:pipeline,delete');
@@ -461,13 +479,14 @@ Route::controller(DealController::class)
     ->prefix('negocios')
     ->name('deals.')
     ->group(function () {
-        Route::get('/', 'index')->name('index');
-        Route::get('/tabla', 'table')->name('table');
-        Route::get('/crear', 'create')->name('create')->middleware('permission:deals,create');
+        // sap.deals.prefer: con ui.sap_deals_default encendido llevan a Negocios v2 (?clasica=1 se queda aquí).
+        Route::get('/', 'index')->name('index')->middleware('sap.deals.prefer');
+        Route::get('/tabla', 'table')->name('table')->middleware('sap.deals.prefer');
+        Route::get('/crear', 'create')->name('create')->middleware(['permission:deals,create', 'sap.deals.prefer']);
         Route::post('/', 'store')->name('store')->middleware('permission:deals,create');
-        Route::get('/{deal}/editar', 'edit')->name('edit')->middleware('permission:deals,edit');
+        Route::get('/{deal}/editar', 'edit')->name('edit')->middleware(['permission:deals,edit', 'sap.deals.prefer']);
         Route::put('/{deal}', 'update')->name('update')->middleware('permission:deals,edit');
-        Route::get('/{deal}', 'show')->name('show');
+        Route::get('/{deal}', 'show')->name('show')->middleware('sap.deals.prefer');
         Route::post('/{deal}/mover-etapa', 'moveStage')->name('move-stage')->middleware('permission:deals,edit');
         Route::delete('/{deal}', 'destroy')->name('destroy')->middleware('permission:deals,delete');
     });
@@ -475,7 +494,7 @@ Route::controller(DealController::class)
 // ============================================================
 // Tareas (generadas por automatizaciones, ej. "sin correo"/"sin WhatsApp")
 // ============================================================
-Route::get('/tareas', [TaskController::class, 'index'])->name('tasks.index');
+Route::get('/tareas', [TaskController::class, 'index'])->name('tasks.index')->middleware('sap.tasks.prefer');
 
 // Ventas > Productos: tabla de consulta para el equipo comercial
 Route::get('/ventas/productos', [SalesProductController::class, 'index'])
@@ -489,7 +508,7 @@ Route::middleware('permission:sales-products')->prefix('/ventas/productos/vistas
 });
 
 Route::post('/tareas', [TaskController::class, 'store'])->name('tasks.store');
-Route::get('/tareas/{task}', [TaskController::class, 'show'])->withTrashed()->name('tasks.show');
+Route::get('/tareas/{task}', [TaskController::class, 'show'])->withTrashed()->name('tasks.show')->middleware('sap.tasks.prefer');
 Route::put('/tareas/{task}', [TaskController::class, 'update'])->name('tasks.update');
 Route::post('/tareas/{task}/notas', [TaskController::class, 'storeNote'])->name('tasks.notes.store');
 Route::delete('/tareas/{task}', [TaskController::class, 'destroy'])->name('tasks.destroy');
@@ -710,9 +729,10 @@ Route::controller(WhatsappFunnelController::class)
     ->prefix('embudo-de-venta')
     ->name('whatsapp-funnel.')
     ->group(function () {
-        Route::get('/', 'index')->name('index');
+        // Con el Embudo v2 encendido, el tablero y la Configuración clásicos llevan a la vista nueva (sap.funnel.prefer).
+        Route::get('/', 'index')->name('index')->middleware('sap.funnel.prefer');
         // Configuración del embudo: qué WhatsApp se usa y desde qué correo se contesta.
-        Route::get('/configuracion', [\App\Http\Controllers\Backend\FunnelSettingsController::class, 'edit'])->name('settings')->middleware('permission:sales-funnel,edit');
+        Route::get('/configuracion', [\App\Http\Controllers\Backend\FunnelSettingsController::class, 'edit'])->name('settings')->middleware(['permission:sales-funnel,edit', 'sap.funnel.prefer']);
         Route::post('/configuracion', [\App\Http\Controllers\Backend\FunnelSettingsController::class, 'update'])->name('settings.update')->middleware('permission:sales-funnel,edit');
         Route::post('/configuracion/probar-correo', [\App\Http\Controllers\Backend\FunnelSettingsController::class, 'testMail'])->name('settings.test-mail')->middleware(['permission:sales-funnel,edit', 'throttle:6,1']);
         // Fase 14 (quick action "WhatsApp" de la tarjeta de Deal): busca o
@@ -795,8 +815,9 @@ Route::controller(SalesOrderController::class)
     ->prefix('pedidos')
     ->name('sales-orders.')
     ->group(function () {
-        Route::get('/', 'index')->name('index');
-        Route::get('/{salesOrder}', 'show')->name('show');
+        // sap.orders.prefer: con ui.sap_orders_default encendido llevan a /admin/pedidos-v2 (?clasica=1 se queda).
+        Route::get('/', 'index')->name('index')->middleware('sap.orders.prefer');
+        Route::get('/{salesOrder}', 'show')->name('show')->middleware('sap.orders.prefer');
         Route::patch('/{salesOrder}/estado', 'updateStatus')->name('update-status')->middleware('permission:sales-orders,edit');
         Route::patch('/{salesOrder}/items/{item}/entrega', 'registerDelivery')->name('register-delivery')->middleware('permission:sales-orders,edit');
     });

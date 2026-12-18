@@ -1,0 +1,49 @@
+/* Tabla ALV compacta de solo lectura (x-sap.mini-table), estilos literales del diseño («tbN»). */
+.sap-mt { background: #ffffff; border: 1px solid #e6e8eb; border-radius: 7px; overflow: visible; font-family: Inter, sans-serif; }
+.sap-mt__head { padding: 7px 14px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; border-bottom: 1px solid #e6e8eb; min-height: 36px; box-sizing: border-box; }
+.sap-mt__title { margin: 0; font-size: 14px; font-weight: 800; color: #17191c; }
+.sap-mt__prop { font-size: 10.5px; font-weight: 700; color: #4b5563; background: #f0f1f3; border-radius: 4px; padding: 1px 6px; }
+.sap-mt__meta { margin-left: auto; font-size: 12px; color: #4b5563; }
+.sap-mt__bar { position: relative; z-index: 3; height: 34px; padding: 0 10px; background: #f3f4f6; border-bottom: 1px solid #d4d7dc; display: flex; align-items: center; gap: 2px; box-sizing: border-box; }
+.sap-mt__btn { position: relative; width: 28px; height: 28px; flex-shrink: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border: 1px solid transparent; border-radius: 5px; background: transparent; color: #374151; cursor: pointer; padding: 0; }
+.sap-mt__btn:hover, .sap-mt__btn:focus-visible { background: #ffffff; border-color: #c4c9cf; outline: none; }
+.sap-mt__sep { width: 1px; height: 20px; background: #d4d7dc; margin: 0 5px; flex-shrink: 0; }
+.sap-mt__tip { display: none; position: absolute; top: 34px; left: 0; width: 240px; white-space: normal; text-align: left; background: #17191c; color: #ffffff; border-radius: 8px; padding: 8px 10px; font: 500 12px/1.45 Inter, sans-serif; box-shadow: 0 10px 28px rgba(15, 23, 42, .28); z-index: 1000; pointer-events: none; }
+.sap-mt__tip b { display: block; font-weight: 700; font-size: 12.5px; margin-bottom: 2px; }
+.sap-mt__tip span { display: block; color: #cbd2db; }
+.sap-mt__tip em { display: inline-block; margin-top: 6px; font: 600 10.5px Inter, sans-serif; font-style: normal; color: #e5e7eb; background: #2b3037; border: 1px solid #3b424c; border-radius: 4px; padding: 0 5px; }
+.sap-mt__btn:hover .sap-mt__tip, .sap-mt__btn:focus-visible .sap-mt__tip { display: block; }
+.sap-mt__act { margin-left: auto; height: 26px; display: flex; align-items: center; gap: 5px; padding: 0 10px 0 8px; border: 1px solid #c4c9cf; border-radius: 5px; background: #ffffff; color: #374151; font: 700 11.5px Inter, sans-serif; cursor: pointer; white-space: nowrap; text-decoration: none; }
+.sap-mt__act:hover { border-color: #f97316; color: #c2410c; }
+.sap-mt__wrap { overflow-x: auto; background: #ffffff; }
+.sap-mt__table { width: 100%; border-collapse: separate; border-spacing: 0; font: 400 12px Inter, sans-serif; color: #1f2937; }
+.sap-mt__table thead th { height: 24px; padding: 0; background: #e4e7eb; border-right: 1px solid #c4c9cf; border-bottom: 1px solid #c4c9cf; text-align: left; }
+.sap-mt__table thead th.is-sorted { background: #d8dee5; }
+.sap-mt__table thead th.sap-mt__rn { width: 34px; background: #dfe3e8; font: 700 10.5px Inter, sans-serif; color: #4b5563; text-align: center; }
+.sap-mt__hb { width: 100%; height: 24px; border: 0; background: transparent; display: flex; align-items: center; justify-content: flex-start; gap: 3px; padding: 0 7px 0 6px; font: 600 11.5px Inter, sans-serif; color: #1f2937; cursor: pointer; white-space: nowrap; overflow: hidden; }
+.sap-mt__hb span { overflow: hidden; text-overflow: ellipsis; }
+th.is-right .sap-mt__hb { justify-content: flex-end; }
+.sap-mt__arrow { flex-shrink: 0; }
+th:not(.is-sorted) .sap-mt__arrow { display: none; }
+.sap-mt__tr { background: #ffffff; cursor: default; }
+.sap-mt__tr.is-alt { background: #f7f8fa; }
+.sap-mt__tr[aria-selected="true"] { background: #fff4ec; }
+.sap-mt__tr th.sap-mt__rn { width: 34px; height: 23px; padding: 0; background: #eceff2; border-right: 1px solid #c4c9cf; border-bottom: 1px solid #d4d7dc; font: 500 10.5px Inter, sans-serif; color: #4b5563; text-align: center; font-variant-numeric: tabular-nums; }
+.sap-mt__tr[aria-selected="true"] th.sap-mt__rn { background: #f9b98a; color: #7c2d12; font-weight: 800; }
+.sap-mt__tr td { height: 23px; box-sizing: border-box; padding: 0 7px 0 6px; border-right: 1px solid #e3e6ea; border-bottom: 1px solid #e3e6ea; text-align: left; color: #1f2937; font-weight: 400; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 360px; line-height: 22px; font-variant-numeric: tabular-nums; user-select: none; }
+.sap-mt__tr td.is-right { text-align: right; font-weight: 500; }
+.sap-mt__tr td.is-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; }
+.sap-mt__tr td.is-bold { font-weight: 600; color: #17191c; }
+.sap-mt__tr td.is-muted { color: #6b7280; }
+.sap-mt__a { cursor: pointer; font-weight: 600; color: #1d4ed8; text-decoration: none; }
+.sap-mt__a:hover { text-decoration: underline; }
+.sap-mt__chip { display: inline-flex; align-items: center; gap: 5px; height: 17px; box-sizing: border-box; padding: 0 7px; border-radius: 999px; font: 600 11px Inter, sans-serif; line-height: 17px; vertical-align: middle; }
+.sap-mt__dot { width: 6px; height: 6px; border-radius: 50%; }
+.sap-mt__foot { min-height: 28px; padding: 4px 12px; box-sizing: border-box; background: #f3f4f6; border-top: 1px solid #d4d7dc; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; font-size: 12px; color: #374151; font-variant-numeric: tabular-nums; border-radius: 0 0 7px 7px; }
+.sap-mt__foot b { color: #17191c; }
+.sap-mt__num { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; }
+.sap-mt__sel { margin-left: auto; color: #4b5563; }
+.sap-mt__empty { padding: 16px 14px; font-size: 12.5px; color: #4b5563; background: #ffffff; border-radius: 0 0 7px 7px; }
+
+/* Sin botones (tabla vacía) la barra no se pinta como franja gris. */
+.sap-mt__bar:not(:has(*)) { display: none; }

@@ -167,6 +167,13 @@ class AudienceBuilder
     /** Limpia la definición: descarta campos/operadores desconocidos y reglas sin valor (filas a medio llenar). */
     public function normalizeSpec(array $spec): array
     {
+        if (($spec['type'] ?? null) === Audience::TYPE_MANUAL) {
+            // Personalizada manual: solo leads de audience_members; sin reglas.
+            $id = is_numeric($spec['audience_id'] ?? null) ? (int) $spec['audience_id'] : 0;
+
+            return ['entity' => 'leads', 'match' => 'all', 'rules' => [], 'type' => Audience::TYPE_MANUAL, 'audience_id' => max(0, $id)];
+        }
+
         $entity = in_array($spec['entity'] ?? null, array_keys(Audience::ENTITIES), true) ? $spec['entity'] : 'leads';
         $match = ($spec['match'] ?? 'all') === 'any' ? 'any' : 'all';
         $fields = self::fields();
@@ -240,6 +247,12 @@ class AudienceBuilder
         }
     }
 
+    /** Spec normalizada de una audiencia personalizada manual. */
+    private function isManual(array $spec): bool
+    {
+        return ($spec['type'] ?? null) === Audience::TYPE_MANUAL;
+    }
+
     private function includes(array $spec, string $type): bool
     {
         return $spec['entity'] === 'both' || $spec['entity'] === $type;
@@ -256,7 +269,11 @@ class AudienceBuilder
         }
 
         $q = Lead::query()->notMerged(); // los leads unificados en otro son el mismo contacto
-        $this->applyRules($q, $spec, 'leads');
+        if ($this->isManual($spec)) {
+            $q->whereIn('leads.id', DB::table('audience_members')->select('lead_id')->where('audience_id', $spec['audience_id']));
+        } else {
+            $this->applyRules($q, $spec, 'leads');
+        }
         if (($s = trim($search)) !== '') {
             $like = '%' . $s . '%';
             $q->where(fn ($w) => $w->where('leads.contact_name', 'like', $like)
@@ -273,7 +290,7 @@ class AudienceBuilder
     public function customerQuery(array $spec, string $search = ''): ?Builder
     {
         $spec = $this->normalizeSpec($spec);
-        if (! $this->includes($spec, 'customers')) {
+        if ($this->isManual($spec) || ! $this->includes($spec, 'customers')) {
             return null;
         }
 

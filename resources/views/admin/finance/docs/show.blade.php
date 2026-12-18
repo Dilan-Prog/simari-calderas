@@ -39,7 +39,7 @@
         ]">
         <a href="{{ route($r . '.statement', $doc->{$pc}) }}" class="erp-btn">Estado de cuenta</a>
         @if ($doc->isOpen() && $user->hasPermission('payments', 'create'))
-            <a href="{{ route('admin.payments.create', ['direction' => $isRec ? 'in' : 'out', $pc => $doc->{$pc}, 'doc' => $doc->id]) }}" class="erp-btn erp-btn--primary">{{ $isRec ? 'Registrar cobro' : 'Registrar pago' }}</a>
+            <a href="{{ \App\Support\SapPaymentsUi::createUrl(['direction' => $isRec ? 'in' : 'out', $pc => $doc->{$pc}, 'doc' => $doc->id]) }}" class="erp-btn erp-btn--primary">{{ $isRec ? 'Registrar cobro' : 'Registrar pago' }}</a>
         @endif
         @if (!$cancelled && $user->hasPermission($cfg['perm'], 'edit'))
             <a href="{{ route($r . '.edit', $doc->id) }}" class="erp-btn">Editar</a>
@@ -113,7 +113,7 @@
                         @forelse ($applications as $a)
                             @php $p = $a->payment; @endphp
                             <tr class="fin-prow">
-                                <td class="erp-cell-folio fin-p-folio"><a href="{{ route('admin.payments.show', $p->id) }}">{{ $p->number }}</a></td>
+                                <td class="erp-cell-folio fin-p-folio"><a href="{{ \App\Support\SapPaymentsUi::showUrl($p->id) }}">{{ $p->number }}</a></td>
                                 <td class="fin-p-date" data-label="Fecha">{{ $p->payment_date->format('d/m/Y') }}</td>
                                 <td class="fin-p-method" data-label="Método / referencia">{{ $p->paymentMethod?->name ?? '—' }}@if ($p->reference)<div class="erp-cell-sub">{{ $p->reference }}</div>@endif</td>
                                 <td class="is-num fin-p-amt" data-label="Aplicado ({{ $symbol }})">${{ number_format($a->amount_applied, 2) }}
