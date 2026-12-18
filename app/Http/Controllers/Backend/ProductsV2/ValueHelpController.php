@@ -9,6 +9,7 @@ use App\Models\MaterialType;
 use App\Models\Products;
 use App\Models\Setting;
 use App\Models\Supplier;
+use App\Models\SupplierCatalogItem;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -25,7 +26,7 @@ use Illuminate\Validation\Rule;
  */
 class ValueHelpController extends Controller
 {
-    private const ENTITIES = ['brands', 'categories', 'suppliers', 'tags', 'material-types', 'currencies', 'units', 'availability', 'products'];
+    private const ENTITIES = ['brands', 'categories', 'suppliers', 'tags', 'material-types', 'currencies', 'units', 'availability', 'products', 'supplier-skus'];
 
     /** Tipo de cada unidad (columna «Tipo» del diseño). */
     private const UNIT_KINDS = ['pieza' => 'Conteo', 'juego' => 'Conteo', 'kit' => 'Conteo', 'metro' => 'Longitud', 'kg' => 'Peso', 'litro' => 'Volumen'];
@@ -56,6 +57,7 @@ class ValueHelpController extends Controller
         'currencies' => ['Seleccionar moneda', ['moneda', 'monedas'], 'Buscar por código o moneda…', '640px', ['MXN', 'Usar predeterminada (MXN)']],
         'units' => ['Seleccionar unidad de medida', ['unidad', 'unidades'], 'Buscar por código o unidad…', '600px', ['pieza', 'Usar predeterminada (Pieza)']],
         'availability' => ['Seleccionar disponibilidad', ['disponibilidad', 'disponibilidades'], 'Buscar por nombre, descripción o código…', '680px', ['draft', 'Usar predeterminada (Borrador)']],
+        'supplier-skus' => ['Seleccionar SKU del proveedor', ['SKU', 'SKU'], 'Buscar por SKU o nombre del proveedor…', '760px', null],
         'products' => ['Seleccionar producto', ['producto', 'productos'], 'Buscar por SKU o nombre…', '900px', null],
     ];
 
@@ -73,6 +75,7 @@ class ValueHelpController extends Controller
             'units' => $this->units(),
             'availability' => $this->availability(),
             'products' => $this->products($request),
+            'supplier-skus' => $this->supplierSkus($request),
         };
         [$title, $noun, $ph, $width, $default] = self::META[$entity];
         $data['meta'] = array_filter([
@@ -104,6 +107,7 @@ class ValueHelpController extends Controller
             'suppliers' => $this->createSupplier($request),
             'tags' => $this->createTag($request),
             'material-types' => $this->createMaterialType($request),
+            'supplier-skus' => $this->createSupplierSku($request),
             default => abort(405, 'Esta lista no permite altas desde la ayuda.'),
         };
     }
@@ -243,6 +247,85 @@ class ValueHelpController extends Controller
             ],
             'rows' => $rows,
         ]) + $this->crudUrls('suppliers', $fields, $fields, false);
+    }
+
+    /**
+     * Catálogo del proveedor elegido (?supplier_id=): su SKU, el nombre con que lo vende y el costo.
+     * La fila se identifica por el SKU, que es lo que se guarda en el producto (primary_supplier_sku).
+     */
+    private function supplierSkus(Request $request): array
+    {
+        $supplierId = (int) $request->query('supplier_id');
+        $supplier = $supplierId ? Supplier::find($supplierId) : null;
+        $rows = ! $supplier ? collect() : SupplierCatalogItem::query()->where('supplier_id', $supplier->id)->orderBy('sku')->get()
+            ->map(fn ($i) => $this->supplierSkuRow($i))->values();
+
+        $fields = [
+            ['key' => 'sku', 'label' => 'SKU del proveedor', 'required' => true, 'maxlength' => 100],
+            ['key' => 'name', 'label' => 'Nombre con que lo vende', 'required' => true, 'maxlength' => 150],
+            ['key' => 'cost', 'label' => 'Costo (MXN)', 'maxlength' => 14],
+        ];
+        $canManage = $supplier && $this->canCreateProducts() && $this->canDo('suppliers', 'edit');
+
+        return array_filter([
+            'columns' => [
+                ['key' => 'sku', 'label' => 'SKU del proveedor', 'mono' => true, 'width' => '160px'],
+                ['key' => 'name', 'label' => 'Nombre del proveedor'],
+                ['key' => 'cost_txt', 'label' => 'Costo', 'type' => 'number', 'width' => '120px'],
+            ],
+            'rows' => $rows,
+            'createFields' => $canManage ? $fields : null,
+            'createUrl' => $canManage ? route('admin.products-v2.f4.store', ['entity' => 'supplier-skus', 'supplier_id' => $supplier->id]) : null,
+            'editFields' => $canManage ? $fields : null,
+            'editUrl' => $canManage ? route('admin.products-v2.f4.supplier-sku.update', ['supplier' => $supplier->id, 'sku' => 0]) : null,
+        ]);
+    }
+
+    public static function supplierSkuRow(SupplierCatalogItem $i): array
+    {
+        return [
+            'id' => $i->sku,
+            'label' => $i->sku,
+            'sku' => $i->sku,
+            'name' => $i->name,
+            'description' => $i->name,
+            'cost' => $i->cost !== null ? (string) $i->cost : '',
+            'cost_txt' => $i->cost !== null ? '$' . number_format((float) $i->cost, 2) : '—',
+            'inactive' => false,
+        ];
+    }
+
+    /** Reglas del formulario de la lupa «SKU del proveedor» (alta y edición). */
+    public static function supplierSkuRules(int $supplierId, ?int $ignoreId = null): array
+    {
+        return [
+            'sku' => ['required', 'string', 'max:100', Rule::unique('supplier_catalog_items', 'sku')->where('supplier_id', $supplierId)->ignore($ignoreId)],
+            'name' => ['required', 'string', 'max:150'],
+            'cost' => ['nullable', 'regex:/^\d{1,10}(\.\d{1,2})?$/'],
+        ];
+    }
+
+    public const SUPPLIER_SKU_MESSAGES = [
+        'sku.required' => 'Escribe el SKU del proveedor.',
+        'sku.unique' => 'Este proveedor ya tiene ese SKU.',
+        'name.required' => 'Escribe el nombre con que lo vende el proveedor.',
+        'cost.regex' => 'Costo: solo número con hasta 2 decimales.',
+    ];
+
+    private function createSupplierSku(Request $request): JsonResponse
+    {
+        abort_unless($this->canDo('suppliers', 'edit'), 403, 'No tienes permiso para editar el catálogo de Proveedores.');
+        $supplier = Supplier::findOrFail((int) $request->query('supplier_id', $request->input('supplier_id')));
+        $request->merge(['sku' => trim((string) $request->input('sku')), 'cost' => str_replace([',', '$', ' '], '', (string) $request->input('cost'))]);
+        $data = $request->validate(self::supplierSkuRules($supplier->id), self::SUPPLIER_SKU_MESSAGES);
+        $item = SupplierCatalogItem::create([
+            'supplier_id' => $supplier->id,
+            'sku' => $data['sku'],
+            'name' => trim($data['name']),
+            'cost' => ($data['cost'] ?? '') !== '' ? $data['cost'] : null,
+        ]);
+
+        return response()->json(['row' => self::supplierSkuRow($item)], 201);
     }
 
     private function tags(): array

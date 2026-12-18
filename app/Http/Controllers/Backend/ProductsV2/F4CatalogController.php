@@ -98,6 +98,28 @@ class F4CatalogController extends Controller
         return response()->json(['deleted' => true, 'message' => 'Se eliminó la categoría «' . $c->name . '».']);
     }
 
+    /** Edita un artículo del catálogo del proveedor; si cambia el SKU, también en los productos ligados. */
+    public function updateSupplierSku(Request $request, int $supplier, string $sku): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($user && ($user->hasPermission('products', 'edit') || $user->hasPermission('products', 'create')), 403);
+        abort_unless($user->hasPermission('suppliers', 'edit'), 403, 'No tienes permiso para editar el catálogo de Proveedores.');
+        $item = \App\Models\SupplierCatalogItem::where('supplier_id', $supplier)->where('sku', $sku)->firstOrFail();
+
+        $request->merge(['sku' => trim((string) $request->input('sku', $item->sku)), 'cost' => str_replace([',', '$', ' '], '', (string) $request->input('cost'))]);
+        $data = $request->validate(ValueHelpController::supplierSkuRules($supplier, $item->id), ValueHelpController::SUPPLIER_SKU_MESSAGES);
+
+        DB::transaction(function () use ($item, $data, $supplier) {
+            $old = $item->sku;
+            $item->fill(['sku' => $data['sku'], 'name' => trim($data['name']), 'cost' => ($data['cost'] ?? '') !== '' ? $data['cost'] : null])->save();
+            if ($old !== $item->sku) {
+                DB::table('suppliers_products')->where('supplier_id', $supplier)->where('sku', $old)->update(['sku' => $item->sku, 'updated_at' => now()]);
+            }
+        });
+
+        return response()->json(['row' => ValueHelpController::supplierSkuRow($item)]);
+    }
+
     // ---------------------------------------------------------------- edición
 
     private function updateBrand(Request $request, Brand $brand): JsonResponse

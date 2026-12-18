@@ -1790,6 +1790,14 @@ class ProductController extends Controller
             ['supplier_id' => (int) $request->input('primary_supplier_id'), 'product_id' => $product->id],
             ['sku' => $request->filled('primary_supplier_sku') ? trim((string) $request->input('primary_supplier_sku')) : null, 'is_primary' => true]
         );
+        // SKU elegido del catálogo del proveedor (lupa): su costo pasa al vínculo si aún no tiene.
+        if ($row->sku && $row->cost === null) {
+            $item = \App\Models\SupplierCatalogItem::where('supplier_id', $row->supplier_id)->where('sku', $row->sku)->first();
+            if ($item && $item->cost !== null) {
+                $row->cost = $item->cost;
+                $row->save();
+            }
+        }
         SupplierProduct::demoteOtherPrimaries($product->id, $row->id);
         ProductAudit::log($product, 'suppliers', $before, $this->primarySupplierSnapshot($product));
     }
