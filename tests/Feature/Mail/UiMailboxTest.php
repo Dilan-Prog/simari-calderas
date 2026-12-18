@@ -295,7 +295,10 @@ class UiMailboxTest extends TestCase
     public function test_el_menu_lateral_tiene_gestion_de_correos(): void
     {
         $this->imapMock();
-        $this->actingAs($this->admin)->get(route('admin.emails.index'))->assertOk()
-            ->assertSee('data-label="Gestión de correos"', false);
+        $this->actingAs($this->admin)->get(route('admin.emails.index'))->assertOk();
+        // El menú lateral se retiró: el módulo sale en el menú del encabezado SAP (árbol de navegación).
+        $tree = json_encode($this->getJson(route('admin.nav.tree'))->assertOk()->json('sections'), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $this->assertStringContainsString('"label":"Gestión de correos"', $tree);
+        $this->assertStringContainsString('"url":"' . route('admin.emails.index') . '"', $tree);
     }
 }
