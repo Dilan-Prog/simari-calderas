@@ -656,6 +656,7 @@
                 '<button type="button" class="pl-btnp pl-btnp--lg" data-dlg-close>Listo</button></div>'
         });
         var el = h.el, laySel = el.querySelector('[data-c-lay]');
+        if (window.SAP && window.SAP.layoutDefault) window.SAP.layoutDefault(laySel, { layouts: function () { return layouts; }, url: function (id) { return layoutsUrl(id); } });
         function draw() {
             var cols = grid.allColumns, nKey = cols.filter(function (c) { return c.frozen; }).length;
             el.querySelector('[data-c-count]').textContent = 'COLUMNAS · ' + cols.filter(function (c) { return c.visible; }).length + ' de ' + cols.length + ' visibles';

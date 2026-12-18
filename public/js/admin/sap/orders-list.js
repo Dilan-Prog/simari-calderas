@@ -888,6 +888,7 @@
         });
         var el = h.el;
         var laySel = el.querySelector('[data-c-lay]');
+        if (window.SAP && window.SAP.layoutDefault) window.SAP.layoutDefault(laySel, { layouts: function () { return layouts; }, url: function (id) { return layoutsUrl(id); } });
         function drawLay() {
             laySel.innerHTML = '<optgroup label="Variantes del sistema">' + BUILTIN.map(function (b) { return '<option value="' + b.id + '" title="' + esc(b.d) + '">' + esc(b.name) + '</option>'; }).join('') + '</optgroup>' +
                 (layouts.length ? '<optgroup label="Mis variantes">' + layouts.map(function (l) {
