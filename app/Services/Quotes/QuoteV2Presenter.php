@@ -41,6 +41,24 @@ class QuoteV2Presenter
     }
 
     /** {id, code, name} del almacén, o null. */
+    /** Origen de la cotización para Seguimiento: id, etiqueta ORG-### · Nombre, grupo, quién y cuándo lo asignó. */
+    public static function originChip(\App\Models\Quote $q): ?array
+    {
+        if (! $q->quote_origin_id || ! \App\Models\QuoteOrigin::tableExists()) {
+            return null;
+        }
+        $o = \App\Models\QuoteOrigin::find($q->quote_origin_id);
+        if (! $o) {
+            return null;
+        }
+
+        return [
+            'id' => $o->id, 'code' => $o->code, 'name' => $o->name, 'label' => $o->label(), 'group' => $o->group,
+            'set_by' => $q->quote_origin_set_by ? self::userName(User::find($q->quote_origin_set_by)) : null,
+            'set_at' => $q->quote_origin_set_at?->toIso8601String(),
+        ];
+    }
+
     public static function warehouseChip($id): ?array
     {
         if (! $id || ! Schema::hasTable('warehouses')) {
@@ -400,6 +418,7 @@ class QuoteV2Presenter
                 'expected_close_date' => optional($deal->expected_close_date)->toDateString() ?? $deal->expected_close_date,
             ] : null,
             'lead_id' => $q->lead_id,
+            'origin' => self::originChip($q),
             'term_ids' => $sel ? array_values(array_map('intval', $sel['term_ids'] ?? [])) : null,
             'terms_custom' => $sel ? (string) ($sel['custom'] ?? '') : (string) $q->terms_conditions,
             'items' => $q->items->map(function ($it) use ($products, $canCosts, $supplierSkus) {

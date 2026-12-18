@@ -76,6 +76,8 @@ class Quote extends Model
         // Cambios de diseño 13 dic (2026_12_13_700000): almacén de cabecera y varios técnicos.
         'warehouse_id',
         'service_technician_ids',
+        // Origen de la cotización (Seguimiento, 18 dic 2026): quién y cuándo lo asignó se llenan solos.
+        'quote_origin_id',
     ];
 
     protected $casts = [
@@ -99,7 +101,25 @@ class Quote extends Model
         'shipping_cost'        => 'decimal:2',
         'service_date'         => 'date',
         'service_technician_ids' => 'array',
+        'quote_origin_set_at'  => 'datetime',
     ];
+
+    protected static function booted(): void
+    {
+        // Al asignar o cambiar el origen, guarda quién y cuándo (se muestra en Seguimiento).
+        static::saving(function (self $q) {
+            if ($q->isDirty('quote_origin_id')) {
+                $q->quote_origin_set_by = $q->quote_origin_id ? auth()->id() : null;
+                $q->quote_origin_set_at = $q->quote_origin_id ? now() : null;
+            }
+        });
+    }
+
+    /** Origen de la cotización (tienda en línea, orgánico, pagado…). */
+    public function origin(): BelongsTo
+    {
+        return $this->belongsTo(QuoteOrigin::class, 'quote_origin_id');
+    }
 
     public function createdBy(): BelongsTo
     {

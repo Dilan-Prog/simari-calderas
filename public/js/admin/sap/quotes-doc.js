@@ -34,7 +34,7 @@
         shipping_carrier: 'Paquetería', shipping_address_id: 'Dirección de entrega', shipping_cost: 'Costo de envío', service_type_id: 'Tipo de servicio',
         service_date: 'Fecha del servicio', service_time: 'Hora del servicio', service_duration: 'Duración', technician_user_id: 'Técnico',
         service_address_id: 'Dirección del servicio', service_page_id: 'Servicio ID', project_id: 'Proyecto', deal_id: 'Negocio', items_json: 'Partidas',
-        warehouse_id: 'Almacén', service_technician_ids: 'Técnicos'
+        warehouse_id: 'Almacén', service_technician_ids: 'Técnicos', quote_origin_id: 'Origen de la cotización'
     };
     // Campo del servidor (422) → campo de la pantalla
     var SERVER_FIELD = { items_json: 'items', guest_name: 'customer_id', guest_email: 'contact_id', term_ids: 'terms', terms_present: 'terms' };
@@ -180,6 +180,7 @@
         if (get('_proj_mode') !== 'link') o.project_id = '';
         if (o.shipping_method !== 'paqueteria') o.shipping_carrier = '';
         o.warehouse_id = parseInt(o.warehouse_id, 10) || '';
+        o.quote_origin_id = parseInt(o.quote_origin_id, 10) || '';
         o.service_technician_ids = techIds();
         o.technician_user_id = o.service_technician_ids.length ? o.service_technician_ids[0] : '';
         if (!isCreate && expected) o.expected_updated_at = expected;
@@ -1026,9 +1027,17 @@
     }
 
     // ---------- eventos ----------
+    // Origen de la cotización (Seguimiento): al elegir, muestra su ID y grupo; «Lo asignó» se llena al guardar.
+    function onOrigin(row) {
+        var set = function (k, v) { var el = form.querySelector('[data-qd-origin="' + k + '"]'); if (el) el.textContent = v; };
+        set('code', row && row.code ? row.code : '—');
+        set('group', row && row.group ? row.group : '—');
+        set('set', row ? 'Se registra al guardar' : '—');
+    }
     function onF4Change(name, rows) {
         var row = rows && rows[0] ? rows[0] : null;
-        if (name === 'customer_id') onCustomer(row, true);
+        if (name === 'quote_origin_id') onOrigin(row);
+        else if (name === 'customer_id') onCustomer(row, true);
         else if (name === 'contact_id') onContact();
         else if (name === 'currency') {
             var fx = input('exchange_rate');

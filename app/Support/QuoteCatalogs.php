@@ -149,6 +149,7 @@ class QuoteCatalogs
             'contact_id' => ['nullable', 'integer', 'exists:customer_contacts,id'],
             'discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'warranty' => ['nullable', 'string', 'max:60'],
+            'quote_origin_id' => ['nullable', 'integer', 'exists:quote_origins,id'],
             'payment_terms' => ['nullable', 'string', 'max:500'],
             'internal_notes' => self::noteRule(self::INTERNAL_NOTES_MAX),
             'cfdi_use' => ['nullable', Rule::in(array_keys(self::cfdiUses()))],
@@ -212,7 +213,7 @@ class QuoteCatalogs
         'credit_days', 'advance_percent',
         'shipping_method', 'shipping_carrier', 'shipping_address_id', 'shipping_cost',
         'service_type_id', 'service_date', 'service_time', 'service_duration', 'technician_user_id', 'service_address_id',
-        'warehouse_id', 'service_technician_ids',
+        'warehouse_id', 'service_technician_ids', 'quote_origin_id',
     ];
 
     /** Toma del request solo los campos nuevos presentes; '' → null. */

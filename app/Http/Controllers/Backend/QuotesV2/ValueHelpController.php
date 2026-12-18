@@ -28,7 +28,7 @@ class ValueHelpController extends Controller
     public const ENTITIES = [
         'customers', 'currencies', 'warranties', 'payment-terms', 'tax-regimes', 'cfdi-uses', 'sat-payment-methods', 'sat-payment-forms',
         'isr-rates', 'addresses', 'contacts', 'deals', 'carriers', 'shipping-methods', 'service-types', 'technicians',
-        'projects', 'materials', 'service-pages', 'warehouses',
+        'projects', 'materials', 'service-pages', 'warehouses', 'quote-origins',
     ];
 
     public function index(Request $request, string $entity): JsonResponse
@@ -56,6 +56,7 @@ class ValueHelpController extends Controller
             'materials' => $this->materials($request),
             'service-pages' => $this->servicePages(),
             'warehouses' => $this->warehouses(),
+            'quote-origins' => $this->quoteOrigins($request),
         };
         $data['meta'] = array_merge(['title' => self::TITLES[$entity] ?? 'Seleccionar'], $data['meta'] ?? []);
 
@@ -71,8 +72,44 @@ class ValueHelpController extends Controller
         'deals' => 'Seleccionar negocio abierto', 'carriers' => 'Seleccionar paquetería', 'shipping-methods' => 'Seleccionar método de envío',
         'service-types' => 'Seleccionar tipo de servicio', 'technicians' => 'Seleccionar técnico', 'projects' => 'Seleccionar proyecto',
         'materials' => 'Seleccionar material', 'service-pages' => 'Seleccionar Servicio ID',
-        'warehouses' => 'Seleccionar almacén',
+        'warehouses' => 'Seleccionar almacén', 'quote-origins' => 'Seleccionar origen de la cotización',
     ];
+
+    /**
+     * Origen de la cotización (pestaña Seguimiento) con Crear / Editar / Activar-Desactivar / Eliminar.
+     * El id de la fila es el id del origen (quotes.quote_origin_id); la etiqueta es «ORG-### · Nombre».
+     */
+    private function quoteOrigins(Request $request): array
+    {
+        if (! \App\Models\QuoteOrigin::tableExists()) {
+            return ['columns' => [], 'rows' => []];
+        }
+        $counts = QuoteOriginController::counts();
+        $rows = \App\Models\QuoteOrigin::query()->ordered()->get()
+            ->map(fn ($o) => QuoteOriginController::row($o, $counts[$o->id] ?? 0))->values();
+        $canEdit = QuoteOriginController::canManage($request->user());
+        $args = ['origin' => 0];
+
+        return array_filter([
+            'columns' => [
+                ['key' => 'code', 'label' => 'ID', 'mono' => true, 'width' => '84px'],
+                ['key' => 'name', 'label' => 'Origen'],
+                ['key' => 'group', 'label' => 'Grupo', 'width' => '110px'],
+                ['key' => 'description', 'label' => 'Descripción'],
+                ['key' => 'quotes', 'label' => 'Cotizaciones', 'type' => 'number', 'width' => '104px'],
+                ['key' => 'status', 'label' => 'Estatus', 'status' => true, 'width' => '92px'],
+            ],
+            'rows' => $rows,
+            'createUrl' => $canEdit ? route('admin.quotes-v2.origins.store') : null,
+            'allowCreate' => $canEdit ?: null,
+            'meta' => ['noun' => ['origen', 'orígenes'], 'width' => '900px', 'placeholder' => 'Buscar por ID, origen, grupo o descripción…'],
+            'editUrl' => $canEdit ? route('admin.quotes-v2.origins.update', $args) : null,
+            'toggleUrl' => $canEdit ? route('admin.quotes-v2.origins.toggle', $args) : null,
+            'deleteUrl' => $canEdit ? route('admin.quotes-v2.origins.destroy', $args) : null,
+            'createFields' => $canEdit ? QuoteOriginController::fields() : null,
+            'editFields' => $canEdit ? QuoteOriginController::fields() : null,
+        ]);
+    }
 
     /** Lista fija con columna Clave (código) y Descripción. */
     private function fixed(array $map, string $noun, bool $withKey = true): array

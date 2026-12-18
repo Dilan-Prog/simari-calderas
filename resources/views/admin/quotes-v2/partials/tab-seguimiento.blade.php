@@ -5,8 +5,26 @@
     $stages = ['Nuevo', 'Contactado', 'Cotización enviada', 'Negociación', 'Ganado'];
     $curStage = $deal['stage'] ?? null;
     $curIdx = $curStage !== null ? array_search($curStage, $stages, true) : false;
+    $origin = $q['origin'] ?? null;
 @endphp
 <section class="qd-panel" data-qd-panel="seguimiento" id="qd-panel-seguimiento" role="tabpanel" aria-labelledby="qd-tab-seguimiento" @if ($activeTab !== 'seguimiento') hidden @endif>
+    {{-- Origen de la cotización (18 dic 2026): de dónde llegó (tienda en línea, orgánico, pagado…). Lupa con Crear / Editar / Eliminar. --}}
+    <section class="qd-card" style="margin-bottom: 10px;">
+        <div class="qd-card__h"><span>Origen de la cotización</span><span class="qd-muted">Separa tienda en línea, orgánico, pagado, directo, referido y eventos</span></div>
+        <div class="qd-card__b">
+            <div class="qd-grid" style="grid-template-columns: minmax(0, 2fr) minmax(0, .8fr) minmax(0, .9fr) minmax(0, 1.3fr); gap: 3px 12px; align-items: end;">
+                <div class="qd-fw" id="fld-quote_origin_id" data-field="quote_origin_id" data-tab="seguimiento" title="De dónde llegó esta cotización. Con la lupa (F4) eliges, creas, editas o eliminas orígenes.">
+                    <x-sap.f4-field class="qd-f" id="f4-quote_origin_id" name="quote_origin_id" label="Origen" entity="quote-origins" :url="$f4('quote-origins')"
+                        :value="$origin['id'] ?? null" :display="$origin['label'] ?? null"
+                        :disabled="$ro" placeholder="Elegir origen… (F4)" clear-label="Limpiar origen"
+                        title="Seleccionar origen de la cotización" />
+                </div>
+                <div class="qd-f"><span class="qd-f__l">ID del origen</span><span class="qd-ro qd-mono" data-qd-origin="code">{{ $origin['code'] ?? '—' }}</span></div>
+                <div class="qd-f"><span class="qd-f__l">Grupo</span><span class="qd-ro" data-qd-origin="group">{{ $origin['group'] ?? '—' }}</span></div>
+                <div class="qd-f"><span class="qd-f__l">Lo asignó</span><span class="qd-ro" data-qd-origin="set">{{ ! empty($origin['set_by']) ? $origin['set_by'] . ' · ' . \App\Support\SapDate::dt($origin['set_at'] ?? null) : '—' }}</span></div>
+            </div>
+        </div>
+    </section>
     <div class="qd-grid" style="grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, .8fr);">
         <section class="qd-card">
             <div class="qd-card__h"><span>Negocio en el embudo</span></div>
