@@ -70,12 +70,12 @@
                             clear-label="Limpiar proveedor" />
                         <p class="sapf-help">Queda como principal; más en Organización.</p>
                     </div>
-                    <div class="sapf-field" id="fld-primary_supplier_sku" data-field="primary_supplier_sku" data-tab="informacion">
-                        <span class="sapf-labelrow"><label for="sapfSupplierSku">SKU del proveedor <span class="sapf-opt">(opcional)</span></label>
-                            <button type="button" class="sapf-link" id="sapfUseInternalSku">Usar SKU interno</button></span>
-                        <input type="text" id="sapfSupplierSku" name="primary_supplier_sku" maxlength="100" data-track
-                               placeholder="Elige proveedor primero" {{ empty($prefillSupplier) ? 'disabled' : '' }}>
-                        <p class="sapf-help">El código con que el proveedor lo conoce.</p>
+                    {{-- SKU del proveedor: la misma lupa (F4) que Marca y Proveedor, con el catálogo del proveedor elegido (elegir, agregar, editar). --}}
+                    <div class="sapf-field sapf-f4wrap" id="fld-primary_supplier_sku" data-field="primary_supplier_sku" data-tab="informacion">
+                        <x-sap.f4-field id="f4-primary_supplier_sku" :disabled="$isView || empty($prefillSupplier)" name="primary_supplier_sku" label="SKU del proveedor" entity="supplier-skus"
+                            :params="['supplier_id' => $prefillSupplier['id'] ?? null]" :placeholder="empty($prefillSupplier) ? 'Elige proveedor primero' : 'Selecciona un SKU… (F4)'"
+                            clear-label="Limpiar SKU del proveedor" />
+                        <p class="sapf-help" id="sapfSupplierSkuHelp">F4 o lupa: elegir, agregar o editar · <button type="button" class="sapf-link" id="sapfUseInternalSku">Usar SKU interno</button></p>
                     </div>
             @endif
 

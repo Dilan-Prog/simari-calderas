@@ -12,5 +12,7 @@ Route::prefix('productos-v2')->name('products-v2.')->middleware(['permission:pro
     // Edición, activación y baja de Marcas, Categorías y Proveedores desde la lupa (permisos de cada módulo en el controlador).
     Route::put('/f4/{entity}/{id}', [F4CatalogController::class, 'update'])->name('f4.update')->where('entity', 'brands|categories|suppliers')->whereNumber('id');
     Route::post('/f4/{entity}/{id}/estatus', [F4CatalogController::class, 'toggle'])->name('f4.toggle')->where('entity', 'brands|categories|suppliers')->whereNumber('id');
+    // Catálogo del proveedor (lupa «SKU del proveedor»): la fila se identifica por su SKU.
+    Route::put('/f4/supplier-skus/{supplier}/{sku}', [F4CatalogController::class, 'updateSupplierSku'])->name('f4.supplier-sku.update')->whereNumber('supplier')->where('sku', '.+');
     Route::delete('/f4/{entity}/{id}', [F4CatalogController::class, 'destroy'])->name('f4.destroy')->where('entity', 'brands|categories|suppliers')->whereNumber('id');
 });

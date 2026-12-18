@@ -143,7 +143,7 @@
     var initial = new Map();
     tracked.forEach(function (i) { initial.set(i, readEl(i)); });
 
-    var F4_FIELDS = ['material_type_id', 'brand_id', 'category_id', 'primary_supplier_id', 'additional_category_ids', 'tags_list', 'canonical_product_id', 'availability', 'currency', 'stock_unit'];
+    var F4_FIELDS = ['material_type_id', 'brand_id', 'category_id', 'primary_supplier_id', 'primary_supplier_sku', 'additional_category_ids', 'tags_list', 'canonical_product_id', 'availability', 'currency', 'stock_unit'];
     var F4_MULTI = { additional_category_ids: true, tags_list: true };
     var f4Initial = {};
     function f4State(name) { return { values: f4Values(name).join('|'), display: f4Display(name) }; }
@@ -459,15 +459,21 @@
         if (name === 'material_type_id') {
             headSet('#sapfHeadTipo', rows.length ? rows[0].label : '', 'Sin elegir');
         }
+        if (name === 'primary_supplier_sku') updateHeadSupplier();
         if (name === 'brand_id') {
             headSet('#sapfHeadBrand', rows.length ? rows[0].label : '', 'Sin elegir');
         }
         if (name === 'primary_supplier_id') {
-            var sku = qs('#sapfSupplierSku');
-            if (sku) {
-                if (!programmatic) { sku.value = ''; lastValue.set(sku, ''); }
-                sku.disabled = !rows.length;
-                sku.placeholder = rows.length ? '' : 'Elige proveedor primero';
+            // SKU del proveedor: su lupa lista el catálogo del proveedor elegido.
+            var skuHost = f4Host('primary_supplier_sku');
+            if (skuHost) {
+                skuHost.setAttribute('data-params', JSON.stringify({ supplier_id: rows.length ? rows[0].id : null }));
+                var ph = rows.length ? 'Selecciona un SKU… (F4)' : 'Elige proveedor primero';
+                skuHost.setAttribute('data-placeholder', ph);
+                var skuDisp = qs('[data-f4-display]', skuHost); if (skuDisp) skuDisp.placeholder = ph;
+                if (!programmatic) f4Set('primary_supplier_sku', []);
+                var S0 = sap(); if (S0.f4 && S0.f4.field && S0.f4.field.setDisabled) S0.f4.field.setDisabled(skuHost, !rows.length);
+                var skuBtn = qs('[data-f4-open]', skuHost); if (skuBtn) skuBtn.disabled = !rows.length;
             }
             updateHeadSupplier();
         }
@@ -476,22 +482,17 @@
         var hs = qs('#sapfHeadSupplier');
         if (!hs || !IS_CREATE) return;
         var name = f4Display('primary_supplier_id');
-        var sku = (qs('#sapfSupplierSku') || {}).value;
+        var sku = f4Value('primary_supplier_sku');
         headSet('#sapfHeadSupplier', name ? name + ' · ' + (sku || 'SKU pendiente') : '', 'Sin proveedor');
     }
     var useInternal = qs('#sapfUseInternalSku');
     if (useInternal) useInternal.addEventListener('click', function () {
-        var sku = qs('#sapfSupplierSku');
-        if (!sku || sku.disabled) { status('Elige primero el proveedor.', 'warn'); return; }
-        var prev = sku.value;
-        sku.value = (qs('#sapfSku') || {}).value || C.sku || '';
-        pushHistory({ el: sku, prev: prev, next: sku.value, label: 'SKU del proveedor' });
-        lastValue.set(sku, sku.value);
+        if (!f4Value('primary_supplier_id')) { status('Elige primero el proveedor.', 'warn'); return; }
+        var internal = (qs('#sapfSku') || {}).value || C.sku || '';
+        if (!internal) return;
+        f4Set('primary_supplier_sku', [{ id: internal, label: internal }]);
         refreshAll();
     });
-    var supSku = qs('#sapfSupplierSku');
-    if (supSku) supSku.addEventListener('input', updateHeadSupplier);
-    if (IS_CREATE && supSku && f4Value('primary_supplier_id')) supSku.disabled = false;
 
     /* Disponibilidad: tiempo de entrega solo para «Sobre pedido». */
     var AVAIL = { draft: 'Borrador', available: 'Disponible', on_order: 'Sobre pedido', out_of_stock: 'Agotado' };
@@ -1550,7 +1551,7 @@
         });
         if (list && IS_CREATE) {
             var sName = f4Display('primary_supplier_id');
-            var sSku = (qs('#sapfSupplierSku') || {}).value;
+            var sSku = f4Value('primary_supplier_sku');
             var supLi = el('li', 'is-optional ' + (!sName ? 'is-none' : (!sSku ? 'is-warn' : 'is-ok')));
             var sb = el('button', 'sapf-check-row is-opt');
             sb.type = 'button';
