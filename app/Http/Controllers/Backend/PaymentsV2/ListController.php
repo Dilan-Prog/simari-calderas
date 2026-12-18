@@ -54,7 +54,7 @@ class ListController extends Controller
             'gridKey' => self::GRID_KEY,
             'columns' => $this->columns(),
             'perPage' => self::PER_PAGE_OPTIONS,
-            'perPageDefault' => self::PER_PAGE_DEFAULT,
+            ...\App\Support\SapGridPrefs::perPageConfig(self::GRID_KEY, self::PER_PAGE_DEFAULT),
             'filters' => self::filterDefs(),
             'variants' => self::variants(),
             'kpis' => self::kpis(),

@@ -12,3 +12,7 @@ Route::post('/nav/recientes', [NavController::class, 'recent'])->name('nav.recen
 Route::get('/nav/resumen/{moduleKey}', [NavController::class, 'summary'])->name('nav.summary')
     ->where('moduleKey', '[a-z0-9.\-]+');
 Route::put('/preferencias/navegacion', [NavController::class, 'updatePreferences'])->name('nav.preferences.update');
+
+// Hojas SAP: filas por página por defecto del usuario (casilla «Por defecto» junto a «Mostrar»).
+Route::put('/hojas/{grid}/filas-por-defecto', [\App\Http\Controllers\Backend\SapGridPrefController::class, 'perPage'])
+    ->name('sap-grid.per-page')->where('grid', '[a-z0-9][a-z0-9.\-]{1,39}');

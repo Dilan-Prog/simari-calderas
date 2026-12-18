@@ -305,6 +305,7 @@
 
     // ── Pie, paginación y barra estándar ───────────────────────────────────
     var perSel = $('[data-per-page]');
+    if (window.SAP && window.SAP.perPageDefault) window.SAP.perPageDefault(perSel, cfg);
     perSel.addEventListener('change', function () {
         var v = perSel.value === 'all' ? 'all' : parseInt(perSel.value, 10);
         grid.setPerPage(v);

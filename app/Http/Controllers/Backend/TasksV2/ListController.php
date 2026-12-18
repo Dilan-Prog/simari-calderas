@@ -61,7 +61,7 @@ class ListController extends Controller
             'meId' => $user?->id,
             'columns' => $this->columns(),
             'perPage' => self::PER_PAGE_OPTIONS,
-            'perPageDefault' => self::PER_PAGE_DEFAULT,
+            ...\App\Support\SapGridPrefs::perPageConfig(self::GRID_KEY, self::PER_PAGE_DEFAULT),
             'filters' => $this->filterDefs($users),
             'views' => collect(self::VIEWS)->map(fn ($v, $k) => ['key' => $k, 'name' => $v[0], 'desc' => $v[1], 'tone' => $v[2]])->values(),
             'statuses' => collect(Task::STATUSES)->map(fn ($l, $k) => ['value' => $k, 'label' => $l])->values(),
