@@ -66,7 +66,8 @@ class InventoryController extends Controller
             ->paginate(25)
             ->withQueryString();
 
-        $warehouses = Warehouse::orderBy('name')->get();
+        // Ordenados por clave (01, 02 … N), igual que se muestran.
+        $warehouses = Warehouse::orderBy('id')->get();
 
         // Catálogo completo (solo id/name/sku) para el buscador de producto
         // en cliente — mismo patrón que SupplierProductController con
@@ -125,6 +126,50 @@ class InventoryController extends Controller
         return response()->json(['success' => true, 'movement' => $movement]);
     }
 
+    /**
+     * Kárdex del producto para el modal de Registrar movimiento: existencias por
+     * almacén y los últimos movimientos con el saldo del almacén tras cada uno.
+     */
+    public function kardex(string $product)
+    {
+        $productId = (int) $product;
+        $stock = WarehouseProductStock::where('product_id', $productId)->get()->groupBy('warehouse_id')
+            ->map(fn ($rows) => (int) $rows->sum('quantity'));
+        $warehouses = Warehouse::orderBy('id')->get()->keyBy('id');
+
+        $movements = InventoryMovement::where('product_id', $productId)
+            ->orderByDesc('created_at')->orderByDesc('id')->limit(8)->get();
+
+        // Se recorre de lo más reciente a lo más viejo: el saldo tras cada movimiento
+        // es el saldo actual menos lo que movieron los posteriores.
+        $running = $stock->all();
+        $rows = [];
+        foreach ($movements as $m) {
+            $wid = (int) $m->warehouse_id;
+            $delta = match ($m->movement_type) {
+                'entrada' => abs((int) $m->quantity),
+                'salida' => -abs((int) $m->quantity),
+                default => (int) $m->quantity,
+            };
+            $after = (int) ($running[$wid] ?? 0);
+            $running[$wid] = $after - $delta;
+            $rows[] = [
+                'date' => optional($m->created_at)->format('d/m/Y H:i'),
+                'warehouse' => optional($warehouses->get($wid))->label ?? '—',
+                'type' => $m->movement_type,
+                'qty' => $delta,
+                'balance' => $after,
+                'reference' => $m->reference_type ? $m->reference_type . ($m->reference_id ? ' #' . $m->reference_id : '') : '—',
+            ];
+        }
+
+        return response()->json([
+            'stock' => $warehouses->map(fn ($w) => ['warehouse' => $w->label, 'qty' => (int) ($stock[$w->id] ?? 0)])
+                ->filter(fn ($r) => $r['qty'] !== 0)->values(),
+            'movements' => $rows,
+        ]);
+    }
+
     // ============================================================
     // Almacenes
     // ============================================================
@@ -153,7 +198,12 @@ class InventoryController extends Controller
         $warehouse->created_at = now();
         $warehouse->save();
 
-        return response()->json(['success' => true, 'warehouse' => $warehouse]);
+        return response()->json([
+            'success' => true,
+            'warehouse' => $warehouse,
+            // Fila para la lupa de Almacén (alta rápida desde Registrar movimiento).
+            'row' => ['id' => $warehouse->id, 'label' => $warehouse->label, 'code' => $warehouse->code, 'name' => $warehouse->name, 'location' => $warehouse->location ?? ''],
+        ]);
     }
 
     public function warehousesUpdate(Request $request, string $id)

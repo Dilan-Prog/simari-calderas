@@ -51,13 +51,6 @@
       <span>© {{ date('Y') }} Equiterm Industries. Todos los derechos reservados.</span>
       <nav class="footer-legal" aria-label="Enlaces legales">
                 <ul class="footer-legal-links">
-                    <li>@auth
-                            {{-- Usuario interno (cualquier rol): su panel, con los permisos de su rol --}}
-                            <a href="{{ route('admin.dashboard') }}">Panel Admin</a>
-                        @else
-                            <a href="{{ route('login') }}">Iniciar Sesión</a>
-                        @endauth
-                    </li>
                     <li><a href="{{ route('about') }}">Nosotros</a></li>
                     <li><a href="{{ route('privacy-notice') }}">Aviso de privacidad</a></li>
                     <li><a href="{{ route('terms-of-service') }}">Términos y condiciones</a></li>

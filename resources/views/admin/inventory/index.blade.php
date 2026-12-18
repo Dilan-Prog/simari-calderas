@@ -22,6 +22,7 @@
                     @include('admin.components._column_visibility_menu', [
                         'tableKey' => 'inventory-movements.index',
                         'columnDefs' => [
+                            'date' => 'Fecha',
                             'reference' => 'Referencia',
                             'notes' => 'Notas',
                         ],
@@ -60,7 +61,7 @@
                         <option value="">Todos los almacenes</option>
                         @foreach ($warehouses as $warehouse)
                             <option value="{{ $warehouse->id }}" @selected((string) request('warehouse_id') === (string) $warehouse->id)>
-                                {{ $warehouse->name }}
+                                {{ $warehouse->label }}
                             </option>
                         @endforeach
                     </select>
@@ -96,11 +97,12 @@
                     <table class="clients-manager-table inv-table">
                         <thead>
                             <tr>
-                                <th>FECHA</th>
+                                <th>SKU</th>
                                 <th>ALMACÉN</th>
                                 <th>PRODUCTO</th>
                                 <th>TIPO</th>
                                 <th>CANTIDAD</th>
+                                <th data-col="date">FECHA</th>
                                 <th data-col="reference">REFERENCIA</th>
                                 <th data-col="notes">NOTAS</th>
                             </tr>
@@ -108,13 +110,10 @@
                         <tbody>
                             @forelse ($movements as $movement)
                                 <tr>
-                                    <td>{{ optional($movement->created_at)->format('d/m/Y H:i') ?? '—' }}</td>
-                                    <td>{{ $movement->warehouse->name ?? '—' }}</td>
+                                    <td class="inv-sku">{{ $movement->product?->sku ?: '—' }}</td>
+                                    <td>{{ $movement->warehouse?->label ?? '—' }}</td>
                                     <td>
                                         <p class="brand-name" style="margin:0;">{{ $movement->product->name ?? '—' }}</p>
-                                        @if ($movement->product?->sku)
-                                            <span class="brand-products-count">{{ $movement->product->sku }}</span>
-                                        @endif
                                     </td>
                                     <td>
                                         <span class="inv-type-badge inv-type-{{ $movement->movement_type }}">
@@ -122,6 +121,7 @@
                                         </span>
                                     </td>
                                     <td>{{ $movement->quantity }}</td>
+                                    <td data-col="date">{{ optional($movement->created_at)->format('d/m/Y H:i') ?? '—' }}</td>
                                     <td data-col="reference">
                                         {{ $movement->reference_type ? $movement->reference_type . ($movement->reference_id ? ' #' . $movement->reference_id : '') : '—' }}
                                     </td>
@@ -129,7 +129,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="7" style="text-align:center; padding:40px; color:#6b7280;">
+                                    <td colspan="8" style="text-align:center; padding:40px; color:#6b7280;">
                                         No hay movimientos de inventario con los filtros actuales.
                                     </td>
                                 </tr>
@@ -157,7 +157,8 @@
     <script>
         initColumnVisibility({
             tableKey: 'inventory-movements.index',
-            savedColumns: @json($visibleColumns),
+            // Sin preferencia guardada: Fecha, Referencia y Notas empiezan ocultas (se activan en «Columnas»).
+            savedColumns: @json($visibleColumns ?? []),
             saveUrl: '{{ route('admin.column-preferences.update') }}',
         });
     </script>

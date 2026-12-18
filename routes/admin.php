@@ -358,6 +358,7 @@ Route::controller(InventoryController::class)
     ->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/movimientos', 'store')->name('store')->middleware('permission:inventory,create');
+        Route::get('/kardex/{product}', 'kardex')->name('kardex');
         Route::get('/almacenes', 'warehousesIndex')->name('warehouses.index');
         Route::post('/almacenes', 'warehousesStore')->name('warehouses.store')->middleware('permission:inventory,create');
         Route::put('/almacenes/{id}', 'warehousesUpdate')->name('warehouses.update')->middleware('permission:inventory,edit');
@@ -367,6 +368,22 @@ Route::controller(InventoryController::class)
         Route::post('/edicion-masiva/vistas', 'storeBulkEditView')->name('bulk-edit.views.store')->middleware('permission:inventory,create');
         Route::put('/edicion-masiva/vistas/{id}', 'updateBulkEditView')->name('bulk-edit.views.update')->middleware('permission:inventory,edit');
         Route::delete('/edicion-masiva/vistas/{id}', 'destroyBulkEditView')->name('bulk-edit.views.destroy')->middleware('permission:inventory,delete');
+    });
+
+// Documentos de inventario (Logística › Gestión de materiales › Inventarios) — diseño aprobado 16 dic 2026.
+Route::controller(\App\Http\Controllers\Backend\InventoryDocumentController::class)
+    ->middleware('permission:inventory')
+    ->prefix('inventario/documentos')
+    ->name('inventory.docs.')
+    ->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/kardex', 'kardex')->name('kardex');
+        Route::get('/crear', 'create')->name('create')->middleware('permission:inventory,create');
+        Route::post('/', 'store')->name('store')->middleware('permission:inventory,create');
+        Route::get('/{document}/editar', 'edit')->name('edit')->whereNumber('document');
+        Route::put('/{document}', 'update')->name('update')->whereNumber('document')->middleware('permission:inventory,edit');
+        Route::post('/{document}/contabilizar', 'post')->name('post')->whereNumber('document')->middleware('permission:inventory,edit');
+        Route::delete('/{document}', 'destroy')->name('destroy')->whereNumber('document')->middleware('permission:inventory,delete');
     });
 
 // ============================================================

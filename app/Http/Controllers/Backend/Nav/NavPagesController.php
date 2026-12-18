@@ -34,18 +34,10 @@ class NavPagesController extends Controller
         ]);
     }
 
-    /** ¿Se usa el header nuevo en lugar del menú lateral? (setting `ui.sap_nav`). */
+    /** Header SAP para cualquier usuario autenticado: es el único modo (el menú lateral quedó retirado). */
     public static function headerOn(): bool
     {
-        if (! auth()->check()) {
-            return false;
-        }
-        if (class_exists(\App\Support\SapNav::class) && method_exists(\App\Support\SapNav::class, 'enabled')) {
-            return (bool) \App\Support\SapNav::enabled();
-        }
-        $v = Setting::get('ui.sap_nav', '0');
-
-        return $v === true || $v === 1 || $v === '1' || $v === 'true';
+        return auth()->check();
     }
 
     /** URLs que usa sap-nav.js (también cuando no hay header, p. ej. el botón Buscar de las páginas SAP). */

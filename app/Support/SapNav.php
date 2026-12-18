@@ -5,10 +5,10 @@ namespace App\Support;
 use App\Models\Setting;
 
 /**
- * Interruptor del header SAP con buscador y Directorios (sin menú lateral).
+ * Header SAP con buscador y Directorios: único modo del panel desde el 18 dic 2026.
  *
- * Setting `ui.sap_nav` ('1' encendido; por defecto apagado). Apagado, el panel sigue con el sidebar
- * de siempre. Ver la nota de la bóveda 67-Convenciones-UI-SAP.
+ * El menú lateral clásico quedó retirado: el ajuste `ui.sap_nav` ya no se consulta y enabled() siempre
+ * es true (la constante se conserva para no romper referencias). Ver la nota 67-Convenciones-UI-SAP.
  */
 class SapNav
 {
@@ -22,11 +22,10 @@ class SapNav
      */
     public const ONLY_V2_KEY = 'ui.sap_nav_only_v2';
 
+    /** Siempre encendido: el header SAP es el único modo; el menú lateral ya no se ofrece. */
     public static function enabled(): bool
     {
-        $value = Setting::get(self::SETTING_KEY, '0');
-
-        return $value === true || $value === 1 || $value === '1' || $value === 'true';
+        return true;
     }
 
     public static function onlyV2(): bool

@@ -352,8 +352,9 @@ class AdminNavTest extends TestCase
 
     public function test_interruptor_sap_nav(): void
     {
-        $this->assertFalse(SapNav::enabled());
-        Setting::set(SapNav::SETTING_KEY, '1');
+        // El header SAP es el único modo: encendido aunque el ajuste esté apagado.
+        $this->assertTrue(SapNav::enabled());
+        Setting::set(SapNav::SETTING_KEY, '0');
         $this->resetSettingCache();
         $this->assertTrue(SapNav::enabled());
     }
