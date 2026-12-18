@@ -116,12 +116,12 @@ class LeadInboxSplitTest extends TestCase
         $html = $r->getContent();
 
         $this->assertStringContainsString('Bandeja de leads', $html);
-        $this->assertMatchesRegularExpression('~class="sidebar-nav-item sidebar-nav-sub active"[^>]*href="[^"]*inbox=correo"~', $html);
-        $this->assertStringContainsString('data-section="leads-inbox-entrada"', $html);
 
-        // Desde otra pantalla del admin el menú también trae las dos entradas.
-        $this->actingAs($this->admin)->get(route('admin.leads-inbox.index', ['lead' => Lead::where('source', 'whatsapp')->value('id')]))
-            ->assertOk()->assertSee('Inbox de entrada')->assertSee('Inbox de correo');
+        // El menú lateral se retiró: las dos bandejas salen en el menú del encabezado SAP (árbol de navegación).
+        $tree = json_encode($this->getJson(route('admin.nav.tree'))->assertOk()->json('sections'), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $this->assertStringContainsString('"label":"Inbox de entrada"', $tree);
+        $this->assertStringContainsString('"label":"Inbox de correo"', $tree);
+        $this->assertStringContainsString('inbox=correo', $tree);
     }
 
     public function test_la_ficha_vuelve_a_la_bandeja_del_lead(): void

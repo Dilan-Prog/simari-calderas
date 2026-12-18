@@ -195,8 +195,10 @@ class AudienceControllerTest extends TestCase
         $this->assertNotFalse($start);
         $this->assertGreaterThan($start, strpos($html, 'data-module="audiences"'));
 
-        $page = $this->get(route('admin.audiences.index'))->assertOk()->getContent();
-        $this->assertStringContainsString(route('admin.audiences.index'), $page);
-        $this->assertStringContainsString('data-label="Audiencias"', $page);
+        $this->get(route('admin.audiences.index'))->assertOk();
+        // El menú lateral se retiró: el módulo sale en el menú del encabezado SAP (árbol de navegación).
+        $tree = json_encode($this->getJson(route('admin.nav.tree'))->assertOk()->json('sections'), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $this->assertStringContainsString('"url":"' . route('admin.audiences.index') . '"', $tree);
+        $this->assertStringContainsString('"label":"Audiencias"', $tree);
     }
 }
