@@ -133,7 +133,7 @@ class LeadLog
                 $first = $lead->whatsapp_conversation_id
                     ? WhatsappMessage::where('conversation_id', $lead->whatsapp_conversation_id)->where('sender_type', WhatsappMessage::SENDER_CONTACT)->orderBy('id')->first()
                     : null;
-                $e->push($this->entry($first ? ($first->sent_at ?? $first->created_at ?? $at) : $at, 'origen', 'Escribio por WhatsApp', $first ? $this->excerpt($first->content, 100) : null));
+                $e->push($this->entry($first ? ($first->sent_at ?? $first->created_at ?? $at) : $at, 'origen', 'Escribio por WhatsApp', $first ? $this->excerpt(\App\Http\Controllers\Backend\Crm\LeadInboxController::whatsappBody($first->content), 100) : null));
                 break;
             case 'llamada':
                 $e->push($this->entry($at, 'origen', 'Llamada registrada'));
@@ -222,7 +222,7 @@ class LeadLog
             $in = $m->sender_type === WhatsappMessage::SENDER_CONTACT;
             $title = ($in ? 'Mensaje recibido' : 'Mensaje enviado')
                 . ($m->is_template ? ' (plantilla' . ($m->template_name ? ' ' . $m->template_name : '') . ')' : '');
-            $detail = $this->excerpt($m->content, 100)
+            $detail = $this->excerpt(\App\Http\Controllers\Backend\Crm\LeadInboxController::whatsappBody($m->content), 100)
                 ?? ($m->message_type && $m->message_type !== 'text' ? 'Archivo: ' . $m->message_type : null);
             $e->push($this->entry($m->sent_at ?? $m->created_at, 'whatsapp', $title, $detail));
         }

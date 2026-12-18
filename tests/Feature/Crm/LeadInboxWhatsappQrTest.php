@@ -124,6 +124,16 @@ class LeadInboxWhatsappQrTest extends TestCase
         $this->assertStringNotContainsString('value="template"', $html);
     }
 
+    public function test_los_mensajes_de_plantilla_que_no_se_pudieron_leer_se_muestran_con_etiqueta_clara(): void
+    {
+        $lead = $this->lead();
+        $this->conversationWithInbound($this->qrAccount(), $lead, 1, ['message_type' => 'other', 'content' => '[templateMessage]']);
+
+        $html = $this->page($lead);
+        $this->assertStringNotContainsString('[templateMessage]', $html);
+        $this->assertStringContainsString('Mensaje automático de la empresa con botones o plantilla', $html);
+    }
+
     public function test_envia_texto_por_qr_guarda_el_mensaje_y_limpia_el_pendiente(): void
     {
         Http::fake(['qr.test/*' => Http::response(['success' => true, 'id' => 'BAE5QR1'])]);

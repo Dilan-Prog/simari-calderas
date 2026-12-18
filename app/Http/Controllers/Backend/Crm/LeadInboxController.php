@@ -295,7 +295,7 @@ class LeadInboxController extends Controller
         foreach ($leads as $lead) {
             $cands = [];
             if ($m = $wa[$lead->whatsapp_conversation_id] ?? null) {
-                $cands[] = [$m->sent_at ?? $m->created_at, $m->content ?: self::whatsappTypeLabel($m->message_type)];
+                $cands[] = [$m->sent_at ?? $m->created_at, self::whatsappBody($m->content) ?: self::whatsappTypeLabel($m->message_type)];
             }
             if ($e = $mail[$lead->id] ?? null) {
                 $cands[] = [$e->received_at ?? $e->created_at, trim(\App\Support\EmailBodyFormatter::preview($e->excerpt) ?: (string) $e->subject)];
@@ -394,7 +394,7 @@ class LeadInboxController extends Controller
                     'title' => $m->sender_type === 'contact'
                         ? 'Mensaje de WhatsApp recibido'
                         : ($m->is_template ? 'Plantilla de WhatsApp enviada' : 'Mensaje de WhatsApp enviado'),
-                    'body'  => $m->content ?: ($media ? null : self::whatsappTypeLabel($m->message_type)),
+                    'body'  => self::whatsappBody($m->content) ?: ($media ? null : self::whatsappTypeLabel($m->message_type)),
                     'media' => $media,
                     // Palomitas: enviado / entregado / leído (Meta y QR guardan delivered_at y read_at igual).
                     'ack'   => $out ? ($m->read_at ? 'read' : ($m->delivered_at ? 'delivered' : 'sent')) : null,
@@ -537,6 +537,26 @@ class LeadInboxController extends Controller
     }
 
     /** Texto de respaldo para un mensaje sin texto ni medio que se pueda mostrar. */
+    /**
+     * Texto del mensaje para la bandeja. Los tipos que el servicio QR no sabía leer llegaban como
+     * "[templateMessage]", "[buttonsMessage]"…: se muestran con una etiqueta clara en vez del nombre técnico.
+     */
+    public static function whatsappBody(?string $content): ?string
+    {
+        if ($content === null || ! preg_match('/^\[([A-Za-z]+)\]$/', trim($content), $m)) {
+            return $content;
+        }
+
+        return match ($m[1]) {
+            'templateMessage', 'interactiveMessage', 'buttonsMessage', 'listMessage', 'interactiveResponseMessage'
+                => '(Mensaje automático de la empresa con botones o plantilla; su contenido no se pudo leer, revísalo en el teléfono)',
+            'pollCreationMessage', 'pollCreationMessageV2', 'pollCreationMessageV3' => '(Encuesta de WhatsApp; revísala en el teléfono)',
+            'eventMessage' => '(Evento de WhatsApp; revísalo en el teléfono)',
+            'viewOnceMessage', 'viewOnceMessageV2' => '(Foto o video de una sola vista; solo se puede ver en el teléfono)',
+            default => '(Mensaje de WhatsApp que no se puede mostrar aquí; revísalo en el teléfono)',
+        };
+    }
+
     private static function whatsappTypeLabel(?string $type): string
     {
         return match (strtolower((string) $type)) {
