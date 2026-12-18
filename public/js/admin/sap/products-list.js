@@ -622,6 +622,7 @@
         });
         var el = h.el;
         var laySel = el.querySelector('[data-c-lay]');
+        if (window.SAP && window.SAP.layoutDefault) window.SAP.layoutDefault(laySel, { layouts: function () { return layouts; }, url: function (id) { return cfg.urls.layouts + '/' + id; } });
         function drawLay() {
             laySel.innerHTML = '<option value="">Estándar</option>' + layouts.map(function (l) {
                 return '<option value="' + l.id + '">' + esc(l.name) + (l.is_default ? ' (predeterminada)' : '') + '</option>';

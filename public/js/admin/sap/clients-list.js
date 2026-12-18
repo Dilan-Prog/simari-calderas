@@ -701,6 +701,7 @@
         });
         var el = h.el;
         var laySel = el.querySelector('[data-c-lay]');
+        if (window.SAP && window.SAP.layoutDefault) window.SAP.layoutDefault(laySel, { layouts: function () { return layouts; }, url: function (id) { return layoutsUrl(id); } });
         function drawLay() {
             laySel.innerHTML = allVariants().map(function (v) {
                 return '<option value="' + esc(v.id) + '"' + (v.desc ? ' title="' + esc(v.desc) + '"' : '') + '>' + esc(v.name) + (v.is_default ? ' (predeterminada)' : '') + (v.id === currentVariant && variantDirty ? ' *' : '') + '</option>';

@@ -304,12 +304,23 @@
     .pl-card { border: 0; }
 }
 
-/* La hoja llega hasta la barra de estado (18 dic 2026): en pantalla, la tarjeta ocupa todo el alto libre y la tabla
-   crece con ella; con más filas de las que caben, la tabla se desplaza por dentro y el paginador y el pie quedan abajo. */
+/* Hoja a todo el alto (18 dic 2026): en todas las vistas generales que usan esta hoja (Productos, Clientes, Cotizaciones,
+   Requisiciones, CxC, CxP, Pagos, Leads, Respuestas rápidas, Tareas, Audiencias, Embudos) la tarjeta ocupa el alto libre
+   hasta la barra de estado, sea la pantalla que sea; con más filas de las que caben, la tabla se desplaza por dentro y el
+   paginador y el pie quedan abajo. En pantallas bajas (menos de 560 px de alto) se queda como antes. */
 @media screen and (min-width: 900px) and (min-height: 560px) {
-    .sap-content:has(> .pl[data-products-list]) { display: flex; flex-direction: column; }
-    .sap-content > .pl[data-products-list] { flex: 1 0 auto; }
-    .pl[data-products-list] > .pl-card { flex: 1 0 auto; display: flex; flex-direction: column; }
-    .pl[data-products-list] .pl-grid { flex: 1 1 0; min-height: 260px; display: flex; flex-direction: column; }
-    .pl[data-products-list] .sap-grid__scroll { flex: 1 1 0; max-height: none; }
+    .sap-content:has(> .pl .pl-card > .pl-grid) { display: flex; flex-direction: column; }
+    .sap-content > .pl:has(.pl-card > .pl-grid) { flex: 1 0 auto; display: flex; flex-direction: column; }
+    /* Cotizaciones: hoja + panel lateral en .ql-body (rejilla de 2 columnas); la fila se estira y el panel queda arriba. */
+    .sap-content > .pl > .ql-body:has(> .pl-card > .pl-grid) { flex: 1 0 auto; align-items: stretch; }
+    .ql-body > .ql-flow { align-self: start; }
+    .pl-card:has(> .pl-grid) { flex: 1 0 auto; display: flex; flex-direction: column; }
+    .pl-card > .pl-grid { flex: 1 1 0; min-height: 260px; display: flex; flex-direction: column; }
+    .pl-card > .pl-grid > .sap-grid__scroll { flex: 1 1 0; max-height: none; }
+    /* Negocios: la hoja vive en .dv2 > .dv2-main > .dv2-list (sin .pl-card). */
+    .sap-content:has(> .dv2 .dv2-list > .pl-grid) { display: flex; flex-direction: column; }
+    .sap-content > .dv2:has(.dv2-list > .pl-grid) { flex: 1 0 auto; }
+    .dv2-list > .pl-grid { flex: 1 1 0; min-height: 260px; display: flex; flex-direction: column; }
+    .dv2-list > .pl-grid > .sap-grid__scroll { flex: 1 1 0; max-height: none; }
+    .dv2-main:has(> .dv2-list > .pl-grid) { padding-bottom: 0; }
 }

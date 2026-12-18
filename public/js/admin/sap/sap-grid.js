@@ -1158,5 +1158,63 @@
         else if (SAP.status) SAP.status(msg, tone);
     };
 
+    /**
+     * «Vista por defecto» en «Elegir columnas y layout» (18 dic 2026): una casilla junto al selector de Layout que marca
+     * la variante elegida como la que abre siempre esta hoja (sap_grid_layouts.is_default, por usuario y por hoja).
+     * Con «Estándar» (o la primera variante de fábrica) marcada, se quita la predeterminada y la hoja abre en su layout base.
+     * opts: { layouts: () => arreglo de variantes guardadas {id, name, is_default}, url: id => URL PUT de esa variante }.
+     */
+    SAP.layoutDefault = function (sel, opts) {
+        if (!sel || !opts || sel.__sapLayDef) return;
+        sel.__sapLayDef = true;
+        var host = sel.closest("label") || sel;
+        var box = document.createElement("label");
+        box.className = "pl-chk sap-laydef";
+        box.style.cssText = "font-size:12.5px;font-weight:600;color:#374151;white-space:nowrap";
+        box.innerHTML = "<input type=\"checkbox\" data-c-default> Vista por defecto";
+        host.insertAdjacentElement("afterend", box);
+        var chk = box.querySelector("input");
+        var busy = false;
+        function saved() { return (opts.layouts() || []).filter(function (l) { return l && /^\d+$/.test(String(l.id)); }); }
+        function cur() { var v = String(sel.value || ""); return saved().filter(function (l) { return String(l.id) === v; })[0] || null; }
+        function isBase() { var first = sel.options[0]; return !cur() && (!first || String(sel.value || "") === String(first.value)); }
+        function relabel() {
+            var byId = {};
+            saved().forEach(function (l) { byId[String(l.id)] = l; });
+            Array.prototype.forEach.call(sel.options, function (o) {
+                var l = byId[o.value];
+                if (!l) return;
+                var t = o.textContent.replace(/ \(predeterminada\)$/, "");
+                o.textContent = t + (l.is_default ? " (predeterminada)" : "");
+            });
+        }
+        function sync() {
+            var c = cur(), anyDef = saved().some(function (l) { return l.is_default; });
+            chk.checked = c ? !!c.is_default : (isBase() && !anyDef);
+            chk.disabled = busy || (!c && !isBase());
+            box.title = chk.disabled && !busy ? "Guarda esta vista como variante para poder hacerla la vista por defecto"
+                : "Al abrir esta hoja, aparece siempre con este layout";
+        }
+        sel.addEventListener("change", function () { setTimeout(sync, 0); });
+        new MutationObserver(function () { setTimeout(sync, 0); }).observe(sel, { childList: true });
+        chk.addEventListener("change", function () {
+            var c = cur(), want = chk.checked;
+            var target = c ? c : (want ? saved().filter(function (l) { return l.is_default; })[0] : null);
+            if (!c && !want) { sync(); return; }
+            if (!target) { sync(); return; }
+            var body = c ? { is_default: want } : { is_default: false };
+            busy = true; sync();
+            SAP.fetchJson(opts.url(target.id), { method: "PUT", body: body }).then(function (res) {
+                busy = false;
+                if (!res || !res.ok) { sync(); if (SAP.status) SAP.status("No se pudo cambiar la vista por defecto", "bad"); return; }
+                saved().forEach(function (l) { l.is_default = c ? (want && String(l.id) === String(c.id)) : false; });
+                relabel(); sync();
+                var name = c ? c.name : ((sel.options[sel.selectedIndex] || {}).textContent || "Estándar");
+                if (SAP.status) SAP.status(want ? "«" + name + "» queda como tu vista por defecto de esta hoja" : "Se quitó la vista por defecto de esta hoja", "ok");
+            });
+        });
+        sync();
+    };
+
     SAP.Grid = Grid;
 })();
