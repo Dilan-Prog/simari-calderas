@@ -37,11 +37,9 @@ return [
                     'sap' => [
                         'route' => 'admin.products-v2.index',
                         'actions' => [
+                            // 18 dic 2026: en el menú solo Crear (y Visualización al final). Importar, Papelera, Tipos de
+                            // material y Plantillas siguen existiendo dentro de Productos, pero ya no se ofrecen aquí.
                             ['key' => 'create', 'route' => 'admin.products-v2.create'],
-                            ['key' => 'import', 'route' => 'admin.products-v2.import'],
-                            ['key' => 'trash', 'label' => 'Papelera', 'icon' => 'trash-2', 'route' => 'admin.products-v2.trash', 'permission' => ['products', 'edit'], 'optional' => true],
-                            ['key' => 'material-types', 'label' => 'Tipos de material', 'icon' => 'tags', 'route' => 'admin.products-v2.material-types.index'],
-                            ['key' => 'spec-templates', 'label' => 'Plantillas de especificaciones', 'icon' => 'list-checks', 'route' => 'admin.products-v2.spec-templates', 'permission' => ['categories', 'edit'], 'optional' => true],
                         ],
                     ],
                 ],
@@ -380,7 +378,10 @@ return [
                 ['key' => 'inventory', 'label' => 'Inventario', 'icon' => 'warehouse', 'permission' => 'inventory', 'route' => 'admin.inventory.index',
                     'summary' => 'Existencias por almacén y ubicación, con mínimos y movimientos.',
                     'children' => [
-                        ['key' => 'inventory-docs', 'label' => 'Documentos de inventario', 'icon' => 'clipboard-check', 'permission' => 'inventory', 'route' => 'admin.inventory.docs.index'],
+                        ['key' => 'inventory-docs', 'label' => 'Documentos de inventario', 'icon' => 'clipboard-check', 'permission' => 'inventory', 'route' => 'admin.inventory.docs.index',
+                            // Aprobado y codificado en estilo SAP (17 dic 2026): sin interruptor propio, siempre encendido.
+                            'sap' => ['switch' => [\App\Support\SapNav::class, 'enabled'], 'route' => 'admin.inventory.docs.index',
+                                'actions' => [['key' => 'create', 'route' => 'admin.inventory.docs.create', 'permission' => ['inventory', 'create']]]]],
                         ['key' => 'warehouses', 'label' => 'Almacenes', 'icon' => 'warehouse', 'permission' => 'inventory', 'route' => 'admin.inventory.warehouses.index'],
                         ['key' => 'locations', 'label' => 'Ubicaciones', 'icon' => 'map-pin', 'permission' => 'inventory', 'route' => 'admin.warehouse-locations.index'],
                         ['key' => 'reservations', 'label' => 'Reservas de existencia', 'icon' => 'lock', 'permission' => 'inventory', 'route' => 'admin.stock-reservations.index'],

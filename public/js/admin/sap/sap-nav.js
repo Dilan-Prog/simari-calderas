@@ -105,7 +105,7 @@
         ['mail', 'mail'], ['message', 'message'], ['calendar', 'calendar'], ['factory', 'factory'], ['ware', 'warehouse'], ['dollar', 'dollar'],
         ['tag', 'tag'], ['image', 'image'], ['setting', 'settings'], ['star', 'star'], ['list', 'list']];
     var ACT_ICON = {
-        'vista general': 'eye', 'ver': 'eye', 'crear': 'plus', 'nuevo': 'plus', 'nueva': 'plus', 'agregar': 'plus', 'editar': 'pencil',
+        'vista general': 'eye', 'visualizacion': 'eye', 'visualización': 'eye', 'ver': 'eye', 'crear': 'plus', 'nuevo': 'plus', 'nueva': 'plus', 'agregar': 'plus', 'editar': 'pencil',
         'editar plantilla': 'filepen', 'eliminar': 'trash', 'exportar': 'down', 'importar': 'up', 'configuracion': 'settings',
         'subir imagenes': 'imgplus', 'reordenar': 'sortud', 'tomar lead': 'hand', 'copiar': 'copy', 'duplicar': 'copy', 'imprimir': 'printer'
     };
@@ -194,7 +194,7 @@
         var key = src.key || ((parent ? parent.key + '.' : '') + slug(label));
         var n = {
             key: key, label: label, kind: kind, url: src.url || null, icon: src.icon || null, danger: !!src.danger,
-            summary: src.summary || '', parent: parent, kids: [], path: (parent ? parent.path : []).concat([label])
+            summary: src.summary || '', status: src.status || null, parent: parent, kids: [], path: (parent ? parent.path : []).concat([label])
         };
         if (!n.danger && kind === 'act' && /^eliminar/.test(norm(label))) n.danger = true;
         if (parent) parent.kids.push(n); else S.roots.push(n);
@@ -202,6 +202,8 @@
         return n;
     }
     function isFav(key) { return S.favs.indexOf(key) >= 0; }
+    /* Módulo sin pantalla SAP aprobada: etiqueta «Pendiente de maquetación» junto al nombre. */
+    function pendTag(n) { return n && n.status === 'pendiente' ? '<span class="sapnav-pend" title="Pendiente de maquetación: sin pantalla SAP aprobada todavía">Pendiente</span>' : ''; }
     function folders() { return S.prefs.iconStyle === 'carpetas'; }
     function nodeIcon(n, open) {
         if (n.kind === 'act') return iconPath(n.icon, ACT_ICON[norm(n.label)] || 'file');
@@ -458,7 +460,7 @@
                 : '<span class="sapnav-r__pad"></span>') +
             '<button type="button" class="sapnav-r__btn" tabindex="-1" data-pick="' + esc(key) + '"' + (r.link ? ' title="' + esc(n.path.join(' › ')) + '"' : '') + '>' +
             '<span class="sapnav-r__ico">' + svg(icon, 14, r.grp && key === '#fav' ? 'currentColor' : null) + '</span>' +
-            '<span class="sapnav-r__label">' + (r.grp ? esc(label) : hl(label, toks)) + '</span>' +
+            '<span class="sapnav-r__label">' + (r.grp ? esc(label) : hl(label, toks)) + '</span>' + (!r.grp && !r.link ? pendTag(n) : '') +
             (badge != null ? '<span class="sapnav-r__badge">' + badge + '</span>' : '') + '</button>' +
             (starable
                 ? '<button type="button" class="sapnav-star' + (fav ? ' on' : '') + '" tabindex="-1" data-star="' + esc(n.key) + '" aria-pressed="' + (fav ? 'true' : 'false') + '" aria-label="' + (fav ? 'Quitar de favoritos' : 'Agregar a favoritos') + '" title="' + (fav ? 'Quitar de favoritos' : 'Agregar a favoritos') + '">' + starSvg(fav) + '</button>'
@@ -566,7 +568,7 @@
             (d.loading ? '<span class="sapnav-s__muted">Cargando cifras…</span>' : (kpis ? '<div class="sapnav-s__kpis">' + kpis + '</div>' : '')) +
             (latest ? '<div class="sapnav-s__latest"><span class="sapnav-s__eyebrow">Lo último</span>' + latest + '</div>' : '') +
             '<div class="sapnav-s__btns">' +
-            (url ? '<a class="sapnav-btn1" href="' + esc(url) + '" data-sapnav-open="' + esc(n.key) + '">Abrir vista general</a>' : '') +
+            (url ? '<a class="sapnav-btn1" href="' + esc(url) + '" data-sapnav-open="' + esc(n.key) + '">Abrir visualización</a>' : '') +
             '<button type="button" class="sapnav-btn2" data-star="' + esc(n.key) + '" aria-pressed="' + (fav ? 'true' : 'false') + '" title="' + (fav ? 'Quitar de favoritos' : 'Agregar a favoritos') + '" aria-label="' + (fav ? 'Quitar de favoritos' : 'Agregar a favoritos') + '">' +
             svg(P.star, big ? 16 : 15, fav ? 'currentColor' : 'none') + (big ? (fav ? 'Quitar de favoritos' : 'Agregar a favoritos') : '') + '</button>' +
             '</div></div>';
@@ -581,7 +583,7 @@
         var item = function (n, sel, onPath, col, extra) {
             var icon = n.kind === 'act' ? nodeIcon(n) : (fo ? (sel || onPath ? P.folderOpen : P.folder) : nodeIcon(n));
             return '<button type="button" class="sapnav-c__item' + (sel ? ' is-sel' : (onPath ? ' is-path' : '')) + (n.danger ? ' is-danger' : '') + (fo && n.kind !== 'act' ? ' is-folder' : '') + '" data-cpick="' + esc(n.key) + '" data-col="' + col + '">' +
-                '<span class="sapnav-c__ico">' + svg(icon, 16) + '</span><span class="sapnav-r__label">' + esc(n.label) + '</span>' + (extra || '') + '</button>';
+                '<span class="sapnav-c__ico">' + svg(icon, 16) + '</span><span class="sapnav-r__label">' + esc(n.label) + '</span>' + pendTag(n) + (extra || '') + '</button>';
         };
         var chev = '<span class="sapnav-c__ico">' + svg(P.chevR, 14) + '</span>';
         var star = function (n) {
@@ -808,7 +810,7 @@
                 var f = isFav(n.key), starable = n.kind !== 'sec';
                 var drill = n.kind !== 'act' && n.kids.length;
                 return '<div class="sapnav-c__act"><button type="button" class="sapnav-c__item' + (n.danger ? ' is-danger' : '') + (folders() && n.kind !== 'act' ? ' is-folder' : '') + '" data-mpick="' + esc(n.key) + '">' +
-                    '<span class="sapnav-c__ico">' + svg(nodeIcon(n, false), 18) + '</span><span class="sapnav-r__label">' + esc(n.label) + '</span>' +
+                    '<span class="sapnav-c__ico">' + svg(nodeIcon(n, false), 18) + '</span><span class="sapnav-r__label">' + esc(n.label) + '</span>' + pendTag(n) +
                     (drill ? '<span class="sapnav-c__ico">' + svg(P.chevR, 16) + '</span>' : '') + '</button>' +
                     (starable ? '<button type="button" class="sapnav-star' + (f ? ' on' : '') + '" data-star="' + esc(n.key) + '" aria-pressed="' + (f ? 'true' : 'false') + '" aria-label="' + (f ? 'Quitar de favoritos' : 'Agregar a favoritos') + '">' + starSvg(f, 18) + '</button>' : '') + '</div>';
             }).join('');

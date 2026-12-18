@@ -25,6 +25,12 @@ class AdminController extends Controller
      */
     public function dashboard()
     {
+        // El «Resumen General» clásico no forma parte del menú SAP: /admin lleva al Inicio SAP (18 dic 2026).
+        // ?clasico=1 conserva la vista vieja por si hace falta consultarla.
+        if (! request()->boolean('clasico') && \Illuminate\Support\Facades\Route::has('admin.nav.home')) {
+            return redirect()->route('admin.nav.home', request()->only('embed'));
+        }
+
         $report = new Report([
             'data_source' => 'deals',
             'config' => [

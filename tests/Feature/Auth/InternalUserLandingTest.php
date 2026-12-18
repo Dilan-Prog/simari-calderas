@@ -56,7 +56,10 @@ class InternalUserLandingTest extends TestCase
 
     public function test_el_panel_abre_para_un_rol_personalizado(): void
     {
-        $this->actingAs($this->internal('Ventas'))->get(route('admin.dashboard'))->assertOk();
+        // /admin ya no muestra el Resumen General: lleva al Inicio SAP, que abre para cualquier rol.
+        $user = $this->internal('Ventas');
+        $this->actingAs($user)->get(route('admin.dashboard'))->assertRedirect(route('admin.nav.home'));
+        $this->actingAs($user)->get(route('admin.nav.home'))->assertOk();
     }
 
     public static function roles(): array
