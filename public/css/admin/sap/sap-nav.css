@@ -357,3 +357,7 @@ a.sapnav-s__item:hover { border-color: #fed7aa; }
 
 /* Un elemento con el atributo hidden nunca se muestra, aunque su clase defina display. */
 .sapnav [hidden], [class^="sapnav"][hidden], [class*=" sapnav"][hidden] { display: none !important; }
+
+/* Módulo sin pantalla SAP aprobada (AdminNav 'status' => 'pendiente'). */
+.sapnav-r__label:has(+ .sapnav-pend) { flex: 0 1 auto; }
+.sapnav-pend { flex: none; margin-left: 6px; padding: 1px 6px; border-radius: 999px; background: #fff4e5; color: #b45309; border: 1px solid #fcd9a8; font-size: 10px; font-weight: 600; line-height: 15px; white-space: nowrap; }

@@ -225,15 +225,23 @@ class AdminNavTest extends TestCase
                 $modules[] = $m['key'];
             }
         }
-        sort($modules);
-        $expected = ['ecommerce.products', 'ventas.quotes'];
-        sort($expected);
-        $this->assertSame($expected, $modules, 'Solo deben quedar los módulos con vista SAP encendida');
-        // Las secciones sin módulos SAP desaparecen y el buscador tampoco ofrece lo demás.
-        $this->assertNotContains('ecommerce.categories', array_column(app(AdminNav::class)->flat($admin), 'key'));
-        $this->assertContains('ventas.quotes.create', array_column(app(AdminNav::class)->flat($admin), 'key'));
-        // Favoritos: no deja marcar un módulo deshabilitado.
-        $this->assertNull(app(AdminNav::class)->find($admin, 'ecommerce.categories'));
+        // Desde el 18 dic 2026 todos los módulos se siguen mostrando; los que no tienen vista SAP van marcados
+        // «pendiente» (Directorios les pone la etiqueta Pendiente de maquetación) y sin acciones extra.
+        $this->assertContains('ecommerce.products', $modules);
+        $this->assertContains('ecommerce.categories', $modules);
+        $byKey = [];
+        foreach ($tree as $s) {
+            foreach ($s['modules'] as $m) {
+                $byKey[$m['key']] = $m;
+            }
+        }
+        $this->assertNull($byKey['ecommerce.products']['status']);
+        $this->assertNull($byKey['ventas.quotes']['status']);
+        $this->assertSame('pendiente', $byKey['ecommerce.categories']['status']);
+        $this->assertSame('pendiente', $byKey['ventas.clients']['status']);
+        $flat = array_column(app(AdminNav::class)->flat($admin), 'key');
+        $this->assertContains('ventas.quotes.create', $flat);
+        $this->assertNotContains('ecommerce.categories.create', $flat, 'Un módulo pendiente no ofrece acciones extra');
 
         // Al encender Clientes v2, Clientes vuelve a ofrecerse (apuntando a la vista nueva).
         Setting::set('ui.sap_clients', '1');

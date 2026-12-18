@@ -225,11 +225,12 @@ class AdminNav
             $params = $def['sap']['params'] ?? $params;
             $actionsDef = $def['sap']['actions'] ?? $actionsDef;
         }
-        // ui.sap_nav_only_v2: un módulo sin vista SAP encendida no se ofrece (ni su pantalla ni sus acciones);
-        // solo sobrevive como carpeta si alguno de sus submódulos sí la tiene.
+        // ui.sap_nav_only_v2: un módulo sin vista SAP encendida se sigue ofreciendo (abre su pantalla actual, sin
+        // acciones extra) pero va marcado «pendiente»: Directorios lo muestra con la etiqueta «Pendiente de
+        // maquetación» para distinguir lo aprobado de lo que falta trabajar (18 dic 2026).
         $onlyV2 = SapNav::onlyV2();
-        if ($onlyV2 && !$sapOn) {
-            $route = null;
+        $pending = $onlyV2 && !$sapOn;
+        if ($pending) {
             $actionsDef = [];
         }
 
@@ -259,7 +260,7 @@ class AdminNav
         }
 
         $children = [];
-        foreach (($onlyV2 && $sapOn ? array_filter($def['children'] ?? [], fn ($c) => !empty($c['sap'])) : ($def['children'] ?? [])) as $child) {
+        foreach (($def['children'] ?? []) as $child) {
             $node = $this->buildModule($user, $child, $key);
             if ($node !== null) {
                 $children[] = $node;
@@ -276,6 +277,7 @@ class AdminNav
             'icon'     => $def['icon'] ?? 'folder',
             'url'      => $url ?? $this->firstUrl($children),
             'summary'  => $def['summary'] ?? null,
+            'status'   => $pending ? 'pendiente' : null,
             'actions'  => $actions,
             'children' => $children,
         ];

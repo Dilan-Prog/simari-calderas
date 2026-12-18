@@ -380,7 +380,10 @@ return [
                 ['key' => 'inventory', 'label' => 'Inventario', 'icon' => 'warehouse', 'permission' => 'inventory', 'route' => 'admin.inventory.index',
                     'summary' => 'Existencias por almacén y ubicación, con mínimos y movimientos.',
                     'children' => [
-                        ['key' => 'inventory-docs', 'label' => 'Documentos de inventario', 'icon' => 'clipboard-check', 'permission' => 'inventory', 'route' => 'admin.inventory.docs.index'],
+                        ['key' => 'inventory-docs', 'label' => 'Documentos de inventario', 'icon' => 'clipboard-check', 'permission' => 'inventory', 'route' => 'admin.inventory.docs.index',
+                            // Aprobado y codificado en estilo SAP (17 dic 2026): sin interruptor propio, siempre encendido.
+                            'sap' => ['switch' => [\App\Support\SapNav::class, 'enabled'], 'route' => 'admin.inventory.docs.index',
+                                'actions' => [['key' => 'create', 'route' => 'admin.inventory.docs.create', 'permission' => ['inventory', 'create']]]]],
                         ['key' => 'warehouses', 'label' => 'Almacenes', 'icon' => 'warehouse', 'permission' => 'inventory', 'route' => 'admin.inventory.warehouses.index'],
                         ['key' => 'locations', 'label' => 'Ubicaciones', 'icon' => 'map-pin', 'permission' => 'inventory', 'route' => 'admin.warehouse-locations.index'],
                         ['key' => 'reservations', 'label' => 'Reservas de existencia', 'icon' => 'lock', 'permission' => 'inventory', 'route' => 'admin.stock-reservations.index'],
