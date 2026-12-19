@@ -70,6 +70,7 @@ class ListController extends Controller
             'salesContext' => $sales,
             'gridConfig' => [
                 'gridKey'     => $gridKey,
+                'userId'      => auth()->id(),
                 'columns'     => $this->columns($canSeeCosts),
                 'perPage'     => self::PER_PAGE_OPTIONS,
                 ...\App\Support\SapGridPrefs::perPageConfig($gridKey, self::PER_PAGE_DEFAULT),

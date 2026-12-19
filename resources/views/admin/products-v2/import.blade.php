@@ -39,6 +39,7 @@
             'update' => ['t' => 'Plantilla de actualización (.xlsx)', 'd' => 'Trae tus ' . number_format($productCount) . ' productos con sus valores actuales', 'url' => route('admin.products.import.template.update')],
             'pdf' => ['t' => 'Instrucciones (PDF)', 'd' => 'Qué lleva cada columna, con ejemplos', 'url' => route('admin.products.import.template', ['format' => 'pdf'])],
         ],
+        'downloadFilter' => $downloadFilter ?? null,
         'routes' => [
             'upload' => route('admin.products-v2.import.upload'),
             'validate' => route('admin.products-v2.import.validate', ['uuid' => '__UUID__']),

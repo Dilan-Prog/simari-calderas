@@ -57,6 +57,7 @@ class ProductImportWizard
         'subcategoria' => ['label' => 'Subcategoría', 'aliases' => []],
         'categoria_hija' => ['label' => 'Categoría Hija', 'aliases' => []],
         'marca' => ['label' => 'Marca', 'aliases' => ['brand']],
+        'proveedor' => ['label' => 'Proveedor principal', 'aliases' => ['proveedor', 'proveedor_principal', 'supplier', 'main_supplier']],
         'tipo_material' => ['label' => 'Tipo de material', 'aliases' => ['tipo_de_material', 'tipo']],
         'descripcion_corta' => ['label' => 'Descripción corta', 'aliases' => ['desc_corta']],
         'descripcion' => ['label' => 'Descripción larga', 'aliases' => ['descripcion_completa', 'desc_larga']],
@@ -78,6 +79,9 @@ class ProductImportWizard
         'punto_reorden' => ['label' => 'Punto de reorden', 'aliases' => ['punto_de_reorden']],
         'mostrar_merchant_center' => ['label' => 'Google Merchant Center', 'aliases' => ['merchant', 'merchant_center']],
         'categorias_adicionales' => ['label' => 'Categorías adicionales', 'aliases' => []],
+        'garantia' => ['label' => 'Garantía', 'aliases' => ['warranty']],
+        'meta_titulo' => ['label' => 'Meta título', 'aliases' => ['seo_title', 'meta_title']],
+        'meta_descripcion' => ['label' => 'Meta descripción', 'aliases' => ['seo_description', 'meta_description']],
     ];
 
     /** Campos obligatorios por modo (para el paso 2). */
@@ -514,8 +518,18 @@ class ProductImportWizard
                 $warnings['categorias_adicionales'] = 'No existe: ' . implode(', ', array_column($unknown, 'value')) . '. Se importa sin esas categorías.';
             }
         }
-        if ($this->present(is_scalar($values['sku_proveedor'] ?? null) ? (string) $values['sku_proveedor'] : null)) {
-            $warnings['sku_proveedor'] = 'El SKU del proveedor no se importa: asígnalo en la ficha del producto (Proveedores).';
+        // Proveedor principal y SKU de proveedor (18 dic 2026): se guardan en suppliers_products como principal.
+        $supName = trim((string) (is_scalar($values['proveedor'] ?? null) ? $values['proveedor'] : ''));
+        $supSku = trim((string) (is_scalar($values['sku_proveedor'] ?? null) ? $values['sku_proveedor'] : ''));
+        if ($supName !== '' && $this->supplierId($supName) === null) {
+            $warnings['proveedor'] = "No existe el proveedor «{$supName}»: dalo de alta en Proveedores. La fila se importa sin cambiar proveedor.";
+        } elseif ($supName === '' && $supSku !== '' && $action === 'create') {
+            $warnings['sku_proveedor'] = 'Sin «Proveedor principal» el SKU de proveedor no se guarda.';
+        }
+        foreach (['meta_titulo' => 255, 'meta_descripcion' => 500, 'garantia' => 1000] as $f => $max) {
+            if (is_scalar($values[$f] ?? null) && mb_strlen((string) $values[$f]) > $max) {
+                $errors[$f] ??= "Máximo {$max} caracteres.";
+            }
         }
         if ($this->present(is_scalar($values['imagen_url'] ?? null) ? (string) $values['imagen_url'] : null) && !isset($errors['imagen_url'])) {
             $warnings['imagen_url'] = 'La imagen se descarga al final; si la URL no responde, el producto se importa sin ella.';
@@ -600,6 +614,63 @@ class ProductImportWizard
         ]);
     }
 
+    /** Campos que no pasan por ProductsImport / ProductsUpdateImport: el asistente los guarda después. */
+    private const EXTRA_FIELDS = ['proveedor', 'sku_proveedor', 'garantia', 'meta_titulo', 'meta_descripcion'];
+
+    /** @var array<string,int|null> */
+    private array $supplierIds = [];
+
+    private function supplierId(string $name): ?int
+    {
+        $k = mb_strtolower(trim($name));
+        if (!array_key_exists($k, $this->supplierIds)) {
+            $this->supplierIds[$k] = Schema::hasTable('suppliers')
+                ? (DB::table('suppliers')->whereRaw('LOWER(TRIM(company_name)) = ?', [$k])->value('id') ?: null)
+                : null;
+        }
+
+        return $this->supplierIds[$k];
+    }
+
+    /**
+     * Garantía, Meta título / descripción y el proveedor principal (con su SKU). Celda vacía = no se toca.
+     * Proveedor: queda como principal (los demás dejan de serlo); sin proveedor, el SKU va al principal actual.
+     */
+    private function applyExtras(Products $product, array $extras): void
+    {
+        $txt = fn ($k) => is_scalar($extras[$k] ?? null) ? trim((string) $extras[$k]) : '';
+        $dirty = false;
+        foreach (['garantia' => 'warranty_text', 'meta_titulo' => 'seo_title', 'meta_descripcion' => 'seo_description'] as $f => $col) {
+            if ($txt($f) !== '' && Schema::hasColumn('products', $col)) {
+                $product->{$col} = $txt($f);
+                $dirty = true;
+            }
+        }
+        if ($dirty) {
+            $product->save();
+        }
+        if (!Schema::hasTable('suppliers_products')) {
+            return;
+        }
+        $sku = $txt('sku_proveedor');
+        $supId = $txt('proveedor') !== '' ? $this->supplierId($txt('proveedor')) : null;
+        if ($supId) {
+            DB::table('suppliers_products')->where('product_id', $product->id)->where('supplier_id', '<>', $supId)->update(['is_primary' => false]);
+            $row = DB::table('suppliers_products')->where('product_id', $product->id)->where('supplier_id', $supId)->first();
+            $vals = ['is_primary' => true, 'updated_at' => now()] + ($sku !== '' ? ['sku' => $sku] : []);
+            if ($row) {
+                DB::table('suppliers_products')->where('id', $row->id)->update($vals);
+            } else {
+                DB::table('suppliers_products')->insert($vals + ['supplier_id' => $supId, 'product_id' => $product->id, 'created_at' => now()]);
+            }
+        } elseif ($sku !== '' && $txt('proveedor') === '') {
+            $primary = DB::table('suppliers_products')->where('product_id', $product->id)->orderByDesc('is_primary')->orderBy('id')->first();
+            if ($primary) {
+                DB::table('suppliers_products')->where('id', $primary->id)->update(['sku' => $sku, 'updated_at' => now()]);
+            }
+        }
+    }
+
     public function runChunk(array &$state, int $offset): array
     {
         $rows = array_slice($state['rows'], $offset, self::CHUNK);
@@ -633,6 +704,8 @@ class ProductImportWizard
                     }
 
                     $data = array_map(fn ($v) => is_float($v) && floor($v) == $v && abs($v) < PHP_INT_MAX ? (int) $v : $v, $check['all']);
+                    $extras = array_intersect_key($data, array_flip(self::EXTRA_FIELDS));
+                    $data = array_diff_key($data, $extras);
                     if ($check['action'] === 'create') {
                         $creator->rememberRowNumber($check['row']);
                         $product = $creator->model($data);
@@ -640,6 +713,7 @@ class ProductImportWizard
                             $product->save();
                             $createdSkus[] = $product->sku;
                             // «Deshacer importación»: se recuerda el id y su updated_at de recién creado.
+                            $this->applyExtras($product, $extras);
                             $state['undo']['created'][$product->id] = (string) $product->fresh()?->updated_at;
                         } else {
                             $state['results']['skipped'][] = ['row' => $check['row'], 'sku' => $check['values']['sku'], 'reason' => 'El SKU ya existe o la fila no se pudo crear.'];
@@ -652,6 +726,9 @@ class ProductImportWizard
                         $updater->model($data);
                         if ($updater->updatedCount > $before) {
                             $updatedSkus[] = (string) $data['sku'];
+                            if ($fresh = Products::where('sku', $data['sku'])->first()) {
+                                $this->applyExtras($fresh, $extras);
+                            }
                             if ($prior) {
                                 $this->rememberUpdate($state, $prior->id, $priorAttrs);
                             }

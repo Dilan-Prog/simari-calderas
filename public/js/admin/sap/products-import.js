@@ -187,7 +187,14 @@
         $$('[data-mode-name]').forEach(function (el) { el.textContent = m.t; });
         var tpls = state.mode === 'create' ? ['create'] : (state.mode === 'update' ? ['update'] : ['create', 'update']);
         tpls.push('pdf');
+        // «Descargar productos para crear y actualizar» con filtro personalizado (18 dic 2026).
+        if (state.mode !== 'create' && cfg.downloadFilter) tpls.unshift('filtered');
         $('[data-tpls]').innerHTML = tpls.map(function (k) {
+            if (k === 'filtered') {
+                return '<button type="button" class="io-tpl io-tpl--pri" data-dl-filter>' + svg(I.download, 18) +
+                    '<span class="io-tpl__txt"><span class="io-tpl__t">Descargar productos con filtro (.xlsx)</span>' +
+                    '<span class="io-tpl__d">Elige marcas, categorías, proveedores, rango de precio o campos vacíos/en 0. Trae todos los campos que se pueden importar; rellénalos y súbelo aquí con «Crear y actualizar».</span></span></button>';
+            }
             var t = cfg.templates[k];
             return '<a class="io-tpl" href="' + esc(t.url) + '" data-tpl="' + k + '">' + svg(I.download, 18) +
                 '<span class="io-tpl__txt"><span class="io-tpl__t">' + esc(t.t) + '</span><span class="io-tpl__d">' + esc(t.d) + '</span></span></a>';
@@ -207,6 +214,7 @@
         });
     });
     $('[data-tpls]').addEventListener('click', function (e) {
+        if (e.target.closest('[data-dl-filter]')) { openDownloadFilter(); return; }
         var a = e.target.closest('[data-tpl]');
         if (a) status('Descargando «' + cfg.templates[a.getAttribute('data-tpl')].t + '»…', 'ok', { timeout: 4000 });
     });
@@ -679,4 +687,148 @@
     syncModes();
     go(1, true);
     status('Paso 1 de 4: Archivo', 'info');
+
+    // ── Descargar productos con filtro personalizado (para «Crear y actualizar») ──────────────
+    // Arma ?cf[brand_id]=…&cf[category_id]=…&cf[supplier_id]=…&cf[price]=a-b&vacios=… y pide al exportador
+    // un Excel re-subible con todas las columnas que lee la importación (Proveedor principal y SKU de proveedor incluidos).
+    var DLF_KEY = 'sap.import.dlfilter';
+    function openDownloadFilter() {
+        var df = cfg.downloadFilter;
+        var saved = {};
+        try { saved = JSON.parse(localStorage.getItem(DLF_KEY) || '{}') || {}; } catch (e) { saved = {}; }
+        var st = {
+            brand_id: saved.brand_id || [], category_id: saved.category_id || [], supplier_id: saved.supplier_id || [],
+            pmin: saved.pmin || '', pmax: saved.pmax || '', p0: !!saved.p0, active: saved.active || '', empty: saved.empty || []
+        };
+        var LBL = { brand_id: 'Marca', category_id: 'Categoría', supplier_id: 'Proveedor' };
+        var lupa = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m21 21-4.3-4.3"></path></svg>';
+        var wrap = document.createElement('div');
+        wrap.className = 'io-dlf';
+        wrap.innerHTML =
+            ['brand_id', 'category_id', 'supplier_id'].map(function (k) {
+                return '<div class="io-dlf__row"><span class="io-dlf__l">' + LBL[k] + ' <small>(una o varias)</small></span>' +
+                    '<span class="sap-f4s is-block"><button type="button" class="sap-f4s__disp io-dlf__f4" data-dlf-multi="' + k + '" aria-haspopup="dialog">' +
+                    '<span class="sap-f4s__txt"></span><span class="sap-f4s__lupa">' + lupa + '</span></button></span></div>';
+            }).join('') +
+            '<div class="io-dlf__row"><span class="io-dlf__l">Precio</span><span class="io-dlf__pr">' +
+                '<input class="io-dlf__in" data-dlf-pmin inputmode="decimal" placeholder="Desde"> <span>a</span> <input class="io-dlf__in" data-dlf-pmax inputmode="decimal" placeholder="Hasta">' +
+                '<label class="io-dlf__ck"><input type="checkbox" data-dlf-p0> Solo precio en 0</label></span></div>' +
+            '<div class="io-dlf__row"><span class="io-dlf__l">Estatus</span><select class="io-dlf__in" data-dlf-active><option value="">Activos e inactivos</option><option value="1">Solo activos</option><option value="0">Solo inactivos</option></select></div>' +
+            '<div class="io-dlf__row is-top"><span class="io-dlf__l">Con algún campo vacío o en 0 <small>(cualquiera de los marcados)</small></span><span class="io-dlf__grid">' +
+                Object.keys(df.empty).map(function (k) { return '<label class="io-dlf__ck"><input type="checkbox" data-dlf-empty="' + k + '"> ' + esc(df.empty[k]) + '</label>'; }).join('') +
+            '</span></div>' +
+            '<p class="io-dlf__count" data-dlf-count>Contando…</p>' +
+            '<p class="io-dlf__hint">El archivo trae SKU interno y todos los campos que se pueden importar. Cambia o rellena las celdas, agrega filas con SKU nuevo para crear productos y súbelo aquí en modo «Crear y actualizar». Celda vacía = no se cambia.</p>';
+        var $w = function (sel) { return wrap.querySelector(sel); };
+        function optRows(k) { return (df.options[k] || []).map(function (o) { return { id: String(o.value), label: o.label }; }); }
+        function paint(k) {
+            var b = $w('[data-dlf-multi="' + k + '"]'), t = b.querySelector('.sap-f4s__txt');
+            var rows = optRows(k), names = st[k].map(function (v) { var o = rows.find(function (x) { return x.id === v; }); return o ? o.label : v; });
+            t.textContent = !names.length ? '(todas)' : (names.length > 2 ? names.slice(0, 2).join(', ') + ' y ' + (names.length - 2) + ' más' : names.join(', '));
+            t.classList.toggle('is-ph', !names.length);
+        }
+        ['brand_id', 'category_id', 'supplier_id'].forEach(function (k) {
+            var b = $w('[data-dlf-multi="' + k + '"]');
+            var openIt = function () {
+                SAP.f4.open({
+                    title: 'Seleccionar ' + LBL[k].toLowerCase() + ' · varias', multi: true,
+                    data: { columns: [{ key: 'label', label: LBL[k] }], rows: optRows(k), meta: { noun: ['valor', 'valores'], placeholder: 'Buscar ' + LBL[k].toLowerCase() + '…' } },
+                    selected: st[k].slice(), clearLabel: 'Quitar todas',
+                    onClear: function () { st[k] = []; paint(k); recount(); },
+                    onSelect: function (rows) { st[k] = (rows || []).map(function (r) { return String(r.id); }); paint(k); recount(); },
+                    onClose: function () { try { b.focus(); } catch (e) {} }
+                });
+            };
+            b.addEventListener('click', openIt);
+            b.addEventListener('keydown', function (e) { if (e.key === 'F4' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); openIt(); } });
+            paint(k);
+        });
+        $w('[data-dlf-pmin]').value = st.pmin; $w('[data-dlf-pmax]').value = st.pmax; $w('[data-dlf-p0]').checked = st.p0;
+        $w('[data-dlf-active]').value = st.active;
+        st.empty.forEach(function (k) { var c = $w('[data-dlf-empty="' + k + '"]'); if (c) c.checked = true; });
+        function readForm() {
+            var num = function (v) { v = String(v || '').replace(/[$,\s]/g, ''); return /^\d+(\.\d+)?$/.test(v) ? v : ''; };
+            st.pmin = num($w('[data-dlf-pmin]').value); st.pmax = num($w('[data-dlf-pmax]').value);
+            st.p0 = $w('[data-dlf-p0]').checked; st.active = $w('[data-dlf-active]').value;
+            st.empty = Array.prototype.map.call(wrap.querySelectorAll('[data-dlf-empty]:checked'), function (c) { return c.getAttribute('data-dlf-empty'); });
+            $w('[data-dlf-pmin]').disabled = $w('[data-dlf-pmax]').disabled = st.p0;
+        }
+        function query() {
+            readForm();
+            var p = new URLSearchParams();
+            ['brand_id', 'category_id', 'supplier_id'].forEach(function (k) { if (st[k].length) p.set('cf[' + k + ']', st[k].join(',')); });
+            var price = st.p0 ? '0' : (st.pmin && st.pmax ? st.pmin + '-' + st.pmax : (st.pmin ? '>=' + st.pmin : (st.pmax ? '<=' + st.pmax : '')));
+            if (price) p.set('cf[price]', price);
+            if (st.active !== '') p.set('cf[is_active]', st.active);
+            if (st.empty.length) p.set('vacios', st.empty.join(','));
+            return p.toString();
+        }
+        var count = null, seq = 0, timer = null;
+        function recount() {
+            clearTimeout(timer);
+            timer = setTimeout(function () {
+                var q = query(), my = ++seq;
+                $w('[data-dlf-count]').textContent = 'Contando…';
+                fetch(df.routes.count + '?filters=' + encodeURIComponent(q), { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+                    .then(function (r) { return r.json(); })
+                    .then(function (d) {
+                        if (my !== seq) return;
+                        count = q ? (d.counts && d.counts.filtered) : (d.counts && d.counts.all);
+                        $w('[data-dlf-count]').innerHTML = '<b>' + Number(count || 0).toLocaleString('es-MX') + '</b> producto' + (count === 1 ? '' : 's') + ' cumplen el filtro' + (q ? '' : ' (sin filtro: todo el catálogo)');
+                        if (h.buttons && h.buttons.dl) h.buttons.dl.disabled = !count;
+                    })
+                    .catch(function () { if (my === seq) $w('[data-dlf-count]').textContent = 'No se pudo contar; puedes descargar igual.'; });
+            }, 250);
+        }
+        wrap.addEventListener('input', recount);
+        wrap.addEventListener('change', recount);
+        function clearForm() {
+            st = { brand_id: [], category_id: [], supplier_id: [], pmin: '', pmax: '', p0: false, active: '', empty: [] };
+            ['brand_id', 'category_id', 'supplier_id'].forEach(paint);
+            $w('[data-dlf-pmin]').value = $w('[data-dlf-pmax]').value = ''; $w('[data-dlf-p0]').checked = false; $w('[data-dlf-active]').value = '';
+            wrap.querySelectorAll('[data-dlf-empty]').forEach(function (c) { c.checked = false; });
+            recount();
+        }
+        function download() {
+            var q = query();
+            try { localStorage.setItem(DLF_KEY, JSON.stringify(st)); } catch (e) {}
+            var body = new FormData();
+            body.append('scope', q ? 'filtered' : 'all');
+            body.append('format', 'xlsx');
+            body.append('filters', q);
+            body.append('resubible', '1');
+            body.append('filename', 'productos-para-crear-y-actualizar');
+            df.columns.forEach(function (c) { body.append('columns[]', c); });
+            var btn = h.buttons && h.buttons.dl;
+            if (btn) { btn.disabled = true; btn.textContent = 'Generando…'; }
+            status('Generando el Excel con ' + Number(count || 0).toLocaleString('es-MX') + ' productos…', 'info');
+            fetch(df.routes.export, { method: 'POST', body: body, credentials: 'same-origin', headers: { 'X-CSRF-TOKEN': csrf(), 'X-Requested-With': 'XMLHttpRequest' } })
+                .then(function (r) {
+                    if (!r.ok) return r.json().catch(function () { return {}; }).then(function (d) { throw new Error(d.message || ('Error ' + r.status)); });
+                    var cd = r.headers.get('Content-Disposition') || '';
+                    var m = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(cd);
+                    return r.blob().then(function (blob) { return { blob: blob, name: m ? decodeURIComponent(m[1]) : 'productos-para-crear-y-actualizar.xlsx' }; });
+                })
+                .then(function (f) {
+                    var url = URL.createObjectURL(f.blob), a = document.createElement('a');
+                    a.href = url; a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
+                    setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
+                    status('Descargado «' + f.name + '»: rellénalo y súbelo aquí con «Crear y actualizar»', 'ok', { timeout: 8000 });
+                    h.close();
+                })
+                .catch(function (err) {
+                    status(err.message || 'No se pudo generar el archivo', 'error');
+                    if (btn) { btn.disabled = false; btn.textContent = 'Descargar Excel'; }
+                });
+        }
+        var h = SAP.dialog.open({
+            title: 'Descargar productos para crear y actualizar', width: 720, content: wrap,
+            buttons: [
+                { id: 'clear', label: 'Limpiar filtro', onClick: function () { clearForm(); return false; } },
+                { id: 'cancel', label: 'Cancelar' },
+                { id: 'dl', label: 'Descargar Excel', primary: true, onClick: function () { download(); return false; } }
+            ]
+        });
+        recount();
+    }
 })();

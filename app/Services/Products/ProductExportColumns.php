@@ -32,7 +32,8 @@ class ProductExportColumns
             'sku' => ['es' => 'SKU interno', 'en' => 'SKU', 'group' => 'basicos', 'resubible' => true, 'key' => true],
             'modelo' => ['es' => 'Modelo', 'en' => 'Model', 'group' => 'basicos', 'resubible' => true],
             'tipo_material' => ['es' => 'Tipo de Material', 'en' => 'Material type', 'group' => 'basicos', 'resubible' => true, 'new' => true],
-            'sku_proveedor' => ['es' => 'SKU de proveedor', 'en' => 'Supplier SKU', 'group' => 'basicos', 'resubible' => false],
+            'proveedor' => ['es' => 'Proveedor principal', 'en' => 'Main supplier', 'group' => 'basicos', 'resubible' => true, 'new' => true],
+            'sku_proveedor' => ['es' => 'SKU de proveedor', 'en' => 'Supplier SKU', 'group' => 'basicos', 'resubible' => true],
             'proveedores' => ['es' => 'Proveedor(es)', 'en' => 'Supplier(s)', 'group' => 'basicos', 'resubible' => false],
             'categoria_principal' => ['es' => 'Categoría Principal', 'en' => 'Main category', 'group' => 'organizacion', 'resubible' => true],
             'subcategoria' => ['es' => 'Subcategoría', 'en' => 'Subcategory', 'group' => 'organizacion', 'resubible' => true],
@@ -40,7 +41,7 @@ class ProductExportColumns
             'marca' => ['es' => 'Marca', 'en' => 'Brand', 'group' => 'basicos', 'resubible' => true],
             'descripcion_corta' => ['es' => 'Descripción corta', 'en' => 'Short description', 'group' => 'basicos', 'resubible' => true],
             'descripcion' => ['es' => 'Descripción larga', 'en' => 'Long description', 'group' => 'basicos', 'resubible' => true],
-            'garantia' => ['es' => 'Garantía', 'en' => 'Warranty', 'group' => 'basicos', 'resubible' => false, 'new' => true],
+            'garantia' => ['es' => 'Garantía', 'en' => 'Warranty', 'group' => 'basicos', 'resubible' => true, 'new' => true],
             'precio' => ['es' => 'Precio', 'en' => 'Price', 'group' => 'precio', 'resubible' => true, 'money' => true],
             'precio_comparativo' => ['es' => 'Precio Comparativo', 'en' => 'Compare-at price', 'group' => 'precio', 'resubible' => true, 'money' => true],
             'costo' => ['es' => 'Costo', 'en' => 'Cost', 'group' => 'precio', 'resubible' => true, 'sensitive' => true, 'money' => true],
@@ -60,8 +61,8 @@ class ProductExportColumns
             'categorias_adicionales' => ['es' => 'Categorías Adicionales', 'en' => 'Additional categories', 'group' => 'organizacion', 'resubible' => true],
             'imagen_url' => ['es' => 'Imagen URL', 'en' => 'Image URL', 'group' => 'basicos', 'resubible' => true],
             'slug' => ['es' => 'Slug', 'en' => 'Slug', 'group' => 'seo', 'resubible' => false, 'new' => true],
-            'meta_titulo' => ['es' => 'Meta Título', 'en' => 'Meta title', 'group' => 'seo', 'resubible' => false, 'new' => true],
-            'meta_descripcion' => ['es' => 'Meta Descripción', 'en' => 'Meta description', 'group' => 'seo', 'resubible' => false, 'new' => true],
+            'meta_titulo' => ['es' => 'Meta Título', 'en' => 'Meta title', 'group' => 'seo', 'resubible' => true, 'new' => true],
+            'meta_descripcion' => ['es' => 'Meta Descripción', 'en' => 'Meta description', 'group' => 'seo', 'resubible' => true, 'new' => true],
         ];
     }
 
@@ -115,6 +116,7 @@ class ProductExportColumns
                 $t = $p->relationLoaded('materialType') ? $p->materialType : null;
 
                 return $t ? $t->code : '';
+            case 'proveedor': return ($p->suppliers->first(fn ($s) => $s->pivot->is_primary) ?? $p->suppliers->first())?->company_name;
             case 'sku_proveedor': return $p->suppliers->first(fn ($s) => $s->pivot->is_primary)?->pivot->sku;
             case 'proveedores': return $p->suppliers->map(fn ($s) => $s->company_name . ($s->pivot->sku ? " (SKU: {$s->pivot->sku})" : ''))->implode(', ');
             case 'categoria_principal': return ($p->category?->levelNames() ?? ['', '', ''])[0];
