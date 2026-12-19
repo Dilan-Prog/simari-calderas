@@ -1,0 +1,47 @@
+/*
+ * Logística v2 — Traspasos de almacén y Conteos físicos (Logistica-warehouse-transfers / -stock-counts.dc.html).
+ * La hoja usa products-list.css + payables-list.css + payments.css; la ficha payables-ficha.css (pyf-*) y la hoja de
+ * partidas / captura inventory-docs.css (ivd-sheet). Aquí solo lo propio de estas dos pantallas.
+ */
+
+/* Hoja */
+.sdl-sub { margin: 0 0 6px; font-size: 12.5px; color: #6b7280; }
+.sdl td.sdl-mono span, td.sdl-mono span { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
+.sdl-tone { font-weight: 700; font-variant-numeric: tabular-nums; }
+.sdl-tone--ok { color: #15803d; }
+.sdl-tone--warn { color: #a16207; }
+.sdl-tone--bad { color: #b91c1c; }
+.sdl-tone--info { color: #1d4ed8; }
+.sdl-tone--neu { color: #4b5563; }
+
+/* Ficha: flujo / avance (k: 'list' del diseño) */
+.sdf-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.sdf-step { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; column-gap: 8px; padding: 8px 10px; border: 1px solid #e6e8eb; border-radius: 8px; background: #fff; }
+.sdf-step__t { font-size: 13px; font-weight: 600; color: #17191c; }
+.sdf-step__s { grid-column: 1; font-size: 12px; color: #6b7280; }
+.sdf-step .sdf-chip { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+.sdf-chip { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.sdf-chip--ok { color: #15803d; background: #e6f4ea; }
+.sdf-chip--neu { color: #4b5563; background: #f0f1f3; }
+.sdf-chip--warn { color: #a16207; background: #fef3c7; }
+.sdf-chip--bad { color: #b91c1c; background: #fde8e8; }
+.sdf-muted { color: #9ca3af; }
+.ivd-sheet td.sdf-over { color: #b91c1c; font-weight: 700; box-shadow: inset 0 0 0 1.5px #fca5a5; }
+.ivd-sheet input.sdf-bad { box-shadow: inset 0 0 0 1.5px #dc2626; }
+.ivd-sheet td.is-r { text-align: right; }
+
+/* Conteos: captura */
+.scf-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.scf-bar input[type="search"] { height: 30px; min-width: 240px; padding: 0 10px; border: 1px solid #d4d7dc; border-radius: 7px; font: 400 13px Inter, sans-serif; }
+.scf-seg { display: inline-flex; border: 1px solid #d4d7dc; border-radius: 7px; overflow: hidden; }
+.scf-seg button { height: 28px; padding: 0 10px; border: 0; background: #fff; font: 600 12px Inter, sans-serif; color: #4b5563; cursor: pointer; }
+.scf-seg button + button { border-left: 1px solid #d4d7dc; }
+.scf-seg button[aria-pressed="true"] { background: #fff4ec; color: #c2410c; }
+.scf-prog { margin-left: auto; font-size: 12px; color: #4b5563; }
+.scf-saved { color: #15803d; }
+.scf-row-hidden { display: none; }
+.scf-prods { display: flex; flex-wrap: wrap; gap: 6px; min-height: 30px; align-items: center; }
+.scf-prod { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 4px 0 8px; border-radius: 999px; background: #f0f1f3; font-size: 12px; }
+.scf-prod button { border: 0; background: transparent; cursor: pointer; color: #6b7280; font-size: 14px; line-height: 1; }
+
+@media print { .ivd-lupa, .ivd-del, .pyf-act, .scf-bar { display: none !important; } }
