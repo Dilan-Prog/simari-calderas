@@ -71,11 +71,29 @@
         var want = ids.map(String);
         return grid.rows.filter(function (r) { return r && want.indexOf(String(r.id)) > -1; }).map(function (r) { return r.name || r.sku; }).filter(Boolean);
     }
-    function filtersQuery() { return window.location.search.replace(/^\?/, ''); }
+    // Filtros de la URL (búsqueda, KPI, favoritos) + filtros por columna de la hoja (cf[…], p. ej. varias marcas).
+    function filtersQuery() {
+        var p = new URLSearchParams(window.location.search);
+        var g = window.SAP_LIST && window.SAP_LIST.grid;
+        var f = g && g.filters ? g.filters : {};
+        Object.keys(f).forEach(function (k) { if (f[k] !== '' && f[k] != null) p.set('cf[' + k + ']', f[k]); });
+        return p.toString();
+    }
+    function cfLabel(k) {
+        var key = k.replace(/^cf\[|\]$/g, '');
+        var g = window.SAP_LIST && window.SAP_LIST.grid, c = g && g.col ? g.col(key) : null;
+        return c ? (c.title || c.label) : key;
+    }
+    function cfValue(k, v) {
+        var key = k.replace(/^cf\[|\]$/g, '');
+        var g = window.SAP_LIST && window.SAP_LIST.grid, c = g && g.col ? g.col(key) : null;
+        if (!c || c.type !== 'enum' || !g.option) return v;
+        return String(v).split(',').map(function (x) { var o = g.option(c, x); return o ? o.label : (x === '__null__' ? '(vacío)' : x); }).join(', ');
+    }
     function filterChips() {
         var chips = [];
         new URLSearchParams(filtersQuery()).forEach(function (v, k) {
-            if (v !== '' && ['page', 'per_page', 'sort', 'view', 'variant', 'layout', 'clasica'].indexOf(k) === -1) chips.push(k.replace(/\[\]$/, '') + ': ' + v);
+            if (v !== '' && ['page', 'per_page', 'sort', 'view', 'variant', 'layout', 'clasica'].indexOf(k) === -1) chips.push(/^cf\[/.test(k) ? cfLabel(k) + ': ' + cfValue(k, v) : k.replace(/\[\]$/, '') + ': ' + v);
         });
         return chips;
     }
@@ -99,9 +117,13 @@
         place();
         panel.hidden = false;
         if (!$('[data-exp-filename]').value) $('[data-exp-filename]').value = 'productos_' + today();
-        var load = meta ? Promise.resolve() : fetch(cfg.routes.columns + '?filters=' + encodeURIComponent(filtersQuery()), { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+        var q = filtersQuery();
+        // Si cambiaron los filtros de la hoja, se vuelven a pedir los conteos (filtrados) sin perder el orden de columnas.
+        var load = meta && meta.__q === q ? Promise.resolve() : fetch(cfg.routes.columns + '?filters=' + encodeURIComponent(q), { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
             .then(function (r) { return r.json(); })
             .then(function (d) {
+                d.__q = q;
+                if (meta) { meta.counts = d.counts; meta.__q = q; return; }
                 meta = d;
                 d.columns.forEach(function (c) { byId[c.id] = c; });
                 st.order = d.columns.filter(function (c) { return c.allowed; }).map(function (c) { return c.id; });
