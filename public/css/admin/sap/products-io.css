@@ -475,3 +475,26 @@
     .io-colgrid { grid-template-columns: 1fr; }
     .io-colbox { max-height: 360px; }
 }
+
+/* Descargar productos con filtro (Importar, 18 dic 2026) */
+button.io-tpl { width: 100%; text-align: left; font: inherit; cursor: pointer; }
+.io-tpl--pri { border-color: #f97316; background: #fff7ed; }
+.io-dlf { display: flex; flex-direction: column; gap: 12px; font-size: 13px; }
+.io-dlf__row { display: grid; grid-template-columns: 170px 1fr; gap: 12px; align-items: center; }
+.io-dlf__row.is-top { align-items: start; }
+.io-dlf__l { font-weight: 600; color: #374151; }
+.io-dlf__l small { display: block; font-weight: 400; color: #6b7280; }
+.io-dlf .sap-f4s { display: flex; width: 100%; }
+.io-dlf__f4.sap-f4s__disp { position: relative; display: flex; align-items: center; width: 100%; height: 32px; border: 1px solid #d4d7dc; border-radius: 7px; background: #fff; padding: 0 34px 0 10px; font: 13px Inter, system-ui, sans-serif; text-align: left; cursor: pointer; }
+.io-dlf__f4 .sap-f4s__txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.io-dlf__f4 .sap-f4s__txt.is-ph { color: #9ca3af; }
+.io-dlf__f4 .sap-f4s__lupa { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); color: #6b7280; display: flex; }
+.io-dlf__f4:focus { outline: 2px solid #f97316; outline-offset: 1px; }
+.io-dlf__pr { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.io-dlf__in { height: 32px; border: 1px solid #d4d7dc; border-radius: 7px; padding: 0 10px; font: 13px Inter, system-ui, sans-serif; background: #fff; }
+.io-dlf__pr .io-dlf__in { width: 110px; }
+.io-dlf__in:disabled { background: #f3f4f6; color: #9ca3af; }
+.io-dlf__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 12px; }
+.io-dlf__ck { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.io-dlf__count { margin: 4px 0 0; padding: 8px 10px; background: #f8f9fa; border-radius: 7px; }
+.io-dlf__hint { margin: 0; color: #6b7280; font-size: 12px; }

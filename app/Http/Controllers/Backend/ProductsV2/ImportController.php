@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Backend\ProductsV2;
 
+use App\Services\Products\ProductExportColumns;
 use App\Exports\ProductsV2\ImportErrorsExport;
 use App\Http\Controllers\Controller;
 use App\Services\Products\ProductImportWizard;
@@ -24,7 +25,31 @@ class ImportController extends Controller
             'required' => ProductImportWizard::REQUIRED,
             'canCreate' => $this->can('create'),
             'canEdit' => $this->can('edit'),
+            'downloadFilter' => $this->downloadFilterConfig(),
         ]);
+    }
+
+    /**
+     * «Descargar productos para crear y actualizar» (18 dic 2026): listas de la lupa (marcas, categorías,
+     * proveedores), campos de «vacío o en 0» y columnas re-subibles que se descargan (todas las que lee la importación).
+     */
+    private function downloadFilterConfig(): array
+    {
+        $canSeeCosts = ExportController::canSeeCosts();
+        $opts = [];
+        foreach (app(ListController::class)->columns($canSeeCosts) as $c) {
+            if (in_array($c['key'], ['brand_id', 'category_id', 'supplier_id'], true)) {
+                $opts[$c['key']] = array_values(array_filter($c['options'] ?? [], fn ($o) => ($o['value'] ?? '') !== '__null__'));
+            }
+        }
+        $columns = array_keys(array_filter(ProductExportColumns::allowed($canSeeCosts), fn ($c) => !empty($c['resubible'])));
+
+        return [
+            'options' => $opts,
+            'empty' => ExportController::EMPTY_FIELDS,
+            'columns' => $columns,
+            'routes' => ['count' => route('admin.products-v2.export.columns'), 'export' => route('admin.products-v2.export')],
+        ];
     }
 
     /** Paso 1: sube y lee el archivo; devuelve encabezados, muestras y la detección automática. */

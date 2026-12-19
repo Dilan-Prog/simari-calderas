@@ -13,6 +13,7 @@ use App\Support\SapUi;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -363,8 +364,60 @@ class ExportController extends Controller
         ProductFilters::apply($query, $filters);
         // Filtros por columna de la hoja (p. ej. varias marcas): mismos que la Vista general.
         app(ListController::class)->applyColumnFilters($query, $filters);
+        self::applyEmptyFilter($query, (string) $filters->input('vacios', ''));
 
         return $query;
+    }
+
+    /** Campos de «Con algún campo vacío o en 0» (Importar › Descargar para crear y actualizar). */
+    public const EMPTY_FIELDS = [
+        'price' => 'Precio', 'cost' => 'Costo', 'stock' => 'Existencia', 'model' => 'Modelo', 'brand_id' => 'Marca',
+        'category_id' => 'Categoría', 'supplier' => 'Proveedor', 'supplier_sku' => 'SKU de proveedor',
+        'short_description' => 'Descripción corta', 'description' => 'Descripción larga', 'image' => 'Imagen',
+        'warranty_text' => 'Garantía', 'seo_title' => 'Meta título', 'seo_description' => 'Meta descripción',
+    ];
+
+    /**
+     * ?vacios=price,cost,…  → productos con CUALQUIERA de esos campos vacío o en 0 (18 dic 2026).
+     * «supplier» = sin proveedor; «supplier_sku» = sin SKU en su proveedor principal; «image» = sin imágenes.
+     */
+    public static function applyEmptyFilter($query, string $list): void
+    {
+        $keys = array_values(array_intersect(array_map('trim', explode(',', $list)), array_keys(self::EMPTY_FIELDS)));
+        if (!$keys) {
+            return;
+        }
+        $query->where(function ($q) use ($keys) {
+            foreach ($keys as $k) {
+                switch ($k) {
+                    case 'price': case 'cost': case 'stock':
+                        $q->orWhere(fn ($w) => $w->whereNull('products.' . $k)->orWhere('products.' . $k, 0));
+                        break;
+                    case 'brand_id': case 'category_id':
+                        $q->orWhereNull('products.' . $k);
+                        break;
+                    case 'supplier':
+                        if (Schema::hasTable('suppliers_products')) {
+                            $q->orWhereNotIn('products.id', DB::table('suppliers_products')->select('product_id'));
+                        }
+                        break;
+                    case 'supplier_sku':
+                        if (Schema::hasTable('suppliers_products')) {
+                            $q->orWhereNotIn('products.id', DB::table('suppliers_products')->whereNotNull('sku')->where('sku', '<>', '')->select('product_id'));
+                        }
+                        break;
+                    case 'image':
+                        if (Schema::hasTable('product_images')) {
+                            $q->orWhereNotIn('products.id', DB::table('product_images')->select('product_id'));
+                        }
+                        break;
+                    default:
+                        if (Schema::hasColumn('products', $k)) {
+                            $q->orWhere(fn ($w) => $w->whereNull('products.' . $k)->orWhere('products.' . $k, ''));
+                        }
+                }
+            }
+        });
     }
 
     /** @return int[] */
