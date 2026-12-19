@@ -1234,44 +1234,51 @@
             sel.insertBefore(o, before || null);
         }
         if (saved !== null) { ensure(saved); if (sel.value !== String(saved) && !sel.__sapPerTouched) sel.value = String(saved); }
-        var host = sel.closest(".pl-show") || sel.parentElement;
-        var box = document.createElement("label");
-        box.className = "pl-chk sap-perdef";
-        box.style.cssText = "font-size:12px;font-weight:600;color:#4b5563;white-space:nowrap;margin-left:4px";
-        box.innerHTML = "<input type=\"checkbox\" data-per-default> Por defecto";
-        host.appendChild(box);
-        var chk = box.querySelector("input");
-        var busy = false;
+        var busy = false, pendingOther = false;
         function effective() { return String(saved !== null ? saved : factory); }
+        function txtOf(v) { return v === "all" ? "todas las filas" : v + " filas"; }
         function current() { var v = String(sel.value || ""); return v === "all" || /^\d+$/.test(v) ? v : ""; }
-        function sync() {
-            var v = current();
-            if (busy || v === "") return;
-            chk.checked = v === effective();
-            box.title = chk.checked
-                ? (saved !== null ? "Esta hoja abre con " + (v === "all" ? "todas las filas" : v + " filas") + ". Desmarca para volver a " + factory + "." : "Son las filas de fábrica de esta hoja (" + factory + ").")
-                : "Marca para que esta hoja abra siempre con " + (v === "all" ? "todas las filas" : v + " filas");
-        }
-        sel.addEventListener("change", function () { setTimeout(sync, 0); });
-        setInterval(sync, 800);
-        chk.addEventListener("change", function () {
-            var v = current();
-            if (v === "") { chk.checked = !chk.checked; if (SAP.status) SAP.status("Elige primero cuántas filas mostrar", "warn"); return; }
-            var want = chk.checked;
-            if (!want && saved === null) { chk.checked = true; if (SAP.status) SAP.status("Ya son las filas de fábrica de esta hoja (" + factory + ")", "info"); return; }
-            var value = want ? (v === "all" ? "all" : parseInt(v, 10)) : null;
-            busy = true; chk.disabled = true;
+        function save(value) {
+            if (busy) return;
+            busy = true;
             SAP.fetchJson(cfg.perPagePrefUrl, { method: "PUT", body: { per_page: value } }).then(function (res) {
-                busy = false; chk.disabled = false;
-                if (!res || !res.ok) { sync(); if (SAP.status) SAP.status((res && res.data && res.data.message) || "No se pudo guardar las filas por defecto", "bad"); return; }
+                busy = false;
+                if (!res || !res.ok) { if (SAP.status) SAP.status((res && res.data && res.data.message) || "No se pudo guardar las filas por defecto", "bad"); return; }
                 saved = value;
                 cfg.perPageSaved = value;
                 cfg.perPageDefault = value === null ? factory : value;
-                sync();
-                if (SAP.status) SAP.status(value === null ? "Esta hoja vuelve a abrir con " + factory + " filas" : "Esta hoja abrirá siempre con " + (value === "all" ? "todas las filas" : value + " filas"), "ok");
+                if (SAP.status) SAP.status(value === null ? "Esta hoja vuelve a abrir con " + factory + " filas" : "Esta hoja abrirá siempre con " + txtOf(String(value)), "ok");
             });
+        }
+        // «Otro…»: la casilla marcada guarda el número que se escriba después.
+        sel.addEventListener("change", function () {
+            if (!pendingOther) return;
+            setTimeout(function () { var v = current(); if (v === "") return; pendingOther = false; if (v !== effective() || saved === null) save(v === "all" ? "all" : parseInt(v, 10)); }, 0);
         });
-        sync();
+        // La casilla vive en el pie de la ventana «Seleccionar mostrar» (lupa F4), junto a Cancelar / Seleccionar.
+        sel.__sapF4Foot = function () {
+            var box = document.createElement("label");
+            box.className = "sap-perdef";
+            box.style.cssText = "display:inline-flex;align-items:center;gap:6px;font:600 12.5px Inter,sans-serif;color:#374151;white-space:nowrap;cursor:pointer;margin-right:auto";
+            var isDef = current() !== "" && current() === effective();
+            box.innerHTML = "<input type=\"checkbox\" data-per-default" + (isDef && saved !== null ? " checked" : "") + " style=\"width:15px;height:15px;accent-color:#f26722;cursor:pointer\"> Por defecto" +
+                "<span style=\"font-weight:500;color:#6b7280\">· esta hoja abre con " + txtOf(effective()) + "</span>";
+            box.title = "Marca y elige: esta hoja abrirá siempre con esas filas (solo para ti). Desmarca y elige la misma para volver a " + factory + ".";
+            var chk = box.querySelector("input");
+            return {
+                el: box,
+                onSelect: function (value) {
+                    var v = String(value);
+                    if (chk.checked) {
+                        if (v === "other") { pendingOther = true; return; }
+                        if (v !== "all" && !/^\d+$/.test(v)) return;
+                        if (saved === null || v !== String(saved)) save(v === "all" ? "all" : parseInt(v, 10));
+                    } else if (saved !== null && v === String(saved)) {
+                        save(null);
+                    }
+                }
+            };
+        };
     };
 
     SAP.Grid = Grid;
