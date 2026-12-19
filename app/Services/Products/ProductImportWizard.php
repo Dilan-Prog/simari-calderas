@@ -82,6 +82,22 @@ class ProductImportWizard
         'garantia' => ['label' => 'Garantía', 'aliases' => ['warranty']],
         'meta_titulo' => ['label' => 'Meta título', 'aliases' => ['seo_title', 'meta_title']],
         'meta_descripcion' => ['label' => 'Meta descripción', 'aliases' => ['seo_description', 'meta_description']],
+        'slug' => ['label' => 'Slug', 'aliases' => ['url_amigable']],
+        'tiempo_entrega' => ['label' => 'Tiempo de entrega', 'aliases' => ['tiempo_de_entrega', 'lead_time']],
+        'precio_incluye_iva' => ['label' => 'Precio incluye IVA', 'aliases' => ['incluye_iva']],
+        'acepta_msi' => ['label' => 'Acepta MSI', 'aliases' => ['msi', 'meses_sin_intereses']],
+        'peso' => ['label' => 'Peso (kg)', 'aliases' => ['peso_kg', 'weight']],
+        'alto' => ['label' => 'Alto (cm)', 'aliases' => ['alto_cm', 'height']],
+        'ancho' => ['label' => 'Ancho (cm)', 'aliases' => ['ancho_cm', 'width']],
+        'largo' => ['label' => 'Largo (cm)', 'aliases' => ['largo_cm', 'length']],
+        'etiquetas' => ['label' => 'Etiquetas', 'aliases' => ['tags']],
+        'imagen_alt' => ['label' => 'Texto alternativo de imagen', 'aliases' => ['alt_de_imagen', 'imagen_alt']],
+        'palabras_clave' => ['label' => 'Palabras clave SEO', 'aliases' => ['seo_keywords', 'keywords']],
+        'og_titulo' => ['label' => 'OG Título', 'aliases' => ['og_title']],
+        'og_descripcion' => ['label' => 'OG Descripción', 'aliases' => ['og_description']],
+        'og_imagen' => ['label' => 'OG Imagen URL', 'aliases' => ['og_image', 'og_imagen']],
+        'og_imagen_alt' => ['label' => 'OG Imagen alt', 'aliases' => ['og_image_alt']],
+        'url_canonica' => ['label' => 'URL canónica', 'aliases' => ['canonical_url', 'url_canonica']],
     ];
 
     /** Campos obligatorios por modo (para el paso 2). */
@@ -526,6 +542,21 @@ class ProductImportWizard
         } elseif ($supName === '' && $supSku !== '' && $action === 'create') {
             $warnings['sku_proveedor'] = 'Sin «Proveedor principal» el SKU de proveedor no se guarda.';
         }
+        foreach (\App\Services\Products\ProductExportColumns::SIMPLE as $f => [$col, $kind]) {
+            $v = is_scalar($values[$f] ?? null) ? trim((string) $values[$f]) : '';
+            if ($v === '') {
+                continue;
+            }
+            if ($kind === 'bool' && self::yesNo($v) === null) {
+                $errors[$f] ??= 'Escribe Si o No.';
+            } elseif ($kind === 'num' && (!is_numeric(str_replace(',', '', $v)) || (float) str_replace(',', '', $v) < 0)) {
+                $errors[$f] ??= 'Debe ser un número mayor o igual a 0.';
+            }
+        }
+        $slugIn = Str::slug(is_scalar($values['slug'] ?? null) ? (string) $values['slug'] : '');
+        if ($slugIn !== '' && Products::withTrashed()->where('slug', $slugIn)->whereRaw('LOWER(sku) <> ?', [$skuKey])->exists()) {
+            $warnings['slug'] = "El slug «{$slugIn}» ya lo usa otro producto: se conserva el actual.";
+        }
         foreach (['meta_titulo' => 255, 'meta_descripcion' => 500, 'garantia' => 1000] as $f => $max) {
             if (is_scalar($values[$f] ?? null) && mb_strlen((string) $values[$f]) > $max) {
                 $errors[$f] ??= "Máximo {$max} caracteres.";
@@ -615,7 +646,21 @@ class ProductImportWizard
     }
 
     /** Campos que no pasan por ProductsImport / ProductsUpdateImport: el asistente los guarda después. */
-    private const EXTRA_FIELDS = ['proveedor', 'sku_proveedor', 'garantia', 'meta_titulo', 'meta_descripcion'];
+    private const EXTRA_FIELDS = ['proveedor', 'sku_proveedor', 'garantia', 'meta_titulo', 'meta_descripcion', 'slug',
+        'tiempo_entrega', 'precio_incluye_iva', 'acepta_msi', 'peso', 'alto', 'ancho', 'largo', 'etiquetas', 'imagen_alt',
+        'palabras_clave', 'og_titulo', 'og_descripcion', 'og_imagen', 'og_imagen_alt', 'url_canonica'];
+
+    /** Sí/No de la plantilla (también 1/0, true/false, x). null = no se entiende. */
+    private static function yesNo(string $v): ?bool
+    {
+        $k = mb_strtolower(trim(\Illuminate\Support\Str::ascii($v)));
+
+        return match (true) {
+            in_array($k, ['si', 's', '1', 'true', 'x', 'yes', 'y'], true) => true,
+            in_array($k, ['no', 'n', '0', 'false'], true) => false,
+            default => null,
+        };
+    }
 
     /** @var array<string,int|null> */
     private array $supplierIds = [];
@@ -645,6 +690,27 @@ class ProductImportWizard
                 $product->{$col} = $txt($f);
                 $dirty = true;
             }
+        }
+        foreach (\App\Services\Products\ProductExportColumns::SIMPLE as $f => [$col, $kind]) {
+            $v = $txt($f);
+            if ($v === '' || !Schema::hasColumn('products', $col)) {
+                continue;
+            }
+            $val = match ($kind) {
+                'bool' => self::yesNo($v),
+                'num' => is_numeric(str_replace(',', '', $v)) ? (float) str_replace(',', '', $v) : null,
+                'tags' => array_values(array_filter(array_map('trim', preg_split('/[,;]/', $v)), fn ($t) => $t !== '')),
+                default => mb_substr($v, 0, $col === 'og_description' ? 2000 : 255),
+            };
+            if ($val !== null) {
+                $product->{$col} = $val;
+                $dirty = true;
+            }
+        }
+        $slug = Str::slug($txt('slug'));
+        if ($slug !== '' && $slug !== $product->slug && !Products::withTrashed()->where('slug', $slug)->where('id', '<>', $product->id)->exists()) {
+            $product->slug = $slug;
+            $dirty = true;
         }
         if ($dirty) {
             $product->save();

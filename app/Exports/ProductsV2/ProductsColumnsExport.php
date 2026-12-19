@@ -98,7 +98,22 @@ class ProductsColumnsExport implements FromQuery, WithMapping, WithHeadings, Wit
 
     public function styles(Worksheet $sheet)
     {
-        return $this->withHeadings ? [1 => ['font' => ['bold' => true]]] : [];
+        if (!$this->withHeadings) {
+            return [];
+        }
+        // Columnas obligatorias para CREAR un producto: encabezado naranja con nota (18 dic 2026).
+        $out = [1 => ['font' => ['bold' => true]]];
+        if ($this->lang === 'es' && !$this->splitAdditional) {
+            foreach ($this->columns as $i => $id) {
+                if (in_array($id, ProductExportColumns::REQUIRED_CREATE, true)) {
+                    $cell = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($i + 1) . '1';
+                    $out[$cell] = ['font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']], 'fill' => ['fillType' => 'solid', 'startColor' => ['rgb' => 'F97316']]];
+                    $sheet->getComment($cell)->getText()->createTextRun('Obligatorio para crear un producto nuevo. Al actualizar, vacío = no cambia.');
+                }
+            }
+        }
+
+        return $out;
     }
 
     public function getCsvSettings(): array
