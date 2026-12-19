@@ -280,6 +280,15 @@ class ListController extends Controller
                 ->select('entity_id'));
         }
 
+        $this->applyColumnFilters($query, $request, $canSeeCosts);
+
+        return $query;
+    }
+
+    /** Filtros por columna de la hoja (cf[clave]=expr; enum admite varios valores separados por coma). También los usa Exportar. */
+    public function applyColumnFilters(Builder $query, Request $request, ?bool $canSeeCosts = null): void
+    {
+        $canSeeCosts ??= SapUi::canSeeCosts();
         $columns = collect($this->columns($canSeeCosts))->keyBy('key');
         foreach ((array) $request->input('cf', []) as $key => $expr) {
             // Las columnas calculadas (Vendidos, Subcategoría, Modificado por…) no se filtran en SQL.
@@ -288,8 +297,6 @@ class ListController extends Controller
             }
             $this->applyColumnFilter($query, $columns[$key], trim((string) $expr));
         }
-
-        return $query;
     }
 
     private function applyColumnFilter(Builder $query, array $col, string $expr): void

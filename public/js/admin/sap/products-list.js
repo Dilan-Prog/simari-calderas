@@ -274,6 +274,7 @@
         }
     });
 
+    var I_SEARCH_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM21 21l-4.35-4.35"></path></svg>';
     // Filtro por columna: ventana flotante bajo el botón (como el diseño).
     var filterPop = null;
     function closeFilterPop() {
@@ -309,9 +310,41 @@
             var cur = grid.filters[c.key] || '';
             var box = filterPop.querySelector('[data-f-box]');
             if (c.type === 'enum') {
-                box.innerHTML = 'Es igual a<select class="pl-fld" data-f-input><option value="">(todos)</option>' + (c.options || []).map(function (o) {
-                    return '<option value="' + esc(o.value) + '"' + (String(cur) === String(o.value) ? ' selected' : '') + '>' + esc(o.label) + '</option>';
-                }).join('') + '<option value="__null__"' + (cur === '__null__' ? ' selected' : '') + '>(vacío)</option></select>';
+                // Varios valores (p. ej. N marcas): campo con lupa F4 de selección múltiple; se guardan separados por coma.
+                var opts = (c.options || []).map(function (o) { return { id: String(o.value), value: String(o.value), label: o.label }; })
+                    .concat([{ id: '__null__', value: '__null__', label: '(vacío)' }]);
+                var picked = String(cur || '').split(',').filter(function (v) { return v !== ''; });
+                var txtOf = function () {
+                    if (!picked.length) return '(todos)';
+                    var names = picked.map(function (v) { var o = opts.find(function (x) { return x.id === v; }); return o ? o.label : v; });
+                    return names.length > 2 ? names.slice(0, 2).join(', ') + ' y ' + (names.length - 2) + ' más' : names.join(', ');
+                };
+                box.innerHTML = 'Es igual a (uno o varios)<input type="hidden" data-f-input value="' + esc(picked.join(',')) + '">' +
+                    '<span class="sap-f4s is-block"><button type="button" class="pl-fld sap-f4s__disp" data-f-multi aria-haspopup="dialog">' +
+                    '<span class="sap-f4s__txt"></span><span class="sap-f4s__lupa">' + I_SEARCH_SVG + '</span></button></span>';
+                var hid = box.querySelector('[data-f-input]'), mb = box.querySelector('[data-f-multi]');
+                var paintMulti = function () {
+                    var t = mb.querySelector('.sap-f4s__txt');
+                    t.textContent = txtOf(); t.classList.toggle('is-ph', !picked.length);
+                    mb.title = (c.title || c.label) + ': ' + (picked.length ? picked.length + ' elegido' + (picked.length > 1 ? 's' : '') : 'todos') + ' · F4 abre la lista para marcar varios';
+                };
+                var openMulti = function () {
+                    SAP.f4.open({
+                        title: 'Seleccionar ' + String(c.title || c.label).toLowerCase() + ' · varios',
+                        multi: true,
+                        data: { columns: [{ key: 'label', label: c.title || c.label }], rows: opts, meta: { noun: ['valor', 'valores'], placeholder: 'Buscar en ' + String(c.title || c.label).toLowerCase() + '…' } },
+                        selected: picked.slice(),
+                        clearLabel: 'Quitar todos',
+                        onClear: function () { picked = []; hid.value = ''; paintMulti(); },
+                        onSelect: function (rows) { picked = (rows || []).map(function (r) { return String(r.id); }); hid.value = picked.join(','); paintMulti(); },
+                        onClose: function () { try { mb.focus(); } catch (e) {} }
+                    });
+                };
+                mb.addEventListener('click', openMulti);
+                mb.addEventListener('keydown', function (e) { if (e.key === 'F4' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); openMulti(); } });
+                paintMulti();
+                setTimeout(function () { mb.focus(); }, 0);
+                return;
             } else {
                 var num = c.type === 'int' || c.type === 'money';
                 var hint = num ? 'Valor (número, >, <, >=, <= o rango)' : c.type === 'date' ? 'Fecha DD/MM/AAAA (>=01/11/2026 o rango a..b)' : 'Contiene el texto';
