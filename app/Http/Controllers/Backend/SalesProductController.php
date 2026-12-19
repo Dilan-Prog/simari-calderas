@@ -20,8 +20,13 @@ use Illuminate\Support\Str;
  */
 class SalesProductController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
+        // Con la vista SAP encendida se usa la hoja del Índice de productos; ?clasica=1 abre la tabla anterior.
+        if (\App\Support\SapUi::enabled() && ! $request->boolean('clasica')) {
+            return app(\App\Http\Controllers\Backend\ProductsV2\ListController::class)->salesIndex($request);
+        }
+
         $groups = $this->columnGroups();
 
         return view('admin.sales-products.index', [

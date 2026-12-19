@@ -43,16 +43,36 @@ class ListController extends Controller
     /** «Borrador» es el estatus derivado de is_active = 0 (decisión D1: no es un valor de disponibilidad). */
     public const STATUSES = ['1' => 'Activo', '0' => 'Borrador'];
 
+    /** Hoja propia de Ventas › Listado de Productos (layouts y filas por defecto aparte de las del catálogo). */
+    public const SALES_GRID_KEY = 'sales-products';
+
     public function index(Request $request)
     {
+        return $this->renderList($request);
+    }
+
+    /**
+     * Ventas › Listado de Productos: la misma hoja del Índice de productos para el equipo comercial.
+     * Datos, indicadores y layouts salen por rutas con permiso sales-products (no piden el permiso
+     * del catálogo); crear, editar, copiar y eliminar siguen pidiendo los permisos de products.
+     */
+    public function salesIndex(Request $request)
+    {
+        return $this->renderList($request, true);
+    }
+
+    private function renderList(Request $request, bool $sales = false)
+    {
         $canSeeCosts = SapUi::canSeeCosts();
+        $gridKey = $sales ? self::SALES_GRID_KEY : self::GRID_KEY;
 
         return view('admin.products-v2.index', [
+            'salesContext' => $sales,
             'gridConfig' => [
-                'gridKey'     => self::GRID_KEY,
+                'gridKey'     => $gridKey,
                 'columns'     => $this->columns($canSeeCosts),
                 'perPage'     => self::PER_PAGE_OPTIONS,
-                ...\App\Support\SapGridPrefs::perPageConfig(self::GRID_KEY, self::PER_PAGE_DEFAULT),
+                ...\App\Support\SapGridPrefs::perPageConfig($gridKey, self::PER_PAGE_DEFAULT),
                 'perPageMax'  => self::PER_PAGE_MAX,
                 'canEdit'     => $this->can('products', 'edit'),
                 'canCreate'   => $this->can('products', 'create'),
@@ -60,21 +80,21 @@ class ListController extends Controller
                 'canSeeCosts' => $canSeeCosts,
                 'rate'        => $this->usdRate(),
                 'urls'        => [
-                    'data'        => route('admin.products-v2.data'),
-                    'kpis'        => route('admin.products-v2.kpis'),
+                    'data'        => route($sales ? 'admin.sales-products.data' : 'admin.products-v2.data'),
+                    'kpis'        => route($sales ? 'admin.sales-products.kpis' : 'admin.products-v2.kpis'),
                     'save'        => route('admin.products.bulk.save'),
                     'favorite'    => route('admin.products-v2.favorites.toggle'),
                     'copy'        => route('admin.products-v2.copy'),
-                    'layouts'     => route('admin.products-v2.layouts.index'),
+                    'layouts'     => route($sales ? 'admin.sales-products.layouts.index' : 'admin.products-v2.layouts.index'),
                     'materialTypes' => route('admin.products-v2.material-types.index'),
                     'show'        => self::fichaUrl('__ID__'),
                     'create'      => Route::has('admin.products-v2.create') ? route('admin.products-v2.create') : url('/admin/productos-v2/nuevo'),
                     'import'      => Route::has('admin.products-v2.import') ? route('admin.products-v2.import') : url('/admin/productos-v2/importar'),
-                    'classic'     => route('admin.products.index'),
+                    'classic'     => $sales ? route('admin.sales-products.index', ['clasica' => 1]) : route('admin.products.index'),
                 ],
                 'initialQuery' => $request->only(['search', 'status', 'stock', 'category_id', 'brand_id', 'availability', 'fav']),
             ],
-            'materialTypesEnabled' => $this->materialTypesEnabled(),
+            'materialTypesEnabled' => !$sales && $this->materialTypesEnabled(),
         ]);
     }
 
@@ -260,6 +280,15 @@ class ListController extends Controller
                 ->select('entity_id'));
         }
 
+        $this->applyColumnFilters($query, $request, $canSeeCosts);
+
+        return $query;
+    }
+
+    /** Filtros por columna de la hoja (cf[clave]=expr; enum admite varios valores separados por coma). También los usa Exportar. */
+    public function applyColumnFilters(Builder $query, Request $request, ?bool $canSeeCosts = null): void
+    {
+        $canSeeCosts ??= SapUi::canSeeCosts();
         $columns = collect($this->columns($canSeeCosts))->keyBy('key');
         foreach ((array) $request->input('cf', []) as $key => $expr) {
             // Las columnas calculadas (Vendidos, Subcategoría, Modificado por…) no se filtran en SQL.
@@ -268,8 +297,6 @@ class ListController extends Controller
             }
             $this->applyColumnFilter($query, $columns[$key], trim((string) $expr));
         }
-
-        return $query;
     }
 
     private function applyColumnFilter(Builder $query, array $col, string $expr): void

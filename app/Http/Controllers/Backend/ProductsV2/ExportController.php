@@ -361,6 +361,8 @@ class ExportController extends Controller
     {
         $query = Products::query()->select('products.id')->orderBy('products.id');
         ProductFilters::apply($query, $filters);
+        // Filtros por columna de la hoja (p. ej. varias marcas): mismos que la Vista general.
+        app(ListController::class)->applyColumnFilters($query, $filters);
 
         return $query;
     }
