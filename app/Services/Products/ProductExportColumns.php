@@ -24,6 +24,31 @@ class ProductExportColumns
         'seo' => 'SEO',
     ];
 
+    /**
+     * Campos simples del producto que se exportan y se vuelven a importar tal cual (18 dic 2026).
+     * id => [columna de products, tipo: text | num | bool | tags | slug, etiqueta ES, etiqueta EN, grupo].
+     */
+    public const SIMPLE = [
+        'tiempo_entrega' => ['lead_time_text', 'text', 'Tiempo de entrega', 'Lead time', 'precio'],
+        'precio_incluye_iva' => ['price_includes_tax', 'bool', 'Precio incluye IVA', 'Price includes tax', 'precio'],
+        'acepta_msi' => ['accepts_msi', 'bool', 'Acepta MSI', 'Accepts MSI', 'precio'],
+        'peso' => ['weight', 'num', 'Peso (kg)', 'Weight (kg)', 'precio'],
+        'alto' => ['height', 'num', 'Alto (cm)', 'Height (cm)', 'precio'],
+        'ancho' => ['width', 'num', 'Ancho (cm)', 'Width (cm)', 'precio'],
+        'largo' => ['length', 'num', 'Largo (cm)', 'Length (cm)', 'precio'],
+        'etiquetas' => ['tags', 'tags', 'Etiquetas', 'Tags', 'organizacion'],
+        'imagen_alt' => ['cover_image_alt', 'text', 'Texto alternativo de imagen', 'Image alt text', 'basicos'],
+        'palabras_clave' => ['seo_keywords', 'text', 'Palabras clave SEO', 'SEO keywords', 'seo'],
+        'og_titulo' => ['og_title', 'text', 'OG Título', 'OG title', 'seo'],
+        'og_descripcion' => ['og_description', 'text', 'OG Descripción', 'OG description', 'seo'],
+        'og_imagen' => ['og_image', 'text', 'OG Imagen URL', 'OG image URL', 'seo'],
+        'og_imagen_alt' => ['og_image_alt', 'text', 'OG Imagen alt', 'OG image alt', 'seo'],
+        'url_canonica' => ['canonical_url', 'text', 'URL canónica', 'Canonical URL', 'seo'],
+    ];
+
+    /** Obligatorios para CREAR un producto (encabezado naranja en el Excel re-subible). */
+    public const REQUIRED_CREATE = ['nombre', 'sku', 'categoria_principal', 'marca', 'precio'];
+
     /** Orden por defecto = el de la exportación clásica, más las columnas nuevas al final de su grupo. */
     public static function all(): array
     {
@@ -60,10 +85,10 @@ class ProductExportColumns
             'mostrar_merchant_center' => ['es' => 'Mostrar Merchant Center', 'en' => 'Show in Merchant Center', 'group' => 'organizacion', 'resubible' => true],
             'categorias_adicionales' => ['es' => 'Categorías Adicionales', 'en' => 'Additional categories', 'group' => 'organizacion', 'resubible' => true],
             'imagen_url' => ['es' => 'Imagen URL', 'en' => 'Image URL', 'group' => 'basicos', 'resubible' => true],
-            'slug' => ['es' => 'Slug', 'en' => 'Slug', 'group' => 'seo', 'resubible' => false, 'new' => true],
+            'slug' => ['es' => 'Slug', 'en' => 'Slug', 'group' => 'seo', 'resubible' => true, 'new' => true],
             'meta_titulo' => ['es' => 'Meta Título', 'en' => 'Meta title', 'group' => 'seo', 'resubible' => true, 'new' => true],
             'meta_descripcion' => ['es' => 'Meta Descripción', 'en' => 'Meta description', 'group' => 'seo', 'resubible' => true, 'new' => true],
-        ];
+        ] + array_map(fn ($d) => ['es' => $d[2], 'en' => $d[3], 'group' => $d[4], 'resubible' => true, 'new' => true], self::SIMPLE);
     }
 
     /** Las columnas que el usuario puede elegir (sin «Ver costos», Costo queda fuera). */
@@ -153,6 +178,16 @@ class ProductExportColumns
             case 'slug': return $p->slug;
             case 'meta_titulo': return $p->seo_title;
             case 'meta_descripcion': return $p->seo_description;
+        }
+        if (isset(self::SIMPLE[$id])) {
+            [$col, $kind] = self::SIMPLE[$id];
+            $v = $p->{$col};
+
+            return match ($kind) {
+                'bool' => $yn($v),
+                'tags' => is_array($v) ? implode(', ', $v) : (string) $v,
+                default => $v,
+            };
         }
 
         return '';
