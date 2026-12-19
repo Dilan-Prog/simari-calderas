@@ -63,21 +63,21 @@
                     <input type="text" id="sapfModel" name="model" maxlength="100" value="{{ $product->model }}" data-track>
                 </div>
 
-            @if ($isCreate)
+            {{-- Crear, Ver y Editar (18 dic 2026): al editar se llena con el proveedor principal actual. --}}
                     <div class="sapf-field sapf-f4wrap" id="fld-primary_supplier_id" data-field="primary_supplier_id" data-tab="informacion">
                         <x-sap.f4-field id="f4-primary_supplier_id" :disabled="$isView" name="primary_supplier_id" label="Proveedor" entity="suppliers" allow-create
                             :value="$prefillSupplier['id'] ?? null" :display="$prefillSupplier['label'] ?? null"
                             clear-label="Limpiar proveedor" />
-                        <p class="sapf-help">Queda como principal; más en Organización.</p>
+                        <p class="sapf-help">Queda como principal; {{ $isCreate ? 'más' : 'todos' }} en Organización.</p>
                     </div>
                     {{-- SKU del proveedor: la misma lupa (F4) que Marca y Proveedor, con el catálogo del proveedor elegido (elegir, agregar, editar). --}}
                     <div class="sapf-field sapf-f4wrap" id="fld-primary_supplier_sku" data-field="primary_supplier_sku" data-tab="informacion">
                         <x-sap.f4-field id="f4-primary_supplier_sku" :disabled="$isView || empty($prefillSupplier)" name="primary_supplier_sku" label="SKU del proveedor" entity="supplier-skus"
+                            :value="$prefillSupplier['sku'] ?? null" :display="$prefillSupplier['sku'] ?? null"
                             :params="['supplier_id' => $prefillSupplier['id'] ?? null]" :placeholder="empty($prefillSupplier) ? 'Elige proveedor primero' : 'Selecciona un SKU… (F4)'"
                             clear-label="Limpiar SKU del proveedor" />
                         <p class="sapf-help" id="sapfSupplierSkuHelp">F4 o lupa: elegir, agregar o editar · <button type="button" class="sapf-link" id="sapfUseInternalSku">Usar SKU interno</button></p>
                     </div>
-            @endif
 
             <div class="sapf-field is-span2" id="fld-short_description" data-field="short_description" data-tab="informacion">
                 <span class="sapf-labelrow"><label for="sapfShort">Descripción corta <span class="sapf-opt">(opcional)</span></label>
