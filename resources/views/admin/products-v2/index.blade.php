@@ -1,6 +1,6 @@
 @extends('admin.layouts.master')
 
-@section('title', 'Productos · Vista general')
+@section('title', !empty($salesContext) ? 'Listado de Productos · Vista general' : 'Productos · Vista general')
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/admin/sap/products-list.css') }}?v={{ @filemtime(public_path('css/admin/sap/products-list.css')) }}">
@@ -31,7 +31,7 @@
         ['id' => 'preview', 'label' => 'Vista previa', 'icon' => 'preview', 'group' => 5, 'shortcut' => 'Ctrl+Shift+P', 'tooltip' => 'Vista previa de impresión'],
         ['id' => 'flow', 'label' => 'Flujo de documentos', 'icon' => 'flow', 'group' => 6, 'enabled' => false, 'tooltip' => 'Flujo de documentos: disponible en documentos (cotizaciones, pedidos…)'],
         ['id' => 'history', 'label' => 'Historial', 'icon' => 'history', 'group' => 6, 'tooltip' => 'Historial de cambios del producto elegido'],
-        ...(Route::has('admin.products-v2.trash') ? [[
+        ...(Route::has('admin.products-v2.trash') && empty($salesContext) ? [[
             'id' => 'trash', 'label' => 'Papelera', 'icon' => 'trash', 'group' => 6,
             'href' => route('admin.products-v2.trash'), 'tooltip' => 'Productos eliminados: se restauran o se borran solos a los 30 días',
             'badge' => (\Illuminate\Support\Facades\Schema::hasColumn('products', 'deleted_at') && ($trashCount = \App\Models\Products::onlyTrashed()->count())) ? $trashCount : null,
@@ -96,15 +96,17 @@
 @endphp
 
 @section('content')
+@php
+    $sales = !empty($salesContext);
+    $crumbs = $sales
+        ? [['label' => 'Ventas', 'url' => null], ['label' => 'Listado de Productos', 'url' => route('admin.sales-products.index')], ['label' => 'Vista general', 'url' => null]]
+        : [['label' => 'Ecommerce', 'url' => null], ['label' => 'Productos', 'url' => route('admin.products-v2.index')], ['label' => 'Vista general', 'url' => null]];
+@endphp
 <x-sap.page :f4-selects="true" :sap-dates="true"
-    title="Productos"
-    :breadcrumb="[
-        ['label' => 'Ecommerce', 'url' => null],
-        ['label' => 'Productos', 'url' => route('admin.products-v2.index')],
-        ['label' => 'Vista general', 'url' => null],
-    ]"
+    :title="$sales ? 'Listado de Productos' : 'Productos'"
+    :breadcrumb="$crumbs"
     :actions="$actions"
-    module="Ecommerce › Productos"
+    :module="$sales ? 'Ventas › Listado de Productos' : 'Ecommerce › Productos'"
     :classic-url="$gridConfig['urls']['classic']">
 
     <div class="pl" data-products-list data-config="{{ json_encode($config, JSON_UNESCAPED_UNICODE | JSON_HEX_APOS | JSON_HEX_QUOT) }}">
