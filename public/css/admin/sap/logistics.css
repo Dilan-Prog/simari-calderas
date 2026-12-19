@@ -52,3 +52,4 @@
 .lgx-preview { display: flex; align-items: center; gap: 12px; padding: 12px; }
 .lgx-preview__badge { min-width: 56px; height: 36px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; font: 800 15px Inter, sans-serif; padding: 0 10px; }
 @media print { .lgx-actrow, .lgx-upload, .lgx-items__del { display: none !important; } }
+.pyf-grid.pyf-grid--1 { grid-template-columns: minmax(0, 1fr); }
