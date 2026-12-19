@@ -362,6 +362,7 @@ Route::controller(InventoryController::class)
         Route::get('/almacenes', 'warehousesIndex')->name('warehouses.index');
         Route::post('/almacenes', 'warehousesStore')->name('warehouses.store')->middleware('permission:inventory,create');
         Route::put('/almacenes/{id}', 'warehousesUpdate')->name('warehouses.update')->middleware('permission:inventory,edit');
+        Route::post('/almacenes/{id}/activar', 'warehousesToggle')->name('warehouses.toggle')->middleware('permission:inventory,edit');
         Route::delete('/almacenes/{id}', 'warehousesDestroy')->name('warehouses.destroy')->middleware('permission:inventory,delete');
         Route::get('/edicion-masiva', 'bulkEditIndex')->name('bulk-edit');
         Route::post('/edicion-masiva/guardar', 'bulkEditSave')->name('bulk.save')->middleware('permission:inventory,edit');

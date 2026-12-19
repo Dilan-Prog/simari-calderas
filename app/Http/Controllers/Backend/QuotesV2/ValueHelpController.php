@@ -55,7 +55,7 @@ class ValueHelpController extends Controller
             'projects' => $this->projects($request),
             'materials' => $this->materials($request),
             'service-pages' => $this->servicePages(),
-            'warehouses' => $this->warehouses(),
+            'warehouses' => $this->warehouses($request),
             'quote-origins' => $this->quoteOrigins($request),
         };
         $data['meta'] = array_merge(['title' => self::TITLES[$entity] ?? 'Seleccionar'], $data['meta'] ?? []);
@@ -274,22 +274,19 @@ class ValueHelpController extends Controller
         return $request->filled('customer_id') ? (int) $request->input('customer_id') : null;
     }
 
+    /** Direcciones del cliente con Crear / Editar / Eliminar (QuoteAddressController, 18 dic 2026). */
     private function addresses(Request $request): array
     {
         $rows = [];
-        if ($cid = $this->customerId($request)) {
-            $rows = DB::table('customer_addresses')->where('customer_id', $cid)->orderByDesc('is_default')->get()->map(fn ($a) => [
-                'id' => $a->id,
-                'label' => trim(($a->label ? ucfirst($a->label) . ' · ' : '') . $a->address_line1 . ($a->city ? ', ' . $a->city : '')),
-                'kind' => ucfirst((string) $a->label),
-                'line' => $a->address_line1,
-                'city' => trim(($a->city ?? '') . ($a->state ? ', ' . $a->state : ''), ', '),
-                'zip' => $a->postal_code,
-                'default' => $a->is_default ? 'Sí' : '',
-            ])->values()->all();
+        $cid = $this->customerId($request);
+        if ($cid) {
+            $rows = DB::table('customer_addresses')->where('customer_id', $cid)->orderByDesc('is_default')->orderBy('id')->get()
+                ->map(fn ($a) => QuoteAddressController::row($a))->values()->all();
         }
+        $can = $cid && QuoteAddressController::canManage($request->user());
+        $args = ['address' => 0];
 
-        return [
+        return array_filter([
             'columns' => [
                 ['key' => 'kind', 'label' => 'Tipo', 'width' => '90px'],
                 ['key' => 'line', 'label' => 'Dirección'],
@@ -298,8 +295,15 @@ class ValueHelpController extends Controller
                 ['key' => 'default', 'label' => 'Principal', 'width' => '80px'],
             ],
             'rows' => $rows,
-            'meta' => $rows ? [] : ['empty' => 'El cliente no tiene direcciones. Agrégalas en su ficha.'],
-        ];
+            'meta' => ['noun' => ['dirección', 'direcciones'], 'width' => '900px']
+                + ($rows ? [] : ['empty' => $cid ? 'El cliente no tiene direcciones. Agrega una con +.' : 'Elige primero el cliente.']),
+            'createUrl' => $can ? route('admin.quotes-v2.addresses.store', ['customer' => $cid]) : null,
+            'allowCreate' => $can ?: null,
+            'createFields' => $can ? QuoteAddressController::fields() : null,
+            'editUrl' => $can ? route('admin.quotes-v2.addresses.update', $args) : null,
+            'editFields' => $can ? QuoteAddressController::fields() : null,
+            'deleteUrl' => $can ? route('admin.quotes-v2.addresses.destroy', $args) : null,
+        ], fn ($v) => $v !== null);
     }
 
     private function contacts(Request $request): array
@@ -478,26 +482,52 @@ class ValueHelpController extends Controller
         ];
     }
 
-    /** Almacenes activos: Clave (code o 3 letras del nombre), Almacén, Ubicación. */
-    private function warehouses(): array
+    /**
+     * Almacenes con Crear / Editar / Activar-Desactivar desde la lupa (18 dic 2026), con las mismas rutas
+     * que Inventario › Almacenes (y su permiso). Los inactivos se ven en gris y no se pueden elegir.
+     */
+    private function warehouses(Request $request): array
     {
         $rows = Schema::hasTable('warehouses')
-            ? DB::table('warehouses')->where('is_active', true)->orderBy('id')->get()->map(function ($w) {
-                $code = QuoteV2Presenter::warehouseCode($w);
-
-                return ['id' => (int) $w->id, 'label' => $code . ' · ' . $w->name, 'code' => $code, 'name' => $w->name, 'location' => $w->location];
-            })->values()->all()
+            ? DB::table('warehouses')->orderByDesc('is_active')->orderBy('id')->get()->map(fn ($w) => self::warehouseRow($w))->values()->all()
             : [];
+        $user = $request->user();
+        $canCreate = $user && $user->hasPermission('inventory', 'create');
+        $canEdit = $user && $user->hasPermission('inventory', 'edit');
+        $args = ['id' => 0];
+        $fields = [
+            ['key' => 'code', 'label' => 'Clave', 'readonly' => true],
+            ['key' => 'name', 'label' => 'Almacén', 'required' => true, 'maxlength' => 100],
+            ['key' => 'location', 'label' => 'Ubicación', 'maxlength' => 255],
+        ];
 
-        return [
+        return array_filter([
             'columns' => [
                 ['key' => 'code', 'label' => 'Clave', 'mono' => true, 'width' => '80px'],
                 ['key' => 'name', 'label' => 'Almacén'],
                 ['key' => 'location', 'label' => 'Ubicación'],
+                ['key' => 'status', 'label' => 'Estatus', 'status' => true, 'width' => '92px'],
             ],
             'rows' => $rows,
             'meta' => ['noun' => ['almacén', 'almacenes']],
-        ];
+            'createUrl' => $canCreate ? route('admin.inventory.warehouses.store') : null,
+            'allowCreate' => $canCreate ?: null,
+            'createFields' => $canCreate ? $fields : null,
+            'editUrl' => $canEdit ? route('admin.inventory.warehouses.update', $args) : null,
+            'editFields' => $canEdit ? $fields : null,
+            'toggleUrl' => $canEdit ? route('admin.inventory.warehouses.toggle', $args) : null,
+        ], fn ($v) => $v !== null);
+    }
+
+    /** Fila de la lupa de Almacén (también la devuelven alta, edición y activar de Inventario). */
+    public static function warehouseRow($w): array
+    {
+        $code = QuoteV2Presenter::warehouseCode($w);
+
+        return array_filter([
+            'id' => (int) $w->id, 'label' => $code . ' · ' . $w->name, 'code' => $code, 'name' => $w->name, 'location' => $w->location ?? '',
+            'status' => $w->is_active ? 'Activo' : 'Inactivo', 'inactive' => $w->is_active ? null : true,
+        ], fn ($v) => $v !== null);
     }
 
     /**
