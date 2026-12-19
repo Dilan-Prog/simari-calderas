@@ -5,6 +5,7 @@ use App\Http\Controllers\Backend\QuotesV2\DeleteController;
 use App\Http\Controllers\Backend\QuotesV2\DocumentController;
 use App\Http\Controllers\Backend\QuotesV2\ListController;
 use App\Http\Controllers\Backend\QuotesV2\PaymentTermController;
+use App\Http\Controllers\Backend\QuotesV2\QuoteAddressController;
 use App\Http\Controllers\Backend\QuotesV2\ServiceTypeController;
 use App\Http\Controllers\Backend\QuotesV2\ValueHelpController;
 use App\Http\Controllers\Backend\QuotesV2\WarrantyController;
@@ -52,6 +53,11 @@ Route::prefix('cotizaciones-v2')->name('quotes-v2.')->middleware(['permission:qu
     Route::put('/formas-pago/{term}', [PaymentTermController::class, 'update'])->name('payment-terms.update');
     Route::post('/formas-pago/{term}/activar', [PaymentTermController::class, 'toggle'])->name('payment-terms.toggle');
     Route::delete('/formas-pago/{term}', [PaymentTermController::class, 'destroy'])->name('payment-terms.destroy');
+
+    // Direcciones del cliente (F4 «Dirección de entrega / del servicio»): {customer} y {address} = ids.
+    Route::post('/clientes/{customer}/direcciones', [QuoteAddressController::class, 'store'])->name('addresses.store')->whereNumber('customer');
+    Route::put('/direcciones/{address}', [QuoteAddressController::class, 'update'])->name('addresses.update')->whereNumber('address');
+    Route::delete('/direcciones/{address}', [QuoteAddressController::class, 'destroy'])->name('addresses.destroy')->whereNumber('address');
 
     Route::get('/cliente/{customer}/contexto', [DocumentController::class, 'customerContext'])->name('customer-context')->whereNumber('customer');
     Route::get('/disponibilidad', [DocumentController::class, 'availability'])->name('availability');

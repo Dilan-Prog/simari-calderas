@@ -202,7 +202,9 @@ class InventoryController extends Controller
             'success' => true,
             'warehouse' => $warehouse,
             // Fila para la lupa de Almacén (alta rápida desde Registrar movimiento).
-            'row' => ['id' => $warehouse->id, 'label' => $warehouse->label, 'code' => $warehouse->code, 'name' => $warehouse->name, 'location' => $warehouse->location ?? ''],
+            'row' => $request->boolean('quote_f4') || $request->has('code')
+                ? \App\Http\Controllers\Backend\QuotesV2\ValueHelpController::warehouseRow(\Illuminate\Support\Facades\DB::table('warehouses')->find($warehouse->id))
+                : ['id' => $warehouse->id, 'label' => $warehouse->label, 'code' => $warehouse->code, 'name' => $warehouse->name, 'location' => $warehouse->location ?? ''],
         ]);
     }
 
@@ -218,10 +220,23 @@ class InventoryController extends Controller
 
         $warehouse->name = $validated['name'];
         $warehouse->location = $validated['location'] ?? null;
-        $warehouse->is_active = $request->boolean('is_active', true);
+        // Sin is_active (lupa de Cotizaciones) se conserva el estatus actual.
+        if ($request->has('is_active')) {
+            $warehouse->is_active = $request->boolean('is_active');
+        }
         $warehouse->save();
 
-        return response()->json(['success' => true, 'warehouse' => $warehouse]);
+        return response()->json(['success' => true, 'warehouse' => $warehouse, 'message' => 'Almacén actualizado.']);
+    }
+
+    /** Activar / desactivar desde la lupa de Almacén (Cotizaciones). Desactivado no se ofrece al elegir. */
+    public function warehousesToggle(string $id)
+    {
+        $warehouse = Warehouse::findOrFail($id);
+        $warehouse->is_active = ! $warehouse->is_active;
+        $warehouse->save();
+
+        return response()->json(['success' => true, 'message' => $warehouse->is_active ? 'Almacén activado.' : 'Almacén desactivado.']);
     }
 
     public function warehousesDestroy(string $id)
