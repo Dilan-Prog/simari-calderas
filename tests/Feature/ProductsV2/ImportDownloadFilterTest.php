@@ -101,6 +101,16 @@ class ImportDownloadFilterTest extends TestCase
         $this->assertSame(1, $count('cf[price]=0'));
     }
 
+    public function test_columnas_reimportables_traen_campos_simples_y_obligatorios(): void
+    {
+        $user = $this->staff();
+        $cols = collect($this->actingAs($user)->getJson(route('admin.products-v2.export.columns'))->assertOk()->json('columns'))->keyBy('id');
+        foreach (['proveedor', 'sku_proveedor', 'garantia', 'slug', 'peso', 'acepta_msi', 'etiquetas', 'palabras_clave', 'og_titulo', 'url_canonica', 'tiempo_entrega'] as $id) {
+            $this->assertTrue($cols[$id]['resubible'] ?? false, $id . ' debe ser re-subible');
+        }
+        $this->assertSame(['nombre', 'sku', 'categoria_principal', 'marca', 'precio'], \App\Services\Products\ProductExportColumns::REQUIRED_CREATE);
+    }
+
     public function test_importa_proveedor_sku_de_proveedor_garantia_y_meta(): void
     {
         $user = $this->staff();
@@ -110,13 +120,14 @@ class ImportDownloadFilterTest extends TestCase
         DB::table('suppliers_products')->insert(['supplier_id' => $old, 'product_id' => $p->id, 'is_primary' => 1, 'sku' => 'V-1', 'created_at' => now(), 'updated_at' => now()]);
 
         $file = $this->csv(
-            ['SKU interno', 'Proveedor principal', 'SKU de proveedor', 'Garantía', 'Meta Título', 'Meta Descripción'],
-            [['IMP-1', 'nuevo sa', 'N-77', '1 año', 'Título SEO', 'Descripción SEO'], ['IMP-1X', 'No existe SA', '', '', '', '']]
+            ['SKU interno', 'Proveedor principal', 'SKU de proveedor', 'Garantía', 'Meta Título', 'Meta Descripción', 'Peso (kg)', 'Acepta MSI', 'Etiquetas', 'Slug', 'OG Título'],
+            [['IMP-1', 'nuevo sa', 'N-77', '1 año', 'Título SEO', 'Descripción SEO', '12.5', 'Si', 'calderas, gas; industrial', 'Caldera Nueva 1', 'OG T'],
+             ['IMP-1X', 'No existe SA', '', '', '', '', '', '', '', '', '']]
         );
         $up = $this->actingAs($user)->post(route('admin.products-v2.import.upload'), ['mode' => 'update', 'file' => $file], ['Accept' => 'application/json'])->assertOk();
         $uuid = $up->json('uuid');
         $mapping = collect($up->json('columns'))->mapWithKeys(fn ($c) => [$c['index'] => $c['field'] ?? ''])->all();
-        $this->assertEqualsCanonicalizing(['sku', 'proveedor', 'sku_proveedor', 'garantia', 'meta_titulo', 'meta_descripcion'], array_values(array_filter($mapping)));
+        $this->assertEqualsCanonicalizing(['sku', 'proveedor', 'sku_proveedor', 'garantia', 'meta_titulo', 'meta_descripcion', 'peso', 'acepta_msi', 'etiquetas', 'slug', 'og_titulo'], array_values(array_filter($mapping)));
         $this->postJson(route('admin.products-v2.import.validate', $uuid), ['mapping' => $mapping])->assertOk();
         $this->postJson(route('admin.products-v2.import.run', $uuid), ['offset' => 0])->assertOk();
 
@@ -124,6 +135,11 @@ class ImportDownloadFilterTest extends TestCase
         $this->assertSame('1 año', $p->warranty_text);
         $this->assertSame('Título SEO', $p->seo_title);
         $this->assertSame('Descripción SEO', $p->seo_description);
+        $this->assertEquals(12.5, (float) $p->weight);
+        $this->assertTrue((bool) $p->accepts_msi);
+        $this->assertSame(['calderas', 'gas', 'industrial'], $p->tags);
+        $this->assertSame('caldera-nueva-1', $p->slug);
+        $this->assertSame('OG T', $p->og_title);
         $rows = DB::table('suppliers_products')->where('product_id', $p->id)->get()->keyBy('supplier_id');
         $this->assertSame(1, (int) $rows[$new]->is_primary);
         $this->assertSame('N-77', $rows[$new]->sku);
