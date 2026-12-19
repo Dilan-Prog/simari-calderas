@@ -45,3 +45,5 @@
 .scf-prod button { border: 0; background: transparent; cursor: pointer; color: #6b7280; font-size: 14px; line-height: 1; }
 
 @media print { .ivd-lupa, .ivd-del, .pyf-act, .scf-bar { display: none !important; } }
+.scf-when { display: contents; }
+.scf-when[hidden] { display: none; }
