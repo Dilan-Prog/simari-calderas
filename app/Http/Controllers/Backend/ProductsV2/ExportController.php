@@ -128,7 +128,7 @@ class ExportController extends Controller
         }
 
         $slots = $split ? max(1, $this->additionalSlots($ids)) : 3;
-        $export = new ProductsColumnsExport($columns, $ids, $headings, $lang, $split, $slots, $sort);
+        $export = new ProductsColumnsExport($columns, $ids, $headings, $lang, $split, $slots, $sort, $resubible && $format === 'xlsx');
         $type = $format === 'csv' ? ExcelFormat::CSV : ExcelFormat::XLSX;
 
         $rowCount = $ids !== null ? count($ids) : Products::count();
