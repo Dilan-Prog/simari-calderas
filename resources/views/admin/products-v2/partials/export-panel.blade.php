@@ -8,7 +8,14 @@
 @php
     $sapExpUser = auth()->user();
     $sapExportConfig = [
-        'routes' => [
+        // En Ventas › Listado de Productos las rutas piden el permiso sales-products (no el de catálogo).
+        'routes' => !empty($salesContext) ? [
+            'columns' => route('admin.sales-products.export.columns'),
+            'export' => route('admin.sales-products.export'),
+            'templates' => route('admin.sales-products.export.templates'),
+            'templateItem' => route('admin.sales-products.export.templates.update', ['id' => '__ID__']),
+            'history' => null,
+        ] : [
             'columns' => route('admin.products-v2.export.columns'),
             'export' => route('admin.products-v2.export'),
             'templates' => \Illuminate\Support\Facades\Route::has('admin.products-v2.export.templates') ? route('admin.products-v2.export.templates') : null,

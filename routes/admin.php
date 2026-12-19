@@ -504,6 +504,12 @@ Route::get('/ventas/productos', [SalesProductController::class, 'index'])
 Route::middleware(['permission:sales-products', 'sap.ui'])->prefix('/ventas/productos')->name('sales-products.')->group(function () {
     Route::get('/datos', [\App\Http\Controllers\Backend\ProductsV2\ListController::class, 'data'])->name('data');
     Route::get('/kpis', [\App\Http\Controllers\Backend\ProductsV2\ListController::class, 'kpis'])->name('kpis');
+    Route::get('/exportar/columnas', [\App\Http\Controllers\Backend\ProductsV2\ExportController::class, 'columns'])->name('export.columns');
+    Route::post('/exportar', [\App\Http\Controllers\Backend\ProductsV2\ExportController::class, 'export'])->name('export');
+    Route::get('/exportar/plantillas', [\App\Http\Controllers\Backend\ProductsV2\ExportController::class, 'templates'])->name('export.templates');
+    Route::post('/exportar/plantillas', [\App\Http\Controllers\Backend\ProductsV2\ExportController::class, 'storeTemplate'])->name('export.templates.store');
+    Route::put('/exportar/plantillas/{id}', [\App\Http\Controllers\Backend\ProductsV2\ExportController::class, 'updateTemplate'])->whereNumber('id')->name('export.templates.update');
+    Route::delete('/exportar/plantillas/{id}', [\App\Http\Controllers\Backend\ProductsV2\ExportController::class, 'destroyTemplate'])->whereNumber('id')->name('export.templates.destroy');
     Route::get('/layouts', [\App\Http\Controllers\Backend\ProductsV2\GridLayoutController::class, 'index'])->name('layouts.index')->defaults('grid', 'sales-products');
     Route::post('/layouts', [\App\Http\Controllers\Backend\ProductsV2\GridLayoutController::class, 'store'])->name('layouts.store')->defaults('grid', 'sales-products');
     Route::put('/layouts/{layout}', [\App\Http\Controllers\Backend\ProductsV2\GridLayoutController::class, 'update'])->name('layouts.update')->whereNumber('layout')->defaults('grid', 'sales-products');
