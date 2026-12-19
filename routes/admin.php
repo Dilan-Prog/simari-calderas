@@ -500,6 +500,15 @@ Route::get('/tareas', [TaskController::class, 'index'])->name('tasks.index')->mi
 Route::get('/ventas/productos', [SalesProductController::class, 'index'])
     ->middleware('permission:sales-products')
     ->name('sales-products.index');
+// Vista SAP del Listado de Productos: la hoja del Índice de productos (ListController::salesIndex).
+Route::middleware(['permission:sales-products', 'sap.ui'])->prefix('/ventas/productos')->name('sales-products.')->group(function () {
+    Route::get('/datos', [\App\Http\Controllers\Backend\ProductsV2\ListController::class, 'data'])->name('data');
+    Route::get('/kpis', [\App\Http\Controllers\Backend\ProductsV2\ListController::class, 'kpis'])->name('kpis');
+    Route::get('/layouts', [\App\Http\Controllers\Backend\ProductsV2\GridLayoutController::class, 'index'])->name('layouts.index')->defaults('grid', 'sales-products');
+    Route::post('/layouts', [\App\Http\Controllers\Backend\ProductsV2\GridLayoutController::class, 'store'])->name('layouts.store')->defaults('grid', 'sales-products');
+    Route::put('/layouts/{layout}', [\App\Http\Controllers\Backend\ProductsV2\GridLayoutController::class, 'update'])->name('layouts.update')->whereNumber('layout')->defaults('grid', 'sales-products');
+    Route::delete('/layouts/{layout}', [\App\Http\Controllers\Backend\ProductsV2\GridLayoutController::class, 'destroy'])->name('layouts.destroy')->whereNumber('layout')->defaults('grid', 'sales-products');
+});
 // Vistas personalizadas: preferencia personal de cada usuario, basta con poder ver el panel.
 Route::middleware('permission:sales-products')->prefix('/ventas/productos/vistas')->name('sales-products.views.')->group(function () {
     Route::post('/', [SalesProductController::class, 'storeView'])->name('store');
