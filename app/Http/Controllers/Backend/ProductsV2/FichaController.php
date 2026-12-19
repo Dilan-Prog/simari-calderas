@@ -60,6 +60,10 @@ class FichaController extends Controller
             'additionalCategories:product_categories.id,product_categories.name',
         ])->findOrFail($id);
 
+        // Proveedor y SKU del proveedor en Información básica (18 dic 2026): el principal (o el primero) del producto.
+        $primary = $product->suppliers->firstWhere('pivot.is_primary', true) ?? $product->suppliers->first();
+        $product->setAttribute('prefill_supplier', $primary ? ['id' => $primary->id, 'label' => $primary->company_name, 'sku' => $primary->pivot->sku] : null);
+
         $mode = $request->query('modo') === 'editar' ? 'editar' : 'ver';
         if ($mode === 'editar' && !$this->can('products', 'edit')) {
             $mode = 'ver';

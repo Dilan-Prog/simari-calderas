@@ -245,7 +245,7 @@
             var pid = p.product_id ? parseInt(p.product_id, 10) || null : null;
             var spid = p.service_page_id ? parseInt(p.service_page_id, 10) || null : null;
             var kind = p.kind || p.type || (spid ? 'servicio' : (pid ? 'producto' : 'libre'));
-            if (String(sku).toUpperCase() === 'FLETE' && !pid) kind = 'cargo';
+            if (['FLETE', 'ENVIO'].indexOf(String(sku).toUpperCase()) >= 0 && !pid) kind = 'cargo';
             if (!KIND_LBL[kind]) kind = pid ? 'producto' : (spid ? 'servicio' : 'libre');
             var qty = num(p.qty != null ? p.qty : p.quantity);
             var price = num(p.price != null ? p.price : p.unit_price);

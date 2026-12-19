@@ -520,12 +520,18 @@
             s.textContent = 'RESUMEN · ' + lab + (m === 'almacen' ? '' : (' · ' + (cost ? money(cost) + ' MXN' : 'sin costo') + (addr ? ' · ' + addr.label : '')));
         }
     }
-    function fleteUid() { return items.findLine ? items.findLine(function (l) { return String(l.sku || '').toUpperCase() === 'FLETE'; }) : null; }
+    // Partida automática del envío: SKU «ENVIO» (18 dic 2026, antes «FLETE»; las cotizaciones viejas con FLETE se siguen reconociendo).
+    function fleteUid() { return items.findLine ? items.findLine(function (l) { var k = String(l.sku || '').toUpperCase(); return k === 'ENVIO' || k === 'FLETE'; }) : null; }
+    function envioName() {
+        var m = get('shipping_method');
+        var lab = ((DOC.catalogs.shipping_methods || []).filter(function (x) { return x.id === m; })[0] || {}).label;
+        return lab ? 'Envío (' + lab + ')' : 'Envío';
+    }
     function syncFlete(on) {
         var uid = fleteUid();
         var cost = num(get('shipping_cost')) || 0;
-        if (on && !uid) items.addLine({ sku: 'FLETE', name: 'Flete a sitio', qty: 1, price: cost, kind: 'cargo' });
-        else if (on && uid) items.updateLine(uid, { price: cost });
+        if (on && !uid) items.addLine({ sku: 'ENVIO', name: envioName(), qty: 1, price: cost, kind: 'cargo' });
+        else if (on && uid) items.updateLine(uid, { price: cost, name: envioName() });
         else if (!on && uid) items.removeLine(uid);
     }
 

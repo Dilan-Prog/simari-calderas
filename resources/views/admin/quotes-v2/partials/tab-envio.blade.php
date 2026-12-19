@@ -1,5 +1,5 @@
 {{-- Pestaña 3 · Envío / Dirección: shipping_method, shipping_carrier, shipping_address_id, shipping_cost.
-     «Cobrar el envío como partida» agrega una partida FLETE a las posiciones (QuotesItems.addLine). --}}
+     «Cobrar el envío como partida» agrega una partida ENVIO (antes FLETE) a las posiciones (QuotesItems.addLine). --}}
 @php
     $shipIcons = [
         'almacen' => 'M22 8.35V20a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8.35A2 2 0 0 1 3.26 6.5l8-3.2a2 2 0 0 1 1.48 0l8 3.2A2 2 0 0 1 22 8.35ZM6 18h12M6 14h12',
