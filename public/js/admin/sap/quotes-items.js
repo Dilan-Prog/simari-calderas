@@ -166,7 +166,7 @@
         return norm(w.name || '').replace(/[^a-z]/g, '').slice(0, 3).toUpperCase();
     }
 
-    // Columnas (CQ_COLS del diseño sin «Por» ni «Almacén»; IVA y Margen agregados).
+    // Columnas (CQ_COLS del diseño sin «Por» ni «Almacén»; IVA agregado). Margen quitado de la tabla el 18 dic 2026 (pedido del Ing).
     var COLS = [
         { k: 'pos', l: 'Pos', tip: 'Número de posición; avanza de 10 en 10, como en SAP.', w: 44, a: 'right' },
         { k: 'sku', l: 'SKU', tip: 'SKU del producto o servicio del catálogo; F4 o doble clic lo busca.', w: 112, ed: true },
@@ -179,8 +179,7 @@
         { k: 'disc', l: 'Desc. %', tip: 'Descuento de la posición, en porcentaje sobre el precio neto.', w: 54, a: 'right', ed: true },
         { k: 'iva', l: 'IVA', tip: 'IVA trasladado de la posición: tasa de la cabecera sobre el importe, después del descuento global.', w: 84, a: 'right' },
         { k: 'imp', l: 'Importe', tip: 'Importe de la posición: cantidad × precio, menos descuento, sin IVA.', w: 104, a: 'right' },
-        { k: 'grp', l: 'Grupo art.', tip: 'Grupo de artículos: la categoría del catálogo (Calderas, Bombas, Químicos…).', w: 96 },
-        { k: 'margin', l: 'Margen', tip: 'Margen de la posición: (valor neto − costo estándar × cantidad) ÷ valor neto.', w: 64, a: 'right', costs: true }
+        { k: 'grp', l: 'Grupo art.', tip: 'Grupo de artículos: la categoría del catálogo (Calderas, Bombas, Químicos…).', w: 96 }
     ];
     var LOCKED = ['pos', 'sku', 'name', 'imp'];
     var EMPTY = ['new-0', 'new-1', 'new-2'];
