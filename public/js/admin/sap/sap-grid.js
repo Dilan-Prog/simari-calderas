@@ -1111,7 +1111,11 @@
         else if (cfg.sums === true) this.sums = this.allColumns.filter(function (c) { return c.sum && c.key !== 'inventory_value'; }).map(function (c) { return c.key; });
         else this.sums = [];
         this.subtotals = !!cfg.subtotals;
-        if (cfg.perPage) this.perPage = cfg.perPage;
+        // «Por defecto» de Mostrar (18 dic 2026): si el usuario fijó sus filas, ganan sobre las que traiga la variante.
+        var pin = SAP._perPinned ? SAP._perPinned() : null;
+        if (pin !== null && pin !== undefined) this.perPage = pin === 'all' ? 'all' : parseInt(pin, 10);
+        else if (cfg.perPage) this.perPage = cfg.perPage;
+        if (pin !== null && pin !== undefined && SAP._perSync) SAP._perSync(this.perPage);
         this.page = 1;
         this.pendingActive = { r: 0 };
         if (this.cfg.onFiltersChange) this.cfg.onFiltersChange(this.filters);
@@ -1260,6 +1264,8 @@
             sel.insertBefore(o, before || null);
         }
         if (saved !== null) { ensure(saved); if (sel.value !== String(saved) && !sel.__sapPerTouched) sel.value = String(saved); }
+        SAP._perPinned = function () { return saved; };
+        SAP._perSync = function (v) { ensure(v); sel.value = String(v); };
         var busy = false, pendingOther = false;
         function effective() { return String(saved !== null ? saved : factory); }
         function txtOf(v) { return v === "all" ? "todas las filas" : v + " filas"; }
