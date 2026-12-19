@@ -554,9 +554,10 @@
         rowMenu.setAttribute('role', 'menu');
         rowMenu.setAttribute('aria-label', 'Acciones de ' + row.name);
         rowMenu.innerHTML =
+            '<button type="button" role="menuitem" class="pl-mi" data-rm="copy-cells">' + svg(I.copy) + ' Copiar celdas <span style="margin-left:auto;padding-left:14px;color:#6b7280;font-size:11.5px">Ctrl+C</span></button>' +
             '<a role="menuitem" class="pl-mi" href="' + esc(showUrl(row.id, false)) + '" data-rm="view">' + svg(I.eye) + ' Ver</a>' +
             (cfg.canEdit ? '<a role="menuitem" class="pl-mi" href="' + esc(showUrl(row.id, true)) + '" data-rm="edit">' + svg(I.pencil) + ' Editar</a>' : '') +
-            (cfg.canCreate ? '<button type="button" role="menuitem" class="pl-mi" data-rm="copy">' + svg(I.copy) + ' Copiar</button>' : '') +
+            (cfg.canCreate ? '<button type="button" role="menuitem" class="pl-mi" data-rm="copy">' + svg(I.copy) + ' Copiar producto</button>' : '') +
             (canDelete ? '<button type="button" role="menuitem" class="pl-mi pl-mi--danger" data-rm="delete">' + svg(I.trash) + (many ? ' Eliminar ' + plural(grid.checkedIds().length, 'producto', 'productos') : ' Eliminar') + '</button>' : '');
         document.body.appendChild(rowMenu);
         var w = rowMenu.offsetWidth, h = rowMenu.offsetHeight;
@@ -568,6 +569,7 @@
             var k = it.getAttribute('data-rm');
             if (k === 'view' || k === 'edit') { if (!e.ctrlKey && !e.metaKey) { e.preventDefault(); go(it.getAttribute('href')); } closeRowMenu(); return; }
             closeRowMenu();
+            if (k === 'copy-cells') { grid.copyCells(); try { grid.focusEl.focus(); } catch (er) {} }
             if (k === 'copy') copyProduct(row);
             if (k === 'delete') action('delete');
         });
