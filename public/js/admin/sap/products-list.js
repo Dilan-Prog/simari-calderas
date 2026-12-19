@@ -53,7 +53,7 @@
         onLink: function (row) { go(row.url); },
         onStatus: function (m, t) { status(m, t); },
         onChange: syncEditState,
-        onData: function (d) { renderFooter(d); syncUrl(); },
+        onData: function (d) { renderFooter(d); syncUrl(); saveFilters(); },
         onCheck: function (ids) { renderBatch(ids); renderToolTips(); },
         onSelectionInfo: function (txt) { $('[data-sel-info]').textContent = txt; renderToolTips(); },
         onFiltersChange: function () { renderChips(); },
@@ -192,6 +192,39 @@
         if (url !== window.location.pathname + window.location.search + window.location.hash) history.replaceState(history.state, '', url);
     }
 
+    // ── Filtros guardados (18 dic 2026) ─────────────────────────────────────
+    // Búsqueda, KPI, favoritos y filtros por columna se quedan guardados en este navegador (por usuario y hoja)
+    // hasta que el usuario los cambie, los quite o pulse «Quitar todos». Un enlace con filtros en la URL manda.
+    var FKEY = 'sap.filters.' + (cfg.gridKey || 'products') + '.' + (cfg.userId || '0');
+    var QKEYS = ['search', 'status', 'stock', 'category_id', 'brand_id', 'availability', 'fav'];
+    var restoringFilters = true;
+    function saveFilters() {
+        if (restoringFilters) return;
+        try {
+            var q = {};
+            QKEYS.forEach(function (k) { var v = grid.query[k]; if (v !== undefined && v !== null && v !== '') q[k] = v; });
+            var f = Object.assign({}, grid.filters);
+            if (!Object.keys(f).length && !Object.keys(q).length && !kpiOn) localStorage.removeItem(FKEY);
+            else localStorage.setItem(FKEY, JSON.stringify({ f: f, q: q, kpi: kpiOn, sort: kpiOn === 'value' ? grid.sort : null }));
+        } catch (e) { /* almacenamiento lleno o bloqueado: se sigue sin guardar */ }
+    }
+    function readSavedFilters() {
+        try { var v = JSON.parse(localStorage.getItem(FKEY) || 'null'); return v && typeof v === 'object' ? v : null; } catch (e) { return null; }
+    }
+    /** Pone los filtros guardados en la hoja (sin cargar). Devuelve cuántos se restauraron. */
+    function restoreSavedFilters(saved) {
+        var n = 0;
+        Object.keys(saved.f || {}).forEach(function (k) { if (grid.col(k)) { grid.filters[k] = saved.f[k]; n++; } });
+        Object.keys(saved.q || {}).forEach(function (k) { if (QKEYS.indexOf(k) >= 0) { grid.query[k] = saved.q[k]; n++; } });
+        if (saved.kpi && kpi(saved.kpi)) {
+            kpiOn = saved.kpi;
+            $('[data-kpi]').forEach(function (c) { c.setAttribute('aria-pressed', c.getAttribute('data-kpi') === kpiOn ? 'true' : 'false'); });
+            if (kpiOn === 'value' && saved.sort) grid.sort = saved.sort;
+            n++;
+        }
+        return n;
+    }
+
     // ── Variantes (layouts) ───────────────────────────────────────────────
     var layouts = [];
     var currentVariant = '';
@@ -207,7 +240,7 @@
         var l = layouts.filter(function (x) { return String(x.id) === currentVariant; })[0];
         return l ? l.name : 'Estándar';
     }
-    function applyVariant(id) {
+    function applyVariant(id, noLoad) {
         currentVariant = id ? String(id) : '';
         var l = layouts.filter(function (x) { return String(x.id) === currentVariant; })[0];
         var conf = l ? l.config : null;
@@ -216,7 +249,7 @@
         if (conf && conf.fav !== undefined) grid.query.fav = conf.fav ? 1 : undefined;
         variantDirty = false;
         syncStatusMeta();
-        var p = grid.applyLayout(conf);
+        var p = grid.applyLayout(conf, noLoad);
         syncAlvPressed();
         renderChips();
         if (l) status('Layout «' + l.name + '» aplicado', 'info');
@@ -971,7 +1004,22 @@
     loadKpis();
     loadLayouts().then(function (ls) {
         var def = ls.filter(function (l) { return l.is_default; })[0];
-        if (def) return applyVariant(def.id);
-        return grid.load();
+        if (def) applyVariant(def.id, true);
+        var iq = cfg.initialQuery || {};
+        // La URL solo manda si trae filtros distintos a los guardados (un enlace compartido); recargar la hoja los conserva.
+        var saved = readSavedFilters();
+        var differs = saved && QKEYS.some(function (k) {
+            var u = iq[k] === undefined || iq[k] === null ? '' : String(iq[k]);
+            var v = saved.q && saved.q[k] !== undefined && saved.q[k] !== null ? String(saved.q[k]) : '';
+            return u !== v && u !== '';
+        });
+        if (differs) saved = null;
+        var restored = saved ? restoreSavedFilters(saved) : 0;
+        if (restored) renderChips();
+        return grid.load().then(function () {
+            restoringFilters = false;
+            saveFilters();
+            if (restored) status('Se aplicaron tus filtros guardados · «Quitar todos» los limpia', 'info');
+        });
     });
 })();
