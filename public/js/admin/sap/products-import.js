@@ -701,13 +701,14 @@
             pmin: saved.pmin || '', pmax: saved.pmax || '', p0: !!saved.p0, active: saved.active || '', empty: saved.empty || []
         };
         var LBL = { brand_id: 'Marca', category_id: 'Categoría', supplier_id: 'Proveedor' };
-        var lupa = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m21 21-4.3-4.3"></path></svg>';
+        // Mismo marcado que el campo estándar con lupa (SAP.f4.enhanceSelect): .sap-f4s > button.sap-f4s__disp.
+        var lupa = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM21 21l-4.3-4.3"></path></svg>';
         var wrap = document.createElement('div');
         wrap.className = 'io-dlf';
         wrap.innerHTML =
             ['brand_id', 'category_id', 'supplier_id'].map(function (k) {
                 return '<div class="io-dlf__row"><span class="io-dlf__l">' + LBL[k] + ' <small>(una o varias)</small></span>' +
-                    '<span class="sap-f4s is-block"><button type="button" class="sap-f4s__disp io-dlf__f4" data-dlf-multi="' + k + '" aria-haspopup="dialog">' +
+                    '<span class="sap-f4s"><button type="button" class="io-dlf__in sap-f4s__disp" data-dlf-multi="' + k + '" aria-haspopup="dialog" aria-label="' + LBL[k] + ': F4 o Enter abre la ayuda de valores (varias)">' +
                     '<span class="sap-f4s__txt"></span><span class="sap-f4s__lupa">' + lupa + '</span></button></span></div>';
             }).join('') +
             '<div class="io-dlf__row"><span class="io-dlf__l">Precio</span><span class="io-dlf__pr">' +
