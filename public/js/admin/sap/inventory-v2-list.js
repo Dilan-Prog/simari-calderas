@@ -89,10 +89,10 @@
     /** Clases por columna (SKU e Inventario monoespaciados, Descripción 600, Calidad / Bloqueado en gris). */
     function decorate() {
         var cols = grid.visibleColumns();
-        $('tr[data-ri]', grid.tbody).forEach(function (tr) {
+        $$('tr[data-ri]', grid.tbody).forEach(function (tr) {
             var row = grid.rows[+tr.getAttribute('data-ri')];
             if (!row) return;
-            $('td[data-ci]', tr).forEach(function (td) {
+            $$('td[data-ci]', tr).forEach(function (td) {
                 var c = cols[+td.getAttribute('data-ci')];
                 if (!c) return;
                 td.classList.add('pv2-c-' + c.key);
@@ -100,7 +100,7 @@
                 if (c.key === 'notes' && !row.notes) { var sp = td.querySelector('span') || td; if (!sp.textContent.trim()) { sp.textContent = '—'; td.classList.add('lg-muted'); } }
             });
         });
-        $('tr.sap-grid__sum td', grid.tbody).forEach(function (td) {
+        $$('tr.sap-grid__sum td', grid.tbody).forEach(function (td) {
             if (/\d producto/.test(td.textContent)) td.textContent = td.textContent.replace(/(\d) productos\b/, '$1 filas').replace(/(\d) producto\b/, '$1 fila');
         });
     }

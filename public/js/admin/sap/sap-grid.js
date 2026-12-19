@@ -177,7 +177,8 @@
             self.syncSelectionFromRange();
             self.reportSelection();
             if (self.cfg.onData) self.cfg.onData(d);
-        }).catch(function () {
+        }).catch(function (err) {
+            if (window.console) console.error('SAP.Grid load', err);
             self.loading = false;
             self.el.querySelector('.sap-grid__loading').hidden = true;
             self.status('No se pudieron cargar los productos: revisa tu conexión.', 'bad');

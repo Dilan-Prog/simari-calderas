@@ -89,10 +89,10 @@
     /** Clases por columna (Nombre 600; Estado con el color de su tono) y «almacenes» en los subtotales. */
     function decorate() {
         var cols = grid.visibleColumns();
-        $('tr[data-ri]', grid.tbody).forEach(function (tr) {
+        $$('tr[data-ri]', grid.tbody).forEach(function (tr) {
             var row = grid.rows[+tr.getAttribute('data-ri')];
             if (!row) return;
-            $('td[data-ci]', tr).forEach(function (td) {
+            $$('td[data-ci]', tr).forEach(function (td) {
                 var c = cols[+td.getAttribute('data-ci')];
                 if (!c) return;
                 td.classList.add('pv2-c-' + c.key);
@@ -105,7 +105,7 @@
                 }
             });
         });
-        $('tr.sap-grid__sum td', grid.tbody).forEach(function (td) {
+        $$('tr.sap-grid__sum td', grid.tbody).forEach(function (td) {
             if (/\d producto/.test(td.textContent)) td.textContent = td.textContent.replace(/(\d) productos\b/, '$1 almacenes').replace(/(\d) producto\b/, '$1 almacén');
         });
     }

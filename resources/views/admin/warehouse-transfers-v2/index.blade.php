@@ -2,7 +2,6 @@
 
 @section('title', 'Traspasos de almacén · Vista general')
 
-@include('admin.logistica-v2._list-assets')
 
 @php
     /*
@@ -39,3 +38,5 @@
     @include('admin.logistica-v2._list', ['listTitle' => 'Traspasos de almacén'])
 </x-sap.page>
 @endsection
+
+@include('admin.logistica-v2._list-assets')

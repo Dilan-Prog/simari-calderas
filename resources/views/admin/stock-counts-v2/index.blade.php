@@ -2,7 +2,6 @@
 
 @section('title', 'Conteos físicos · Vista general')
 
-@include('admin.logistica-v2._list-assets')
 
 @php
     /*
@@ -38,3 +37,5 @@
     @include('admin.logistica-v2._list', ['listTitle' => 'Conteos físicos'])
 </x-sap.page>
 @endsection
+
+@include('admin.logistica-v2._list-assets')
