@@ -96,6 +96,11 @@
             onClose: o.onClose
         });
         var B = handle.buttons;
+        // o.footExtra: nodo extra en el pie, a la izquierda (p. ej. casilla «Por defecto» de Mostrar).
+        if (o.footExtra) {
+            var fl = handle.el && handle.el.querySelector('.sap-dialog__foot-left');
+            if (fl) fl.appendChild(o.footExtra); else if (B.cancel && B.cancel.parentNode) B.cancel.parentNode.insertBefore(o.footExtra, B.cancel);
+        }
         /** Predeterminado: el del campo (data-default) manda; si no, el que manda la lista (meta.default). */
         function defInfo() {
             // «Usar sugerido» (p. ej. Tipo de material sugerido por la categoría) manda sobre el predeterminado.
@@ -775,7 +780,10 @@ var lk = (state.meta && state.meta.locked) || {};
             var o = current();
             var empty = emptyOpt();
             var label = selLabel(sel);
+            // sel.__sapF4Foot(): extra del pie ({el, onSelect(value)}); lo usa «Por defecto» de Mostrar.
+            var foot = typeof sel.__sapF4Foot === 'function' ? sel.__sapF4Foot() : null;
             open({
+                footExtra: foot && foot.el,
                 title: opts.title || sel.getAttribute('data-f4-title') || ('Seleccionar ' + (label ? label.charAt(0).toLowerCase() + label.slice(1) : 'opción')),
                 data: data,
                 selected: o && o !== empty ? ['\u0001' + o.index] : [],
@@ -787,6 +795,7 @@ var lk = (state.meta && state.meta.locked) || {};
                     var idx = parseInt(String(r.id).slice(1), 10);
                     var opt = sel.options[idx];
                     if (opt) choose(opt.value);
+                    if (opt && foot && foot.onSelect) foot.onSelect(opt.value);
                 },
                 onClose: function () { try { btn.focus(); } catch (e) {} }
             });
