@@ -363,35 +363,43 @@ return [
             'key' => 'logistica', 'label' => 'Logística y Almacén', 'icon' => 'truck',
             'modules' => [
                 ['key' => 'shipments', 'label' => 'Envíos', 'icon' => 'send', 'permission' => 'shipments', 'route' => 'admin.shipments.index',
+                    // Logística v2 (18 dic 2026): con el menú SAP abre la hoja nueva.
+                    'sap' => ['switch' => [\App\Support\SapNav::class, 'enabled'], 'route' => 'admin.shipments-v2.index', 'actions' => [['key' => 'create', 'route' => 'admin.shipments-v2.create', 'permission' => ['shipments', 'create']]]],
                     'summary' => 'Envíos a clientes con guía, paquetería y estado de entrega.',
                     'actions' => [
                         ['key' => 'create', 'route' => 'admin.shipments.create'],
                         ['key' => 'export', 'route' => 'admin.shipments.export'],
                     ]],
                 ['key' => 'carriers', 'label' => 'Paqueterías', 'icon' => 'truck', 'permission' => 'carriers', 'route' => 'admin.deliveries.index',
+                    'sap' => ['switch' => [\App\Support\SapNav::class, 'enabled'], 'route' => 'admin.carriers-v2.index', 'actions' => [['key' => 'create', 'route' => 'admin.carriers-v2.create', 'permission' => ['carriers', 'create']]]],
                     'summary' => 'Paqueterías con las que se envía y sus tarifas.'],
                 ['key' => 'pickups', 'label' => 'Recolecciones', 'icon' => 'package-open', 'permission' => 'pickups', 'route' => 'admin.pickups.index',
+                    'sap' => ['switch' => [\App\Support\SapNav::class, 'enabled'], 'route' => 'admin.pickups-v2.index', 'actions' => [['key' => 'create', 'route' => 'admin.pickups-v2.create', 'permission' => ['pickups', 'create']]]],
                     'summary' => 'Recolecciones de equipos y material en casa del cliente o proveedor.',
                     'actions' => [
                         ['key' => 'create', 'route' => 'admin.pickups.create'],
                     ]],
                 ['key' => 'inventory', 'label' => 'Inventario', 'icon' => 'warehouse', 'permission' => 'inventory', 'route' => 'admin.inventory.index',
+                    'sap' => ['switch' => [\App\Support\SapNav::class, 'enabled'], 'route' => 'admin.inventory-v2.index'],
                     'summary' => 'Existencias por almacén y ubicación, con mínimos y movimientos.',
                     'children' => [
                         ['key' => 'inventory-docs', 'label' => 'Documentos de inventario', 'icon' => 'clipboard-check', 'permission' => 'inventory', 'route' => 'admin.inventory.docs.index',
                             // Aprobado y codificado en estilo SAP (17 dic 2026): sin interruptor propio, siempre encendido.
                             'sap' => ['switch' => [\App\Support\SapNav::class, 'enabled'], 'route' => 'admin.inventory.docs.index',
                                 'actions' => [['key' => 'create', 'route' => 'admin.inventory.docs.create', 'permission' => ['inventory', 'create']]]]],
-                        ['key' => 'warehouses', 'label' => 'Almacenes', 'icon' => 'warehouse', 'permission' => 'inventory', 'route' => 'admin.inventory.warehouses.index'],
+                        ['key' => 'warehouses', 'label' => 'Almacenes', 'icon' => 'warehouse', 'permission' => 'inventory', 'route' => 'admin.inventory.warehouses.index',
+                            'sap' => ['switch' => [\App\Support\SapNav::class, 'enabled'], 'route' => 'admin.warehouses-v2.index', 'actions' => [['key' => 'create', 'route' => 'admin.warehouses-v2.create', 'permission' => ['inventory', 'create']]]]],
                         ['key' => 'locations', 'label' => 'Ubicaciones', 'icon' => 'map-pin', 'permission' => 'inventory', 'route' => 'admin.warehouse-locations.index'],
                         ['key' => 'reservations', 'label' => 'Reservas de existencia', 'icon' => 'lock', 'permission' => 'inventory', 'route' => 'admin.stock-reservations.index'],
                     ]],
                 ['key' => 'warehouse-transfers', 'label' => 'Traspasos de almacén', 'icon' => 'arrow-left-right', 'permission' => 'warehouse-transfers', 'route' => 'admin.warehouse-transfers.index',
+                    'sap' => ['switch' => [\App\Support\SapNav::class, 'enabled'], 'route' => 'admin.warehouse-transfers-v2.index', 'actions' => [['key' => 'create', 'route' => 'admin.warehouse-transfers-v2.create', 'permission' => ['warehouse-transfers', 'create']]]],
                     'summary' => 'Movimientos de material entre almacenes.',
                     'actions' => [
                         ['key' => 'create', 'route' => 'admin.warehouse-transfers.create'],
                     ]],
                 ['key' => 'stock-counts', 'label' => 'Conteos físicos', 'icon' => 'clipboard-check', 'permission' => 'stock-counts', 'route' => 'admin.stock-counts.index',
+                    'sap' => ['switch' => [\App\Support\SapNav::class, 'enabled'], 'route' => 'admin.stock-counts-v2.index', 'actions' => [['key' => 'create', 'route' => 'admin.stock-counts-v2.create', 'permission' => ['stock-counts', 'create']]]],
                     'summary' => 'Conteos de inventario y ajuste de diferencias.',
                     'actions' => [
                         ['key' => 'create', 'route' => 'admin.stock-counts.create'],

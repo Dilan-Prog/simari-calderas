@@ -10,6 +10,7 @@ use App\Models\Shipment;
 use App\Models\ShipmentStatusLog;
 use App\Models\StoreOrder;
 use App\Models\UserColumnPreference;
+use App\Services\Logistics\ShipmentStatusService;
 use App\Support\ShipmentStatus;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -144,34 +145,13 @@ class ShipmentController extends Controller
             'note'   => ['nullable', 'string', 'max:2000'],
         ]);
 
-        if ($validated['status'] === 'incidencia') {
-            if (empty($validated['motivo'])) {
-                return back()->withErrors(['motivo' => 'Selecciona un motivo de incidencia.'])->withInput();
-            }
-            if (empty($validated['note'])) {
-                return back()->withErrors(['note' => 'Describe la incidencia en la nota interna.'])->withInput();
-            }
-        }
+        // Reglas, bitácora y avance de la orden compartidos con la vista SAP (ShipmentsV2).
+        try {
+            app(ShipmentStatusService::class)->change($shipment, $validated['status'], $validated['motivo'] ?? null, $validated['note'] ?? null, auth()->id());
+        } catch (\InvalidArgumentException $e) {
+            $field = [2 => 'motivo', 3 => 'note'][$e->getCode()] ?? 'status';
 
-        DB::transaction(function () use ($shipment, $validated) {
-            ShipmentStatusLog::create([
-                'shipment_id'        => $shipment->id,
-                'from_status'        => $shipment->status,
-                'to_status'          => $validated['status'],
-                'note'               => $validated['note'] ?? null,
-                'motivo'             => $validated['motivo'] ?? null,
-                'changed_by_user_id' => auth()->id(),
-            ]);
-
-            $shipment->update([
-                'status'          => $validated['status'],
-                'motivo'          => $validated['status'] === 'incidencia' ? $validated['motivo'] : $shipment->motivo,
-                'incidencia_note' => $validated['status'] === 'incidencia' ? $validated['note'] : $shipment->incidencia_note,
-            ]);
-        });
-
-        if ($validated['status'] === 'entregado' && $shipment->storeOrder) {
-            (new AdvanceStoreOrderStatus)($shipment->storeOrder, 'entregado', 'Avance automático: envío entregado');
+            return back()->withErrors([$field => $e->getMessage()])->withInput();
         }
 
         if ($shipment->isB2b()) {
