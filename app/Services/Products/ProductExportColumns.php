@@ -140,7 +140,7 @@ class ProductExportColumns
             case 'tipo_material':
                 $t = $p->relationLoaded('materialType') ? $p->materialType : null;
 
-                return $t ? $t->code : '';
+                return $t ? $t->name : ''; // el nombre se lee mejor y la importación acepta código o nombre
             case 'proveedor': return ($p->suppliers->first(fn ($s) => $s->pivot->is_primary) ?? $p->suppliers->first())?->company_name;
             case 'sku_proveedor': return $p->suppliers->first(fn ($s) => $s->pivot->is_primary)?->pivot->sku;
             case 'proveedores': return $p->suppliers->map(fn ($s) => $s->company_name . ($s->pivot->sku ? " (SKU: {$s->pivot->sku})" : ''))->implode(', ');
