@@ -792,7 +792,8 @@
             this.render(); this.reportSelection();
             return;
         }
-        if (ctrl && (e.key === 'c' || e.key === 'C')) return; // lo atiende onCopy
+        // Ctrl+C: copia el rango al portapapeles (texto con tabulaciones: se pega directo en Excel).
+        if (ctrl && (e.key === 'c' || e.key === 'C')) { if (!e.target.closest('.sap-grid__editor') && this.range()) { e.preventDefault(); this.copyCells(); } return; }
         if (!a) {
             if (nr && ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Enter', 'Tab'].indexOf(e.key) >= 0) { e.preventDefault(); this.setActive({ r: 0, c: this.initialCol() }); }
             return;
@@ -857,22 +858,47 @@
         return ops.length > 0 || !!err;
     };
 
-    Grid.prototype.onCopy = function (e) {
+    /** Texto del rango seleccionado (filas con saltos de línea, celdas con tabulador) y número de celdas. */
+    Grid.prototype.copyText = function () {
         var rng = this.range();
-        if (!rng || e.target.closest('.sap-grid__editor')) return;
+        if (!rng) return null;
         var cols = this.visibleColumns(), lines = [];
         for (var r = rng.r1; r <= rng.r2; r++) {
             var cells = [];
             for (var c = rng.c1; c <= rng.c2; c++) {
                 var col = cols[c], v = this.cellValue(this.rows[r], col);
-                cells.push(this.isNum(col) ? (v == null ? '' : String(v)) : this.display(this.rows[r], col, v).replace(/[\t\n]/g, ' '));
+                cells.push(this.isNum(col) ? (v == null ? '' : String(v)) : String(this.display(this.rows[r], col, v) == null ? '' : this.display(this.rows[r], col, v)).replace(/[\t\n]/g, ' '));
             }
             lines.push(cells.join('\t'));
         }
-        e.clipboardData.setData('text/plain', lines.join('\n'));
+        return { text: lines.join('\n'), n: (rng.r2 - rng.r1 + 1) * (rng.c2 - rng.c1 + 1) };
+    };
+
+    /** Copiar celdas (Ctrl+C o menú contextual). Usa el portapapeles del navegador; si no está, el método clásico. */
+    Grid.prototype.copyCells = function () {
+        var t = this.copyText(), self = this;
+        if (!t) { this.status('Elige una celda o un rango para copiar', 'warn'); return; }
+        var ok = function () { self.status('Copiado: ' + plural(t.n, 'celda', 'celdas') + ' · pégalas en Excel', 'ok'); };
+        var legacy = function () {
+            var ta = document.createElement('textarea');
+            ta.value = t.text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+            document.body.appendChild(ta); ta.select();
+            var done = false; try { done = document.execCommand('copy'); } catch (e) {}
+            ta.remove();
+            try { (self.focusEl || self.table).focus({ preventScroll: true }); } catch (e) {}
+            if (done) ok(); else self.status('No se pudo copiar: el navegador bloqueó el portapapeles', 'bad');
+        };
+        if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t.text).then(ok, legacy);
+        else legacy();
+    };
+
+    Grid.prototype.onCopy = function (e) {
+        if (e.target.closest && e.target.closest('.sap-grid__editor')) return;
+        var t = this.copyText();
+        if (!t) return;
+        e.clipboardData.setData('text/plain', t.text);
         e.preventDefault();
-        var n = (rng.r2 - rng.r1 + 1) * (rng.c2 - rng.c1 + 1);
-        this.status('Copiado: ' + plural(n, 'celda', 'celdas') + ' · pégalas en Excel', 'ok');
+        this.status('Copiado: ' + plural(t.n, 'celda', 'celdas') + ' · pégalas en Excel', 'ok');
     };
 
     // ── Editor en celda ────────────────────────────────────────────────────

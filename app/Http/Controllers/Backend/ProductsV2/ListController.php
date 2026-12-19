@@ -131,7 +131,7 @@ class ListController extends Controller
         $page = min(max(1, (int) $request->input('page', 1)), $lastPage);
 
         $products = $query
-            ->with(['brand:id,name', 'images:id,product_id,alt_text,sort_order'])
+            ->with(['brand:id,name', 'images:id,product_id,alt_text,sort_order', 'suppliers:suppliers.id,suppliers.company_name'])
             ->skip(($page - 1) * $perPage)
             ->take($perPage)
             ->get();
@@ -157,6 +157,8 @@ class ListController extends Controller
                 'category_label'   => $categoryPaths[$p->category_id] ?? '',
                 'brand_id'         => $p->brand_id,
                 'brand_label'      => $p->brand?->name ?? '',
+                'supplier_id'      => ($sup = $p->suppliers->sortByDesc(fn ($s) => (int) $s->pivot->is_primary)->first()) ? (string) $sup->id : null,
+                'supplier_label'   => $p->suppliers->sortByDesc(fn ($s) => (int) $s->pivot->is_primary)->pluck('company_name')->filter()->implode(', '),
                 'stock_unit'       => $p->stock_unit ?: 'pieza',
                 'stock'            => (int) $p->stock,
                 'reorder_point'    => $p->reorder_point !== null ? (int) $p->reorder_point : null,
@@ -304,6 +306,26 @@ class ListController extends Controller
         $key = $col['key'];
         $rate = $this->usdRate();
 
+        if ($key === 'supplier_id') {
+            // Uno o varios proveedores: productos que tengan cualquiera de ellos (no solo el principal); (vacío) = sin proveedor.
+            $values = array_values(array_filter(array_map('trim', explode(',', $expr)), fn ($v) => $v !== ''));
+            $none = in_array('__null__', $values, true);
+            $ids = array_values(array_filter(array_diff($values, ['__null__']), 'ctype_digit'));
+            if (!$ids && !$none) {
+                return;
+            }
+            $query->where(function ($q) use ($ids, $none) {
+                if ($ids) {
+                    $q->whereIn('products.id', DB::table('suppliers_products')->whereIn('supplier_id', $ids)->select('product_id'));
+                }
+                if ($none) {
+                    $q->orWhereNotIn('products.id', DB::table('suppliers_products')->select('product_id'));
+                }
+            });
+
+            return;
+        }
+
         if ($col['type'] === 'enum') {
             $values = array_values(array_filter(array_map('trim', explode(',', $expr)), fn ($v) => $v !== ''));
             if (!$values) {
@@ -439,6 +461,17 @@ class ListController extends Controller
     /** columns() por petición (lo usan los filtros y el orden: arma opciones de categorías y marcas). */
     private array $columnsCache = [];
 
+    /** Proveedores para el filtro y la lupa de la columna Proveedor. */
+    private function supplierOptions(): array
+    {
+        if (!Schema::hasTable('suppliers')) {
+            return [];
+        }
+
+        return DB::table('suppliers')->orderBy('company_name')->get(['id', 'company_name'])
+            ->map(fn ($s) => ['value' => (string) $s->id, 'label' => (string) ($s->company_name ?: 'Proveedor #' . $s->id)])->all();
+    }
+
     public function columns(bool $canSeeCosts): array
     {
         return $this->columnsCache[(int) $canSeeCosts] ??= $this->buildColumns($canSeeCosts);
@@ -463,6 +496,9 @@ class ListController extends Controller
             'labelKey' => 'category_label', 'options' => $this->categoryOptions()];
         $cols[] = ['key' => 'brand_id', 'label' => 'Marca', 'type' => 'enum', 'editable' => true, 'width' => 100,
             'labelKey' => 'brand_label', 'options' => Brand::orderBy('name')->get(['id', 'name'])->map(fn ($b) => ['value' => (string) $b->id, 'label' => $b->name])->all()];
+        // Proveedor (18 dic 2026): el principal del producto (si no hay principal, el primero); el filtro busca en todos sus proveedores.
+        $cols[] = ['key' => 'supplier_id', 'label' => 'Proveedor', 'type' => 'enum', 'sortable' => false, 'width' => 150, 'visible' => false,
+            'labelKey' => 'supplier_label', 'options' => $this->supplierOptions()];
         $cols[] = ['key' => 'stock_unit', 'label' => 'UM', 'title' => 'Unidad', 'type' => 'enum', 'editable' => true, 'width' => 44, 'options' => self::options(self::STOCK_UNITS)];
         $cols[] = ['key' => 'stock', 'label' => 'Existencia', 'type' => 'int', 'editable' => true, 'sum' => true, 'width' => 76];
         $cols[] = ['key' => 'price', 'label' => 'Precio', 'type' => 'money', 'editable' => true, 'required' => true, 'sum' => true, 'width' => 92];
