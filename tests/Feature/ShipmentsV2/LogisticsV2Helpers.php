@@ -51,7 +51,7 @@ trait LogisticsV2Helpers
     protected function carrier(string $name = 'Estafeta', array $attrs = []): Delivery
     {
         return Delivery::create(array_merge([
-            'name' => $name, 'code' => strtoupper(preg_replace('/\W/', '', $name)), 'initials' => strtoupper(substr($name, 0, 2)),
+            'name' => $name, 'code' => strtoupper(preg_replace('/\W/', '', $name)), 'initials' => mb_strtoupper(mb_substr($name, 0, 2)),
             'bg_color' => '#fde8e8', 'text_color' => '#b91c1c', 'tracking_url_template' => 'https://rastreo.test/?guia=',
             'phone' => '800 000 0000', 'is_active' => true,
         ], $attrs));

@@ -95,6 +95,8 @@ class ShipmentsV2Test extends TestCase
         $this->assertSame($car->id, $s->carrier_id);
         $this->assertSame(3, (int) $s->bultos);
         $this->assertNull($s->recipient_name);
+        $this->get(route('admin.shipments-v2.show', $s->id))->assertOk()->assertSee('Fernando Ortiz')->assertSee('FX-99');
+        $this->get(route('admin.shipments-v2.edit', $s->id))->assertOk();
     }
 
     public function test_cambiar_estatus_en_lote_con_reglas_e_incidencia(): void
