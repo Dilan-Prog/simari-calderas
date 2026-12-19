@@ -223,14 +223,24 @@ class DesignDay2Test extends TestCase
         $inactive->update(['is_active' => false]);
 
         $r = $this->actingAs($admin)->getJson(route('admin.quotes-v2.f4', 'warehouses'))->assertOk();
-        $this->assertSame(['code', 'name', 'location'], array_column($r->json('columns'), 'key'));
-        $this->assertSame(['Clave', 'Almacén', 'Ubicación'], array_column($r->json('columns'), 'label'));
+        $this->assertSame(['code', 'name', 'location', 'status'], array_column($r->json('columns'), 'key'));
+        $this->assertSame(['Clave', 'Almacén', 'Ubicación', 'Estatus'], array_column($r->json('columns'), 'label'));
         $rows = collect($r->json('rows'))->keyBy('name');
         $this->assertSame('QRO · Querétaro', $rows['Querétaro']['label']);
         $this->assertSame('Parque Industrial Bernardo Quintana', $rows['Querétaro']['location']);
         $this->assertSame('NUN', $rows['Ñuñoa Bodega']['code']);
-        $this->assertFalse($rows->has('Viejo'));
+        // Desde el 18 dic 2026 el inactivo se lista en gris (para reactivarlo) y no se puede elegir.
+        $this->assertTrue($rows['Viejo']['inactive']);
+        $this->assertSame('Inactivo', $rows['Viejo']['status']);
         $this->assertSame('Seleccionar almacén', $r->json('meta.title'));
+        // Crear / Editar / Activar con las rutas de Inventario.
+        $this->assertSame(route('admin.inventory.warehouses.store'), $r->json('createUrl'));
+        $this->assertNotNull($r->json('editUrl'));
+        $this->assertNotNull($r->json('toggleUrl'));
+        $this->actingAs($admin)->postJson(route('admin.inventory.warehouses.toggle', $inactive->id))->assertOk();
+        $this->assertTrue((bool) $inactive->fresh()->is_active);
+        $this->actingAs($admin)->putJson(route('admin.inventory.warehouses.update', $inactive->id), ['name' => 'Viejo 2'])->assertOk();
+        $this->assertTrue((bool) $inactive->fresh()->is_active, 'Editar sin is_active conserva el estatus');
     }
 
     public function test_ayuda_de_tecnicos_con_situacion_en_la_fecha(): void
