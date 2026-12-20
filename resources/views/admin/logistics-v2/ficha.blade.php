@@ -22,8 +22,8 @@
 @endpush
 
 @section('content')
-<x-sap.page :title="$f['title']" :breadcrumb="[['label' => 'Logística', 'url' => null], ['label' => $f['crumb'], 'url' => $f['indexUrl']], ['label' => $f['title'], 'url' => null]]"
-            :actions="$f['actions']" :mode="$mode" :module="'Logística › ' . $f['crumb']" :back="$f['indexUrl']" :up="$f['indexUrl']"
+<x-sap.page :title="$f['title']" :breadcrumb="[['label' => $f['section'] ?? 'Logística', 'url' => null], ['label' => $f['crumb'], 'url' => $f['indexUrl']], ['label' => $f['title'], 'url' => null]]"
+            :actions="$f['actions']" :mode="$mode" :module="($f['section'] ?? 'Logística') . ' › ' . $f['crumb']" :back="$f['indexUrl']" :up="$f['indexUrl']"
             :classic-url="$f['classic'] ?? null" find-scope="datos de la ficha" :f4-selects="true" :sap-dates="true"
             :status="$initialStatus" :status-tone="session('error') ? 'bad' : 'ok'">
     <x-slot:header>
