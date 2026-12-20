@@ -252,7 +252,9 @@
                 var opt = this.option(col, value);
                 if (opt) return opt.label;
                 return col.labelKey && row && !this.edits[row.id + '|' + col.key] ? (row[col.labelKey] || String(value)) : String(value);
-            default: return String(value);
+            default:
+                if (col.longText) return String(value).replace(/<br\s*\/?>|<\/(p|li|div|h\d)>/gi, ' ').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+                return String(value);
         }
     };
 
@@ -1050,7 +1052,14 @@
         st.id = 'sap-grid-f4-css';
         st.textContent = '.sap-grid__editor.sap-grid__editor--f4{padding-right:22px}' +
             '.sap-grid__lupa{position:absolute;top:2px;right:2px;bottom:2px;width:18px;border:0;border-left:1px solid #e6e8eb;background:#f8f9fa;color:#4b5563;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;z-index:2}' +
-            '.sap-grid__lupa:hover{color:#c2410c;background:#fff4ec}';
+            '.sap-grid__lupa:hover{color:#c2410c;background:#fff4ec}' +
+            '.sap-grid__lt{position:fixed;inset:0;background:rgba(17,24,39,.35);z-index:1200;display:flex;align-items:center;justify-content:center}' +
+            '.sap-grid__lt-dlg{background:#fff;border:1px solid #d1d5db;border-radius:6px;box-shadow:0 12px 40px rgba(0,0,0,.25);width:min(860px,92vw);display:flex;flex-direction:column;max-height:86vh}' +
+            '.sap-grid__lt-hd{padding:10px 14px;border-bottom:1px solid #e6e8eb;display:flex;gap:10px;align-items:baseline;font-size:13px}.sap-grid__lt-hd span{color:#6b7280;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+            '.sap-grid__lt-ta{margin:12px 14px;min-height:320px;flex:1;resize:vertical;font-size:13px;line-height:1.5;font-family:inherit;padding:8px 10px;border:1px solid #cbd5e1;border-radius:4px}' +
+            '.sap-grid__lt-ta:focus{outline:2px solid #c2410c33;border-color:#c2410c}' +
+            '.sap-grid__lt-ft{padding:10px 14px;border-top:1px solid #e6e8eb;display:flex;gap:8px;align-items:center}.sap-grid__lt-ft small{flex:1;color:#6b7280}' +
+            '.sap-grid__lt-btn{border:1px solid #cbd5e1;background:#fff;border-radius:4px;padding:5px 14px;font-size:13px;cursor:pointer}.sap-grid__lt-btn.is-primary{background:#c2410c;border-color:#c2410c;color:#fff}.sap-grid__lt-btn:disabled{opacity:.5;cursor:default}';
         (document.head || document.documentElement).appendChild(st);
     })();
 
@@ -1068,6 +1077,7 @@
         if (!col.editable) { this.status('«' + (col.title || col.label) + '» no se edita en la hoja.' + (col.lockReason ? ' ' + col.lockReason : ''), 'warn'); return; }
         this.commitEditor();
         if (!this.active || this.active.r !== cell.r || this.active.c !== cell.c) this.setActive(cell);
+        if (col.longText) { this.openLongEditor(row, col); return; }
         var tr = this.tbody.querySelector('tr[data-ri="' + cell.r + '"]');
         var td = tr && tr.querySelector('td[data-ci="' + cell.c + '"]');
         if (!td) return;
@@ -1134,6 +1144,55 @@
         // seleccionable (ayuda F4). Si empiezan a teclear, se escribe y la lista del navegador sugiere.
         if (openHelp && (help || initial == null)) openHelp();
         else if (help && col.type !== 'enum') this.status('«' + (col.title || col.label) + '» no tiene ayuda de búsqueda: escribe el valor', 'info');
+    };
+
+    /** Editor grande para texto largo (Descripción completa): trae el texto completo, se edita en un área amplia y
+     *  queda como cambio pendiente de la hoja (Guardar / Descartar / Deshacer igual que cualquier celda). */
+    Grid.prototype.openLongEditor = function (row, col) {
+        var self = this, label = col.title || col.label, k = row.id + '|' + col.key;
+        var pending = this.edits[k];
+        var box = document.createElement('div');
+        box.className = 'sap-grid__lt';
+        box.innerHTML = '<div class="sap-grid__lt-dlg" role="dialog" aria-modal="true" aria-label="' + esc(label) + '">' +
+            '<div class="sap-grid__lt-hd"><b>' + esc(label) + '</b><span>' + esc(row.sku || '') + (row.name ? ' · ' + esc(row.name) : '') + '</span></div>' +
+            '<textarea class="sap-grid__lt-ta" spellcheck="true" placeholder="Cargando…" disabled></textarea>' +
+            '<div class="sap-grid__lt-ft"><small>Acepta HTML. Ctrl+Enter aplica · Esc cancela. Se guarda con «Guardar».</small>' +
+            '<button type="button" class="sap-grid__lt-btn" data-lt-cancel>Cancelar</button>' +
+            '<button type="button" class="sap-grid__lt-btn is-primary" data-lt-ok disabled>Aplicar</button></div></div>';
+        document.body.appendChild(box);
+        var ta = box.querySelector('textarea'), ok = box.querySelector('[data-lt-ok]'), full = null;
+        var close = function () { box.remove(); document.removeEventListener('keydown', onKey, true); try { self.focusEl.focus({ preventScroll: true }); } catch (e) {} };
+        var apply = function () {
+            if (full === null) return;
+            var v = ta.value;
+            close();
+            if (v === full && !pending) return;
+            // El valor original de la fila es un resumen: se guarda el texto completo como «orig» para que
+            // Descartar/Deshacer y la comparación de cambios trabajen con el texto real.
+            if (!self.edits[k]) row[col.key] = full;
+            if (self.setEdit(row, col, v)) self.status((row.sku || '') + ' · ' + label + ' editada (sin guardar)', 'ok');
+            else self.render();
+        };
+        var onKey = function (ev) {
+            if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); close(); }
+            else if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); ev.stopPropagation(); apply(); }
+        };
+        document.addEventListener('keydown', onKey, true);
+        box.addEventListener('mousedown', function (ev) { if (ev.target === box) close(); });
+        box.querySelector('[data-lt-cancel]').addEventListener('click', close);
+        ok.addEventListener('click', apply);
+        var ready = function (text) {
+            if (full === null) full = text == null ? '' : String(text);
+            ta.value = pending ? String(pending.value == null ? '' : pending.value) : full;
+            ta.disabled = false; ok.disabled = false; ta.placeholder = '';
+            ta.focus(); ta.setSelectionRange(0, 0); ta.scrollTop = 0;
+        };
+        if (pending) { full = String(pending.orig == null ? '' : pending.orig); ready(full); return; }
+        if (!this.cfg.cellTextUrl) { ready(row[col.key]); return; }
+        fetch(this.cfg.cellTextUrl + '?id=' + encodeURIComponent(row.id) + '&key=' + encodeURIComponent(col.key), { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
+            .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+            .then(function (d) { ready(d.value); })
+            .catch(function () { close(); self.status('No se pudo cargar el texto completo de «' + label + '»', 'bad'); });
     };
 
     /** Ayuda de búsqueda F4 (SAP.f4.open con lista fija) para el editor abierto de una columna de lista. */

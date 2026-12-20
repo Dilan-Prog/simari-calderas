@@ -45,6 +45,7 @@
         columns: cfg.columns,
         dataUrl: cfg.urls.data,
         saveUrl: cfg.urls.save,
+        cellTextUrl: cfg.urls.cellText,
         favoriteUrl: cfg.urls.favorite,
         perPage: cfg.perPageDefault,
         canEdit: !!cfg.canCellEdit,
