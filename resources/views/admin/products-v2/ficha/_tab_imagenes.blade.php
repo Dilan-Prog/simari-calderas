@@ -50,7 +50,16 @@
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
             <strong class="sapf-dropzone-title">Suelta aquí las imágenes</strong>
             <span class="sapf-dropzone-sub">o pega con Ctrl+V · entran al final · la primera es la portada</span>
-            <button type="button" class="sapf-btn is-sm" id="sapfPickImages">Elegir archivos</button>
+            <span class="sapf-dropzone-btns">
+                <button type="button" class="sapf-btn is-sm" id="sapfPickImages">Elegir archivos</button>
+                <button type="button" class="sapf-btn is-sm" id="sapfPickExisting" title="Usa una imagen que ya está en otro producto (mismo archivo, no se duplica)">Elegir existente</button>
+                <button type="button" class="sapf-btn is-sm" id="sapfPickUrl" title="Descarga la imagen de una dirección web al guardar">Desde URL</button>
+            </span>
+            <span class="sapf-urlrow" id="sapfUrlRow" hidden>
+                <input type="url" id="sapfUrlInput" placeholder="https://… (JPG, PNG o WebP)" maxlength="2048" autocomplete="off" aria-label="URL de la imagen">
+                <button type="button" class="sapf-btn is-sm is-primary" id="sapfUrlAdd">Agregar</button>
+                <button type="button" class="sapf-link" id="sapfUrlCancel">Cancelar</button>
+            </span>
             <input type="file" id="sapfImageInput" accept="image/jpeg,image/png,image/webp" multiple hidden>
         </div>
         <div class="sapf-upbar" id="sapfUploadBar" role="progressbar" aria-label="Subiendo archivos" hidden>

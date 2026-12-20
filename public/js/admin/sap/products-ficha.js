@@ -728,17 +728,49 @@
     /* Documentos cargados (guardados o recién elegidos): contador de la pestaña y «x de 6». */
     function syncDocCount() {
         var n = qsa('.sapf-doc', form).filter(function (li) {
-            var i = qs('[data-doc-input]', li);
-            return li.classList.contains('has-doc') || (i && i.files && i.files.length);
+            var i = qs('[data-doc-input]', li), h = qs('[data-doc-existing-id]', li);
+            return li.classList.contains('has-doc') || (i && i.files && i.files.length) || (h && h.value);
         }).length;
         var c = qs('#sapfDocCount'); if (c) c.textContent = n;
         tabCount('especificaciones', n);
+    }
+    /* Hay documentos por guardar: archivo nuevo o uno existente elegido de otro producto. */
+    function docsDirty() {
+        return qsa('[data-doc-input]', form).some(function (i) { return i.files && i.files.length; }) ||
+            qsa('[data-doc-existing-id]', form).some(function (h) { return !!h.value; });
     }
     qsa('[data-doc-input]', form).forEach(function (input) {
         var li = input.closest('.sapf-doc');
         var nameBox = qs('[data-doc-name]', li);
         var original = nameBox.innerHTML;
         var clear = qs('[data-doc-clear]', li);
+        var hid = qs('[data-doc-existing-id]', li);
+        var reuse = qs('[data-doc-existing]', li);
+        if (reuse && hid) {
+            reuse.addEventListener('click', function () {
+                if (IS_VIEW) { status('Toca «Editar» para cambiar los documentos.', 'info'); return; }
+                if (!(window.SAP && SAP.f4 && SAP.f4.open) || !C.docLibraryUrl) return;
+                var label = (qs('.sapf-doc-label', li) || {}).textContent || 'documento';
+                SAP.f4.open({
+                    url: C.docLibraryUrl,
+                    title: 'Usar existente · ' + label.trim(),
+                    selected: hid.value ? [hid.value] : [],
+                    onSelect: function (rows) {
+                        var r = rows && rows[0];
+                        if (!r) return;
+                        clearFieldError(li);
+                        input.value = '';
+                        hid.value = String(r.id);
+                        nameBox.textContent = (r.label || r.name || 'Documento') + ' (existente' + (r.product ? ' · ' + r.product : '') + ')';
+                        clear.hidden = false;
+                        extraDirty.docs = docsDirty();
+                        syncDocCount();
+                        refreshAll();
+                        status('Se ligará «' + (r.label || 'el documento') + '» al guardar · es el mismo archivo, no se duplica', 'ok');
+                    }
+                });
+            });
+        }
         input.addEventListener('change', function () {
             var f = input.files && input.files[0];
             clearFieldError(li);
@@ -746,15 +778,16 @@
             var okType = /\.pdf$/i.test(f.name) || (input.accept.indexOf('.doc') >= 0 && /\.(docx?|pdf)$/i.test(f.name));
             if (!okType) { input.value = ''; setFieldError(li, 'Sube un PDF' + (input.accept.indexOf('.doc') >= 0 ? ' o Word' : '') + '.'); return; }
             if (f.size > C.docMaxBytes) { input.value = ''; setFieldError(li, 'El archivo pesa más de 5 MB.'); return; }
+            if (hid) hid.value = '';
             nameBox.textContent = f.name + ' (nuevo)';
             clear.hidden = false;
-            extraDirty.docs = qsa('[data-doc-input]', form).some(function (i) { return i.files && i.files.length; });
+            extraDirty.docs = docsDirty();
             syncDocCount();
             refreshAll();
         });
         clear.addEventListener('click', function () {
-            input.value = ''; nameBox.innerHTML = original; clear.hidden = true;
-            extraDirty.docs = qsa('[data-doc-input]', form).some(function (i) { return i.files && i.files.length; });
+            input.value = ''; if (hid) hid.value = ''; nameBox.innerHTML = original; clear.hidden = true;
+            extraDirty.docs = docsDirty();
             syncDocCount();
             refreshAll();
         });
@@ -954,6 +987,113 @@
     }
 
     var newSeq = 0;
+    /* Mosaico nuevo de la galería (archivo, imagen de la biblioteca o URL). */
+    function makeTile() {
+        var li = el('li', 'sapf-tile is-new');
+        li.setAttribute('data-new', String(++newSeq));
+        li.setAttribute('draggable', 'true');
+        li.tabIndex = 0;
+        li.innerHTML = '<span class="sapf-tile-media"><img alt=""><span class="sapf-tile-pos" data-img-pos></span><span class="sapf-tile-cover">Portada</span><span class="sapf-tile-newtag">Nueva</span></span>' +
+            "<div class=\"sapf-tile-tools\"><button type=\"button\" data-img=\"left\" title=\"Mover a la izquierda\" aria-label=\"Mover a la izquierda\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M19 12H5M12 19l-7-7 7-7\"/></svg></button><button type=\"button\" data-img=\"right\" title=\"Mover a la derecha\" aria-label=\"Mover a la derecha\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14M12 5l7 7-7 7\"/></svg></button><button type=\"button\" data-img=\"cover\" class=\"is-text\" title=\"Hacer portada\">Hacer portada</button><button type=\"button\" data-img=\"remove\" class=\"is-danger\" title=\"Quitar imagen\" aria-label=\"Quitar imagen\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2\"/></svg></button></div>" +
+            '<label class="sapf-tile-alt"><span>ALT</span><input type="text" maxlength="125" class="sapf-new-alt" placeholder="Describe la imagen">' +
+            '<button type="button" class="sapf-link" data-alt-use-name>Usar nombre del producto</button></label>';
+        return li;
+    }
+
+    /* Imágenes que no son archivo: {kind:'existing', id, url} (biblioteca, mismo archivo) o {kind:'url', url}. */
+    function addRefs(refs) {
+        if (!canTouchImages || IS_VIEW) { status('Toca «Editar» para agregar imágenes.', 'info'); return; }
+        var n = 0;
+        (refs || []).forEach(function (r) {
+            var li = makeTile();
+            var img = qs('img', li);
+            img.alt = r.name || '';
+            if (/^https:\/\//i.test(r.url || '') || /^\//.test(r.url || '')) img.src = r.url;
+            var tag = qs('.sapf-tile-newtag', li);
+            if (tag) tag.textContent = r.kind === 'url' ? 'URL' : 'Biblioteca';
+            if (r.kind === 'url') li.title = r.url;
+            gallery.appendChild(li);
+            newFiles.set(li, r);
+            n++;
+        });
+        if (!n) return;
+        syncGallery(); refreshAll();
+        status(n === 1 ? 'Imagen agregada al final · se liga al guardar' : n + ' imágenes agregadas al final · se ligan al guardar', 'ok');
+    }
+
+    /* «Elegir existente»: biblioteca de imágenes de otros productos (una por archivo, con en cuántos está). */
+    function openImageLibrary() {
+        if (!canTouchImages || IS_VIEW) { status('Toca «Editar» para agregar imágenes.', 'info'); return; }
+        if (!C.imageLibraryUrl) return;
+        var picked = {};
+        var page = 1, term = '', seq = 0;
+        var back = el('div', 'sapf-lib-back');
+        back.innerHTML = '<div class="sapf-lib" role="dialog" aria-modal="true" aria-label="Elegir imagen existente">' +
+            '<div class="sapf-lib-h"><strong>Elegir imagen existente</strong><span class="sapf-lib-sub">La misma imagen puede estar en varios productos: se liga el mismo archivo, no se duplica.</span></div>' +
+            '<div class="sapf-lib-bar"><input type="search" class="sapf-lib-q" placeholder="Buscar por producto o SKU…" autocomplete="off" aria-label="Buscar imágenes"></div>' +
+            '<div class="sapf-lib-grid" data-lib-grid></div>' +
+            '<div class="sapf-lib-more"><button type="button" class="sapf-btn is-sm" data-lib-more hidden>Cargar más</button><span class="sapf-lib-msg" data-lib-msg></span></div>' +
+            '<div class="sapf-lib-f"><span data-lib-count>Ninguna elegida</span><span class="sapf-lib-sp"></span>' +
+            '<button type="button" class="sapf-btn" data-lib-cancel>Cancelar</button><button type="button" class="sapf-btn is-primary" data-lib-ok disabled>Agregar</button></div></div>';
+        document.body.appendChild(back);
+        var grid = qs('[data-lib-grid]', back), more = qs('[data-lib-more]', back), msg = qs('[data-lib-msg]', back);
+        var okBtn = qs('[data-lib-ok]', back), cnt = qs('[data-lib-count]', back), q = qs('.sapf-lib-q', back);
+        var close = function () { back.remove(); document.removeEventListener('keydown', onKey, true); };
+        var onKey = function (e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
+        document.addEventListener('keydown', onKey, true);
+        var paintCount = function () {
+            var n = Object.keys(picked).length;
+            cnt.textContent = n ? n + (n === 1 ? ' imagen elegida' : ' imágenes elegidas') : 'Ninguna elegida';
+            okBtn.disabled = !n;
+            okBtn.textContent = n ? 'Agregar (' + n + ')' : 'Agregar';
+        };
+        var load = function (reset) {
+            var my = ++seq;
+            if (reset) { page = 1; grid.innerHTML = ''; }
+            msg.textContent = 'Cargando…';
+            more.hidden = true;
+            var u = C.imageLibraryUrl + '?page=' + page + (term ? '&search=' + encodeURIComponent(term) : '');
+            fetch(u, { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
+                .then(function (r) { return r.json(); })
+                .then(function (d) {
+                    if (my !== seq) return;
+                    (d.data || []).forEach(function (it) {
+                        var b = el('button', 'sapf-lib-item');
+                        b.type = 'button';
+                        b.setAttribute('data-id', it.id);
+                        b.title = (it.product_sku ? it.product_sku + ' · ' : '') + (it.product_name || '') + (it.used_count > 1 ? ' · en ' + it.used_count + ' productos' : '');
+                        b.innerHTML = '<span class="sapf-lib-img"><img alt="" loading="lazy"></span><span class="sapf-lib-cap"></span><span class="sapf-lib-chk" aria-hidden="true">✓</span>';
+                        qs('img', b).src = it.url || '';
+                        qs('.sapf-lib-cap', b).textContent = (it.product_sku || '') + (it.used_count > 1 ? ' · ' + it.used_count + ' prod.' : '');
+                        if (picked[it.id]) b.classList.add('is-on');
+                        b.addEventListener('click', function () {
+                            if (picked[it.id]) { delete picked[it.id]; b.classList.remove('is-on'); }
+                            else { picked[it.id] = { kind: 'existing', id: it.id, url: it.url, name: it.product_name || '' }; b.classList.add('is-on'); }
+                            paintCount();
+                        });
+                        grid.appendChild(b);
+                    });
+                    msg.textContent = grid.children.length ? '' : (term ? 'Sin imágenes para «' + term + '».' : 'Todavía no hay imágenes en otros productos.');
+                    more.hidden = !d.has_more;
+                    page = d.next_page || page + 1;
+                })
+                .catch(function () { if (my === seq) msg.textContent = 'No se pudo cargar la biblioteca.'; });
+        };
+        var tmr = null;
+        q.addEventListener('input', function () { clearTimeout(tmr); tmr = setTimeout(function () { term = q.value.trim(); load(true); }, 300); });
+        more.addEventListener('click', function () { load(false); });
+        qs('[data-lib-cancel]', back).addEventListener('click', close);
+        back.addEventListener('mousedown', function (e) { if (e.target === back) close(); });
+        okBtn.addEventListener('click', function () {
+            var list = Object.keys(picked).map(function (k) { return picked[k]; });
+            close();
+            addRefs(list);
+        });
+        paintCount();
+        load(true);
+        setTimeout(function () { q.focus(); }, 0);
+    }
+
     function addFiles(fileList) {
         if (!canTouchImages || IS_VIEW) { status('Toca «Editar» para agregar imágenes.', 'info'); return; }
         var added = 0;
@@ -961,14 +1101,7 @@
         Array.prototype.forEach.call(fileList || [], function (f) {
             if (!/^image\/(jpeg|png|webp)$/.test(f.type)) { status('«' + f.name + '» no es JPG, PNG ni WebP.', 'warn'); return; }
             if (f.size > C.imageMaxBytes) { status('«' + f.name + '» pesa más de 5 MB.', 'warn'); return; }
-            var li = el('li', 'sapf-tile is-new');
-            li.setAttribute('data-new', String(++newSeq));
-            li.setAttribute('draggable', 'true');
-            li.tabIndex = 0;
-            li.innerHTML = '<span class="sapf-tile-media"><img alt=""><span class="sapf-tile-pos" data-img-pos></span><span class="sapf-tile-cover">Portada</span><span class="sapf-tile-newtag">Nueva</span></span>' +
-                "<div class=\"sapf-tile-tools\"><button type=\"button\" data-img=\"left\" title=\"Mover a la izquierda\" aria-label=\"Mover a la izquierda\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M19 12H5M12 19l-7-7 7-7\"/></svg></button><button type=\"button\" data-img=\"right\" title=\"Mover a la derecha\" aria-label=\"Mover a la derecha\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14M12 5l7 7-7 7\"/></svg></button><button type=\"button\" data-img=\"cover\" class=\"is-text\" title=\"Hacer portada\">Hacer portada</button><button type=\"button\" data-img=\"remove\" class=\"is-danger\" title=\"Quitar imagen\" aria-label=\"Quitar imagen\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2\"/></svg></button></div>" +
-                '<label class="sapf-tile-alt"><span>ALT</span><input type="text" maxlength="125" class="sapf-new-alt" placeholder="Describe la imagen">' +
-                '<button type="button" class="sapf-link" data-alt-use-name>Usar nombre del producto</button></label>';
+            var li = makeTile();
             qs('img', li).alt = f.name;
             accepted.push({ li: li, f: f });
             added++;
@@ -1167,6 +1300,29 @@
     var pickBtn = qs('#sapfPickImages');
     if (pickBtn && picker) pickBtn.addEventListener('click', function () { if (IS_VIEW) { status('Toca «Editar» para agregar imágenes.', 'info'); return; } picker.click(); });
     if (picker) picker.addEventListener('change', function () { addFiles(picker.files); picker.value = ''; });
+    var exBtn = qs('#sapfPickExisting');
+    if (exBtn) exBtn.addEventListener('click', openImageLibrary);
+    // «Desde URL»: la imagen se descarga en el servidor al guardar (solo direcciones públicas, máx. 8 MB).
+    var urlBtn = qs('#sapfPickUrl'), urlRow = qs('#sapfUrlRow'), urlIn = qs('#sapfUrlInput');
+    if (urlBtn && urlRow && urlIn) {
+        var urlAdd = function () {
+            var v = urlIn.value.trim();
+            if (!/^https?:\/\/[^\s]+\.[^\s]+/i.test(v)) { status('Escribe una URL completa que empiece con https://', 'warn'); urlIn.focus(); return; }
+            addRefs([{ kind: 'url', url: v, name: v.split('/').pop() }]);
+            urlIn.value = ''; urlRow.hidden = true; urlBtn.focus();
+        };
+        urlBtn.addEventListener('click', function () {
+            if (!canTouchImages || IS_VIEW) { status('Toca «Editar» para agregar imágenes.', 'info'); return; }
+            urlRow.hidden = !urlRow.hidden;
+            if (!urlRow.hidden) urlIn.focus();
+        });
+        qs('#sapfUrlAdd').addEventListener('click', urlAdd);
+        qs('#sapfUrlCancel').addEventListener('click', function () { urlIn.value = ''; urlRow.hidden = true; });
+        urlIn.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); urlAdd(); }
+            if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); urlIn.value = ''; urlRow.hidden = true; }
+        });
+    }
     [drop, qs('#sapfHeadPhoto')].forEach(function (zone) {
         if (!zone) return;
         zone.addEventListener('dragover', function (e) {
@@ -1666,8 +1822,9 @@
         tiles().forEach(function (t) {
             var f = newFiles.get(t);
             if (!f) return;
-            fd.append('images[]', f, f.name);
-            fd.append('image_source_order[]', 'file');
+            if (f.kind === 'existing') { fd.append('existing_image_ids[]', f.id); fd.append('image_source_order[]', 'existing'); }
+            else if (f.kind === 'url') { fd.append('image_urls[]', f.url); fd.append('image_source_order[]', 'url'); }
+            else { fd.append('images[]', f, f.name); fd.append('image_source_order[]', 'file'); }
             fd.append('image_alts[]', (qs('.sapf-new-alt', t) || {}).value || '');
         });
         deletedIds.forEach(function (id) { fd.append('delete_images[]', id); });

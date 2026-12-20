@@ -216,6 +216,7 @@ Route::controller(ProductController::class)
         Route::delete('/productos/eliminar/{id}', 'destroy')->name('products.destroy')->middleware('permission:products,delete');
         Route::post('/productos/{id}/imagenes/reordenar', 'reorderImages')->name('products.images.reorder')->middleware('permission:products,edit');
         Route::get('/productos/imagenes/biblioteca', 'mediaLibrary')->name('products.images.library');
+        Route::get('/productos/documentos/biblioteca', 'documentLibrary')->name('products.documents.library');
         Route::get('/productos/etiquetas/buscar', 'tagSuggestions')->name('products.tags.suggestions');
         Route::get('/productos/especificaciones/buscar', 'specNameSuggestions')->name('products.specs.suggestions');
         Route::get('/productos/canonica/buscar', 'searchForCanonical')->name('products.canonical.search');

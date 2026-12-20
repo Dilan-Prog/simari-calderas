@@ -66,6 +66,9 @@
                         {{ $doc ? 'Reemplazar' : 'Subir PDF' }}
                         <input type="file" name="{{ $field }}" accept="{{ $accept }}" hidden data-doc-input>
                     </label>
+                    {{-- Una ficha técnica puede estar en N productos: liga el mismo archivo de otro producto. --}}
+                    <button type="button" class="sapf-btn sapf-doc-reuse" data-doc-existing title="Elegir un documento que ya está en otro producto (F4)">Usar existente</button>
+                    <input type="hidden" name="doc_existing[{{ $field }}]" value="" data-doc-existing-id>
                     <button type="button" class="sapf-btn is-danger-outline" data-doc-clear hidden>Quitar</button>
                 </li>
             @endforeach
