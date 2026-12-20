@@ -55,9 +55,9 @@
 @section('content')
 <x-sap.page :f4-selects="true" :sap-dates="true"
     :title="$page['title']"
-    :breadcrumb="[['label' => 'Logística', 'url' => null], ['label' => $page['title'], 'url' => null]]"
+    :breadcrumb="[['label' => $page['section'] ?? 'Logística', 'url' => null], ['label' => $page['title'], 'url' => null]]"
     :actions="$page['actions']"
-    :module="'Logística › ' . $page['title']"
+    :module="($page['section'] ?? 'Logística') . ' › ' . $page['title']"
     find-scope="filas de la hoja"
     :classic-url="$page['classic'] ?? null">
 
