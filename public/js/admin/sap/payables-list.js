@@ -532,7 +532,7 @@
             title: 'Registrar pago · ' + (one ? open[0].number : open.length + ' cuentas'),
             sub: open[0].supplier + ' · ' + (one ? 'saldo ' : 'suma de saldos ') + fmtMoney(total) + ' ' + cur + (skipped ? ' · se omiten ' + plural(skipped, 'cuenta sin saldo', 'cuentas sin saldo') : ''),
             docs: open.map(function (r) { return { id: r.id, number: r.number, balance: r.balance, due: r.due_date }; }),
-            balance: total, currency: cur, today: cfg.pay.today, methods: cfg.pay.methods || [], accounts: cfg.pay.accounts || [],
+            balance: total, currency: cur, today: cfg.pay.today, methods: cfg.pay.methods || [], methodsUrl: cfg.pay.methodsUrl || null, accounts: cfg.pay.accounts || [],
             proofHint: one ? 'Queda en «Archivos», ligado a este pago' : 'Queda en «Archivos» de cada cuenta que recibe parte del pago',
             onDone: function (d) { status(d.message, 'ok'); grid.setChecked([]); grid.reload(); }
         });

@@ -7,7 +7,7 @@
         'flete' => 'M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2M15 18H9M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14',
         'recoleccion' => 'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z',
     ];
-    $carrierLabel = $v['shipping_carrier'] ? (\App\Support\QuoteCatalogs::CARRIERS[$v['shipping_carrier']] ?? $v['shipping_carrier']) : null;
+    $carrierLabel = $v['shipping_carrier'] ? (\App\Support\QuoteCatalogs::carriers()[$v['shipping_carrier']] ?? $v['shipping_carrier']) : null;
 @endphp
 <section class="qd-panel" data-qd-panel="envio" id="qd-panel-envio" role="tabpanel" aria-labelledby="qd-tab-envio" @if ($activeTab !== 'envio') hidden @endif>
     <div class="qd-grid" style="grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);">

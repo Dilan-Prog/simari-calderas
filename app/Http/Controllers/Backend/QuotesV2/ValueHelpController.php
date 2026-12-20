@@ -40,13 +40,9 @@ class ValueHelpController extends Controller
             'currencies' => $this->currencies(),
             'warranties' => $this->warranties($request),
             'payment-terms' => $this->paymentTerms($request),
-            'tax-regimes' => $this->fixed(QuoteCatalogs::taxRegimes(), 'Régimen fiscal'),
-            'cfdi-uses' => $this->fixed(QuoteCatalogs::cfdiUses(), 'Uso del CFDI'),
-            'sat-payment-methods' => $this->fixed(QuoteCatalogs::SAT_PAYMENT_METHODS, 'Método de pago'),
-            'sat-payment-forms' => $this->fixed(QuoteCatalogs::SAT_PAYMENT_FORMS, 'Forma de pago'),
-            'isr-rates' => $this->fixed(QuoteCatalogs::ISR_RATES, 'Retención de ISR'),
-            'carriers' => $this->fixed(QuoteCatalogs::CARRIERS, 'Paquetería', false),
-            'shipping-methods' => $this->fixed(array_map(fn ($v) => $v[0], QuoteCatalogs::SHIPPING_METHODS), 'Método de envío'),
+            // Catálogos editables (19 dic 2026): Crear / Editar / Activar-Desactivar / Eliminar desde la lupa.
+            'tax-regimes', 'cfdi-uses', 'sat-payment-methods', 'sat-payment-forms', 'isr-rates', 'carriers', 'shipping-methods'
+                => \App\Support\SapCatalog::f4($entity, $request),
             'addresses' => $this->addresses($request),
             'contacts' => $this->contacts($request),
             'deals' => $this->deals($request),
@@ -58,9 +54,23 @@ class ValueHelpController extends Controller
             'warehouses' => $this->warehouses($request),
         };
         $data['meta'] = array_merge(['title' => self::TITLES[$entity] ?? 'Seleccionar'], $data['meta'] ?? []);
+        // Registros que viven en otro módulo: la barra dice dónde se crean y editan (en vez del texto genérico).
+        if (isset(self::MANAGED_ELSEWHERE[$entity])) {
+            $why = self::MANAGED_ELSEWHERE[$entity];
+            $data['meta']['locked'] = ($data['meta']['locked'] ?? []) + ['new' => $why, 'edit' => $why, 'toggle' => $why];
+        }
 
         return response()->json($data);
     }
+
+    private const MANAGED_ELSEWHERE = [
+        'customers' => 'Los clientes se editan en Ventas › Clientes (aquí solo el alta rápida).',
+        'contacts' => 'Los contactos se agregan y editan en la ficha del cliente (Ventas › Clientes).',
+        'deals' => 'Los negocios se crean y editan en CRM › Embudo de venta.',
+        'technicians' => 'Los técnicos son usuarios del sistema: se dan de alta en Configuración › Usuarios.',
+        'materials' => 'Los materiales son productos y servicios: se crean y editan en Ecommerce › Productos.',
+        'service-pages' => 'Los servicios se crean y editan en Ecommerce › Servicios.',
+    ];
 
     private const TITLES = [
         'customers' => 'Seleccionar cliente', 'currencies' => 'Seleccionar moneda', 'warranties' => 'Seleccionar garantía',
@@ -168,6 +178,7 @@ class ValueHelpController extends Controller
     private function currencies(): array
     {
         $rate = (float) Products::exchangeRate();
+        $canRate = \App\Http\Controllers\Backend\SapCatalogController::canEditRate(auth()->user());
 
         return [
             'columns' => [
@@ -180,7 +191,17 @@ class ValueHelpController extends Controller
                 ['id' => 'MXN', 'label' => 'MXN · Peso mexicano', 'code' => 'MXN', 'name' => 'Peso mexicano', 'symbol' => '$', 'rate' => '1.00 (base)', 'fx' => 1],
                 ['id' => 'USD', 'label' => 'USD · Dólar estadounidense', 'code' => 'USD', 'name' => 'Dólar estadounidense', 'symbol' => 'US$', 'rate' => number_format($rate, 2), 'fx' => $rate],
             ],
-            'meta' => ['default' => ['id' => 'MXN', 'label' => 'Usar predeterminada (MXN)']],
+            'meta' => array_filter([
+                'default' => ['id' => 'MXN', 'label' => 'Usar predeterminada (MXN)'],
+                'locked' => array_filter([
+                    'new' => 'MXN y USD son las monedas del sistema: validaciones, conversiones y reportes solo conocen esas dos.',
+                    'toggle' => 'MXN y USD no se desactivan: las usan cotizaciones, pedidos y finanzas.',
+                    'edit' => $canRate ? null : 'Cambiar el tipo de cambio pide permiso de editar en Configuración.',
+                ]),
+            ]),
+            // ✎ en USD: tipo de cambio predeterminado (Configuración › ecommerce.usd_to_mxn_rate) para documentos nuevos.
+            'editUrl' => $canRate ? route('admin.sap-catalogs.currency-rate', ['currency' => 0]) : null,
+            'editFields' => $canRate ? [['key' => 'fx', 'label' => 'Tipo de cambio (MXN por 1 USD)', 'required' => true, 'maxlength' => 10, 'placeholder' => '17.50']] : null,
         ];
     }
 

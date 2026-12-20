@@ -106,6 +106,7 @@
         'hasPayments' => $hasPayments,
         'today' => now()->toDateString(),
         'methods' => collect($methods)->map(fn ($l, $id) => ['id' => (string) $id, 'label' => $l])->values(),
+        'methodsUrl' => route('admin.sap-catalogs.payment-methods.index'),
         'accounts' => array_values($accounts),
         'poParty' => collect($purchaseOrders)->mapWithKeys(fn ($o) => [$o['value'] => $o['party']]),
         // Factura del proveedor y Archivos (piezas compartidas FinanceAttachment / FinanceCfdi / SAP.files).

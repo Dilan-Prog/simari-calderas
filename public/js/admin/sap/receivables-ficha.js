@@ -201,11 +201,11 @@
             '<input type="number" id="rc-amount" name="amount" class="sap-input rf-num-in" min="0.01" step="0.01" max="' + bal + '" value="' + bal.toFixed(2) + '">' +
             '<div class="sap-help">Máximo: el saldo (' + esc(money(bal)) + ')</div><div class="rf-err" data-err="amount"></div></div>' +
             '<div class="sap-field rf-f"><label class="sap-label" for="rc-method">Método de pago<span class="sap-label__req">*</span></label>' +
-            '<select id="rc-method" name="method" class="sap-input"><option value="">Sin elegir</option>' +
+            '<select id="rc-method" name="method" class="sap-input"' + (cfg.catalogUrls ? ' data-f4-url="' + esc(cfg.catalogUrls.methods) + '"' : '') + '><option value="">Sin elegir</option>' +
             Object.keys(cfg.methods).map(function (k) { return '<option value="' + esc(k) + '">' + esc(cfg.methods[k]) + '</option>'; }).join('') +
             '</select><div class="rf-err" data-err="method"></div></div>' +
             '<div class="sap-field rf-f"><label class="sap-label" for="rc-acct">Cuenta / banco que recibe</label>' +
-            '<select id="rc-acct" name="payment_method_id" class="sap-input"><option value="">Sin cuenta</option>' +
+            '<select id="rc-acct" name="payment_method_id" class="sap-input"' + (cfg.catalogUrls ? ' data-f4-url="' + esc(cfg.catalogUrls.accounts) + '"' : '') + '><option value="">Sin cuenta</option>' +
             cfg.accounts.map(function (a) { return '<option value="' + a.id + '">' + esc(a.label) + '</option>'; }).join('') +
             '</select><div class="rf-err" data-err="payment_method_id"></div></div>' +
             '<div class="sap-field rf-f rf-f--full"><label class="sap-label" for="rc-ref">Referencia</label>' +
