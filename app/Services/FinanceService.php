@@ -245,6 +245,10 @@ class FinanceService
                 'status'            => 'pendiente',
                 'notes'             => $data['notes'] ?? null,
             ]);
+            // Tipo de la lupa (solo si viene: sin la migración 2026_12_19_130000 la columna no existe).
+            if (! empty($data['payment_type'])) {
+                $payment->payment_type = (string) $data['payment_type'];
+            }
             $payment->number = Payment::generateNumber();
             $payment->created_by_user_id = $userId;
             if ($proof) {

@@ -52,7 +52,19 @@
     $initialStatus = session('success') ?: session('error');
     $initialTone = session('error') ? 'bad' : 'ok';
 
-    $dirOpts = ['in' => 'Cobro de cliente (recibido)', 'out' => 'Pago a proveedor (emitido)'];
+    // Tipo (19 dic 2026): catálogo editable de la lupa (payment-types). Cada tipo lleva data-base = in|out, que es lo
+    // que decide cliente/proveedor y CxC/CxP.
+    $typeVal = $p->payment_type ?: ($p->direction ?: 'in');
+    $dirOpts = [];
+    $dirData = [];
+    foreach (\App\Support\SapCatalog::paymentTypes(true) as $tk => [$tn, $tb]) {
+        $dirOpts[$tk] = $tn;
+        $dirData[$tk] = ['base' => $tb];
+    }
+    if (! isset($dirOpts[$typeVal])) {
+        $dirOpts[$typeVal] = $p->typeName() ?? ($p->direction === 'out' ? 'Pago a proveedor (emitido)' : 'Cobro de cliente (recibido)');
+        $dirData[$typeVal] = ['base' => $p->direction === 'out' ? 'out' : 'in'];
+    }
     $custOpts = ['' => 'Selecciona un cliente…'] + $customers;
     $supOpts = ['' => 'Selecciona un proveedor…'] + $suppliers;
     $curOpts = ['MXN' => 'MXN · Peso mexicano', 'USD' => 'USD · Dólar'];
@@ -146,8 +158,9 @@
                     <div class="pyf-sec__h"><span class="pyf-sec__t">Datos del pago</span></div>
                     <div class="pyf-grid">
                         @include('admin.payables-v2.ficha._field', ['fid' => 'direction', 'label' => 'Tipo', 'type' => 'select', 'req' => true, 'tab' => 'resumen',
-                            'value' => $p->direction ?: 'in', 'options' => $dirOpts, 'display' => $dirOpts[$p->direction ?: 'in'],
-                            'f4locked' => 'Lista del sistema: «Cobro» pide cliente y se aplica a CxC; «Pago» pide proveedor y se aplica a CxP. Un tipo nuevo no sabría a qué documentos aplicarse.'])
+                            'value' => $typeVal, 'options' => $dirOpts, 'optData' => $dirData, 'display' => $dirOpts[$typeVal],
+                            'hint' => $isCreate ? 'Cada tipo se registra como cobro (cliente · CxC) o pago (proveedor · CxP)' : '',
+                            'f4url' => route('admin.sap-catalogs.index', ['catalog' => 'payment-types'])])
                         <div class="pmf-party" data-pmf-party="in" @if (! $in) hidden @endif>
                             @include('admin.payables-v2.ficha._field', ['fid' => 'customer_id', 'label' => 'Cliente', 'type' => 'select', 'req' => true, 'tab' => 'resumen',
                                 'value' => $p->customer_id, 'options' => $custOpts, 'display' => $in ? $header['party'] : '',

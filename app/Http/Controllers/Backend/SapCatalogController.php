@@ -96,6 +96,7 @@ class SapCatalogController extends Controller
     {
         abort_unless(SapCatalog::exists($catalog), 404);
         abort_unless(SapCatalogOption::tableExists(), 409, 'Falta correr la migración del catálogo (sap_catalog_options).');
+        abort_if(! empty(SapCatalog::defs()[$catalog]['base']) && ! SapCatalog::hasBase(), 409, 'Falta correr la migración de tipos de pago.');
         abort_unless(SapCatalog::canManage($request->user()), 403, 'No tienes permiso para cambiar este catálogo.');
         SapCatalog::ensureSeeded($catalog);
     }
@@ -117,7 +118,7 @@ class SapCatalogController extends Controller
         if (in_array($catalog, ['cfdi-uses', 'sat-payment-methods'], true)) {
             $code = mb_strtoupper($code);
         }
-        if (in_array($catalog, ['shipping-methods', 'collection-methods'], true)) {
+        if (in_array($catalog, ['shipping-methods', 'collection-methods', 'payment-types'], true)) {
             $code = mb_strtolower($code);
         }
         $request->merge(['code' => $code, 'name' => $clean($request->input('name')), 'description' => $clean($request->input('description')) ?: null]);
@@ -148,6 +149,15 @@ class SapCatalogController extends Controller
         }
         if (! $def['description']) {
             unset($data['description']);
+        }
+        // Tipos de pago: la base (cobro → in, pago → out) es obligatoria al crear y en los creados; la de los dos
+        // tipos del sistema no cambia.
+        if (! empty($def['base']) && ! $standardEdit) {
+            $b = (string) $request->input('base');
+            if (! isset(SapCatalog::PAYMENT_BASES[$b])) {
+                throw ValidationException::withMessages(['base' => 'Elige si se registra como cobro de cliente o como pago a proveedor.']);
+            }
+            $data['base'] = SapCatalog::PAYMENT_BASES[$b][0];
         }
 
         return $data;

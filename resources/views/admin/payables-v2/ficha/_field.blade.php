@@ -2,7 +2,7 @@
      mensaje de error debajo. select → <select data-f4> (lupa F4 compartida, SAP.f4.select); date → input[data-sap-date]
      (DD/MM/AAAA con calendario; el valor enviado sigue en aaaa-mm-dd). En Ver ($ro) todo es de solo lectura.
      Parámetros: fid (= name), label, type (text|area|select|date), value, options, display, req, opt, hint, full, tab, mono,
-     maxlength, inputmode, placeholder. --}}
+     maxlength, inputmode, placeholder, optData (valor => [clave => valor] → data-* de cada <option>). --}}
 @php
     $type = $type ?? 'text';
     $full = $full ?? false;
@@ -25,7 +25,7 @@
         <select id="fld-{{ $fid }}" name="{{ $fid }}" class="pyf-in" data-f4 data-f4-block data-f4-title="Seleccionar {{ mb_strtolower($label) }}" aria-label="{{ $label }}"
                 @if (! empty($f4url)) data-f4-url="{{ $f4url }}" @endif @if (! empty($f4locked)) data-f4-locked="{{ $f4locked }}" @endif>
             @foreach ($options as $ov => $ol)
-                <option value="{{ $ov }}" @selected((string) $ov === (string) $value)>{{ $ol }}</option>
+                <option value="{{ $ov }}" @selected((string) $ov === (string) $value) @foreach (($optData[$ov] ?? []) as $dk => $dv) data-{{ $dk }}="{{ $dv }}" @endforeach>{{ $ol }}</option>
             @endforeach
         </select>
     @elseif ($type === 'area')
