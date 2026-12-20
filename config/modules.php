@@ -48,6 +48,13 @@ return [
         'route' => 'admin.products.index',
         'order' => 4,
     ],
+    // Edición en celda del Índice de productos (DataTable): solo cuenta la acción 'edit'.
+    'products-grid-edit' => [
+        'name'  => 'Productos: editar en DataTable',
+        'icon'  => 'package',
+        'route' => 'admin.products.index',
+        'order' => 4,
+    ],
     // Panel "Productos" del grupo Ventas (tabla de consulta del equipo comercial). Permiso propio,
     // independiente de 'products' (catálogo del Ecommerce), para poder asignarlo por rol.
     'sales-products' => [

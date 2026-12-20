@@ -47,7 +47,10 @@
         saveUrl: cfg.urls.save,
         favoriteUrl: cfg.urls.favorite,
         perPage: cfg.perPageDefault,
-        canEdit: cfg.canEdit,
+        canEdit: !!cfg.canCellEdit,
+        readonlyMsg: cfg.canEdit
+            ? 'Tu rol no tiene «Productos: editar en DataTable». Pídelo en Roles y permisos.'
+            : 'Tu rol no puede editar productos.',
         initialActiveKey: 'name',
         query: Object.assign({}, cfg.initialQuery || {}),
         onLink: function (row) { go(row.url); },
