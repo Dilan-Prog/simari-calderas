@@ -366,6 +366,25 @@ class ListTest extends TestCase
         }
     }
 
+    public function test_sku_proveedor_sale_del_proveedor_principal_y_si_no_del_campo_viejo(): void
+    {
+        $admin = $this->admin();
+        $sup = \App\Models\Supplier::create(['company_name' => 'Rinnai - Industrias Mass', 'contact_name' => 'X', 'phone' => '1', 'email' => 'r@example.com']);
+        // Producto importado: SKU en su proveedor principal; el campo viejo trae el modelo.
+        $a = $this->makeProduct(['sku' => 'SP-1', 'model' => '1129-368 GAS LP', 'supplier_sku' => '1129-368 GAS LP']);
+        DB::table('suppliers_products')->insert(['supplier_id' => $sup->id, 'product_id' => $a->id, 'sku' => '1129-328', 'is_primary' => true, 'created_at' => now(), 'updated_at' => now()]);
+        // Sin proveedor: se queda el campo viejo.
+        $this->makeProduct(['sku' => 'SP-2', 'supplier_sku' => 'OLD-9']);
+
+        $rows = collect($this->data($admin)->assertOk()->json('rows'))->keyBy('sku');
+        $this->assertSame('1129-328', $rows['SP-1']['supplier_sku']);
+        $this->assertSame('OLD-9', $rows['SP-2']['supplier_sku']);
+
+        $this->data($admin, ['cf' => ['supplier_sku' => '1129-328']])->assertJsonPath('total', 1)->assertJsonPath('rows.0.sku', 'SP-1');
+        $this->data($admin, ['cf' => ['supplier_sku' => 'GAS LP']])->assertJsonPath('total', 0);
+        $this->data($admin, ['sort_col' => 'supplier_sku', 'sort_dir' => 'asc'])->assertOk()->assertJsonPath('rows.0.sku', 'SP-1');
+    }
+
     public function test_index_renders(): void
     {
         if (!file_exists(resource_path('views/components/sap/page.blade.php'))) {

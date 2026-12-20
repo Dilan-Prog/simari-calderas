@@ -540,7 +540,7 @@ class ProductImportWizard
         if ($supName !== '' && $this->supplierId($supName) === null) {
             $warnings['proveedor'] = "No existe el proveedor «{$supName}»: dalo de alta en Proveedores. La fila se importa sin cambiar proveedor.";
         } elseif ($supName === '' && $supSku !== '' && $action === 'create') {
-            $warnings['sku_proveedor'] = 'Sin «Proveedor principal» el SKU de proveedor no se guarda.';
+            $warnings['sku_proveedor'] = 'Sin «Proveedor principal» el SKU de proveedor se guarda en el producto, sin ligarlo a un proveedor.';
         }
         foreach (\App\Services\Products\ProductExportColumns::SIMPLE as $f => [$col, $kind]) {
             $v = is_scalar($values[$f] ?? null) ? trim((string) $values[$f]) : '';
@@ -733,6 +733,9 @@ class ProductImportWizard
             $primary = DB::table('suppliers_products')->where('product_id', $product->id)->orderByDesc('is_primary')->orderBy('id')->first();
             if ($primary) {
                 DB::table('suppliers_products')->where('id', $primary->id)->update(['sku' => $sku, 'updated_at' => now()]);
+            } elseif (Schema::hasColumn('products', 'supplier_sku')) {
+                // Sin proveedor ligado: se guarda en el campo del producto para no perder el SKU.
+                $product->forceFill(['supplier_sku' => $sku])->save();
             }
         }
     }

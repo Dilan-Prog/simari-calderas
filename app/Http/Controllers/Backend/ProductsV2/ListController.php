@@ -352,6 +352,13 @@ class ListController extends Controller
             return;
         }
 
+        if ($key === 'supplier_sku') {
+            $like = '%' . addcslashes($expr, '\%_') . '%';
+            $query->whereRaw(self::SUPPLIER_SKU_SQL . ' like ?', [$like]);
+
+            return;
+        }
+
         if ($col['type'] === 'text') {
             $like = '%' . addcslashes($expr, '\%_') . '%';
             $query->where('products.' . $key, 'like', $like);
@@ -419,7 +426,9 @@ class ListController extends Controller
             ->filter(fn ($c) => $c['sortable'] && !in_array($c['key'], $special, true) && !in_array($c['key'], self::COMPUTED_COLUMNS, true))
             ->pluck('key')->all();
 
-        if (in_array($key, $direct, true)) {
+        if ($key === 'supplier_sku') {
+            $query->orderByRaw(self::SUPPLIER_SKU_SQL . ' ' . $dir);
+        } elseif (in_array($key, $direct, true)) {
             $query->orderBy('products.' . $key, $dir);
         } elseif ($key === 'inventory_value') {
             $query->orderByRaw($this->valueExpression($rate) . ' ' . $dir);
@@ -528,6 +537,9 @@ class ListController extends Controller
      * Columnas que no son una columna de `products` (se calculan por fila): sin orden ni filtro.
      * Las de texto largo se muestran recortadas a TEXT_PREVIEW caracteres y son de solo lectura.
      */
+    /** SKU de proveedor mostrado: el del proveedor principal y, si no hay, el campo viejo products.supplier_sku. */
+    private const SUPPLIER_SKU_SQL = "COALESCE((SELECT NULLIF(TRIM(sp.sku), '') FROM suppliers_products sp WHERE sp.product_id = products.id AND sp.sku IS NOT NULL AND TRIM(sp.sku) <> '' ORDER BY sp.is_primary DESC, sp.id ASC LIMIT 1), products.supplier_sku)";
+
     public const COMPUTED_COLUMNS = ['units_sold', 'category_sub', 'category_child', 'gallery_alts'];
     public const LONG_TEXT_COLUMNS = ['description', 'tags', 'specifications', 'faqs'];
     public const TEXT_PREVIEW = 120;
@@ -695,6 +707,16 @@ class ListController extends Controller
         }
         foreach (self::LONG_TEXT_COLUMNS as $k) {
             $row[$k] = self::preview($p->getAttribute($k));
+        }
+        // SKU de proveedor: el del proveedor principal (donde lo guardan la ficha y la importación);
+        // el campo viejo products.supplier_sku solo si el producto aún no tiene uno en su proveedor.
+        $pivotSku = $p->relationLoaded('suppliers')
+            ? trim((string) ($p->suppliers
+                ->sortBy(fn ($s) => [-(int) $s->pivot->is_primary, (int) $s->pivot->id])
+                ->first(fn ($s) => trim((string) $s->pivot->sku) !== '')?->pivot->sku ?? ''))
+            : '';
+        if ($pivotSku !== '') {
+            $row['supplier_sku'] = $pivotSku;
         }
 
         return $row;
