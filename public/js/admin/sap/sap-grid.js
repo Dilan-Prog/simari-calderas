@@ -923,8 +923,8 @@
     Grid.prototype.openEditor = function (cell, initial, help) {
         var col = this.visibleColumns()[cell.c], row = this.rows[cell.r];
         if (!col || !row) return;
-        if (!this.cfg.canEdit) { this.status('Tu rol no puede editar productos.', 'warn'); return; }
-        if (!col.editable) { this.status('«' + (col.title || col.label) + '» no se edita en la hoja.', 'warn'); return; }
+        if (!this.cfg.canEdit) { this.status(this.cfg.readonlyMsg || 'Tu rol no puede editar productos.', 'warn'); return; }
+        if (!col.editable) { this.status('«' + (col.title || col.label) + '» no se edita en la hoja.' + (col.lockReason ? ' ' + col.lockReason : ''), 'warn'); return; }
         this.commitEditor();
         if (!this.active || this.active.r !== cell.r || this.active.c !== cell.c) this.setActive(cell);
         var tr = this.tbody.querySelector('tr[data-ri="' + cell.r + '"]');

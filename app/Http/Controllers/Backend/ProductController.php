@@ -322,6 +322,8 @@ class ProductController extends Controller
         'cover_image_alt', 'og_image_alt', 'gallery_alts',
         'canonical_product_id', 'is_canonical', 'redirect_old_slug', 'supplier_id',
         'material_type_id',
+        // Edición en celda del Índice (DataTable, 19 dic 2026).
+        'sku', 'supplier_sku', 'warranty_text', 'reorder_point', 'weight', 'height', 'width', 'length',
     ];
 
     private const BULK_EDIT_STOCK_UNITS = ['pieza', 'juego', 'kit', 'metro', 'kg', 'litro'];
@@ -488,6 +490,7 @@ class ProductController extends Controller
         'canonical_url' => 255,
         // Tiempo de entrega estimado (solo aplica con disponibilidad "Bajo pedido", ver bulkEditSave).
         'lead_time_text' => 150,
+        'warranty_text' => 1000,
     ];
 
     /**
@@ -515,6 +518,52 @@ class ProductController extends Controller
         }
 
         switch ($field) {
+            case 'sku':
+                $v = trim((string) $value);
+                if ($v === '') {
+                    return [false, null, 'El SKU no puede quedar vacío.'];
+                }
+                if (mb_strlen($v) > 100) {
+                    return [false, null, 'Máximo 100 caracteres.'];
+                }
+                if (Products::withTrashed()->where('sku', $v)->where('id', '!=', $productId)->exists()) {
+                    return [false, null, 'Ese SKU ya lo usa otro producto (o está en la papelera).'];
+                }
+
+                return [true, $v, null];
+
+            case 'supplier_sku':
+                $v = trim((string) $value);
+                if (mb_strlen($v) > 100) {
+                    return [false, null, 'Máximo 100 caracteres.'];
+                }
+
+                return [true, $v === '' ? null : $v, null];
+
+            case 'reorder_point':
+                if ($value === null || trim((string) $value) === '') {
+                    return [true, null, null];
+                }
+                if (!is_numeric($value) || (int) $value < 0 || (float) $value != (int) $value) {
+                    return [false, null, 'Debe ser un número entero ≥ 0.'];
+                }
+
+                return [true, (int) $value, null];
+
+            case 'weight':
+            case 'height':
+            case 'width':
+            case 'length':
+                if ($value === null || trim((string) $value) === '') {
+                    return [true, null, null];
+                }
+                $clean = $this->sanitizePrice($value);
+                if ($clean === null || $clean < 0) {
+                    return [false, null, 'No es un número válido.'];
+                }
+
+                return [true, $clean, null];
+
             case 'gallery_alts':
                 // Arreglo [{id, alt_text}, ...] (o su JSON string). Cada id
                 // debe pertenecer a este producto; si alguno es ajeno se
@@ -809,6 +858,31 @@ class ProductController extends Controller
             }
         }
 
+        // Dos filas con el mismo SKU nuevo en un solo guardado: se rechazan ambas.
+        $newSkus = [];
+        foreach ($validByProductId as $id => $f) {
+            if (array_key_exists('sku', $f)) {
+                $newSkus[mb_strtolower($f['sku'])][] = $id;
+            }
+        }
+        foreach ($newSkus as $ids) {
+            if (count($ids) < 2) {
+                continue;
+            }
+            foreach ($ids as $id) {
+                unset($validByProductId[$id]['sku']);
+                if (empty($validByProductId[$id])) {
+                    unset($validByProductId[$id]);
+                }
+            }
+            foreach ($results as $i => $r) {
+                if (in_array($r['id'], $ids, true) && $r['field'] === 'sku') {
+                    $results[$i]['ok'] = false;
+                    $results[$i]['error'] = 'Ese SKU se repite en otra fila de este guardado.';
+                }
+            }
+        }
+
         // Un mismo batch_id para todo el lote: el historial lo muestra como «En el mismo guardado».
         $batchId = (string) Str::uuid();
         if (!empty($validByProductId)) {
@@ -857,12 +931,28 @@ class ProductController extends Controller
                     // llevándose su SKU de proveedor (legacy) ya guardado, y
                     // desmarca cualquier otro proveedor que fuera principal.
                     if (array_key_exists('supplier_id', $fields)) {
+                        // Si ya estaba ligado a ese proveedor conserva su SKU; si es nuevo se lleva el
+                        // SKU de proveedor que el producto muestra hoy (el del principal o el campo viejo).
+                        $existing = SupplierProduct::where('supplier_id', $fields['supplier_id'])->where('product_id', $product->id)->first();
+                        $carry = $existing?->sku ?: (SupplierProduct::where('product_id', $product->id)->whereNotNull('sku')->where('sku', '<>', '')
+                            ->orderByDesc('is_primary')->orderBy('id')->value('sku') ?: $product->supplier_sku);
                         $row = SupplierProduct::updateOrCreate(
                             ['supplier_id' => $fields['supplier_id'], 'product_id' => $product->id],
-                            ['sku' => $product->supplier_sku, 'is_primary' => true]
+                            ['sku' => $carry, 'is_primary' => true]
                         );
                         SupplierProduct::demoteOtherPrimaries($product->id, $row->id);
                         unset($fields['supplier_id']);
+                    }
+
+                    // 'supplier_sku' en la hoja = SKU del proveedor principal (suppliers_products);
+                    // sin proveedor ligado se guarda en el campo del producto.
+                    if (array_key_exists('supplier_sku', $fields)) {
+                        $primary = SupplierProduct::where('product_id', $product->id)->orderByDesc('is_primary')->orderBy('id')->first();
+                        if ($primary) {
+                            $primary->sku = $fields['supplier_sku'];
+                            $primary->save();
+                            unset($fields['supplier_sku']);
+                        }
                     }
 
                     // Igual que el formulario individual: si la disponibilidad deja

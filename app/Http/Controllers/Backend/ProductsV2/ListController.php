@@ -76,6 +76,8 @@ class ListController extends Controller
                 ...\App\Support\SapGridPrefs::perPageConfig($gridKey, self::PER_PAGE_DEFAULT),
                 'perPageMax'  => self::PER_PAGE_MAX,
                 'canEdit'     => $this->can('products', 'edit'),
+                // Edición en celda: «Productos: editar» + «Productos: editar en DataTable» (Roles).
+                'canCellEdit' => $this->can('products', 'edit') && $this->can('products-grid-edit', 'edit'),
                 'canCreate'   => $this->can('products', 'create'),
                 'canDelete'   => $this->can('products', 'delete'),
                 'canSeeCosts' => $canSeeCosts,
@@ -83,7 +85,7 @@ class ListController extends Controller
                 'urls'        => [
                     'data'        => route($sales ? 'admin.sales-products.data' : 'admin.products-v2.data'),
                     'kpis'        => route($sales ? 'admin.sales-products.kpis' : 'admin.products-v2.kpis'),
-                    'save'        => route('admin.products.bulk.save'),
+                    'save'        => route('admin.products-v2.cells'),
                     'favorite'    => route('admin.products-v2.favorites.toggle'),
                     'copy'        => route('admin.products-v2.copy'),
                     'layouts'     => route($sales ? 'admin.sales-products.layouts.index' : 'admin.products-v2.layouts.index'),
@@ -492,7 +494,7 @@ class ListController extends Controller
         // Orden y anchos del diseño (ProductosVistaGeneral · hoja). «title» es el nombre largo que
         // usan el pie («Nombre (texto breve) · fila 3 de 40») y el diálogo de columnas.
         $cols = [
-            ['key' => 'sku', 'label' => 'SKU', 'type' => 'text', 'frozen' => true, 'link' => true, 'width' => 104],
+            ['key' => 'sku', 'label' => 'SKU', 'type' => 'text', 'editable' => true, 'required' => true, 'frozen' => true, 'link' => true, 'width' => 104],
             ['key' => 'name', 'label' => 'Texto breve de producto', 'title' => 'Nombre (texto breve)', 'type' => 'text', 'editable' => true, 'required' => true, 'width' => 244],
             ['key' => 'updated_at', 'label' => 'Últ. modif.', 'title' => 'Última modificación', 'type' => 'date', 'width' => 84],
         ];
@@ -507,7 +509,7 @@ class ListController extends Controller
         $cols[] = ['key' => 'brand_id', 'label' => 'Marca', 'type' => 'enum', 'editable' => true, 'width' => 100,
             'labelKey' => 'brand_label', 'options' => Brand::orderBy('name')->get(['id', 'name'])->map(fn ($b) => ['value' => (string) $b->id, 'label' => $b->name])->all()];
         // Proveedor (18 dic 2026): el principal del producto (si no hay principal, el primero); el filtro busca en todos sus proveedores.
-        $cols[] = ['key' => 'supplier_id', 'label' => 'Proveedor', 'type' => 'enum', 'sortable' => false, 'width' => 150, 'visible' => false,
+        $cols[] = ['key' => 'supplier_id', 'label' => 'Proveedor', 'title' => 'Proveedor principal', 'type' => 'enum', 'editable' => true, 'sortable' => false, 'width' => 150, 'visible' => false,
             'labelKey' => 'supplier_label', 'options' => $this->supplierOptions()];
         $cols[] = ['key' => 'stock_unit', 'label' => 'UM', 'title' => 'Unidad', 'type' => 'enum', 'editable' => true, 'width' => 44, 'options' => self::options(self::STOCK_UNITS)];
         $cols[] = ['key' => 'stock', 'label' => 'Existencia', 'type' => 'int', 'editable' => true, 'sum' => true, 'width' => 76];
@@ -527,6 +529,9 @@ class ListController extends Controller
         // ocultos por defecto. Editables solo los que el guardado en lote valida celda por celda.
         $cols = array_merge($cols, array_map(fn ($c) => $c + ['visible' => false], self::extraColumns()));
 
+        // Por qué no se edita una columna en la hoja (lo muestra la barra de estado al intentar F2).
+        $cols = array_map(fn ($c) => empty($c['editable']) && isset(self::LOCK_REASONS[$c['key']]) ? $c + ['lockReason' => self::LOCK_REASONS[$c['key']]] : $c, $cols);
+
         return array_map(fn ($c) => $c + ['title' => $c['label'], 'editable' => false, 'sortable' => true, 'filterable' => true, 'frozen' => false, 'sum' => false, 'required' => false, 'visible' => true], $cols);
     }
 
@@ -539,6 +544,22 @@ class ListController extends Controller
      */
     /** SKU de proveedor mostrado: el del proveedor principal y, si no hay, el campo viejo products.supplier_sku. */
     private const SUPPLIER_SKU_SQL = "COALESCE((SELECT NULLIF(TRIM(sp.sku), '') FROM suppliers_products sp WHERE sp.product_id = products.id AND sp.sku IS NOT NULL AND TRIM(sp.sku) <> '' ORDER BY sp.is_primary DESC, sp.id ASC LIMIT 1), products.supplier_sku)";
+
+    private const LOCK_REASONS = [
+        'updated_at'      => 'La pone el sistema al guardar.',
+        'updated_by'      => 'La pone el sistema al guardar.',
+        'inventory_value' => 'Se calcula: precio × existencia.',
+        'units_sold'      => 'Se calcula de las ventas.',
+        'category_sub'    => 'Sale de la Categoría: cambia la columna Categoría.',
+        'category_child'  => 'Sale de la Categoría: cambia la columna Categoría.',
+        'description'     => 'Texto largo con formato: se edita en la ficha del producto.',
+        'tags'            => 'Se edita en la ficha o con «Editar en lote».',
+        'specifications'  => 'Tabla de especificaciones: se edita en la ficha del producto.',
+        'faqs'            => 'Preguntas frecuentes: se editan en la ficha del producto.',
+        'gallery_alts'    => 'Un ALT por imagen: se edita en la ficha del producto (Imágenes).',
+        'cover_image_url' => 'La portada se cambia subiendo la imagen en la ficha del producto.',
+        'fav'             => 'Clic en la estrella para marcar o quitar favorito.',
+    ];
 
     public const COMPUTED_COLUMNS = ['units_sold', 'category_sub', 'category_child', 'gallery_alts'];
     public const LONG_TEXT_COLUMNS = ['description', 'tags', 'specifications', 'faqs'];
@@ -555,23 +576,23 @@ class ListController extends Controller
         return [
             // General
             ['key' => 'model', 'label' => 'Modelo', 'type' => 'text', 'editable' => true, 'width' => 120],
-            ['key' => 'supplier_sku', 'label' => 'SKU Proveedor', 'title' => 'SKU del proveedor', 'type' => 'text', 'width' => 110],
-            ['key' => 'slug', 'label' => 'URL Slug', 'type' => 'text', 'width' => 180],
+            ['key' => 'supplier_sku', 'label' => 'SKU Proveedor', 'title' => 'SKU del proveedor', 'type' => 'text', 'editable' => true, 'width' => 110],
+            ['key' => 'slug', 'label' => 'URL Slug', 'type' => 'text', 'editable' => true, 'width' => 180],
             ['key' => 'short_description', 'label' => 'Descripción corta', 'type' => 'text', 'editable' => true, 'width' => 240],
             ['key' => 'description', 'label' => 'Descripción completa', 'type' => 'text', 'width' => 260] + $long,
-            ['key' => 'warranty_text', 'label' => 'Garantía', 'type' => 'text', 'width' => 140],
+            ['key' => 'warranty_text', 'label' => 'Garantía', 'type' => 'text', 'editable' => true, 'width' => 140],
             // Precios e inventario
             ['key' => 'compare_price', 'label' => 'Precio Comp.', 'title' => 'Precio de comparación', 'type' => 'money', 'editable' => true, 'width' => 96],
             $bool('price_includes_tax', 'Incl. IVA', '¿Precio incluye IVA?', 72),
             ['key' => 'shipping_cost', 'label' => 'Costo de envío', 'title' => 'Costo de envío adicional', 'type' => 'money', 'editable' => true, 'width' => 96],
             ['key' => 'free_shipping_threshold', 'label' => 'Envío gratis desde', 'type' => 'money', 'editable' => true, 'width' => 110],
             ['key' => 'units_sold', 'label' => 'Vendidos', 'title' => 'Unidades vendidas', 'type' => 'int', 'width' => 76] + $computed,
-            ['key' => 'reorder_point', 'label' => 'Pto. reorden', 'title' => 'Punto de reorden', 'type' => 'int', 'width' => 84],
+            ['key' => 'reorder_point', 'label' => 'Pto. reorden', 'title' => 'Punto de reorden', 'type' => 'int', 'editable' => true, 'width' => 84],
             ['key' => 'lead_time_text', 'label' => 'Tiempo de entrega', 'title' => 'Tiempo de entrega estimado', 'type' => 'text', 'editable' => true, 'width' => 130],
-            ['key' => 'weight', 'label' => 'Peso', 'type' => 'money', 'width' => 72],
-            ['key' => 'height', 'label' => 'Alto', 'type' => 'money', 'width' => 72],
-            ['key' => 'width', 'label' => 'Ancho', 'type' => 'money', 'width' => 72],
-            ['key' => 'length', 'label' => 'Largo', 'type' => 'money', 'width' => 72],
+            ['key' => 'weight', 'label' => 'Peso', 'title' => 'Peso (kg)', 'type' => 'money', 'editable' => true, 'width' => 72],
+            ['key' => 'height', 'label' => 'Alto', 'title' => 'Alto (cm)', 'type' => 'money', 'editable' => true, 'width' => 72],
+            ['key' => 'width', 'label' => 'Ancho', 'title' => 'Ancho (cm)', 'type' => 'money', 'editable' => true, 'width' => 72],
+            ['key' => 'length', 'label' => 'Largo', 'title' => 'Largo (cm)', 'type' => 'money', 'editable' => true, 'width' => 72],
             // Organización
             ['key' => 'category_sub', 'label' => 'Subcategoría', 'type' => 'text', 'width' => 130] + $computed,
             ['key' => 'category_child', 'label' => 'Categoría Hija', 'type' => 'text', 'width' => 130] + $computed,
@@ -595,7 +616,7 @@ class ListController extends Controller
             ['key' => 'cover_image_url', 'label' => 'Imagen de portada', 'title' => 'Imagen de portada (URL)', 'type' => 'text', 'width' => 200],
             ['key' => 'cover_image_alt', 'label' => 'ALT de portada', 'type' => 'text', 'editable' => true, 'width' => 160],
             ['key' => 'gallery_alts', 'label' => 'ALT de imágenes', 'title' => 'ALT de imágenes de la galería', 'type' => 'text', 'width' => 200] + $computed,
-            ['key' => 'canonical_url', 'label' => 'URL Canónica', 'type' => 'text', 'width' => 200],
+            ['key' => 'canonical_url', 'label' => 'URL Canónica', 'type' => 'text', 'editable' => true, 'width' => 200],
             ['key' => 'faqs', 'label' => 'FAQ', 'title' => 'Preguntas frecuentes (FAQ)', 'type' => 'text', 'width' => 240] + $long,
         ];
     }
@@ -813,6 +834,15 @@ class ListController extends Controller
         }
 
         return $slug;
+    }
+
+    /**
+     * Guarda la edición en celda del Índice (DataTable). Mismo guardado y validación celda por celda
+     * que la Edición masiva; la ruta además exige el permiso «Productos: editar en DataTable».
+     */
+    public function saveCells(Request $request)
+    {
+        return app(\App\Http\Controllers\Backend\ProductController::class)->bulkEditSave($request);
     }
 
     private function can(string $module, string $action): bool
