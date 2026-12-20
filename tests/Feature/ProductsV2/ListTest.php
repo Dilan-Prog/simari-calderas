@@ -452,6 +452,27 @@ class ListTest extends TestCase
         $this->assertNotEmpty($cols['inventory_value']['lockReason']);
     }
 
+    public function test_descripcion_completa_se_edita_en_la_hoja_con_texto_completo(): void
+    {
+        $admin = $this->admin();
+        $full = '<p>Caldera <strong>eficiente</strong></p>' . str_repeat(' texto', 60);
+        $p = $this->makeProduct(['description' => $full]);
+
+        $cols = collect($this->actingAs($admin)->get(route('admin.products-v2.index'))->viewData('gridConfig')['columns'])->keyBy('key');
+        $this->assertTrue($cols['description']['editable']);
+        $this->assertTrue($cols['description']['longText']);
+
+        // El editor grande pide el texto completo (la hoja solo trae un resumen de 120 caracteres).
+        $this->actingAs($admin)->getJson(route('admin.products-v2.cells.text', ['id' => $p->id, 'key' => 'description']))
+            ->assertOk()->assertJsonPath('value', $full);
+        $this->actingAs($admin)->getJson(route('admin.products-v2.cells.text', ['id' => $p->id, 'key' => 'cost']))->assertStatus(422);
+
+        $this->actingAs($admin)->postJson(route('admin.products-v2.cells'), ['changes' => [
+            ['id' => $p->id, 'field' => 'description', 'value' => "Nueva descripción\nlarga"],
+        ]])->assertOk()->assertJsonPath('results.0.ok', true);
+        $this->assertSame("Nueva descripción\nlarga", $p->fresh()->description);
+    }
+
     public function test_index_renders(): void
     {
         if (!file_exists(resource_path('views/components/sap/page.blade.php'))) {
