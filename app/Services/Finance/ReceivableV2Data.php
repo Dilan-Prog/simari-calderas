@@ -349,7 +349,7 @@ class ReceivableV2Data
                     'number' => $p->number,
                     'date' => SapDate::d($p->payment_date),
                     'iso' => $p->payment_date?->toDateString(),
-                    'method' => self::METHODS[$p->method] ?? ($p->method ?: '—'),
+                    'method' => \App\Support\SapCatalog::label('collection-methods', $p->method) ?? ($p->method ?: '—'),
                     'account' => $p->payment_method_id ? ($acctMap[$p->payment_method_id] ?? ($p->paymentMethod?->name ?? '—')) : '—',
                     'reference' => $p->reference ?: '—',
                     'amount' => (float) $a->amount_applied,

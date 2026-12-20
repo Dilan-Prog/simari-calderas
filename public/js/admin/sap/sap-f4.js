@@ -462,7 +462,7 @@ var lk = (state.meta && state.meta.locked) || {};
                     (fd.options ? '' : '<input class="sap-vh__finput' + (fd.key === 'code' ? ' is-mono' : '') + '" data-key="' + esc(fd.key) + '"' + (fd.maxlength ? ' maxlength="' + fd.maxlength + '"' : '') +
                     (fd.numeric ? ' inputmode="numeric" data-vh-num' : '') + (ro ? ' readonly' : '') + (fd.required ? ' aria-required="true"' : '') + ' value="' + esc(val) + '"></label>');
             });
-            var hint = std && mode === 'edit' ? 'Tipo estándar: solo cambia la descripción.' : (mode === 'edit' ? 'Enter guarda · Esc cancela' : 'Queda activo y elegido al guardar.');
+            var hint = std && mode === 'edit' ? 'Estándar del sistema: la clave no cambia.' : (mode === 'edit' ? 'Enter guarda · Esc cancela' : 'Queda activo y elegido al guardar.');
             h += '</div><div class="sap-vh__factions"><span class="sap-vh__fhint" data-vh-err>' + esc(hint) + '</span>' +
                 '<button type="button" class="sap-vh__fbtn" data-vh-cancel>Cancelar</button>' +
                 '<button type="button" class="sap-vh__fbtn sap-vh__fbtn--pri" data-vh-save>' + (mode === 'edit' ? 'Guardar cambios' : 'Guardar ' + noun()[0]) + '</button></div>';
@@ -772,7 +772,11 @@ var lk = (state.meta && state.meta.locked) || {};
             var label = selLabel(sel) || 'Opción';
             var cols = [{ key: 'label', label: label }];
             if (hasGroup) cols.push({ key: 'group', label: 'Grupo', width: '160px' });
-            return { columns: cols, rows: rows, meta: { noun: ['opción', 'opciones'], placeholder: 'Buscar en ' + label.toLowerCase() + '…' } };
+            // data-f4-locked: por qué esta lista no se edita (tooltip de + ✎ ⏻), en vez del texto genérico.
+            var why = sel.getAttribute('data-f4-locked');
+            var meta = { noun: ['opción', 'opciones'], placeholder: 'Buscar en ' + label.toLowerCase() + '…' };
+            if (why) meta.locked = { 'new': why, edit: why, toggle: why };
+            return { columns: cols, rows: rows, meta: meta };
         }
         function openHelp() {
             if (sel.disabled) return;
@@ -782,6 +786,29 @@ var lk = (state.meta && state.meta.locked) || {};
             var label = selLabel(sel);
             // sel.__sapF4Foot(): extra del pie ({el, onSelect(value)}); lo usa «Por defecto» de Mostrar.
             var foot = typeof sel.__sapF4Foot === 'function' ? sel.__sapF4Foot() : null;
+            // data-f4-url (19 dic 2026): catálogo editable del servidor (Crear / Editar / Activar / Eliminar en la barra).
+            // Las filas usan como id el valor que guarda el <select>; si eligen una opción nueva, se agrega al <select>.
+            var srv = sel.getAttribute('data-f4-url');
+            if (srv) {
+                open({
+                    url: srv,
+                    title: opts.title || sel.getAttribute('data-f4-title') || ('Seleccionar ' + (label ? label.charAt(0).toLowerCase() + label.slice(1) : 'opción')),
+                    selected: o && o !== empty ? [String(o.value)] : [],
+                    clearLabel: empty ? (empty.textContent.trim() ? 'Usar «' + empty.textContent.trim() + '»' : 'Limpiar') : null,
+                    onClear: empty ? function () { choose(''); } : null,
+                    onSelect: function (rows) {
+                        var r = rows && rows[0];
+                        if (!r) return;
+                        var v = String(r.id), opt = null;
+                        for (var i = 0; i < sel.options.length; i++) if (sel.options[i].value === v) { opt = sel.options[i]; break; }
+                        if (!opt) { opt = document.createElement('option'); opt.value = v; sel.appendChild(opt); }
+                        if (r.label) opt.textContent = r.label;
+                        choose(v);
+                    },
+                    onClose: function () { try { btn.focus(); } catch (e) {} }
+                });
+                return;
+            }
             open({
                 footExtra: foot && foot.el,
                 title: opts.title || sel.getAttribute('data-f4-title') || ('Seleccionar ' + (label ? label.charAt(0).toLowerCase() + label.slice(1) : 'opción')),

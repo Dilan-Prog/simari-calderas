@@ -146,25 +146,30 @@
                     <div class="pyf-sec__h"><span class="pyf-sec__t">Datos del pago</span></div>
                     <div class="pyf-grid">
                         @include('admin.payables-v2.ficha._field', ['fid' => 'direction', 'label' => 'Tipo', 'type' => 'select', 'req' => true, 'tab' => 'resumen',
-                            'value' => $p->direction ?: 'in', 'options' => $dirOpts, 'display' => $dirOpts[$p->direction ?: 'in']])
+                            'value' => $p->direction ?: 'in', 'options' => $dirOpts, 'display' => $dirOpts[$p->direction ?: 'in'],
+                            'f4locked' => 'Lista del sistema: «Cobro» pide cliente y se aplica a CxC; «Pago» pide proveedor y se aplica a CxP. Un tipo nuevo no sabría a qué documentos aplicarse.'])
                         <div class="pmf-party" data-pmf-party="in" @if (! $in) hidden @endif>
                             @include('admin.payables-v2.ficha._field', ['fid' => 'customer_id', 'label' => 'Cliente', 'type' => 'select', 'req' => true, 'tab' => 'resumen',
-                                'value' => $p->customer_id, 'options' => $custOpts, 'display' => $in ? $header['party'] : ''])
+                                'value' => $p->customer_id, 'options' => $custOpts, 'display' => $in ? $header['party'] : '',
+                                'f4locked' => 'Los clientes se crean y editan en Ventas › Clientes.'])
                         </div>
                         <div class="pmf-party" data-pmf-party="out" @if ($in) hidden @endif>
                             @include('admin.payables-v2.ficha._field', ['fid' => 'supplier_id', 'label' => 'Proveedor', 'type' => 'select', 'req' => true, 'tab' => 'resumen',
-                                'value' => $p->supplier_id, 'options' => $supOpts, 'display' => ! $in ? $header['party'] : ''])
+                                'value' => $p->supplier_id, 'options' => $supOpts, 'display' => ! $in ? $header['party'] : '',
+                                'f4locked' => 'Los proveedores se crean y editan en Compras › Proveedores.'])
                         </div>
                         @include('admin.payables-v2.ficha._field', ['fid' => 'payment_date', 'label' => 'Fecha de pago', 'type' => 'date', 'req' => true, 'tab' => 'resumen',
                             'hint' => 'DD/MM/AAAA · F4 abre el calendario', 'value' => $p->payment_date])
                         @include('admin.payables-v2.ficha._field', ['fid' => 'amount', 'label' => 'Monto', 'req' => true, 'tab' => 'resumen', 'mono' => true, 'inputmode' => 'decimal',
                             'hint' => 'En la moneda del pago', 'value' => $isCreate ? '' : number_format((float) $p->amount, 2, '.', '')])
                         @include('admin.payables-v2.ficha._field', ['fid' => 'currency', 'label' => 'Moneda', 'type' => 'select', 'req' => true, 'tab' => 'resumen',
-                            'value' => $cur, 'options' => $curOpts, 'display' => $curOpts[$cur] ?? $cur])
+                            'value' => $cur, 'options' => $curOpts, 'display' => $curOpts[$cur] ?? $cur,
+                            'f4locked' => 'MXN y USD son las monedas del sistema (validaciones, conversiones y reportes). El tipo de cambio se captura en el campo de al lado.'])
                         @include('admin.payables-v2.ficha._field', ['fid' => 'exchange_rate', 'label' => 'Tipo de cambio (MXN por USD)', 'tab' => 'resumen', 'hint' => 'Solo en USD', 'mono' => true, 'inputmode' => 'decimal',
                             'value' => $cur === 'USD' ? rtrim(rtrim(number_format((float) $p->exchange_rate, 4, '.', ''), '0'), '.') : ''])
                         @include('admin.payables-v2.ficha._field', ['fid' => 'payment_method_id', 'label' => 'Método', 'opt' => true, 'type' => 'select', 'tab' => 'resumen',
-                            'value' => $p->payment_method_id, 'options' => $methodOpts, 'display' => $p->paymentMethod?->name ?: 'Sin método'])
+                            'value' => $p->payment_method_id, 'options' => $methodOpts, 'display' => $p->paymentMethod?->name ?: 'Sin método',
+                            'f4url' => route('admin.sap-catalogs.payment-methods.index')])
                         @include('admin.payables-v2.ficha._field', ['fid' => 'reference', 'label' => 'Referencia', 'opt' => true, 'tab' => 'resumen', 'mono' => true, 'maxlength' => 120,
                             'hint' => 'Hasta 120 caracteres · folio SPEI, número de cheque…', 'value' => $p->reference])
                         @include('admin.payables-v2.ficha._field', ['fid' => 'notes', 'label' => 'Notas', 'type' => 'area', 'full' => true, 'tab' => 'resumen', 'value' => $p->notes, 'maxlength' => 5000])

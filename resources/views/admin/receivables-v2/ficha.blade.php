@@ -332,24 +332,27 @@
                         </div>
                         <div class="sap-field rf-f" data-f="cfdi_use">
                             <label class="sap-label" for="rf-uso">Uso CFDI</label>
-                            <select id="rf-uso" name="cfdi_use" class="sap-input" @unless ($cfg['canEdit']) disabled @endunless>
+                            <select id="rf-uso" name="cfdi_use" class="sap-input" data-f4-url="{{ route('admin.sap-catalogs.index', 'cfdi-uses') }}" @unless ($cfg['canEdit']) disabled @endunless>
                                 <option value="">Sin elegir</option>
                                 @foreach ($cfg['cfdiUse'] as $k => $v)<option value="{{ $k }}" @selected($cfdi['cfdi_use'] === (string) $k)>{{ str_starts_with($v, (string) $k) ? $v : $k . ' · ' . $v }}</option>@endforeach
+                                @if (($cfdi['cfdi_use'] ?? '') !== '' && ! array_key_exists($cfdi['cfdi_use'], $cfg['cfdiUse']))<option value="{{ $cfdi['cfdi_use'] }}" selected>{{ $cfdi['cfdi_use'] }} · (desactivado)</option>@endif
                             </select>
                             <div class="rf-err" data-err="cfdi_use"></div>
                         </div>
                         <div class="sap-field rf-f" data-f="payment_method">
                             <label class="sap-label" for="rf-met">Método de pago</label>
-                            <select id="rf-met" name="payment_method" class="sap-input" @unless ($cfg['canEdit']) disabled @endunless>
+                            <select id="rf-met" name="payment_method" class="sap-input" data-f4-url="{{ route('admin.sap-catalogs.index', 'sat-payment-methods') }}" @unless ($cfg['canEdit']) disabled @endunless>
                                 @foreach ($cfg['cfdiMethod'] as $k => $v)<option value="{{ $k }}" @selected($cfdi['payment_method'] === (string) $k)>{{ str_starts_with($v, (string) $k) ? $v : $k . ' · ' . $v }}</option>@endforeach
+                                @if (($cfdi['payment_method'] ?? '') !== '' && ! array_key_exists($cfdi['payment_method'], $cfg['cfdiMethod']))<option value="{{ $cfdi['payment_method'] }}" selected>{{ $cfdi['payment_method'] }} · (desactivado)</option>@endif
                             </select>
                             <div class="rf-err" data-err="payment_method"></div>
                         </div>
                         <div class="sap-field rf-f" data-f="payment_form">
                             <label class="sap-label" for="rf-forma">Forma de pago</label>
-                            <select id="rf-forma" name="payment_form" class="sap-input" @unless ($cfg['canEdit']) disabled @endunless>
+                            <select id="rf-forma" name="payment_form" class="sap-input" data-f4-url="{{ route('admin.sap-catalogs.index', 'sat-payment-forms') }}" @unless ($cfg['canEdit']) disabled @endunless>
                                 <option value="">Sin elegir</option>
                                 @foreach ($cfg['cfdiForm'] as $k => $v)<option value="{{ $k }}" @selected($cfdi['payment_form'] === (string) $k)>{{ str_starts_with($v, (string) $k) ? $v : $k . ' · ' . $v }}</option>@endforeach
+                                @if (($cfdi['payment_form'] ?? '') !== '' && ! array_key_exists($cfdi['payment_form'], $cfg['cfdiForm']))<option value="{{ $cfdi['payment_form'] }}" selected>{{ $cfdi['payment_form'] }} · (desactivado)</option>@endif
                             </select>
                             <div class="rf-err" data-err="payment_form"></div>
                         </div>

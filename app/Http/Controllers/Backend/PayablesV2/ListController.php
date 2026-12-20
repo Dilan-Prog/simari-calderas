@@ -69,6 +69,7 @@ class ListController extends Controller
             // Registrar pago (lote y menú de fila): diálogo compartido payables-payment.js, nunca la pantalla clásica.
             'pay' => $can('payments', 'create') ? [
                 'today' => now()->toDateString(),
+                'methodsUrl' => route('admin.sap-catalogs.payment-methods.index'),
                 'methods' => collect(\App\Support\PayablesV2\FichaData::methods())->map(fn ($l, $id) => ['id' => (string) $id, 'label' => $l])->values(),
                 'accounts' => array_values(\App\Support\PayablesV2\FichaData::accounts()),
             ] : null,

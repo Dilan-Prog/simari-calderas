@@ -120,13 +120,48 @@ class QuoteCatalogs
     /** @return array<string,string> código => descripción */
     public static function cfdiUses(): array
     {
-        return self::fromCheckout(CheckoutController::USO_CFDI_OPTIONS);
+        return SapCatalog::map('cfdi-uses');
     }
 
     /** @return array<string,string> código => descripción */
     public static function taxRegimes(): array
     {
-        return self::fromCheckout(CheckoutController::REGIMEN_FISCAL_OPTIONS);
+        return SapCatalog::map('tax-regimes');
+    }
+
+    /*
+     * Catálogos editables desde la lupa F4 (19 dic 2026, App\Support\SapCatalog). Las constantes de arriba son
+     * ahora solo las opciones estándar con que se siembra cada catálogo; la app lee estos métodos.
+     */
+
+    /** @return array<string,string> */
+    public static function satPaymentMethods(): array
+    {
+        return SapCatalog::map('sat-payment-methods');
+    }
+
+    /** @return array<string,string> */
+    public static function satPaymentForms(): array
+    {
+        return SapCatalog::map('sat-payment-forms');
+    }
+
+    /** @return array<string,string> */
+    public static function isrRates(): array
+    {
+        return SapCatalog::map('isr-rates');
+    }
+
+    /** @return array<string,string> */
+    public static function carriers(): array
+    {
+        return SapCatalog::map('carriers');
+    }
+
+    /** @return array<string,array{0:string,1:?string}> método => [etiqueta, descripción] */
+    public static function shippingMethods(bool $activeOnly = true): array
+    {
+        return SapCatalog::withDescriptions('shipping-methods', $activeOnly);
     }
 
     private static function fromCheckout(array $options): array
@@ -155,11 +190,11 @@ class QuoteCatalogs
             'cfdi_use' => ['nullable', Rule::in(array_keys(self::cfdiUses()))],
             'tax_regime' => ['nullable', Rule::in(array_keys(self::taxRegimes()))],
             'fiscal_zip' => ['nullable', 'regex:/^\d{5}$/'],
-            'sat_payment_method' => ['nullable', Rule::in(array_keys(self::SAT_PAYMENT_METHODS))],
-            'sat_payment_form' => ['nullable', Rule::in(array_keys(self::SAT_PAYMENT_FORMS))],
+            'sat_payment_method' => ['nullable', Rule::in(array_keys(self::satPaymentMethods()))],
+            'sat_payment_form' => ['nullable', Rule::in(array_keys(self::satPaymentForms()))],
             'credit_days' => ['nullable', 'integer', 'min:0', 'max:365'],
             'advance_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
-            'shipping_method' => ['nullable', Rule::in(array_keys(self::SHIPPING_METHODS))],
+            'shipping_method' => ['nullable', Rule::in(array_keys(self::shippingMethods(false)))],
             'shipping_carrier' => ['nullable', 'string', 'max:40'],
             'shipping_address_id' => ['nullable', 'integer', 'exists:customer_addresses,id'],
             'shipping_cost' => ['nullable', 'numeric', 'min:0'],

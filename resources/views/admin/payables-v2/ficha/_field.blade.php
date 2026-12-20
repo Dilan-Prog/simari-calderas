@@ -22,7 +22,8 @@
                    value="{{ $type === 'select' ? ($display ?? '') : ($type === 'date' ? \App\Support\SapDate::d($iso) : $value) }}">
         @endif
     @elseif ($type === 'select')
-        <select id="fld-{{ $fid }}" name="{{ $fid }}" class="pyf-in" data-f4 data-f4-block data-f4-title="Seleccionar {{ mb_strtolower($label) }}" aria-label="{{ $label }}">
+        <select id="fld-{{ $fid }}" name="{{ $fid }}" class="pyf-in" data-f4 data-f4-block data-f4-title="Seleccionar {{ mb_strtolower($label) }}" aria-label="{{ $label }}"
+                @if (! empty($f4url)) data-f4-url="{{ $f4url }}" @endif @if (! empty($f4locked)) data-f4-locked="{{ $f4locked }}" @endif>
             @foreach ($options as $ov => $ol)
                 <option value="{{ $ov }}" @selected((string) $ov === (string) $value)>{{ $ol }}</option>
             @endforeach
