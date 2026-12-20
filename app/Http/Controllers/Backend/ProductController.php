@@ -182,6 +182,101 @@ class ProductController extends Controller
     }
 
     /**
+     * Un mismo PDF (ficha técnica, manual…) puede estar ligado a N productos: cada producto tiene su renglón en
+     * product_documents apuntando al mismo archivo. El archivo solo se borra del disco cuando ya nadie lo usa.
+     */
+    private function deleteDocumentIfUnreferenced(ProductDocument $doc): void
+    {
+        $stillReferenced = ProductDocument::where('path', $doc->path)->where('id', '!=', $doc->id)->exists();
+        if (! $stillReferenced) {
+            $this->deleteImage($doc->path);
+        }
+    }
+
+    /**
+     * «Usar existente» de la Documentación técnica: liga al producto un documento que ya está en otro producto
+     * (mismo archivo, sin copiarlo). Reemplaza lo que hubiera en ese espacio.
+     */
+    private function linkExistingDocument(Products $product, int $sourceId, string $type): void
+    {
+        $src = ProductDocument::find($sourceId);
+        if (! $src) {
+            return;
+        }
+        $existing = $product->documents()->where('type', $type)->first();
+        if ($existing && $existing->path === $src->path) {
+            return;
+        }
+        if ($existing) {
+            $this->deleteDocumentIfUnreferenced($existing);
+            $existing->delete();
+        }
+        ProductDocument::create([
+            'product_id'    => $product->id,
+            'type'          => $type,
+            'path'          => $src->path,
+            'original_name' => $src->original_name,
+            'created_at'    => now(),
+        ]);
+    }
+
+    /** Guarda los 6 espacios de documentos: archivo nuevo o, si no viene, uno existente (doc_existing[campo] = id). */
+    private function saveProductDocuments(Products $product, Request $request): void
+    {
+        foreach (self::DOCUMENT_FIELDS as $field => $type) {
+            if ($request->hasFile($field)) {
+                $this->saveProductDocument($product, $request->file($field), $type);
+            } elseif (ctype_digit((string) $request->input('doc_existing.' . $field))) {
+                $this->linkExistingDocument($product, (int) $request->input('doc_existing.' . $field), $type);
+            }
+        }
+    }
+
+    /**
+     * Biblioteca de documentos (JSON para la ayuda F4 «Usar existente»): un renglón por archivo, con en cuántos
+     * productos está. Solo PDF/Word que ya están en product_documents.
+     */
+    public function documentLibrary(Request $request)
+    {
+        $rows = ProductDocument::query()
+            ->whereHas('product')
+            ->select('path')
+            ->selectRaw('MAX(id) as rid')
+            ->selectRaw('COUNT(DISTINCT product_id) as used')
+            ->groupBy('path')
+            ->orderByDesc('rid')
+            ->limit(2000)
+            ->get();
+        $reps = ProductDocument::with('product:id,name,sku')->whereIn('id', $rows->pluck('rid'))->get()->keyBy('id');
+
+        return response()->json([
+            'columns' => [
+                ['key' => 'name', 'label' => 'Archivo'],
+                ['key' => 'type', 'label' => 'Tipo', 'width' => '150px'],
+                ['key' => 'product', 'label' => 'Está en', 'width' => '260px'],
+                ['key' => 'used', 'label' => 'Productos', 'width' => '84px'],
+            ],
+            'rows' => $rows->map(function ($r) use ($reps) {
+                $d = $reps->get($r->rid);
+                $name = $d?->original_name ?: basename((string) $r->path);
+                $p = $d?->product;
+
+                return [
+                    'id' => (string) $r->rid,
+                    'label' => $name,
+                    'name' => $name,
+                    'type' => $d ? ProductDocument::typeLabel((string) $d->type) : '',
+                    'product' => $p ? trim($p->sku . ' · ' . $p->name) . ((int) $r->used > 1 ? ' y ' . ((int) $r->used - 1) . ' más' : '') : '',
+                    'used' => (int) $r->used,
+                    'url' => $d?->url,
+                ];
+            })->values(),
+            'meta' => ['noun' => ['documento', 'documentos'], 'placeholder' => 'Buscar por archivo, tipo o producto…', 'width' => '900px',
+                'locked' => ['new' => 'Los documentos se suben con «Subir PDF».', 'edit' => 'Los documentos se cambian desde cada producto.', 'toggle' => 'Los documentos no se activan ni desactivan.']],
+        ]);
+    }
+
+    /**
      * Replace the product's document of the given type with the uploaded
      * file. Each of the 6 slots in the UI is a single fixed spot, so a new
      * upload replaces (not adds to) the previous one for that type.
@@ -190,7 +285,7 @@ class ProductController extends Controller
     {
         $existing = $product->documents()->where('type', $type)->first();
         if ($existing) {
-            $this->deleteImage($existing->path);
+            $this->deleteDocumentIfUnreferenced($existing);
             $existing->delete();
         }
 
@@ -1316,6 +1411,8 @@ class ProductController extends Controller
             // it as a new physical file (see saveProductImages()).
             'existing_image_ids'   => 'nullable|array',
             'existing_image_ids.*' => 'integer|exists:product_images,id',
+            'doc_existing'         => 'nullable|array',
+            'doc_existing.*'       => 'nullable|integer|exists:product_documents,id',
             'image_source_order'   => 'nullable|array',
             'image_source_order.*' => 'in:file,url,existing',
             // FIX (Documentación tab): added validation for the 6 document
@@ -1469,12 +1566,8 @@ class ProductController extends Controller
         $this->saveProductImages($product, $request, 0);
         $this->syncCoverAlt($product);
 
-        // FIX (Documentación tab): save each uploaded document slot.
-        foreach (self::DOCUMENT_FIELDS as $field => $type) {
-            if ($request->hasFile($field)) {
-                $this->saveProductDocument($product, $request->file($field), $type);
-            }
-        }
+        // Documentación: archivo nuevo o uno existente de otro producto (mismo archivo, sin copiarlo).
+        $this->saveProductDocuments($product, $request);
 
         if ($request->expectsJson()) {
             return $this->sapSavedResponse($product, 'Producto creado correctamente.');
@@ -1632,6 +1725,8 @@ class ProductController extends Controller
             'image_urls.*'      => 'url|max:2048',
             'existing_image_ids'   => 'nullable|array',
             'existing_image_ids.*' => 'integer|exists:product_images,id',
+            'doc_existing'         => 'nullable|array',
+            'doc_existing.*'       => 'nullable|integer|exists:product_documents,id',
             'image_source_order'   => 'nullable|array',
             'image_source_order.*' => 'in:file,url,existing',
             'delete_images'     => 'nullable|array',
@@ -1819,11 +1914,7 @@ class ProductController extends Controller
         $this->syncCoverAlt($product);
 
         // FIX (Documentación tab): save/replace each uploaded document slot.
-        foreach (self::DOCUMENT_FIELDS as $field => $type) {
-            if ($request->hasFile($field)) {
-                $this->saveProductDocument($product, $request->file($field), $type);
-            }
-        }
+        $this->saveProductDocuments($product, $request);
 
         $this->logRelatedChanges($product, $auditBefore);
 
@@ -2294,7 +2385,7 @@ class ProductController extends Controller
         // the DB rows cascade-delete via the FK, but the files on disk
         // wouldn't without this.
         foreach ($product->documents as $doc) {
-            $this->deleteImage($doc->path);
+            $this->deleteDocumentIfUnreferenced($doc);
         }
 
         $product->suppliers()->detach();
