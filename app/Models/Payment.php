@@ -22,7 +22,7 @@ class Payment extends Model
     }
 
     protected $fillable = [
-        'number', 'direction', 'customer_id', 'supplier_id', 'payment_date',
+        'number', 'direction', 'payment_type', 'customer_id', 'supplier_id', 'payment_date',
         'amount', 'applied_amount', 'currency', 'exchange_rate',
         'payment_method_id', 'reference', 'proof_path', 'status',
         'reconciled_at', 'notes', 'created_by_user_id',
@@ -98,6 +98,26 @@ class Payment extends Model
     public function directionLabel(): string
     {
         return $this->isIncoming() ? 'Cobro' : 'Pago a proveedor';
+    }
+
+    /**
+     * Nombre del tipo creado en la lupa «Tipo» (Anticipo, Devolución…), o null si es uno de los dos del sistema o
+     * el tipo ya no existe (entonces se muestra la dirección).
+     */
+    public function typeName(): ?string
+    {
+        $t = (string) ($this->payment_type ?? '');
+        if ($t === '' || in_array($t, ['in', 'out'], true)) {
+            return null;
+        }
+
+        // Una sola lectura del catálogo por petición (el listado llama esto en cada fila).
+        $attrs = request()->attributes;
+        if (! $attrs->has('sap_payment_types')) {
+            $attrs->set('sap_payment_types', \App\Support\SapCatalog::paymentTypes());
+        }
+
+        return $attrs->get('sap_payment_types')[$t][0] ?? null;
     }
 
     /** Monto aún sin aplicar, en la moneda del pago. */

@@ -311,6 +311,7 @@ class ListController extends Controller
         $unapplied = $p->status === 'cancelado' ? 0.0 : $p->unappliedAmount();
         [$stLabel, $stTone] = self::STATUSES[$p->status] ?? [Payment::statusLabel((string) $p->status), 'neu'];
         [$dirLabel, $dirTone] = self::DIRECTIONS[$p->direction] ?? ['—', 'neu'];
+        $dirLabel = $p->typeName() ?? $dirLabel;   // tipo creado en la lupa (Anticipo, Devolución…)
         $method = $p->paymentMethod?->name;
         $ref = trim((string) $p->reference);
         $apps = (int) ($p->applications_count ?? $p->applications()->count());

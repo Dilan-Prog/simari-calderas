@@ -69,7 +69,61 @@ class SapCatalog
                 'code' => ['Clave', 30, '/^[a-z0-9_\-]+$/', 'paypal', 'La clave va en minúsculas, sin espacios ni acentos (p. ej. paypal).'],
                 'showCode' => false, 'description' => null,
             ],
+            // Tipo de un pago de Finanzas (payments.payment_type, varchar 40). Cada tipo se liga a una base (base):
+            // in = cobro de cliente (CxC), out = pago a proveedor (CxP); la base es la que manda en la lógica.
+            'payment-types' => [
+                'noun' => ['tipo de pago', 'tipos de pago'], 'name' => 'Tipo',
+                'code' => ['Clave', 40, '/^[a-z0-9_\-]+$/', 'anticipo', 'La clave va en minúsculas, sin espacios ni acentos (p. ej. anticipo).'],
+                'showCode' => false, 'description' => null, 'base' => true,
+            ],
         ];
+    }
+
+    /** Bases de un tipo de pago: valor del formulario de la lupa => [dirección, etiqueta]. */
+    public const PAYMENT_BASES = [
+        'cobro' => ['in', 'Cobro de cliente (se aplica a CxC)'],
+        'pago' => ['out', 'Pago a proveedor (se aplica a CxP)'],
+    ];
+
+    private static ?bool $baseReady = null;
+
+    /** ¿Ya corrió la migración de tipos de pago (sap_catalog_options.base)? */
+    public static function hasBase(): bool
+    {
+        return self::$baseReady ??= SapCatalogOption::tableExists() && \Illuminate\Support\Facades\Schema::hasColumn('sap_catalog_options', 'base');
+    }
+
+    public static function flushBaseCache(): void
+    {
+        self::$baseReady = null;
+    }
+
+    /**
+     * Tipos de pago: clave => [nombre, dirección in|out]. Sin la migración solo están los dos del sistema.
+     *
+     * @return array<string,array{0:string,1:string}>
+     */
+    public static function paymentTypes(bool $activeOnly = false): array
+    {
+        $out = [];
+        foreach (self::defaults('payment-types') as $code => [$name]) {
+            $out[$code] = [$name, $code];
+        }
+        if (! self::hasBase()) {
+            return $out;
+        }
+        $out = [];
+        foreach (self::options('payment-types') as $o) {
+            if ($activeOnly && ! $o->is_active) {
+                continue;
+            }
+            $base = in_array($o->base, ['in', 'out'], true) ? $o->base : (in_array($o->code, ['in', 'out'], true) ? $o->code : null);
+            if ($base) {
+                $out[$o->code] = [$o->name, $base];
+            }
+        }
+
+        return $out;
     }
 
     /** Opciones estándar de cada catálogo: código => [nombre, descripción]. */
@@ -87,6 +141,7 @@ class SapCatalog
             'carriers' => $pairs(QuoteCatalogs::CARRIERS),
             'shipping-methods' => array_map(fn ($v) => [$v[0], $v[1]], QuoteCatalogs::SHIPPING_METHODS),
             'collection-methods' => $pairs(\App\Services\Finance\ReceivableV2Data::METHODS),
+            'payment-types' => ['in' => ['Cobro de cliente (recibido)', null], 'out' => ['Pago a proveedor (emitido)', null]],
             default => [],
         };
     }
@@ -127,8 +182,15 @@ class SapCatalog
         $now = now();
         $rows = [];
         foreach (self::defaults($catalog) as $code => [$name, $desc]) {
-            $rows[] = ['catalog' => $catalog, 'code' => (string) $code, 'name' => $name, 'description' => $desc,
+            $row = ['catalog' => $catalog, 'code' => (string) $code, 'name' => $name, 'description' => $desc,
                 'is_standard' => true, 'is_active' => true, 'sort_order' => ++$i * 10, 'created_at' => $now, 'updated_at' => $now];
+            if (! empty(self::defs()[$catalog]['base'])) {
+                if (! self::hasBase()) {
+                    return;   // sin la columna base no se siembra: la lista fija sigue funcionando
+                }
+                $row['base'] = (string) $code;   // in / out
+            }
+            $rows[] = $row;
         }
         if ($rows) {
             SapCatalogOption::insertOrIgnore($rows);
@@ -200,9 +262,18 @@ class SapCatalog
     public static function row(string $catalog, SapCatalogOption $o): array
     {
         $def = self::defs()[$catalog];
+        $base = null;
+        if (! empty($def['base'])) {
+            $dir = in_array($o->base, ['in', 'out'], true) ? $o->base : $o->code;
+            $base = $dir === 'out' ? 'pago' : 'cobro';
+        }
 
         return array_filter([
             'id' => $o->code,
+            'base' => $base,
+            'baseLabel' => $base ? self::PAYMENT_BASES[$base][1] : null,
+            // sap-f4.js copia dataAttrs al <option> que agrega al <select> (data-base="in|out").
+            'dataAttrs' => $base ? ['base' => self::PAYMENT_BASES[$base][0]] : null,
             'label' => $def['showCode'] ? ($o->code . ' · ' . $o->name) : $o->name,
             'code' => $o->code, 'name' => $o->name, 'description' => $o->description,
             'status' => $o->is_active ? 'Activo' : 'Inactivo', 'inactive' => ! $o->is_active,
@@ -225,6 +296,10 @@ class SapCatalog
         if ($def['description']) {
             $f[] = ['key' => 'description', 'label' => $def['description'], 'maxlength' => 255];
         }
+        if (! empty($def['base'])) {
+            $f[] = ['key' => 'base', 'label' => 'Se registra como', 'required' => true, 'standardReadonly' => true,
+                'options' => array_map(fn ($k) => ['v' => $k, 't' => self::PAYMENT_BASES[$k][1]], array_keys(self::PAYMENT_BASES))];
+        }
 
         return $f;
     }
@@ -239,17 +314,26 @@ class SapCatalog
         if ($def['description']) {
             $columns[] = ['key' => 'description', 'label' => $def['description']];
         }
+        if (! empty($def['base'])) {
+            $columns[] = ['key' => 'baseLabel', 'label' => 'Se registra como', 'width' => '250px'];
+        }
 
-        if (! SapCatalogOption::tableExists()) {
+        if (! SapCatalogOption::tableExists() || (! empty($def['base']) && ! self::hasBase())) {
             $rows = [];
             foreach (self::defaults($catalog) as $code => [$name, $desc]) {
-                $rows[] = ['id' => (string) $code, 'label' => $def['showCode'] ? ($code . ' · ' . $name) : $name, 'code' => (string) $code, 'name' => $name, 'description' => $desc];
+                $r = ['id' => (string) $code, 'label' => $def['showCode'] ? ($code . ' · ' . $name) : $name, 'code' => (string) $code, 'name' => $name, 'description' => $desc];
+                if (! empty($def['base'])) {
+                    $b = $code === 'out' ? 'pago' : 'cobro';
+                    $r += ['baseLabel' => self::PAYMENT_BASES[$b][1], 'dataAttrs' => ['base' => (string) $code]];
+                }
+                $rows[] = $r;
             }
+            $why = ! empty($def['base'])
+                ? 'Falta correr la migración de tipos de pago (2026_12_19_130000_add_payment_type_to_payments).'
+                : 'Falta correr la migración del catálogo (sap_catalog_options).';
 
             return ['columns' => $columns, 'rows' => $rows, 'meta' => ['noun' => $def['noun'], 'locked' => [
-                'new' => 'Falta correr la migración del catálogo (sap_catalog_options).',
-                'edit' => 'Falta correr la migración del catálogo (sap_catalog_options).',
-                'toggle' => 'Falta correr la migración del catálogo (sap_catalog_options).',
+                'new' => $why, 'edit' => $why, 'toggle' => $why,
             ]]];
         }
 
