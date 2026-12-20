@@ -139,7 +139,9 @@ class ProductTrash
                 $imageUrls[] = $img->image_url;
             }
         }
-        $docPaths = $product->documents->pluck('path')->all();
+        // Un PDF puede estar en varios productos: solo se borra el archivo si ningún otro lo usa.
+        $docPaths = $product->documents->filter(fn ($d) => ! \App\Models\ProductDocument::where('path', $d->path)->where('id', '!=', $d->id)->exists())
+            ->pluck('path')->unique()->values()->all();
 
         ActivityContext::run(self::SOURCE, function () use ($product) {
             DB::transaction(function () use ($product) {

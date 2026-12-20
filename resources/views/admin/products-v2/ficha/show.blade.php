@@ -97,6 +97,9 @@
         'hasMaterialTypes' => $hasMaterialTypes,
         'isActive'      => (bool) ($product->is_active ?? true),
         'imageMaxBytes' => 5 * 1024 * 1024,
+        // Biblioteca: la misma imagen o el mismo PDF pueden estar en N productos (se liga el archivo, no se copia).
+        'imageLibraryUrl' => route('admin.products.images.library'),
+        'docLibraryUrl' => route('admin.products.documents.library'),
         'docMaxBytes'   => 5 * 1024 * 1024,
         // Fase 6: bloqueo de edición, borrador como versión aparte y plantillas de specs.
         'lock'          => $lock ?? null,
