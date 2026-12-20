@@ -385,6 +385,73 @@ class ListTest extends TestCase
         $this->data($admin, ['sort_col' => 'supplier_sku', 'sort_dir' => 'asc'])->assertOk()->assertJsonPath('rows.0.sku', 'SP-1');
     }
 
+    public function test_edicion_en_celda_pide_permiso_editar_en_datatable(): void
+    {
+        $p = $this->makeProduct(['sku' => 'C-1', 'name' => 'Uno']);
+        $change = ['changes' => [['id' => $p->id, 'field' => 'name', 'value' => 'Dos']]];
+
+        // Con «Productos: editar» pero sin «editar en DataTable»: la hoja queda de solo lectura y la ruta responde 403.
+        $editor = $this->userWithRole('Capturista', [['products', 'view'], ['products', 'edit'], ['products-v2', 'view']]);
+        $this->actingAs($editor)->postJson(route('admin.products-v2.cells'), $change)->assertForbidden();
+        $this->assertSame('Uno', $p->fresh()->name);
+
+        $editor->role->permissions()->syncWithoutDetaching([
+            \App\Models\Permission::firstOrCreate(['module' => 'products-grid-edit', 'action' => 'edit'], ['name' => 'x', 'code' => 'products-grid-edit.edit'])->id,
+        ]);
+        $editor->clearPermissionsCache();
+        $this->actingAs($editor)->postJson(route('admin.products-v2.cells'), $change)->assertOk()->assertJsonPath('results.0.ok', true);
+        $this->assertSame('Dos', $p->fresh()->name);
+    }
+
+    public function test_edicion_en_celda_de_sku_sku_proveedor_reorden_y_medidas(): void
+    {
+        $admin = $this->admin();
+        $sup = \App\Models\Supplier::create(['company_name' => 'Prov', 'contact_name' => 'X', 'phone' => '1', 'email' => 'p@example.com']);
+        $a = $this->makeProduct(['sku' => 'E-1']);
+        $b = $this->makeProduct(['sku' => 'E-2']);
+        $c = $this->makeProduct(['sku' => 'E-3']);
+        DB::table('suppliers_products')->insert(['supplier_id' => $sup->id, 'product_id' => $a->id, 'sku' => 'OLD', 'is_primary' => true, 'created_at' => now(), 'updated_at' => now()]);
+
+        $res = $this->actingAs($admin)->postJson(route('admin.products-v2.cells'), ['changes' => [
+            ['id' => $a->id, 'field' => 'sku', 'value' => 'E-1A'],
+            ['id' => $a->id, 'field' => 'supplier_sku', 'value' => '1129-328'],
+            ['id' => $a->id, 'field' => 'reorder_point', 'value' => '4'],
+            ['id' => $a->id, 'field' => 'weight', 'value' => '12.5'],
+            ['id' => $a->id, 'field' => 'warranty_text', 'value' => '1 año'],
+            ['id' => $b->id, 'field' => 'sku', 'value' => 'E-3'],      // ya lo usa otro
+            ['id' => $b->id, 'field' => 'supplier_sku', 'value' => 'SIN-PROV'],
+            ['id' => $c->id, 'field' => 'reorder_point', 'value' => '-1'],
+        ]])->assertOk();
+        $ok = collect($res->json('results'))->mapWithKeys(fn ($r) => [$r['id'] . ':' . $r['field'] => $r['ok']]);
+        $this->assertFalse($ok[$b->id . ':sku']);
+        $this->assertFalse($ok[$c->id . ':reorder_point']);
+
+        $a->refresh();
+        $this->assertSame('E-1A', $a->sku);
+        $this->assertSame(4, (int) $a->reorder_point);
+        $this->assertEquals(12.5, (float) $a->weight);
+        $this->assertSame('1 año', $a->warranty_text);
+        $this->assertSame('1129-328', DB::table('suppliers_products')->where('product_id', $a->id)->value('sku'));
+        $this->assertSame('SIN-PROV', $b->fresh()->supplier_sku);
+        $this->assertSame('E-2', $b->fresh()->sku);
+
+        // Dos filas con el mismo SKU nuevo en un guardado: se rechazan las dos.
+        $res = $this->actingAs($admin)->postJson(route('admin.products-v2.cells'), ['changes' => [
+            ['id' => $b->id, 'field' => 'sku', 'value' => 'DUP'],
+            ['id' => $c->id, 'field' => 'sku', 'value' => 'DUP'],
+        ]])->assertOk();
+        $this->assertSame([false, false], array_column($res->json('results'), 'ok'));
+        $this->assertSame(0, Products::where('sku', 'DUP')->count());
+
+        // La hoja marca las columnas editables y explica las que no.
+        $cols = collect($this->actingAs($admin)->get(route('admin.products-v2.index'))->viewData('gridConfig')['columns'])->keyBy('key');
+        foreach (['sku', 'supplier_sku', 'supplier_id', 'slug', 'warranty_text', 'reorder_point', 'weight', 'canonical_url'] as $k) {
+            $this->assertTrue($cols[$k]['editable'], $k);
+        }
+        $this->assertFalse($cols['inventory_value']['editable']);
+        $this->assertNotEmpty($cols['inventory_value']['lockReason']);
+    }
+
     public function test_index_renders(): void
     {
         if (!file_exists(resource_path('views/components/sap/page.blade.php'))) {
