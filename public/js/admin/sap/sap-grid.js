@@ -989,7 +989,9 @@
             }
         });
         input.addEventListener('blur', function () { setTimeout(function () { if (self.editor && self.editor.input === input && !self.editor.f4Open) self.commitEditor(true); }, 0); });
-        if (help && openHelp) openHelp();
+        // Columnas de lista (Marca, Categoría, Proveedor, UM, Moneda…): F2 o doble clic abren de una vez el menú
+        // seleccionable (ayuda F4). Si empiezan a teclear, se escribe y la lista del navegador sugiere.
+        if (openHelp && (help || initial == null)) openHelp();
         else if (help && col.type !== 'enum') this.status('«' + (col.title || col.label) + '» no tiene ayuda de búsqueda: escribe el valor', 'info');
     };
 
