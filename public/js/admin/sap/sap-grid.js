@@ -438,8 +438,14 @@
                 '<span class="sap-grid__hb">' +
                 (self.sums.indexOf(c.key) >= 0 ? '<span class="sap-grid__sigma" aria-label="con total">Σ</span>' : '') +
                 '<span class="sap-grid__thlabel">' + esc(c.label) + '</span>' +
-                (self.filters[c.key] ? '<svg width="10" height="10" viewBox="0 0 24 24" fill="#1d4ed8" stroke="#1d4ed8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="filtrada" style="flex-shrink:0"><path d="' + I_FILTER + '"></path></svg>' : '') +
+                (self.filters[c.key] && !self.cfg.headerFilters ? '<svg width="10" height="10" viewBox="0 0 24 24" fill="#1d4ed8" stroke="#1d4ed8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="filtrada" style="flex-shrink:0"><path d="' + I_FILTER + '"></path></svg>' : '') +
                 (sorted ? '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#c2410c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0"><path d="' + (self.sort.dir === 'asc' ? I_UP : I_DOWN) + '"></path></svg>' : '') +
+                // cfg.headerFilters: embudo a la derecha de cada encabezado → menú ordenar / buscar / marcar varios.
+                (self.cfg.headerFilters && (c.filterable || c.sortable)
+                    ? '<button type="button" class="sap-grid__thf' + (self.filters[c.key] ? ' is-on' : '') + '" data-thf="' + esc(c.key) + '" tabindex="-1"' +
+                      ' title="' + esc((self.filters[c.key] ? 'Filtrada · ' : '') + 'Ordenar y filtrar ' + (c.title || c.label)) + '" aria-label="Ordenar y filtrar ' + esc(c.title || c.label) + '">' +
+                      '<svg width="11" height="11" viewBox="0 0 24 24" fill="' + (self.filters[c.key] ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + I_FILTER + '"></path></svg></button>'
+                    : '') +
                 '</span>' +
                 '<span class="sap-grid__resize" role="separator" aria-orientation="vertical" data-resize="' + c.key + '" aria-label="Cambiar ancho de ' + esc(c.title || c.label) + '" title="Arrastra para cambiar el ancho · doble clic restablece"></span></th>';
         });
@@ -687,6 +693,8 @@
 
     Grid.prototype.onClick = function (e) {
         var self = this;
+        var thf = e.target.closest('[data-thf]');
+        if (thf) { e.preventDefault(); e.stopPropagation(); this.openHeadMenu(thf.getAttribute('data-thf'), thf); return; }
         var th = e.target.closest('th[data-sort]');
         if (th && !e.target.closest('[data-resize]')) {
             var key = th.getAttribute('data-sort');
@@ -767,6 +775,139 @@
         this.pendingActive = { r: 0 };
         if (this.cfg.onFiltersChange) this.cfg.onFiltersChange(this.filters);
         return this.load();
+    };
+
+    // ── Menú del encabezado (embudo): ordenar, buscar y marcar varios ──────
+    Grid.prototype.closeHeadMenu = function () {
+        var m = this.headMenu;
+        if (!m) return;
+        this.headMenu = null;
+        m.el.remove();
+        document.removeEventListener('mousedown', m.outside, true);
+        window.removeEventListener('resize', m.close);
+        this.scroll.removeEventListener('scroll', m.close);
+    };
+
+    Grid.prototype.openHeadMenu = function (key, anchor) {
+        var self = this, c = this.col(key);
+        if (!c) return;
+        var reopen = this.headMenu && this.headMenu.key === key;
+        this.closeHeadMenu();
+        if (reopen) return;
+        if (!this.commitEditor()) return;
+        var label = c.title || c.label;
+        var isEnum = c.type === 'enum', isNum = this.isNum(c), isDate = c.type === 'date';
+        var cur = this.filters[key] || '';
+        var el = document.createElement('div');
+        el.className = 'sap-grid__hm';
+        el.setAttribute('role', 'dialog');
+        el.setAttribute('aria-label', 'Ordenar y filtrar ' + label);
+        var lo = isNum ? 'de menor a mayor' : isDate ? 'de la más antigua a la más reciente' : 'de la A a la Z';
+        var hi = isNum ? 'de mayor a menor' : isDate ? 'de la más reciente a la más antigua' : 'de la Z a la A';
+        var sorted = this.sort.col === key ? this.sort.dir : '';
+        var h = '<div class="sap-grid__hm-t">' + esc(label) + '</div>';
+        if (c.sortable) {
+            h += '<button type="button" class="sap-grid__hm-i' + (sorted === 'asc' ? ' is-on' : '') + '" data-hm-sort="asc">' +
+                '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + I_UP + '"></path></svg>Ordenar ' + lo + '</button>' +
+                '<button type="button" class="sap-grid__hm-i' + (sorted === 'desc' ? ' is-on' : '') + '" data-hm-sort="desc">' +
+                '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + I_DOWN + '"></path></svg>Ordenar ' + hi + '</button>';
+        }
+        var opts = [];
+        if (c.filterable) {
+            if (c.sortable) h += '<div class="sap-grid__hm-sep"></div>';
+            if (isEnum) {
+                opts = (c.options || []).map(function (o) { return { v: String(o.value), t: o.label, off: !!o.inactive }; });
+                if (!c.required) opts.push({ v: '__null__', t: '(vacío)' });
+                var picked = String(cur).split(',').filter(function (v) { return v !== ''; });
+                var all = !picked.length;
+                h += '<input type="search" class="sap-grid__hm-q" data-hm-q placeholder="Buscar en ' + esc(label.toLowerCase()) + '…" autocomplete="off">' +
+                    '<label class="sap-grid__hm-c is-all"><input type="checkbox" data-hm-all' + (all ? ' checked' : '') + '> (Seleccionar todo)</label>' +
+                    '<div class="sap-grid__hm-list" data-hm-list>' + opts.map(function (o, i) {
+                        return '<label class="sap-grid__hm-c" data-hm-row="' + i + '"><input type="checkbox" data-hm-v="' + esc(o.v) + '"' +
+                            (all || picked.indexOf(o.v) >= 0 ? ' checked' : '') + '> <span>' + esc(o.t) + (o.off ? ' <i>(inactivo)</i>' : '') + '</span></label>';
+                    }).join('') + '</div>';
+            } else {
+                var ph = isNum ? 'Ej. >10, <=5 o 10-20' : isDate ? 'Ej. >=01/11/2026 o 01/11/2026..30/11/2026' : 'Buscar texto…';
+                var hint = isNum ? 'Número, >, <, >=, <= o rango a-b' : isDate ? 'Fecha DD/MM/AAAA, >=, <= o rango a..b' : 'Contiene el texto';
+                h += '<label class="sap-grid__hm-l">' + esc(hint) + '<input type="text" class="sap-grid__hm-q" data-hm-text value="' + esc(cur) + '" placeholder="' + esc(ph) + '" autocomplete="off"></label>';
+            }
+            h += '<div class="sap-grid__hm-b"><button type="button" class="sap-grid__hm-btn" data-hm-clear' + (cur ? '' : ' disabled') + '>Quitar filtro</button>' +
+                '<button type="button" class="sap-grid__hm-btn is-pri" data-hm-apply>Aplicar</button></div>';
+        } else {
+            h += '<div class="sap-grid__hm-note">Esta columna se calcula: se ordena, pero no se filtra.</div>';
+        }
+        el.innerHTML = h;
+        document.body.appendChild(el);
+        // Posición: bajo el embudo, alineado a la derecha del encabezado, sin salirse de la ventana.
+        var r = anchor.getBoundingClientRect();
+        var w = el.offsetWidth, vh = window.innerHeight;
+        el.style.left = Math.max(6, Math.min(window.innerWidth - w - 6, r.right - w)) + 'px';
+        el.style.top = Math.min(r.bottom + 3, Math.max(6, vh - el.offsetHeight - 6)) + 'px';
+
+        var m = { key: key, el: el };
+        m.close = function () { self.closeHeadMenu(); };
+        m.outside = function (ev) { if (!el.contains(ev.target) && !(ev.target.closest && ev.target.closest('[data-thf="' + key + '"]'))) self.closeHeadMenu(); };
+        document.addEventListener('mousedown', m.outside, true);
+        window.addEventListener('resize', m.close);
+        this.scroll.addEventListener('scroll', m.close);
+        this.headMenu = m;
+
+        var boxes = function () { return Array.prototype.slice.call(el.querySelectorAll('[data-hm-v]')); };
+        var allBox = el.querySelector('[data-hm-all]');
+        var syncAll = function () {
+            if (!allBox) return;
+            var vis = boxes().filter(function (b) { return !b.closest('[data-hm-row]').hidden; });
+            var on = vis.filter(function (b) { return b.checked; }).length;
+            allBox.checked = vis.length > 0 && on === vis.length;
+            allBox.indeterminate = on > 0 && on < vis.length;
+        };
+        if (allBox) {
+            allBox.addEventListener('change', function () {
+                boxes().forEach(function (b) { if (!b.closest('[data-hm-row]').hidden) b.checked = allBox.checked; });
+                syncAll();
+            });
+            el.querySelector('[data-hm-list]').addEventListener('change', syncAll);
+            var q = el.querySelector('[data-hm-q]');
+            q.addEventListener('input', function () {
+                var t = q.value.trim().toLowerCase();
+                el.querySelectorAll('[data-hm-row]').forEach(function (row) { row.hidden = t !== '' && row.textContent.toLowerCase().indexOf(t) < 0; });
+                syncAll();
+            });
+            syncAll();
+        }
+        var done = function (msg, tone) { self.closeHeadMenu(); self.layoutChanged(); if (msg) self.status(msg, tone || 'info'); try { self.focusEl.focus({ preventScroll: true }); } catch (e) {} };
+        var apply = function () {
+            var val = '';
+            if (isEnum) {
+                var q = el.querySelector('[data-hm-q]');
+                var searching = q && q.value.trim() !== '';
+                var on = boxes().filter(function (b) { return b.checked && !(searching && b.closest('[data-hm-row]').hidden); }).map(function (b) { return b.getAttribute('data-hm-v'); });
+                if (!on.length) { self.status('Marca al menos una opción de «' + label + '» o usa «Quitar filtro».', 'warn'); return; }
+                val = on.length === opts.length ? '' : on.join(',');
+            } else {
+                val = String(el.querySelector('[data-hm-text]').value || '').trim();
+                if (val && isNum && !/^(>=|<=|>|<|=)?\s*-?[\d,.$]+$|^-?[\d.]+\s*-\s*-?[\d.]+$/.test(val)) {
+                    self.status('Filtro no válido para «' + label + '». Usa >, <, >=, <=, = o un rango a-b.', 'bad');
+                    return;
+                }
+            }
+            done();
+            self.setFilter(key, val).then(function () {
+                self.status(val ? 'Filtro en ' + label + ': ' + plural(self.total, 'fila', 'filas') : 'Filtro de ' + label + ' quitado', val && !self.total ? 'warn' : (val ? 'ok' : 'info'));
+            });
+        };
+        el.addEventListener('click', function (ev) {
+            var s = ev.target.closest('[data-hm-sort]');
+            if (s) { done(); self.sortBy(key, s.getAttribute('data-hm-sort')); return; }
+            if (ev.target.closest('[data-hm-apply]')) { apply(); return; }
+            if (ev.target.closest('[data-hm-clear]')) { done(); self.setFilter(key, null).then(function () { self.status('Filtro de ' + label + ' quitado', 'info'); }); }
+        });
+        el.addEventListener('keydown', function (ev) {
+            if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); done(); return; }
+            if (ev.key === 'Enter' && ev.target.matches('input[type=text],input[type=search]')) { ev.preventDefault(); apply(); }
+        });
+        var first = el.querySelector('[data-hm-q],[data-hm-text]') || el.querySelector('button');
+        if (first) setTimeout(function () { try { first.focus(); if (first.select) first.select(); } catch (e) {} }, 0);
     };
 
     Grid.prototype.clearFilters = function () {

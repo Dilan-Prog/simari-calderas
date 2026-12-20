@@ -48,6 +48,7 @@
         favoriteUrl: cfg.urls.favorite,
         perPage: cfg.perPageDefault,
         canEdit: !!cfg.canCellEdit,
+        headerFilters: true,   // embudo en cada encabezado (ordenar, buscar, marcar varias marcas…)
         readonlyMsg: cfg.canEdit
             ? 'Tu rol no tiene «Productos: editar en DataTable». Pídelo en Roles y permisos.'
             : 'Tu rol no puede editar productos.',
