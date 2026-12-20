@@ -10,6 +10,7 @@ use App\Models\PaymentMethod;
 use App\Models\Supplier;
 use App\Services\FinanceService;
 use App\Support\PaymentsV2\FichaData;
+use App\Support\SapCatalog;
 use App\Support\SapDate;
 use DomainException;
 use Illuminate\Http\JsonResponse;
@@ -89,9 +90,13 @@ class FichaController extends Controller
     public function store(Request $request): JsonResponse
     {
         $e = [];
-        $dir = (string) $request->input('direction');
-        if (! in_array($dir, ['in', 'out'], true)) {
-            $e['direction'] = 'Elige si es un cobro de cliente o un pago a proveedor.';
+        // «Tipo» manda la clave del tipo de pago (in, out o uno creado en la lupa); su base decide la dirección.
+        $type = (string) $request->input('direction');
+        $types = SapCatalog::paymentTypes();
+        $dir = $types[$type][1] ?? null;
+        $paymentType = $dir && SapCatalog::hasBase() ? $type : null;
+        if (! $dir) {
+            $e['direction'] = 'Elige el tipo: un cobro de cliente o un pago a proveedor.';
             $dir = 'in';
         }
         $partyKey = $dir === 'in' ? 'customer_id' : 'supplier_id';
@@ -177,9 +182,10 @@ class FichaController extends Controller
         }
 
         try {
-            $payment = DB::transaction(function () use ($dir, $partyKey, $partyId, $date, $amount, $cur, $rate, $method, $reference, $notes, $file, $fifo, $alloc) {
+            $payment = DB::transaction(function () use ($dir, $paymentType, $partyKey, $partyId, $date, $amount, $cur, $rate, $method, $reference, $notes, $file, $fifo, $alloc) {
                 $payment = $this->finance->registerPayment([
                     'direction' => $dir,
+                    'payment_type' => $paymentType,
                     $partyKey => $partyId,
                     'payment_date' => $date,
                     'amount' => $amount,

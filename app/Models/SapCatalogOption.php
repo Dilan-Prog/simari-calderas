@@ -14,7 +14,7 @@ class SapCatalogOption extends Model
 {
     protected $table = 'sap_catalog_options';
 
-    protected $fillable = ['catalog', 'code', 'name', 'description', 'is_standard', 'is_active', 'sort_order'];
+    protected $fillable = ['catalog', 'code', 'base', 'name', 'description', 'is_standard', 'is_active', 'sort_order'];
 
     protected $casts = ['is_standard' => 'boolean', 'is_active' => 'boolean', 'sort_order' => 'integer'];
 

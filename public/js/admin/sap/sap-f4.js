@@ -803,6 +803,8 @@ var lk = (state.meta && state.meta.locked) || {};
                         for (var i = 0; i < sel.options.length; i++) if (sel.options[i].value === v) { opt = sel.options[i]; break; }
                         if (!opt) { opt = document.createElement('option'); opt.value = v; sel.appendChild(opt); }
                         if (r.label) opt.textContent = r.label;
+                        // dataAttrs del servidor (p. ej. {base:'out'} del tipo de pago) → data-* del <option>.
+                        if (r.dataAttrs) Object.keys(r.dataAttrs).forEach(function (k) { opt.setAttribute('data-' + k, String(r.dataAttrs[k])); });
                         choose(v);
                     },
                     onClose: function () { try { btn.focus(); } catch (e) {} }

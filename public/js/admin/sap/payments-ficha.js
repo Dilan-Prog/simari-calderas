@@ -33,7 +33,12 @@
             var picker = SAP.files && SAP.files.picker ? SAP.files.picker({ accept: '.jpg,.jpeg,.png,.webp,.pdf', exts: ['jpg', 'jpeg', 'png', 'webp', 'pdf'], help: 'JPG, PNG, WEBP o PDF · máx. 5 MB' }) : null;
             if (picker) document.getElementById('pmfProofPicker').appendChild(picker.el);
             var docs = [];
-            var dir = function () { return dirSel.value === 'out' ? 'out' : 'in'; };
+            // El <option> del tipo trae data-base = in|out (tipos creados en la lupa: Anticipo, Devolución…).
+            var dir = function () {
+                var o = dirSel.options[dirSel.selectedIndex];
+                var b = (o && o.getAttribute('data-base')) || dirSel.value;
+                return b === 'out' ? 'out' : 'in';
+            };
             var partySel = function () { return fld(dir() === 'in' ? 'customer_id' : 'supplier_id'); };
 
             var syncDir = function () {
