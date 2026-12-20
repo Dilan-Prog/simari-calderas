@@ -264,12 +264,12 @@ class QuoteV2Presenter
                 'warranties' => \App\Models\QuoteWarranty::activeNames(),
                 // Forma de pago activa => anticipo % (o null): al elegirla en la F4 se llena «Anticipo».
                 'payment_terms' => (object) \App\Models\QuotePaymentTerm::activeMap(),
-                'shipping_methods' => collect(QuoteCatalogs::SHIPPING_METHODS)->map(fn ($v, $k) => ['id' => $k, 'label' => $v[0], 'description' => $v[1]])->values(),
-                'sat_payment_methods' => QuoteCatalogs::SAT_PAYMENT_METHODS,
-                'sat_payment_forms' => QuoteCatalogs::SAT_PAYMENT_FORMS,
+                'shipping_methods' => collect(QuoteCatalogs::shippingMethods())->map(fn ($v, $k) => ['id' => $k, 'label' => $v[0], 'description' => $v[1]])->values(),
+                'sat_payment_methods' => QuoteCatalogs::satPaymentMethods(),
+                'sat_payment_forms' => QuoteCatalogs::satPaymentForms(),
                 'cfdi_uses' => QuoteCatalogs::cfdiUses(),
                 'tax_regimes' => QuoteCatalogs::taxRegimes(),
-                'isr_rates' => QuoteCatalogs::ISR_RATES,
+                'isr_rates' => QuoteCatalogs::isrRates(),
             ],
             'permissions' => [
                 'create' => $user->hasPermission('quotes', 'create'),

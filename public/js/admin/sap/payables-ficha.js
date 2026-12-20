@@ -110,7 +110,7 @@
         SAP.payablesPayment.open({
             url: C.payUrl, title: 'Registrar pago · ' + C.number,
             sub: C.supplierName + ' · saldo ' + money(C.balance) + ' ' + C.currency + (C.daysOver > 0 && C.open ? ' · vencida hace ' + C.daysOver + ' días' : ''),
-            balance: C.balance, currency: C.currency, today: C.today, methods: C.methods || [], accounts: C.accounts || [],
+            balance: C.balance, currency: C.currency, today: C.today, methods: C.methods || [], methodsUrl: C.methodsUrl || null, accounts: C.accounts || [],
             onDone: function (d) { flash(d.message, 'ok'); go(d.redirect); }
         });
     }

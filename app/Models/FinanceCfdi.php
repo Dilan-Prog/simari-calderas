@@ -63,9 +63,9 @@ class FinanceCfdi extends Model
             'issue_date' => ['nullable', 'date'],
             'receiver_rfc' => ['nullable', 'string', 'regex:' . CfdiXml::RFC_PATTERN],
             'issuer_rfc' => ['nullable', 'string', 'regex:' . CfdiXml::RFC_PATTERN],
-            'cfdi_use' => ['nullable', 'string', 'in:' . implode(',', array_keys(CfdiXml::USO_CFDI))],
-            'payment_method' => ['nullable', 'string', 'in:' . implode(',', array_keys(CfdiXml::METODO_PAGO))],
-            'payment_form' => ['nullable', 'string', 'in:' . implode(',', array_keys(CfdiXml::FORMA_PAGO))],
+            'cfdi_use' => ['nullable', 'string', \Illuminate\Validation\Rule::in(array_keys(\App\Support\SapCatalog::map('cfdi-uses')))],
+            'payment_method' => ['nullable', 'string', \Illuminate\Validation\Rule::in(array_keys(\App\Support\SapCatalog::map('sat-payment-methods')))],
+            'payment_form' => ['nullable', 'string', \Illuminate\Validation\Rule::in(array_keys(\App\Support\SapCatalog::map('sat-payment-forms')))],
             'total' => ['nullable', 'numeric', 'gt:0', 'max:99999999'],
         ];
     }
