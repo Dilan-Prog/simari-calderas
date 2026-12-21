@@ -791,6 +791,52 @@
             syncDocCount();
             refreshAll();
         });
+        /* Con un archivo por guardar, el «Quitar» de lo guardado se oculta (ya está el «Quitar» de la selección). */
+        var removeBtn = qs('[data-doc-remove]', li);
+        if (removeBtn) {
+            new MutationObserver(function () { removeBtn.hidden = !clear.hidden; })
+                .observe(clear, { attributes: true, attributeFilter: ['hidden'] });
+
+            /* «Quitar» del documento guardado (también el PDF roto): se borra al momento, previa confirmación. */
+            removeBtn.addEventListener('click', function () {
+                if (IS_VIEW || !C.canEdit) { status('Toca «Editar» para cambiar los documentos.', 'info'); return; }
+                var label = removeBtn.getAttribute('data-doc-label') || 'documento';
+                var file = removeBtn.getAttribute('data-doc-file') || '';
+                var broken = li.classList.contains('is-broken');
+                confirmBox({
+                    title: '¿Quitar ' + label.toLowerCase() + '?',
+                    message: (file ? '«' + file + '» ' : 'El documento ') + 'deja de estar en este producto' +
+                        (broken ? ' (el archivo ya no estaba en el servidor).' : '. Si ningún otro producto lo usa, el archivo se borra del servidor.') +
+                        ' Se quita al momento, sin esperar a «Guardar».',
+                    confirmLabel: 'Quitar', danger: true
+                }).then(function (ok) {
+                    if (!ok) return;
+                    removeBtn.disabled = true;
+                    fetch(removeBtn.getAttribute('data-url'), {
+                        method: 'DELETE', credentials: 'same-origin',
+                        headers: { Accept: 'application/json', 'X-CSRF-TOKEN': C.csrf, 'X-Requested-With': 'XMLHttpRequest' }
+                    }).then(function (r) {
+                        return r.json().catch(function () { return {}; }).then(function (d) {
+                            if (!r.ok || d.ok !== true) throw new Error(d.message || 'No se pudo quitar el documento.');
+                            return d;
+                        });
+                    }).then(function (d) {
+                        li.classList.remove('has-doc', 'is-broken');
+                        original = '<span class="sapf-muted">Sin archivo</span>';
+                        if (clear.hidden) nameBox.innerHTML = original;
+                        var pick = qs('.sapf-doc-pick', li);
+                        if (pick && pick.firstChild && pick.firstChild.nodeType === 3) pick.firstChild.nodeValue = 'Subir PDF';
+                        removeBtn.remove();
+                        C.brokenDocs = d.brokenDocs || [];
+                        syncDocCount();
+                        status(d.message || 'Documento quitado.', 'ok');
+                    }).catch(function (err) {
+                        removeBtn.disabled = false;
+                        status(err.message, 'bad');
+                    });
+                });
+            });
+        }
     });
 
     /* ───────────── imágenes ───────────── */

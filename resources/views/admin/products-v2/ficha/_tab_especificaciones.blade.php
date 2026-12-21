@@ -52,12 +52,13 @@
         <ul class="sapf-docs">
             @foreach ($documentSlots as $field => [$type, $label, $accept])
                 @php $doc = $product->documents->firstWhere('type', $type); @endphp
-                <li class="sapf-doc {{ $doc ? 'has-doc' : '' }}" id="fld-{{ $field }}" data-field="{{ $field }}" data-tab="especificaciones">
+                @php $docBroken = $doc && $doc->fileMissing(); @endphp
+                <li class="sapf-doc {{ $doc ? 'has-doc' : '' }} {{ $docBroken ? 'is-broken' : '' }}" id="fld-{{ $field }}" data-field="{{ $field }}" data-tab="especificaciones">
                     <span class="sapf-doc-ico" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg></span>
                     <span class="sapf-doc-txt"><span class="sapf-doc-label">{{ $label }}</span>
                     <span class="sapf-doc-file" data-doc-name>
-                        @if ($doc && $doc->fileMissing())
-                            <span class="sapf-doc-broken" title="El archivo ya no está en el servidor">⚠ PDF roto: {{ $doc->original_name ?: 'documento' }} · vuelve a subirlo</span>
+                        @if ($docBroken)
+                            <span class="sapf-doc-broken" title="El archivo ya no está en el servidor ({{ $doc->path }})">⚠ PDF roto: {{ $doc->original_name ?: 'documento' }} · vuelve a subirlo o quítalo</span>
                         @elseif ($doc)
                             <a href="{{ $doc->url }}" target="_blank" rel="noopener">{{ $doc->original_name ?: 'Ver documento' }}</a>
                         @else
@@ -72,6 +73,13 @@
                     <button type="button" class="sapf-btn sapf-doc-reuse" data-doc-existing title="Elegir un documento que ya está en otro producto (F4)">Usar existente</button>
                     <input type="hidden" name="doc_existing[{{ $field }}]" value="" data-doc-existing-id>
                     <button type="button" class="sapf-btn is-danger-outline" data-doc-clear hidden>Quitar</button>
+                    {{-- Quita el documento guardado (roto o no) al momento: borra el renglón y el archivo si nadie más lo usa. --}}
+                    @if ($doc && ($canEdit ?? false) && ! ($isCreate ?? false))
+                        <button type="button" class="sapf-btn is-danger-outline sapf-doc-remove" data-doc-remove
+                            data-url="{{ route('admin.products-v2.documents.destroy', ['id' => $product->id, 'doc' => $doc->id]) }}"
+                            data-doc-label="{{ $label }}" data-doc-file="{{ $doc->original_name ?: basename((string) $doc->path) }}"
+                            title="Quitar este documento del producto">Quitar</button>
+                    @endif
                 </li>
             @endforeach
         </ul>

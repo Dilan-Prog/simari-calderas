@@ -276,7 +276,7 @@
     "isEntry": true
   },
   "resources/css/frontend/shop/account.css": {
-    "file": "assets/account-KazgCQG5.css",
+    "file": "assets/account--8OaqlNn.css",
     "src": "resources/css/frontend/shop/account.css",
     "isEntry": true
   },
@@ -313,6 +313,16 @@
   "resources/css/frontend/shop/product-detail.css": {
     "file": "assets/product-detail-DNBhUzRS.css",
     "src": "resources/css/frontend/shop/product-detail.css",
+    "isEntry": true
+  },
+  "resources/css/frontend/shop/reviews-page.css": {
+    "file": "assets/reviews-page-BuMbptBK.css",
+    "src": "resources/css/frontend/shop/reviews-page.css",
+    "isEntry": true
+  },
+  "resources/css/frontend/shop/reviews.css": {
+    "file": "assets/reviews-DhG3l5Ko.css",
+    "src": "resources/css/frontend/shop/reviews.css",
     "isEntry": true
   },
   "resources/css/frontend/shop/service-page.css": {
@@ -548,7 +558,7 @@
     "isEntry": true
   },
   "resources/js/admin/service-page-live-editor.js": {
-    "file": "assets/service-page-live-editor-MKqOfkHf.js",
+    "file": "assets/service-page-live-editor-BVT2Qx1F.js",
     "name": "service-page-live-editor",
     "src": "resources/js/admin/service-page-live-editor.js",
     "isEntry": true,
@@ -657,7 +667,7 @@
     "isEntry": true
   },
   "resources/js/frontend/shop/account.js": {
-    "file": "assets/account-qdgjIGxT.js",
+    "file": "assets/account-CCWsRLRF.js",
     "name": "account",
     "src": "resources/js/frontend/shop/account.js",
     "isEntry": true,
@@ -745,6 +755,12 @@
     "imports": [
       "_alpine-init-Do7It14V.js"
     ]
+  },
+  "resources/js/frontend/shop/reviews.js": {
+    "file": "assets/reviews-DA-7uhTw.js",
+    "name": "reviews",
+    "src": "resources/js/frontend/shop/reviews.js",
+    "isEntry": true
   },
   "resources/js/frontend/shop/service-page.js": {
     "file": "assets/service-page-C_ZKH1Ih.js",

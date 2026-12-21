@@ -13,7 +13,7 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class MediaServeController extends Controller
 {
-    private const ALLOWED_FOLDERS = ['products', 'service-reports', 'product-documents', 'uploads'];
+    private const ALLOWED_FOLDERS = ['products', 'service-reports', 'product-documents', 'uploads', 'review-photos'];
 
     public function show(string $path): Response
     {

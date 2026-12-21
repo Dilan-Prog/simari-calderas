@@ -177,11 +177,13 @@
             'saveUrl' => route('admin.collections.live-editor.save', $collection),
             'generalUrl' => route('admin.collections.live-editor.general', $collection),
             'settingsUrl' => route('admin.collections.live-editor.settings', $collection),
+            'previewCountUrl' => route('admin.collections.live-editor.preview-count', $collection),
             'productsSearchUrl' => route('admin.collections.products.search'),
             'productsAddUrl' => route('admin.collections.products.add', $collection),
             'productsRemoveUrlTemplate' => route('admin.collections.products.remove', [$collection, '__ID__']),
             'productsReorderUrl' => route('admin.collections.products.reorder', $collection),
             'linkSearchUrl' => route('admin.links.destinations'),
+            'internalLinksUrl' => route('admin.collections.internal-links', $collection),
             'redirectsUrl' => Route::has('admin.redirects-v2.index')
                 ? route('admin.redirects-v2.index', ['q' => '/coleccion/'])
                 : null,
@@ -215,6 +217,8 @@
                 'products' => $collection->manualProducts->map(fn ($p) => [
                     'id' => $p->id, 'name' => $p->name, 'sku' => $p->sku, 'thumb' => $p->cover_image_url,
                 ])->values(),
+                // Grupos de condiciones + incluir/excluir a mano (automáticas). Ver Collection::editorConditionsState().
+                'conditions' => $collection->editorConditionsState(),
             ],
             'sections' => $collection->sections->sortBy('sort_order')->map(fn ($s) => [
                 'id' => $s->id,

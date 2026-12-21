@@ -1277,6 +1277,13 @@ Route::controller(CollectionController::class)
         Route::put('/{collection}/editor-en-vivo', 'liveEditorSave')->name('live-editor.save')->middleware('permission:collections,edit');
         Route::put('/{collection}/editor-en-vivo/general', 'liveEditorGeneral')->name('live-editor.general')->middleware('permission:collections,edit');
         Route::put('/{collection}/editor-en-vivo/ajustes', 'liveEditorSettings')->name('live-editor.settings')->middleware('permission:collections,edit');
+        Route::post('/{collection}/editor-en-vivo/conteo', 'liveEditorPreviewCount')->name('live-editor.preview-count')->middleware('permission:collections,edit');
+        // Enlaces internos a la URL anterior tras cambiar el slug (?old=slug-anterior)
+        Route::get('/{collection}/enlaces-internos', 'internalLinks')->name('internal-links')->middleware('permission:collections,edit');
+        Route::post('/{collection}/enlaces-internos', 'updateInternalLinks')->name('internal-links.update')->middleware('permission:collections,edit');
+        // Colecciones automáticas: incluir/excluir un producto a mano (sin tocar sus etiquetas).
+        Route::post('/{collection}/excepciones', 'storeOverride')->name('overrides.store')->middleware('permission:collections,edit');
+        Route::delete('/{collection}/excepciones/{product}', 'destroyOverride')->name('overrides.destroy')->middleware('permission:collections,edit');
         Route::get('/{collection}/productos', 'show')->name('show');
         Route::post('/{collection}/productos', 'addProduct')->name('products.add')->middleware('permission:collections,edit');
         Route::delete('/{collection}/productos/{product}', 'removeProduct')->name('products.remove')->middleware('permission:collections,delete');

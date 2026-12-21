@@ -115,6 +115,11 @@ Route::post('/finalizar-pedido/pago/mercadopago/{order:order_number}/checkout-pr
 Route::get('/finalizar-pedido/pago/mercadopago/{order:order_number}/gracias', [MercadoPagoCheckoutController::class, 'thanks'])->name('checkout.payment.mercadopago.thanks')->middleware(['throttle:30,1', 'deny.portal.member']);
 Route::get('/finalizar-pedido/pago/mercadopago/{order:order_number}/reintentar/{payment}', [MercadoPagoCheckoutController::class, 'retry'])->name('checkout.payment.mercadopago.retry')->middleware(['signed', 'deny.portal.member']);
 Route::get('/producto/{slug}', [ShopProductController::class, 'show'])->name('product.show');
+// Reseñas de productos (21 dic 2026): «Ver todas» de la ficha, enlace del pedido /r/{token} (sin iniciar sesión,
+// límite de envíos + honeypot). Ver App\Http\Controllers\Frontend\Shop\ProductReviewController.
+Route::get('/producto/{slug}/opiniones', [\App\Http\Controllers\Frontend\Shop\ProductReviewController::class, 'productPage'])->name('product.reviews')->middleware('throttle:60,1');
+Route::get('/r/{token}', [\App\Http\Controllers\Frontend\Shop\ProductReviewController::class, 'link'])->name('reviews.link')->where('token', '[A-Za-z0-9\-]{6,40}')->middleware('throttle:60,1');
+Route::post('/r/{token}', [\App\Http\Controllers\Frontend\Shop\ProductReviewController::class, 'submitLink'])->name('reviews.link.submit')->where('token', '[A-Za-z0-9\-]{6,40}')->middleware('throttle:10,1');
 Route::get('/coleccion/{slug}', [ShopCollectionController::class, 'show'])->name('collection.show');
 // Arquitectura de 3 niveles (hub → categoría → servicio), todas resueltas
 // por ServicePage vía page_type/parent_id — ver ShopServicePageController.

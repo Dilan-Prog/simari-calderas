@@ -88,6 +88,9 @@
                 if (c.render === 'pill') {
                     var lk = c.labelKey || (c.key + '_label'), tk = c.toneKey || (c.key + '_tone');
                     sp.innerHTML = pill(row[lk], row[tk], c.dot !== false);
+                } else if (c.render === 'stars') {
+                    var n = Math.max(0, Math.min(5, parseInt(row[c.key], 10) || 0));
+                    sp.innerHTML = '<span class="lgx-stars" role="img" aria-label="' + n + ' de 5 estrellas"><span class="lgx-stars__on">' + '★★★★★'.slice(0, n) + '</span>' + '★★★★★'.slice(0, 5 - n) + '</span>';
                 } else if (c.render === 'badge') {
                     sp.innerHTML = '<span class="lgx-badge" style="background:' + esc(row.bg_color || '#f0f1f3') + ';color:' + esc(row.text_color || '#374151') + '">' + esc(row.initials || '—') + '</span>';
                 } else if (c.titleKey && row[c.titleKey]) {
@@ -485,7 +488,7 @@
             case 'driver': driverDialog(ids); break;
             case 'export': exportCsv(ids); break;
             case 'link': go(def.url); break;
-            case 'post': postBulk({ action: def.action || def.id, ids: ids }); break;
+            case 'post': if (def.motivos) motivoDialog(def, ids); else postBulk({ action: def.action || def.id, ids: ids }); break;
         }
     }
     function postBulk(body) {
@@ -498,6 +501,27 @@
             status(d.message || 'Listo', d.skipped && d.skipped.length ? 'warn' : 'ok', { timeout: 9000 });
             grid.setChecked([]); grid.reload();
             return true;
+        });
+    }
+    // Acción en lote que pide motivo (M.bulk[].motivos, p. ej. Reseñas: Rechazar / Ocultar): diálogo con el motivo (F4).
+    function motivoDialog(def, ids) {
+        var box = document.createElement('div');
+        box.className = 'lgx-dlg';
+        box.innerHTML = '<p class="sap-confirm__msg">' + esc(plural(ids.length, N.one + ' seleccionada', N.many + ' seleccionadas')) + '. ' + esc(def.title || '') + '</p>' +
+            '<label class="sap-label">Motivo</label>' + selectHtml('motivo', def.motivos, '', 'Elige un motivo…') +
+            '<span class="lgx-dlg__err" role="alert" hidden></span>';
+        var err = box.querySelector('.lgx-dlg__err');
+        SAP.dialog.open({
+            title: def.label, content: box, layer: 'confirm', width: 440,
+            buttons: [
+                { id: 'cancel', label: 'Cancelar' },
+                { id: 'ok', label: def.label, primary: true, onClick: function () {
+                    var el = box.querySelector('[name="motivo"]');
+                    var m = el ? String(el.value || '').trim() : '';
+                    if (!m) { err.textContent = 'Elige el motivo.'; err.hidden = false; return false; }
+                    return postBulk({ action: def.action || def.id, ids: ids, motivo: m });
+                } }
+            ]
         });
     }
     function askDelete(ids) {
@@ -608,6 +632,7 @@
             if (it.action === 'delete') { askDelete([row.id]); return; }
             if (it.action === 'status') { statusDialog([row.id]); return; }
             if (it.action === 'post') { postRow(it, row); return; }
+            if (it.action === 'bulk') { runBulk(BULK[it.bulk], [row.id]); return; }
             if (it.url) go(it.url);
         });
         el.addEventListener('keydown', function (e) {
@@ -757,6 +782,7 @@
     function cellText(r, c) {
         if (c.render === 'pill') return r[c.labelKey || (c.key + '_label')] || '';
         if (c.render === 'badge') return r.initials || '';
+        if (c.render === 'stars') return r[c.labelKey || (c.key + '_label')] || '';
         if (c.type === 'enum' && c.labelKey) return r[c.labelKey] || '';
         return r[c.key] == null ? '' : String(r[c.key]);
     }

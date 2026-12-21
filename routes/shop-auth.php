@@ -39,6 +39,12 @@ Route::prefix('cuenta')->name('shop.')->group(function () {
     Route::middleware(['auth:customer', 'deny.portal.member'])->group(function () {
         Route::get('/', [AccountController::class, 'index'])->name('account');
 
+        // «Mis compras» → Calificar un producto entregado (mismo formulario que el enlace /r/{token}, origen «Cuenta»).
+        Route::get('calificar/{type}/{order}/{product}', [\App\Http\Controllers\Frontend\Shop\ProductReviewController::class, 'rate'])
+            ->whereIn('type', ['store', 'sales'])->whereNumber('order')->whereNumber('product')->name('reviews.rate');
+        Route::post('calificar/{type}/{order}/{product}', [\App\Http\Controllers\Frontend\Shop\ProductReviewController::class, 'submitRate'])
+            ->whereIn('type', ['store', 'sales'])->whereNumber('order')->whereNumber('product')->middleware('throttle:10,1')->name('reviews.rate.store');
+
         // Solicitud de acceso al portal de servicios (wizard con autosave)
         Route::post('portal/solicitud/respuesta', [PortalRequestController::class, 'answer'])->name('portal-request.answer');
         Route::post('portal/solicitud/finalizar', [PortalRequestController::class, 'finish'])->name('portal-request.finish');

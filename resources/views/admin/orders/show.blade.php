@@ -43,6 +43,10 @@
         <div class="orders-detail-actions">
             <a href="{{ route('admin.orders.index') }}" class="button-secondary size-adjustment">Volver</a>
             <button type="button" class="button-secondary size-adjustment" onclick="window.print()">Imprimir</button>
+            @if (\App\Support\ProductReviews::supported() && auth()->user()?->hasPermission('orders', 'edit'))
+                {{-- Reseñas de productos: enlace único /r/{token} del pedido (diálogo en js/admin/product-reviews-request.js). --}}
+                <button type="button" class="button-secondary size-adjustment ordshow-rv-btn" data-rv-request="{{ route('admin.product-reviews.request.prepare', ['store', $order->id]) }}" title="Generar el enlace para que el cliente califique los productos">Pedir reseña</button>
+            @endif
             <button type="button" class="js-open-status-modal orders-status-trigger" title="Cambiar estatus"
                 data-order-id="{{ $order->id }}"
                 data-folio="{{ $order->order_number }}"
@@ -483,3 +487,12 @@
 })();
 </script>
 @endpush
+
+@if (\App\Support\ProductReviews::supported())
+    @push('styles')
+        <link rel="stylesheet" href="{{ asset('css/admin/sap/product-reviews.css') }}?v={{ @filemtime(public_path('css/admin/sap/product-reviews.css')) }}">
+    @endpush
+    @push('scripts')
+        <script src="{{ asset('js/admin/product-reviews-request.js') }}?v={{ @filemtime(public_path('js/admin/product-reviews-request.js')) }}"></script>
+    @endpush
+@endif

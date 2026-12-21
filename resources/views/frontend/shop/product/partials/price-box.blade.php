@@ -39,6 +39,13 @@
         @include('frontend.shop.partials.share-button', ['url' => route('product.show', $product->slug), 'title' => $resolvedName])
     </div>
     <h1 class="product-price-box__title">{{ $resolvedName }}</h1>
+    @if (! empty($rvSummary))
+        {{-- Reseñas de productos: promedio y liga a «Opiniones de clientes» (solo con reseñas publicadas). --}}
+        <a class="eq-rv-mini" href="#opiniones" aria-label="{{ number_format($rvSummary['avg'], 1) }} de 5 estrellas, {{ $rvSummary['count'] }} opiniones">
+            <span class="eq-rvs" aria-hidden="true"><span class="eq-rvs__bg">★★★★★</span><span class="eq-rvs__fg" style="width:{{ $rvSummary['avg'] / 5 * 100 }}%">★★★★★</span></span>
+            <b>{{ number_format($rvSummary['avg'], 1) }}</b> <u>{{ $rvSummary['count'] }} {{ $rvSummary['count'] === 1 ? 'opinión' : 'opiniones' }}</u>
+        </a>
+    @endif
 
     @if ($product->availability === 'on_order' && $product->lead_time_text)
         <div class="product-price-box__shipping-note">
