@@ -112,7 +112,8 @@ export function renderCollectionGeneralPanel(ctx) {
                 <span>Redirigir la URL anterior (301) si cambias el slug
                     <small style="display:block;color:#6B7280;font-size:12px;">Quien entre a /coleccion/<span id="leColOldSlug">${escHtml(generalData.slug)}</span> llegará a la nueva URL. ${ctx.DATA && ctx.DATA.redirectsUrl ? `<a href="${escHtml(ctx.DATA.redirectsUrl)}" target="_blank" rel="noopener">Administrar redirecciones</a>` : ''}</small>
                 </span>
-            </label>`)}
+            </label>
+            <div id="leColLinks" style="display:none;margin-top:8px;padding:8px 10px;border:1px solid #E5E7EB;border-radius:6px;background:#F9FAFB;font-size:13px;color:#374151;"></div>`)}
         ${field('Descripción', `<textarea class="users-manager-input client-modal-textarea" id="leColDesc" rows="3">${escHtml(generalData.description)}</textarea>`)}
         ${field('URL de imagen', imgField('leColImage', generalData.image_url, 'https://...'))}
         ${field('ALT de la imagen principal', `<input type="text" class="users-manager-input" id="leColImageAlt" maxlength="255" value="${escHtml(generalData.image_alt ?? '')}" placeholder="Describe la imagen (accesibilidad y SEO)">`)}
@@ -258,6 +259,7 @@ async function saveCollectionGeneral(ctx) {
             const liveLink = document.getElementById('leViewLiveLink');
             if (liveLink && generalData.public_path) liveLink.href = window.location.origin + generalData.public_path;
 
+            renderInternalLinksNotice(ctx, data.internal_links || null);
             toast(ctx, 'Información general guardada.');
             ctx.schedulePreview();
         } else if (res.status === 422) {
@@ -282,6 +284,63 @@ async function saveCollectionGeneral(ctx) {
         btn.disabled = false;
         btn.textContent = originalText;
     }
+}
+
+/**
+ * Aviso bajo el slug tras cambiarlo: cuántos enlaces internos apuntan aún a
+ * /coleccion/{viejo}, la lista (tipo + nombre + Editar) y el botón
+ * «Actualizar enlaces» que los reescribe a la URL nueva.
+ * info = {links, pages, items:[{type,name,links,edit_url}], path, old_slug, new_path} | null
+ */
+function renderInternalLinksNotice(ctx, info) {
+    const { editPanel, DATA, escHtml, csrfToken } = ctx;
+    const box = editPanel.querySelector('#leColLinks');
+    if (!box) return;
+    if (!info) return; // sin cambio de slug: se deja el aviso anterior (si lo hay)
+    box.style.display = 'block';
+
+    if (!info.links) {
+        box.innerHTML = `<span style="color:#6B7280;">Ningún enlace interno apunta a ${escHtml(info.path)}.</span>`;
+        return;
+    }
+
+    const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+    const rows = (info.items || []).map((it) => `
+        <li style="margin:2px 0;">
+            <span style="color:#6B7280;">${escHtml(it.type)}:</span> ${escHtml(it.name)}
+            ${it.links > 1 ? `<span style="color:#6B7280;">(${it.links})</span>` : ''}
+            ${it.edit_url ? `<a href="${escHtml(it.edit_url)}" target="_blank" rel="noopener" style="margin-left:4px;">Editar</a>` : ''}
+        </li>`).join('');
+    const more = info.pages > (info.items || []).length
+        ? `<li style="color:#6B7280;">… y ${info.pages - info.items.length} más</li>` : '';
+
+    box.innerHTML = `
+        <div style="font-weight:600;color:#92400E;">${plural(info.links, 'enlace', 'enlaces')} en ${plural(info.pages, 'página', 'páginas')} ${info.links === 1 ? 'apunta' : 'apuntan'} a ${escHtml(info.path)}</div>
+        <ul style="margin:6px 0 8px;padding-left:18px;max-height:160px;overflow:auto;">${rows}${more}</ul>
+        <button type="button" id="leColLinksUpdate" class="live-editor-btn live-editor-btn--outline">Actualizar enlaces</button>
+        <small style="display:block;margin-top:4px;color:#6B7280;font-size:12px;">Se cambiarán a ${escHtml(info.new_path || '')}</small>`;
+
+    const btn = box.querySelector('#leColLinksUpdate');
+    btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        btn.textContent = 'Actualizando...';
+        try {
+            const res = await fetch(DATA.internalLinksUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
+                body: JSON.stringify({ old: info.old_slug }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error((data.errors && Object.values(data.errors).flat()[0]) || data.message || 'error');
+            box.innerHTML = `<span style="color:#065F46;">Se ${data.updated === 1 ? 'actualizó' : 'actualizaron'} ${plural(data.updated, 'enlace', 'enlaces')} en ${plural(data.pages, 'página', 'páginas')} a ${escHtml(data.new_path)}.</span>`;
+            toast(ctx, 'Enlaces actualizados.');
+            ctx.schedulePreview();
+        } catch (err) {
+            btn.disabled = false;
+            btn.textContent = 'Actualizar enlaces';
+            toast(ctx, 'No se pudieron actualizar los enlaces' + (err && err.message && err.message !== 'error' ? ': ' + err.message : '.'), 'error');
+        }
+    });
 }
 
 // ════════════════════════════════════════════════════════════════════

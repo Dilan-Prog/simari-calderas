@@ -182,6 +182,7 @@
             'productsRemoveUrlTemplate' => route('admin.collections.products.remove', [$collection, '__ID__']),
             'productsReorderUrl' => route('admin.collections.products.reorder', $collection),
             'linkSearchUrl' => route('admin.links.destinations'),
+            'internalLinksUrl' => route('admin.collections.internal-links', $collection),
             'redirectsUrl' => Route::has('admin.redirects-v2.index')
                 ? route('admin.redirects-v2.index', ['q' => '/coleccion/'])
                 : null,
