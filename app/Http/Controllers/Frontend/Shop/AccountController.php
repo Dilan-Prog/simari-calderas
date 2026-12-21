@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Frontend\Shop;
 
 use App\Http\Controllers\Controller;
 use App\Support\CustomerOrderPresenter;
+use App\Support\ProductReviews;
 use Illuminate\Support\Facades\Auth;
 
 class AccountController extends Controller
@@ -24,6 +25,9 @@ class AccountController extends Controller
         $orders = CustomerOrderPresenter::forCustomer($customer->id, self::ORDERS_LIMIT);
         $ordersHasMore = $orders->count() >= self::ORDERS_LIMIT;
 
-        return view('frontend.shop.account.index', compact('customer', 'orders', 'ordersHasMore'));
+        // «Mis compras»: productos entregados para calificar (Reseñas de productos; vacío si la migración no ha corrido).
+        $purchases = ProductReviews::purchasesFor($customer);
+
+        return view('frontend.shop.account.index', compact('customer', 'orders', 'ordersHasMore', 'purchases'));
     }
 }

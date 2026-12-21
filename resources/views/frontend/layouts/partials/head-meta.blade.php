@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>@yield('title')</title>
 <meta name="description" content="@yield('description', 'Equiterm Industries con 35 años de experiencia en ingeniería térmica industrial. Diseñamos, instalamos y mantenemos sistemas de calderas, calentadores y tratamiento de agua para los sectores industrial, alimentario, hotelero y metalmecánico. Soporte técnico especializado disponible 24/7.')" />
-<meta name="robots" content="index,follow" />
+<meta name="robots" content="@yield('robots', 'index,follow')" />
 <meta name="author" content="Equiterm Industries" />
 <meta name="theme-color" content="#1a2940" />
 <meta name="google-site-verification" content="B_dbp2j3sqJ2DiovD6PaWCMgvrD_dh-GRtEW3pILS78" />

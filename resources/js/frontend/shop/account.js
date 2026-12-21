@@ -25,6 +25,7 @@ Alpine.data('accountPortal', () => ({
 
     hashMap: {
         '#pedidos': 'pedidos',
+        '#compras': 'compras',
         '#direcciones': 'direcciones',
         '#pagos': 'pagos',
         '#favoritos': 'favoritos',
