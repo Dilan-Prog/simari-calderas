@@ -7,6 +7,7 @@ use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Collection;
 use App\Models\CollectionRule;
+use App\Models\CollectionRuleGroup;
 use App\Models\CollectionSection;
 use App\Models\Products;
 use App\Support\InternalLinks;
@@ -614,6 +615,86 @@ class CollectionController extends Controller
             'match_type' => $collection->match_type,
             'rules'      => $collection->rules()->orderBy('id')->get(['id', 'field', 'operator', 'value']),
             'conditions' => $collection->editorConditionsState(),
+        ]);
+    }
+
+    /**
+     * Conteo en vivo del panel «Tipo y reglas» (sin guardar nada): cuántos productos visibles
+     * coinciden con los grupos del borrador y cuántos quedan tras sumar incluidos y restar excluidos.
+     * Mismo cuerpo que «ajustes»: `{match_type, groups, include_ids, exclude_ids}`.
+     */
+    public function liveEditorPreviewCount(Request $request, Collection $collection)
+    {
+        $request->validate(['match_type' => 'nullable|in:all,any']);
+        $this->validateConditionsInput($request);
+
+        $matchType = $request->input('match_type') === 'any' ? 'any' : 'all';
+        $groups = [];
+        foreach (array_values((array) $request->input('groups', [])) as $group) {
+            $rules = [];
+            foreach (array_values((array) ($group['rules'] ?? [])) as $rule) {
+                $value = trim((string) ($rule['value'] ?? ''));
+                if (!empty($rule['field']) && $value !== '') {
+                    $rules[] = ['field' => $rule['field'], 'operator' => ($rule['operator'] ?? null) ?: 'equals', 'value' => $value];
+                }
+            }
+            if ($rules) {
+                $groups[] = ['match' => ($group['match'] ?? 'all') === 'any' ? 'any' : 'all', 'rules' => $rules];
+            }
+        }
+
+        // Colección en memoria (sin guardar) con las reglas del borrador: productsQuery() aplica
+        // exactamente la misma lógica que la tienda. Sin `exists` no lee excepciones guardadas.
+        $draft = new Collection(['type' => 'automatic', 'match_type' => $matchType]);
+        $ruleModels = collect();
+        $groupModels = collect();
+        if (count($groups) === 1 && !Collection::supportsRuleGroups()) {
+            $draft->match_type = $groups[0]['match'];
+            foreach ($groups[0]['rules'] as $rule) {
+                $ruleModels->push(new CollectionRule($rule));
+            }
+        } else {
+            foreach ($groups as $i => $group) {
+                $g = new CollectionRuleGroup(['match' => $group['match'], 'sort_order' => $i]);
+                $g->id = $i + 1;
+                $groupModels->push($g);
+                foreach ($group['rules'] as $rule) {
+                    $r = new CollectionRule($rule);
+                    $r->group_id = $g->id;
+                    $ruleModels->push($r);
+                }
+            }
+        }
+        $draft->setRelation('rules', new \Illuminate\Database\Eloquent\Collection($ruleModels->all()));
+        $draft->setRelation('ruleGroups', new \Illuminate\Database\Eloquent\Collection($groupModels->all()));
+
+        $rulesQuery = $draft->productsQuery();
+        $rulesCount = (clone $rulesQuery)->count();
+
+        $include = array_values(array_unique(array_map('intval', (array) $request->input('include_ids', []))));
+        $exclude = array_values(array_unique(array_map('intval', (array) $request->input('exclude_ids', []))));
+
+        $total = $rulesCount;
+        if ($include || $exclude) {
+            $ruleIds = $draft->productsQuery()->toBase()->select('products.id');
+            $query = Products::query()->where('is_active', true)->where('publish_on_website', true)
+                ->where(function ($q) use ($ruleIds, $include) {
+                    $q->whereIn('products.id', $ruleIds);
+                    if ($include) {
+                        $q->orWhereIn('products.id', $include);
+                    }
+                });
+            if ($exclude) {
+                $query->whereNotIn('products.id', $exclude);
+            }
+            $total = $query->count();
+        }
+
+        return response()->json([
+            'success'     => true,
+            'has_rules'   => $ruleModels->isNotEmpty(),
+            'rules_count' => $rulesCount,
+            'count'       => $total,
         ]);
     }
 

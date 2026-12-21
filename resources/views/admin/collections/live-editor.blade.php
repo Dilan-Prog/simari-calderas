@@ -177,6 +177,7 @@
             'saveUrl' => route('admin.collections.live-editor.save', $collection),
             'generalUrl' => route('admin.collections.live-editor.general', $collection),
             'settingsUrl' => route('admin.collections.live-editor.settings', $collection),
+            'previewCountUrl' => route('admin.collections.live-editor.preview-count', $collection),
             'productsSearchUrl' => route('admin.collections.products.search'),
             'productsAddUrl' => route('admin.collections.products.add', $collection),
             'productsRemoveUrlTemplate' => route('admin.collections.products.remove', [$collection, '__ID__']),
