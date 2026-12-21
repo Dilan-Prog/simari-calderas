@@ -633,3 +633,8 @@ li.is-optional.is-ok .sapf-check-d { color: #15803d; }
 
 /* Documento con archivo perdido (20 dic 2026) */
 .sapf-doc-broken{color:#b91c1c;font-weight:600}
+
+/* «Quitar» del documento guardado, también el PDF roto (20 dic 2026) */
+.sapf-doc.is-broken{background:#fff5f5}
+.sapf-doc-remove{white-space:nowrap}
+.sapf-is-view .sapf-doc-remove{display:none}
