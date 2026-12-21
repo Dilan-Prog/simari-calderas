@@ -106,7 +106,13 @@ export function renderCollectionGeneralPanel(ctx) {
             <div style="display:flex;gap:8px;">
                 <input type="text" class="users-manager-input" id="leColSlug" value="${escHtml(generalData.slug)}" style="flex:1;">
                 <button type="button" id="leColSlugGenerate" class="live-editor-btn live-editor-btn--outline" title="Generar a partir del nombre">Generar</button>
-            </div>`)}
+            </div>
+            <label style="display:flex;align-items:flex-start;gap:8px;margin-top:8px;font-weight:400;font-size:13px;color:#374151;">
+                <input type="checkbox" id="leColRedirect" checked style="margin-top:2px;">
+                <span>Redirigir la URL anterior (301) si cambias el slug
+                    <small style="display:block;color:#6B7280;font-size:12px;">Quien entre a /coleccion/<span id="leColOldSlug">${escHtml(generalData.slug)}</span> llegará a la nueva URL. ${ctx.DATA && ctx.DATA.redirectsUrl ? `<a href="${escHtml(ctx.DATA.redirectsUrl)}" target="_blank" rel="noopener">Administrar redirecciones</a>` : ''}</small>
+                </span>
+            </label>`)}
         ${field('Descripción', `<textarea class="users-manager-input client-modal-textarea" id="leColDesc" rows="3">${escHtml(generalData.description)}</textarea>`)}
         ${field('URL de imagen', imgField('leColImage', generalData.image_url, 'https://...'))}
         ${field('ALT de la imagen principal', `<input type="text" class="users-manager-input" id="leColImageAlt" maxlength="255" value="${escHtml(generalData.image_alt ?? '')}" placeholder="Describe la imagen (accesibilidad y SEO)">`)}
@@ -206,6 +212,7 @@ async function saveCollectionGeneral(ctx) {
     const payload = {
         name: $('leColName').value,
         slug: $('leColSlug').value,
+        redirect_old_slug: $('leColRedirect').checked,
         description: $('leColDesc').value,
         image_url: $('leColImage').value,
         image_alt: $('leColImageAlt').value,
@@ -243,6 +250,8 @@ async function saveCollectionGeneral(ctx) {
             else Object.assign(generalData, payload, { faqs: payload.faq_items });
 
             if (ctx.pageHeading) ctx.pageHeading.textContent = generalData.name;
+            const oldSlugEl = $('leColOldSlug');
+            if (oldSlugEl) oldSlugEl.textContent = generalData.slug;
             document.title = 'Editor en vivo - ' + generalData.name + ' - Admin';
             const urlEl = document.getElementById('leBrowserUrl');
             if (urlEl && generalData.public_path) urlEl.textContent = 'equitermindustries.com.mx' + generalData.public_path;
