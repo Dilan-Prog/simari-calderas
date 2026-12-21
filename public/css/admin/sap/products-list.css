@@ -367,3 +367,6 @@
 .pl-pop .sap-f4s__disp:hover { border-color: #f97316; }
 .pl-pop .sap-f4s__disp:focus-visible { outline: 2px solid #c2410c; outline-offset: 2px; border-color: #f97316; }
 .pl-pop .sap-f4s__lupa { border-radius: 0 6px 6px 0; }
+
+/* Celdas con tono (p. ej. «PDF roto»), 20 dic 2026 */
+.sap-grid__td.is-tone-bad{color:#b91c1c;font-weight:600}

@@ -630,3 +630,6 @@ li.is-optional.is-ok .sapf-check-d { color: #15803d; }
 .sapf-slugredir{display:flex;gap:6px;align-items:center;font-size:12px;color:#374151;margin-top:4px;cursor:pointer}
 .sapf-slugredir input{width:auto;margin:0}
 .sapf-oldurls code{background:#f3f4f6;border:1px solid #e5e7eb;border-radius:3px;padding:0 4px;margin:0 4px 0 2px;font-size:11px}
+
+/* Documento con archivo perdido (20 dic 2026) */
+.sapf-doc-broken{color:#b91c1c;font-weight:600}

@@ -83,6 +83,7 @@
         'supplierStoreUrl'  => route('admin.products.supplier-products.store'),
         'supplierBaseUrl'   => url('/admin/productos/proveedor-productos'),
         'classicEditUrl'    => $pid ? route('admin.products.edit', $pid) : route('admin.products.create'),
+        'brokenDocs'    => $product->exists ? $product->documents->filter(fn ($d) => $d->fileMissing())->map(fn ($d) => \App\Models\ProductDocument::typeLabel((string) $d->type))->unique()->values()->all() : [],
         'updatedAt'     => $product->updated_at ? $product->updated_at->toIso8601String() : null,
         'ivaRate'       => $ivaRate,
         'usdRate'       => $usdRate,

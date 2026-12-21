@@ -96,7 +96,7 @@ class ListController extends Controller
                     'import'      => Route::has('admin.products-v2.import') ? route('admin.products-v2.import') : url('/admin/productos-v2/importar'),
                     'classic'     => $sales ? route('admin.sales-products.index', ['clasica' => 1]) : route('admin.products.index'),
                 ],
-                'initialQuery' => $request->only(['search', 'status', 'stock', 'category_id', 'brand_id', 'availability', 'fav']),
+                'initialQuery' => $request->only(['search', 'status', 'stock', 'category_id', 'brand_id', 'availability', 'fav', 'docs']),
             ],
             'materialTypesEnabled' => !$sales && $this->materialTypesEnabled(),
         ]);
@@ -147,8 +147,9 @@ class ListController extends Controller
         $materialTypes = $this->materialTypeLabels();
         $unitsSold = ProductFilters::unitsSoldFor($ids);
         $categoryChains = $this->categoryChains();
+        $brokenDocs = \App\Models\ProductDocument::brokenByProduct();
 
-        $rows = $products->map(function (Products $p) use ($favorites, $modifiedBy, $categoryPaths, $categoryChains, $materialTypes, $unitsSold, $canSeeCosts, $rate) {
+        $rows = $products->map(function (Products $p) use ($brokenDocs, $favorites, $modifiedBy, $categoryPaths, $categoryChains, $materialTypes, $unitsSold, $canSeeCosts, $rate) {
             $inMxn = (float) $p->price * ($p->currency === 'USD' ? $rate : 1);
             $row = [
                 'id'               => $p->id,
@@ -173,6 +174,7 @@ class ListController extends Controller
                 'inventory_value'  => round($inMxn * max(0, (int) $p->stock), 2),
                 'updated_by'       => $modifiedBy[$p->id] ?? '',
                 'url'              => self::fichaUrl($p->id),
+                'docs_broken'      => isset($brokenDocs[$p->id]) ? '⚠ ' . implode(', ', array_unique($brokenDocs[$p->id])) : '',
             ];
             if ($canSeeCosts) {
                 $row['cost'] = $p->cost !== null ? (float) $p->cost : null;
@@ -221,6 +223,7 @@ class ListController extends Controller
         )->first();
 
         $active = (int) $row->active;
+        $broken = \App\Models\ProductDocument::brokenByProduct();
 
         return response()->json([
             'total'           => (int) $row->total,
@@ -229,6 +232,7 @@ class ListController extends Controller
             'out_of_stock'    => (int) $row->out_of_stock,
             'low'             => (int) $row->low,
             'inventory_value' => round((float) $row->inv_value, 2),
+            'docs_broken'     => count($broken),
         ]);
     }
 
@@ -284,6 +288,11 @@ class ListController extends Controller
                 ->where('user_id', auth()->id())
                 ->where('entity_type', 'product')
                 ->select('entity_id'));
+        }
+
+        // Indicador «PDF rotos»: productos con algún documento cuyo archivo ya no está en el servidor.
+        if ($request->input('docs') === 'rotos') {
+            $query->whereIn('products.id', array_keys(\App\Models\ProductDocument::brokenByProduct()) ?: [0]);
         }
 
         $this->applyColumnFilters($query, $request, $canSeeCosts);
@@ -497,6 +506,9 @@ class ListController extends Controller
         $cols = [
             ['key' => 'sku', 'label' => 'SKU', 'type' => 'text', 'editable' => true, 'required' => true, 'frozen' => true, 'link' => true, 'width' => 104],
             ['key' => 'name', 'label' => 'Texto breve de producto', 'title' => 'Nombre (texto breve)', 'type' => 'text', 'editable' => true, 'required' => true, 'width' => 244],
+            // Documento cuyo archivo ya no está en el servidor: hay que volver a subirlo en la ficha (Especificaciones).
+            ['key' => 'docs_broken', 'label' => 'PDF roto', 'title' => 'Documento roto (archivo perdido)', 'type' => 'text', 'width' => 120, 'sortable' => false, 'filterable' => false, 'tone' => 'bad',
+                'notice' => 'PDF roto: {v}. El archivo ya no está en el servidor; vuelve a subirlo en la ficha › Especificaciones y documentación.'],
             ['key' => 'updated_at', 'label' => 'Últ. modif.', 'title' => 'Última modificación', 'type' => 'date', 'width' => 84],
         ];
 
@@ -560,9 +572,10 @@ class ListController extends Controller
         'gallery_alts'    => 'Un ALT por imagen: se edita en la ficha del producto (Imágenes).',
         'cover_image_url' => 'La portada se cambia subiendo la imagen en la ficha del producto.',
         'fav'             => 'Clic en la estrella para marcar o quitar favorito.',
+        'docs_broken'     => 'Vuelve a subir el documento en la ficha › Especificaciones y documentación.',
     ];
 
-    public const COMPUTED_COLUMNS = ['units_sold', 'category_sub', 'category_child', 'gallery_alts'];
+    public const COMPUTED_COLUMNS = ['docs_broken', 'units_sold', 'category_sub', 'category_child', 'gallery_alts'];
     public const LONG_TEXT_COLUMNS = ['description', 'tags', 'specifications', 'faqs'];
     public const TEXT_PREVIEW = 120;
 

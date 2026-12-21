@@ -56,7 +56,9 @@
                     <span class="sapf-doc-ico" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg></span>
                     <span class="sapf-doc-txt"><span class="sapf-doc-label">{{ $label }}</span>
                     <span class="sapf-doc-file" data-doc-name>
-                        @if ($doc)
+                        @if ($doc && $doc->fileMissing())
+                            <span class="sapf-doc-broken" title="El archivo ya no está en el servidor">⚠ PDF roto: {{ $doc->original_name ?: 'documento' }} · vuelve a subirlo</span>
+                        @elseif ($doc)
                             <a href="{{ $doc->url }}" target="_blank" rel="noopener">{{ $doc->original_name ?: 'Ver documento' }}</a>
                         @else
                             <span class="sapf-muted">Sin archivo</span>
