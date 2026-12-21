@@ -682,7 +682,7 @@ class ProductObjectPage
             foreach (Collection::with('rules')->orderBy('sort_order')->orderBy('name')->get() as $c) {
                 $in = $c->type === 'manual'
                     ? DB::table('collection_products')->where('collection_id', $c->id)->where('product_id', $this->p->id)->exists()
-                    : ($c->rules->isNotEmpty() && $c->productsQuery()->whereKey($this->p->id)->exists());
+                    : $c->containsProduct((int) $this->p->id); // reglas/grupos + incluidos − excluidos
                 if ($in) {
                     $names[] = $c->name;
                 }
