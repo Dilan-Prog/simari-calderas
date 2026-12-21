@@ -116,19 +116,25 @@
             set('out', intf.format(k.out_of_stock));
             set('low', intf.format(k.low));
             set('value', money.format(k.inventory_value));
+            if (kpi('docs')) { set('docs', intf.format(k.docs_broken || 0)); kpi('docs').hidden = !k.docs_broken && kpiOn !== 'docs'; }
         });
     }
-    var KPI_MSG = { total: 'Mostrando todo el catálogo', active: 'Filtrado: productos activos', out: 'Filtrado: productos sin existencia', low: 'Filtrado: productos bajo mínimo', value: 'Ordenado por valor de inventario (mayor a menor)' };
+    var KPI_MSG = { total: 'Mostrando todo el catálogo', active: 'Filtrado: productos activos', out: 'Filtrado: productos sin existencia', low: 'Filtrado: productos bajo mínimo', docs: 'Filtrado: productos con PDF roto · selecciona la celda «PDF roto» para ver cuál', value: 'Ordenado por valor de inventario (mayor a menor)' };
     $$('[data-kpi]').forEach(function (chip) {
         chip.addEventListener('click', function () {
             var kind = chip.getAttribute('data-kpi');
             var on = kpiOn !== kind;
             kpiOn = on ? kind : '';
             $$('[data-kpi]').forEach(function (c) { c.setAttribute('aria-pressed', c === chip && on ? 'true' : 'false'); });
-            var patch = { status: null, stock: null };
+            var patch = { status: null, stock: null, docs: null };
             if (on && kind === 'active') patch.status = 'active';
             if (on && kind === 'out') patch.stock = 'out_of_stock';
             if (on && kind === 'low') patch.stock = 'low';
+            if (on && kind === 'docs') {
+                patch.docs = 'rotos';
+                var dc = grid.col('docs_broken');
+                if (dc && !dc.visible) { dc.visible = true; }
+            }
             if (kind === 'value' && on) {
                 grid.sort = { col: 'inventory_value', dir: 'desc' };
                 var vc = grid.col('inventory_value');
