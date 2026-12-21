@@ -92,6 +92,7 @@
         ['out', 'Sin existencia', 'bad', '#b91c1c', 'requieren reabasto', 'is-bad'],
         ['low', 'Bajo mínimo', 'warn', '#a16207', 'por debajo del stock mínimo', 'is-warn'],
         ['value', 'Valor de inventario', 'money', '#1d4ed8', 'MXN a precio de lista', 'is-neutral'],
+        ['docs', 'PDF rotos', 'bad', '#b91c1c', 'vuelve a subirlos', 'is-bad'],
     ];
 @endphp
 

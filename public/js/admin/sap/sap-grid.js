@@ -486,6 +486,7 @@
                 if (self.isNum(c)) cls.push('sap-grid__num');
                 if (c.frozen) cls.push('is-key');
                 if (c.editable && self.cfg.canEdit) cls.push('is-editable');
+                if (c.tone && row[c.key]) cls.push('is-tone-' + c.tone);
                 if (actR) cls.push('is-actrow');
                 if ((inRange && multi && ci >= rng.c1 && ci <= rng.c2) || (!inRange && picked && nChecked > 1)) cls.push('is-selected');
                 if (self.active && self.active.r === ri && self.active.c === ci) cls.push('is-active');
@@ -651,6 +652,8 @@
         var col = cols[this.active.c], row = this.rows[this.active.r];
         var n = (this.page - 1) * (this.perPage === 'all' ? 0 : this.perPage) + this.active.r + 1;
         var ro = !(col.editable && this.cfg.canEdit);
+        // Columnas de aviso (p. ej. «PDF roto» en Productos): al seleccionar una celda con valor, el aviso sale en la barra de estado.
+        if (col.notice && row[col.key]) this.status(col.notice.replace('{v}', String(row[col.key]).replace(/^⚠\s*/, '')), 'bad');
         this.cfg.onSelectionInfo((col.title || col.label) + ' · fila ' + fmtInt.format(n) + ' de ' + fmtInt.format(this.total) + (function (t) { return t ? ' (' + t + ')' : ''; })(row.sku || row.label || row.name) + (ro ? ' · solo lectura' : ' · F2 para editar'));
     };
 

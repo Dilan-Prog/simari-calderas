@@ -1957,6 +1957,9 @@
 
     var S0 = sap();
     if (S0.dirty && S0.dirty.onSave) S0.dirty.onSave(function () { return save({}); });
+    if (!IS_CREATE && C.brokenDocs && C.brokenDocs.length && !qs('.sap-banner, [data-flash]')) {
+        status('PDF roto: ' + C.brokenDocs.join(', ') + '. El archivo ya no está en el servidor; vuelve a subirlo en Especificaciones y documentación.', 'bad');
+    }
     if (IS_CREATE && !qs('.sap-banner, [data-flash]')) status('Nuevo producto · los campos con * son obligatorios. El SKU es consecutivo; slug y título SEO se sugieren del nombre.', 'info');
 
     /* ───────────── acciones de la barra ───────────── */
