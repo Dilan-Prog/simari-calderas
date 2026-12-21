@@ -88,11 +88,13 @@ class CollectionController extends Controller
             'image_alt'       => 'nullable|string|max:255',
             'og_image_alt'    => 'nullable|string|max:255',
             'faq_items'       => 'nullable|array',
+            'redirect_old_slug' => 'nullable|boolean',
         ]);
 
         $collection = new Collection();
         $collection->name        = $request->name;
         $collection->slug        = $request->slug;
+        $collection->redirectOldSlug = $request->boolean('redirect_old_slug', true);
         $collection->description = $request->description ?? null;
         $collection->type        = $request->type;
         $collection->match_type  = $request->type === 'automatic' ? $request->match_type : null;
@@ -177,10 +179,12 @@ class CollectionController extends Controller
             'image_alt'       => 'nullable|string|max:255',
             'og_image_alt'    => 'nullable|string|max:255',
             'faq_items'       => 'nullable|array',
+            'redirect_old_slug' => 'nullable|boolean',
         ]);
 
         $collection->name        = $request->name;
         $collection->slug        = $request->slug;
+        $collection->redirectOldSlug = $request->boolean('redirect_old_slug', true);
         $collection->description = $request->description ?? null;
         $collection->type        = $request->type;
         $collection->match_type  = $request->type === 'automatic' ? $request->match_type : null;
@@ -445,10 +449,12 @@ class CollectionController extends Controller
             'image_alt'       => 'nullable|string|max:255',
             'og_image_alt'    => 'nullable|string|max:255',
             'faq_items'       => 'nullable|array',
+            'redirect_old_slug' => 'nullable|boolean',
         ]);
 
         $collection->name        = $request->name;
         $collection->slug        = $request->slug;
+        $collection->redirectOldSlug = $request->boolean('redirect_old_slug', true);
         $collection->description = $request->description ?? null;
         $collection->image_url   = $request->image_url ?? null;
         $collection->image_alt   = trim((string) $request->input('image_alt', '')) ?: null;

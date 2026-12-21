@@ -28,6 +28,31 @@ class Collection extends Model
         'faqs'          => 'array',
     ];
 
+    /**
+     * «Redirigir la URL anterior (301)» del editor: propiedad pública, no columna.
+     * null = no se especificó → se redirige (igual que en productos).
+     */
+    public ?bool $redirectOldSlug = null;
+
+    /**
+     * Si el slug de una colección YA existente cambia, la URL vieja
+     * /coleccion/{viejo} queda con un 301 a la nueva (Redirect::record colapsa
+     * cadenas). Se omite solo si el editor desmarcó la casilla.
+     */
+    protected static function booted(): void
+    {
+        static::saved(function (Collection $collection) {
+            if ($collection->wasRecentlyCreated || !$collection->wasChanged('slug')) {
+                return;
+            }
+            $oldSlug = $collection->getOriginal('slug');
+            if (!$oldSlug || $collection->redirectOldSlug === false) {
+                return;
+            }
+            Redirect::record('/coleccion/' . $oldSlug, '/coleccion/' . $collection->slug);
+        });
+    }
+
     /** @var bool|null memo por petición de supportsShowProducts() */
     private static ?bool $hasShowProducts = null;
 
