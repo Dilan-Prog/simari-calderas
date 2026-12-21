@@ -8,4 +8,6 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('productos-v2')->name('products-v2.')->middleware(['permission:products', 'sap.ui'])->group(function () {
     Route::post('/celdas', [ListController::class, 'saveCells'])->name('cells')
         ->middleware(['permission:products,edit', 'permission:products-grid-edit,edit']);
+    Route::get('/celdas/texto', [ListController::class, 'cellText'])->name('cells.text')
+        ->middleware(['permission:products,edit', 'permission:products-grid-edit,edit']);
 });

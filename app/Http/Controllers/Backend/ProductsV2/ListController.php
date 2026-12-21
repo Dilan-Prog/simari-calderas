@@ -86,6 +86,7 @@ class ListController extends Controller
                     'data'        => route($sales ? 'admin.sales-products.data' : 'admin.products-v2.data'),
                     'kpis'        => route($sales ? 'admin.sales-products.kpis' : 'admin.products-v2.kpis'),
                     'save'        => route('admin.products-v2.cells'),
+                    'cellText'    => route('admin.products-v2.cells.text'),
                     'favorite'    => route('admin.products-v2.favorites.toggle'),
                     'copy'        => route('admin.products-v2.copy'),
                     'layouts'     => route($sales ? 'admin.sales-products.layouts.index' : 'admin.products-v2.layouts.index'),
@@ -579,7 +580,7 @@ class ListController extends Controller
             ['key' => 'supplier_sku', 'label' => 'SKU Proveedor', 'title' => 'SKU del proveedor', 'type' => 'text', 'editable' => true, 'width' => 110],
             ['key' => 'slug', 'label' => 'URL Slug', 'type' => 'text', 'editable' => true, 'width' => 180],
             ['key' => 'short_description', 'label' => 'Descripción corta', 'type' => 'text', 'editable' => true, 'width' => 240],
-            ['key' => 'description', 'label' => 'Descripción completa', 'type' => 'text', 'width' => 260] + $long,
+            ['key' => 'description', 'label' => 'Descripción completa', 'type' => 'text', 'editable' => true, 'longText' => true, 'width' => 260] + $long,
             ['key' => 'warranty_text', 'label' => 'Garantía', 'type' => 'text', 'editable' => true, 'width' => 140],
             // Precios e inventario
             ['key' => 'compare_price', 'label' => 'Precio Comp.', 'title' => 'Precio de comparación', 'type' => 'money', 'editable' => true, 'width' => 96],
@@ -840,6 +841,15 @@ class ListController extends Controller
      * Guarda la edición en celda del Índice (DataTable). Mismo guardado y validación celda por celda
      * que la Edición masiva; la ruta además exige el permiso «Productos: editar en DataTable».
      */
+    /** Texto completo de una celda larga (la hoja solo trae un resumen) para editarla en el editor grande. */
+    public function cellText(Request $request): JsonResponse
+    {
+        $data = $request->validate(['id' => 'required|integer', 'key' => 'required|in:description']);
+        $product = Products::findOrFail($data['id']);
+
+        return response()->json(['value' => (string) $product->getAttribute($data['key'])]);
+    }
+
     public function saveCells(Request $request)
     {
         return app(\App\Http\Controllers\Backend\ProductController::class)->bulkEditSave($request);

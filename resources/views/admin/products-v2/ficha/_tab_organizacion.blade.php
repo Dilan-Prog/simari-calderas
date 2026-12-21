@@ -145,12 +145,6 @@
                                value="{{ $product->canonical_product_id ? '' : $product->canonical_url }}" placeholder="https://…">
                     </div>
                 </div>
-                @unless ($isCreate)
-                    <div class="sapf-field sapf-check is-wide" id="fld-redirect_old_slug" data-field="redirect_old_slug" data-tab="organizacion">
-                        <label><input type="checkbox" name="redirect_old_slug" value="1" data-bool data-track checked>
-                            Si cambia el slug, redirigir la URL anterior a la nueva (301)</label>
-                    </div>
-                @endunless
             </div>
 
             <div class="sapf-card">

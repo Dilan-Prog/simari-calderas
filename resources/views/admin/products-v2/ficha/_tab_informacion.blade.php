@@ -46,6 +46,26 @@
                 <input type="text" id="sapfSlug" name="slug" maxlength="200" value="{{ $product->slug }}" data-track
                        data-manual="{{ $isCreate ? '0' : '1' }}" autocomplete="off">
                 <p class="sapf-help">…/producto/<b class="sapf-slugshow" id="sapfSlugPreview">{{ $product->slug ?: 'slug' }}</b></p>
+                @unless ($isCreate)
+                    @php
+                        $oldUrls = ($product->slug && \Illuminate\Support\Facades\Schema::hasTable('redirects'))
+                            ? \App\Models\Redirect::where('new_path', '/producto/' . $product->slug)->orderByDesc('updated_at')->pluck('old_path')
+                            : collect();
+                    @endphp
+                    <label class="sapf-slugredir" id="fld-redirect_old_slug" data-field="redirect_old_slug" data-tab="informacion">
+                        <input type="checkbox" name="redirect_old_slug" value="1" data-bool data-track checked @disabled($isView)>
+                        Si cambia el slug, redirigir la URL anterior a la nueva (301)
+                    </label>
+                    @if ($oldUrls->isNotEmpty())
+                        <p class="sapf-help sapf-oldurls">Redirigen aquí:
+                            @foreach ($oldUrls->take(5) as $u)<code>{{ $u }}</code>@endforeach
+                            @if ($oldUrls->count() > 5) y {{ $oldUrls->count() - 5 }} más @endif
+                            @if (\Illuminate\Support\Facades\Route::has('admin.redirects-v2.index'))
+                                · <a href="{{ route('admin.redirects-v2.index', ['q' => '/producto/' . $product->slug]) }}">Administrar</a>
+                            @endif
+                        </p>
+                    @endif
+                @endunless
             </div>
 
                 <div class="sapf-field sapf-f4wrap" id="fld-brand_id" data-field="brand_id" data-tab="informacion" data-required>
