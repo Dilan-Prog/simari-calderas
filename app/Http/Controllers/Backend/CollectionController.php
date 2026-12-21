@@ -9,9 +9,11 @@ use App\Models\Collection;
 use App\Models\CollectionRule;
 use App\Models\CollectionSection;
 use App\Models\Products;
+use App\Support\InternalLinks;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class CollectionController extends Controller
 {
@@ -434,6 +436,7 @@ class CollectionController extends Controller
     public function liveEditorGeneral(Request $request, Collection $collection)
     {
         $request->merge(['slug' => Str::slug((string) $request->slug)]);
+        $oldSlug = $collection->slug;
 
         $request->validate([
             'name'            => 'required|string|max:150',
@@ -464,8 +467,18 @@ class CollectionController extends Controller
         $this->fillSeoAndFaqs($collection, $request);
         $collection->save();
 
+        // Slug cambiado: cuántos enlaces internos siguen apuntando a la URL vieja.
+        $internalLinks = null;
+        if ($oldSlug && $oldSlug !== $collection->slug) {
+            $internalLinks = InternalLinks::find('/coleccion/' . $oldSlug) + [
+                'old_slug' => $oldSlug,
+                'new_path' => '/coleccion/' . $collection->slug,
+            ];
+        }
+
         return response()->json([
             'success'    => true,
+            'internal_links' => $internalLinks,
             'collection' => [
                 'id'              => $collection->id,
                 'name'            => $collection->name,
@@ -484,6 +497,58 @@ class CollectionController extends Controller
                 'public_path'     => '/coleccion/' . $collection->slug,
             ],
         ]);
+    }
+
+    /**
+     * GET: enlaces internos que apuntan a /coleccion/{old} (old = slug anterior).
+     */
+    public function internalLinks(Request $request, Collection $collection)
+    {
+        $old = $this->validatedOldSlug($request, $collection);
+
+        return response()->json(InternalLinks::find('/coleccion/' . $old) + [
+            'old_slug' => $old,
+            'new_path' => '/coleccion/' . $collection->slug,
+        ]);
+    }
+
+    /**
+     * POST: reescribe los enlaces internos de /coleccion/{old} a la URL actual
+     * de la colección. Devuelve cuántos se actualizaron y el conteo restante.
+     */
+    public function updateInternalLinks(Request $request, Collection $collection)
+    {
+        $old = $this->validatedOldSlug($request, $collection);
+        $newPath = '/coleccion/' . $collection->slug;
+
+        $result = InternalLinks::replace('/coleccion/' . $old, $newPath);
+
+        return response()->json([
+            'success'   => true,
+            'updated'   => $result['links'],
+            'pages'     => $result['pages'],
+            'remaining' => InternalLinks::find('/coleccion/' . $old)['links'],
+            'new_path'  => $newPath,
+        ]);
+    }
+
+    /**
+     * Slug anterior válido: distinto del actual y que no sea el de otra
+     * colección (si se reutilizó, sus enlaces ya son correctos).
+     */
+    private function validatedOldSlug(Request $request, Collection $collection): string
+    {
+        $request->validate(['old' => 'required|string|max:180|alpha_dash']);
+        $old = (string) $request->input('old');
+
+        if ($old === $collection->slug) {
+            throw ValidationException::withMessages(['old' => 'El slug anterior es igual al actual.']);
+        }
+        if (Collection::where('slug', $old)->exists()) {
+            throw ValidationException::withMessages(['old' => 'Otra colección usa ese slug; sus enlaces son correctos.']);
+        }
+
+        return $old;
     }
 
     /** Tipo (manual/automática), coincidencia y reglas. */
