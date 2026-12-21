@@ -393,6 +393,12 @@ class TiendaFormsTest extends TestCase
         // Editar la información general no borra las reglas.
         $col = $adapter->update($col, ['name' => 'Ofertas 2'], $this->ctx());
         $this->assertSame(2, $col->rules()->count());
+        $this->assertSame('any', $col->match_type);
+
+        // match_type vacío (campo oculto / default del formulario) conserva el guardado.
+        $col = $adapter->update($col, ['name' => 'Ofertas 3', 'match_type' => null], $this->ctx());
+        $this->assertSame('any', $col->match_type);
+        $this->assertSame(2, $col->rules()->count());
 
         try {
             $adapter->update($col, ['rules' => [['field' => 'cost', 'value' => '1']]], $this->ctx());

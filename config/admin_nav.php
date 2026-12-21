@@ -47,6 +47,9 @@ return [
                 ['key' => 'redirects', 'label' => 'Redirecciones', 'icon' => 'arrow-left-right', 'permission' => 'products', 'route' => 'admin.redirects-v2.index',
                     'summary' => 'URLs anteriores de productos y categorías que mandan a la nueva (301), para no perder visitas ni posicionamiento.',
                     'actions' => [['key' => 'create', 'route' => 'admin.redirects-v2.create', 'permission' => ['products', 'create']]]],
+                // 21 dic 2026: opiniones con compra verificada (enlace del pedido o Mi cuenta); se aprueban antes de publicarse.
+                ['key' => 'product-reviews', 'label' => 'Reseñas de productos', 'icon' => 'star', 'permission' => 'products', 'route' => 'admin.product-reviews.index',
+                    'summary' => 'Opiniones de clientes con compra verificada: se aprueban, rechazan u ocultan y se responden en público antes de verse en la tienda.'],
                 ['key' => 'categories', 'label' => 'Categorías', 'icon' => 'folder-tree', 'permission' => 'categories', 'route' => 'admin.categories.index',
                     'summary' => 'Árbol de categorías de la tienda: define dónde aparece cada producto y qué filtros y especificaciones lleva.'],
                 ['key' => 'brands', 'label' => 'Marcas', 'icon' => 'badge-check', 'permission' => 'brands', 'route' => 'admin.brands.index',

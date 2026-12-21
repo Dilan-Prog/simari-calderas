@@ -161,6 +161,13 @@
             'tooltip' => $svcNum ? 'La requisición ya tiene el servicio técnico ' . $svcNum . ' · lo muestra en la pestaña Servicio técnico'
                 : 'Generar servicio: crea la orden de servicio técnico de la requisición con sus técnicos'];
     }
+    // Reseñas de productos: «Pedir reseña» (enlace /r/{token} de la requisición; diálogo en js/admin/product-reviews-request.js).
+    $rvRequest = $oid && \App\Support\ProductReviews::supported() && auth()->user()?->hasPermission('sales-orders', 'edit')
+        ? route('admin.product-reviews.request.prepare', ['sales', $oid]) : null;
+    if ($rvRequest) {
+        $actions[] = ['id' => 'rv-request', 'label' => 'Pedir reseña', 'icon' => 'star', 'group' => 3,
+            'tooltip' => 'Pedir reseña: genera el enlace para que el cliente califique los productos entregados'];
+    }
     if (! empty($urls['history'])) {
         $actions[] = ['id' => 'history', 'label' => 'Historial', 'icon' => 'history', 'group' => 3,
             'href' => $urls['history'], 'tooltip' => 'Historial: todos los cambios de la requisición'];
@@ -249,3 +256,13 @@
     <script src="{{ asset('js/admin/sap/orders-ver.js') }}?v={{ @filemtime(public_path('js/admin/sap/orders-ver.js')) }}"></script>
     <script src="{{ asset('js/admin/sap/orders-ver-more.js') }}?v={{ @filemtime(public_path('js/admin/sap/orders-ver-more.js')) }}"></script>
 @endpush
+
+@if ($rvRequest ?? null)
+    @push('styles')
+        <link rel="stylesheet" href="{{ asset('css/admin/sap/product-reviews.css') }}?v={{ @filemtime(public_path('css/admin/sap/product-reviews.css')) }}">
+    @endpush
+    @push('scripts')
+        <span data-rv-request="{{ $rvRequest }}" hidden></span>
+        <script src="{{ asset('js/admin/product-reviews-request.js') }}?v={{ @filemtime(public_path('js/admin/product-reviews-request.js')) }}"></script>
+    @endpush
+@endif

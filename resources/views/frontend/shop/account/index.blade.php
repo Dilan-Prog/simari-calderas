@@ -35,6 +35,7 @@
 
             @include('frontend.shop.account.partials.profile')
             @include('frontend.shop.account.partials.orders')
+            @include('frontend.shop.account.partials.purchases')
             @include('frontend.shop.account.partials.addresses')
             @include('frontend.shop.account.partials.payments')
             @include('frontend.shop.account.partials.favorites')

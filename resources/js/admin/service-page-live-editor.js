@@ -29,7 +29,7 @@
  */
 import Sortable from 'sortablejs';
 import { mountLinkTools } from './live-editor-links.js';
-import { renderCollectionGeneralPanel, renderCollectionProductsPanel } from './live-editor-collection-panels.js';
+import { renderCollectionGeneralPanel, renderCollectionProductsPanel, collectionSettingsDirty } from './live-editor-collection-panels.js';
 import { renderCategoryGeneralPanel } from './live-editor-category-panels.js';
 
 (function () {
@@ -2152,7 +2152,7 @@ import { renderCategoryGeneralPanel } from './live-editor-category-panels.js';
 
     // Contexto que consumen los paneles propios de Colecciones
     // (live-editor-collection-panels.js).
-    const collectionState = DATA.collectionState || { type: 'manual', match_type: 'all', rules: [], products: [] };
+    const collectionState = DATA.collectionState || { type: 'manual', match_type: null, rules: [], products: [] };
     function collectionCtx() {
         return {
             editPanel, DATA, csrfToken, escHtml, field, markDirty, schedulePreview,
@@ -3484,7 +3484,13 @@ import { renderCategoryGeneralPanel } from './live-editor-category-panels.js';
         } else if (IS_COLLECTION || IS_CATEGORY) {
             // Los paneles de Colecciones/Categorías guardan con su propio botón;
             // si hay uno abierto se dispara antes, para no perder lo capturado ahí.
-            const colBtn = editPanel.querySelector('#leColSaveBtn') || editPanel.querySelector('#leColSettingsSave') || editPanel.querySelector('#leCatSaveBtn');
+            // "Guardar tipo y reglas" solo si hay cambios en ese panel: re-enviar
+            // tipo/coincidencia/reglas sin que nadie los tocara puede pisar lo
+            // guardado (p. ej. desde otra pestaña) con el estado de la pantalla.
+            const settingsBtn = editPanel.querySelector('#leColSettingsSave');
+            const colBtn = editPanel.querySelector('#leColSaveBtn')
+                || (settingsBtn && collectionSettingsDirty(collectionState) ? settingsBtn : null)
+                || editPanel.querySelector('#leCatSaveBtn');
             if (colBtn) {
                 colBtn.click();
                 // Espera a que el botón del panel termine (se deshabilita mientras guarda)

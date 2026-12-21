@@ -3,6 +3,15 @@
 @php
     $shopVite = ['resources/css/frontend/shop/product-detail.css', 'resources/js/frontend/shop/product-detail.js'];
 
+    // Reseñas de productos: resumen publicado (null sin reseñas publicadas o si la migración no ha corrido → no se pinta nada).
+    $rvSummary = \App\Support\ProductReviews::summary((int) $product->id);
+    $rvPage = $rvSummary ? \App\Support\ProductReviews::publishedPage((int) $product->id, 1, 5) : null;
+    $rvPhotos = $rvSummary ? \App\Support\ProductReviews::publishedPhotos((int) $product->id, 12) : null;
+    if ($rvSummary) {
+        $shopVite[] = 'resources/css/frontend/shop/reviews.css';
+        $shopVite[] = 'resources/js/frontend/shop/reviews.js';
+    }
+
     $resolvedName = $product->resolveVariables($product->name);
     $metaTitle = $product->resolveVariables($product->seo_title) ?: ($resolvedName . ' — Equiterm Industries');
     $metaDescription = $product->resolveVariables($product->seo_description ?: $product->short_description);
@@ -116,6 +125,24 @@
         }
         if ($product->brand) {
             $productSchema['brand'] = ['@type' => 'Brand', 'name' => $product->brand->name];
+        }
+        // Reseñas publicadas (compra verificada): AggregateRating + las más recientes como Review. Sin reseñas, nada.
+        if ($rvSummary) {
+            $productSchema['aggregateRating'] = [
+                '@type' => 'AggregateRating',
+                'ratingValue' => number_format($rvSummary['avg'], 1, '.', ''),
+                'reviewCount' => $rvSummary['count'],
+                'bestRating' => 5,
+                'worstRating' => 1,
+            ];
+            $productSchema['review'] = collect($rvPage['items'])->map(fn ($rv) => array_filter([
+                '@type' => 'Review',
+                'author' => ['@type' => 'Person', 'name' => $rv['name']],
+                'datePublished' => $rv['iso'],
+                'name' => $rv['title'] ?: null,
+                'reviewBody' => $rv['body'] ?: null,
+                'reviewRating' => ['@type' => 'Rating', 'ratingValue' => $rv['rating'], 'bestRating' => 5, 'worstRating' => 1],
+            ]))->values()->all();
         }
     }
 
@@ -266,6 +293,10 @@
             @include('frontend.shop.product.partials.price-box')
         </div>
     </section>
+
+    @if ($rvSummary)
+        @include('frontend.shop.product.partials.reviews')
+    @endif
 
     {{-- Bloques dinámicos del producto (zona "stack"): pila a todo el ancho en
          el orden elegido en Admin > Productos > Bloques. Las secciones

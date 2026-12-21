@@ -148,13 +148,95 @@ class CollectionLiveEditorTest extends TestCase
             'rule_field' => ['tag'], 'rule_operator' => ['equals'], 'rule_value' => ['nuevo'],
         ])->assertOk()->assertJsonCount(1, 'rules');
 
+        // Sin match_type se conserva el guardado (antes: 422).
         $this->actingAs($admin)->putJson(route('admin.collections.live-editor.settings', $c->id), [
             'type' => 'automatic',
+        ])->assertOk()->assertJsonPath('match_type', 'all');
+
+        $this->actingAs($admin)->putJson(route('admin.collections.live-editor.settings', $c->id), [
+            'type' => 'automatic', 'match_type' => 'xor',
         ])->assertStatus(422)->assertJsonValidationErrors('match_type');
 
         $this->actingAs($admin)->putJson(route('admin.collections.live-editor.settings', $c->id), [
             'type' => 'manual',
         ])->assertOk()->assertJsonPath('match_type', null);
+    }
+
+    /** Colección automática «Cualquiera de las condiciones» con 2 reglas (caso Rinnai). */
+    private function makeAutomaticAny(): Collection
+    {
+        $c = $this->makeCollection([
+            'name' => 'Rinnai', 'slug' => 'rinnai', 'type' => 'automatic', 'match_type' => 'any',
+        ]);
+        $c->rules()->create(['field' => 'tag', 'operator' => 'equals', 'value' => 'rinnai']);
+        $c->rules()->create(['field' => 'price', 'operator' => 'greater_than', 'value' => '1000']);
+
+        return $c;
+    }
+
+    private function rulesOf(Collection $c): array
+    {
+        return $c->rules()->orderBy('id')->get(['field', 'operator', 'value'])->toArray();
+    }
+
+    public function test_guardar_solo_el_nombre_no_cambia_tipo_coincidencia_ni_reglas(): void
+    {
+        $admin = $this->adminUser();
+        $c = $this->makeAutomaticAny();
+        $rulesBefore = $this->rulesOf($c);
+
+        $this->actingAs($admin)->putJson(route('admin.collections.live-editor.general', $c->id), [
+            'name' => 'Rinnai Calentadores', 'slug' => 'rinnai',
+        ])->assertOk()->assertJsonPath('collection.name', 'Rinnai Calentadores');
+
+        $c->refresh();
+        $this->assertSame('Rinnai Calentadores', $c->name);
+        $this->assertSame('automatic', $c->type);
+        $this->assertSame('any', $c->match_type);
+        $this->assertSame($rulesBefore, $this->rulesOf($c));
+    }
+
+    public function test_general_ignora_tipo_coincidencia_y_reglas_aunque_se_manden(): void
+    {
+        $admin = $this->adminUser();
+        $c = $this->makeAutomaticAny();
+        $rulesBefore = $this->rulesOf($c);
+
+        $this->actingAs($admin)->putJson(route('admin.collections.live-editor.general', $c->id), [
+            'name' => 'Rinnai', 'slug' => 'rinnai', 'seo_title' => 'Rinnai SEO',
+            'type' => 'manual', 'match_type' => 'all',
+            'rules' => [], 'rule_field' => [], 'rule_value' => [],
+        ])->assertOk();
+
+        $c->refresh();
+        $this->assertSame('Rinnai SEO', $c->seo_title);
+        $this->assertSame('automatic', $c->type);
+        $this->assertSame('any', $c->match_type);
+        $this->assertSame($rulesBefore, $this->rulesOf($c));
+    }
+
+    public function test_ajustes_sin_match_type_ni_reglas_conservan_lo_guardado(): void
+    {
+        $admin = $this->adminUser();
+        $c = $this->makeAutomaticAny();
+        $rulesBefore = $this->rulesOf($c);
+
+        $this->actingAs($admin)->putJson(route('admin.collections.live-editor.settings', $c->id), [
+            'type' => 'automatic',
+        ])->assertOk()->assertJsonPath('match_type', 'any')->assertJsonCount(2, 'rules');
+
+        $this->actingAs($admin)->putJson(route('admin.collections.live-editor.settings', $c->id), [
+            'type' => 'automatic', 'match_type' => null,
+        ])->assertOk()->assertJsonPath('match_type', 'any');
+
+        $c->refresh();
+        $this->assertSame('any', $c->match_type);
+        $this->assertSame($rulesBefore, $this->rulesOf($c));
+
+        // Una lista de reglas explícita (aunque vacía) sí las reemplaza.
+        $this->actingAs($admin)->putJson(route('admin.collections.live-editor.settings', $c->id), [
+            'type' => 'automatic', 'match_type' => 'any', 'rules' => [],
+        ])->assertOk()->assertJsonCount(0, 'rules');
     }
 
     public function test_deleted_ids_borra_solo_lo_pedido_y_de_esa_coleccion(): void
