@@ -452,6 +452,12 @@ class CollectionController extends Controller
             'redirect_old_slug' => 'nullable|boolean',
         ]);
 
+        // Tipo, coincidencia y reglas pertenecen SOLO a liveEditorSettings():
+        // guardar nombre/slug/SEO nunca debe cambiarlos, aunque el cliente los
+        // mande aquí (payload viejo, app móvil, otra pestaña). Se toma una foto
+        // de lo guardado y se restaura justo antes del save().
+        $matchingSnapshot = $collection->only(['type', 'match_type']);
+
         $collection->name        = $request->name;
         $collection->slug        = $request->slug;
         $collection->redirectOldSlug = $request->boolean('redirect_old_slug', true);
@@ -462,6 +468,7 @@ class CollectionController extends Controller
         $collection->is_active   = $request->boolean('is_active', true);
         $this->fillShowProducts($collection, $request);
         $this->fillSeoAndFaqs($collection, $request);
+        $collection->forceFill($matchingSnapshot);
         $collection->save();
 
         return response()->json([
@@ -491,6 +498,7 @@ class CollectionController extends Controller
     {
         // Acepta `rules: [{field,operator,value}]` y lo convierte a los arrays
         // paralelos que consume syncRules().
+        $rulesSent = is_array($request->input('rules')) || $request->has('rule_field');
         if (is_array($request->input('rules'))) {
             $rules = array_values($request->input('rules'));
             $request->merge([
@@ -502,7 +510,8 @@ class CollectionController extends Controller
 
         $request->validate([
             'type'       => 'required|in:manual,automatic',
-            'match_type' => 'required_if:type,automatic|nullable|in:all,any',
+            // Opcional: si no llega (o llega vacío) se conserva el guardado.
+            'match_type' => 'nullable|in:all,any',
             'rules'      => 'nullable|array',
             'rules.*.field'    => 'nullable|in:tag,category_id,brand_id,price',
             'rules.*.operator' => 'nullable|in:equals,greater_than,less_than',
@@ -512,11 +521,23 @@ class CollectionController extends Controller
             'rule_value.*'    => 'nullable|string|max:255',
         ]);
 
+        // La coincidencia se lee del valor guardado, nunca de un default de
+        // formulario: sin match_type en la petición se conserva el actual
+        // ('all' solo si nunca tuvo uno válido, p. ej. al pasar de manual a
+        // automática).
+        $matchType = $request->filled('match_type')
+            ? $request->match_type
+            : (in_array($collection->match_type, ['all', 'any'], true) ? $collection->match_type : 'all');
+
         $collection->type       = $request->type;
-        $collection->match_type = $request->type === 'automatic' ? $request->match_type : null;
+        $collection->match_type = $request->type === 'automatic' ? $matchType : null;
         $collection->save();
 
-        $this->syncRules($collection, $request);
+        // Las reglas solo se reemplazan si la petición trae la lista (aunque
+        // venga vacía); sin `rules`/`rule_field` se conservan las guardadas.
+        if ($rulesSent) {
+            $this->syncRules($collection, $request);
+        }
 
         return response()->json([
             'success'    => true,

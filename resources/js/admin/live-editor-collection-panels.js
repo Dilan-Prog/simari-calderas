@@ -50,7 +50,7 @@ export function collectionPanelsDefaults() {
         },
         collectionState: {
             type: 'manual',           // 'manual' | 'automatic'
-            match_type: 'all',        // 'all' | 'any' (solo automática)
+            match_type: null,         // 'all' | 'any' (solo automática; se lee de lo guardado)
             rules: [],                // [{field:'tag|category_id|brand_id|price', operator:'equals|greater_than|less_than', value:''}]
             products: [],             // [{id, name, sku, thumb}] (solo manual)
         },
@@ -287,12 +287,52 @@ async function saveCollectionGeneral(ctx) {
 // ════════════════════════════════════════════════════════════════════
 // Panel: Productos y tipo
 // ════════════════════════════════════════════════════════════════════
+// Foto de lo GUARDADO en el servidor (tipo, coincidencia y reglas con valor),
+// la misma forma que el payload de "Guardar tipo y reglas".
+function settingsSnapshot(st) {
+    const type = st.type === 'automatic' ? 'automatic' : 'manual';
+    const rules = type === 'automatic' && Array.isArray(st.rules)
+        ? st.rules.filter((r) => r && r.field && String(r.value ?? '') !== '')
+            .map((r) => ({ field: r.field, operator: r.operator || 'equals', value: String(r.value) }))
+        : [];
+    return {
+        type,
+        match_type: type === 'automatic' ? (st.match_type === 'any' || st.match_type === 'all' ? st.match_type : null) : null,
+        rules,
+    };
+}
+
+function rememberSavedSettings(st) {
+    Object.defineProperty(st, '_saved', {
+        value: JSON.stringify(settingsSnapshot(st)), writable: true, configurable: true, enumerable: false,
+    });
+}
+
+/**
+ * ¿El panel "Productos y tipo" tiene cambios sin guardar? El botón grande
+ * "Guardar cambios" solo re-envía tipo/coincidencia/reglas si es así: nunca
+ * debe re-escribirlos con el estado de la pantalla cuando nadie los tocó.
+ */
+export function collectionSettingsDirty(st) {
+    if (!st || !st._saved) return false;
+    return JSON.stringify(settingsSnapshot(st)) !== st._saved;
+}
+
 export function renderCollectionProductsPanel(ctx) {
     const { editPanel, escHtml, field, collectionState: st } = ctx;
+    // La primera vez, collectionState es exactamente lo que vino del servidor
+    // (DATA.collectionState): se guarda como referencia ANTES de normalizar.
+    if (!st._saved) rememberSavedSettings(st);
+    const saved = JSON.parse(st._saved);
     st.rules = Array.isArray(st.rules) ? st.rules : [];
     st.products = Array.isArray(st.products) ? st.products : [];
     st.type = st.type === 'automatic' ? 'automatic' : 'manual';
-    st.match_type = st.match_type === 'any' ? 'any' : 'all';
+    // La coincidencia se lee del valor guardado, nunca de un default del
+    // formulario. Solo si la colección nunca tuvo una (manual o legado sin
+    // valor, que el servidor ya evalúa como "todas") se muestra "all".
+    if (st.match_type !== 'any' && st.match_type !== 'all') {
+        st.match_type = saved.match_type || 'all';
+    }
 
     editPanel.innerHTML = `
         ${headerHtml('Productos y tipo', 'Productos manuales o reglas automáticas', '<path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>')}
@@ -623,10 +663,12 @@ function renderAutomatic(ctx, wrap) {
             const data = await res.json().catch(() => ({}));
             if (res.ok && data.success !== false) {
                 st.type = data.type || st.type;
-                st.match_type = data.match_type || st.match_type || 'all';
+                // El servidor responde con lo que quedó guardado.
+                st.match_type = data.match_type || (st.type === 'automatic' ? st.match_type : null);
                 if (Array.isArray(data.rules)) {
                     st.rules = data.rules.map((r) => ({ field: r.field, operator: r.operator, value: r.value }));
                 }
+                rememberSavedSettings(st);
                 toast(ctx, 'Tipo y reglas guardados.');
                 renderCollectionProductsPanel(ctx);
                 ctx.schedulePreview();

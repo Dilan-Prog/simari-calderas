@@ -84,7 +84,11 @@ class CollectionAdapter extends TiendaAdapter
             $general = $this->generalInput($data, $this->currentGeneral($record));
             $this->callPanel(CollectionController::class, 'liveEditorGeneral', $general, $ctx, ['collection' => $record]);
 
-            $this->saveSettings($record->fresh(), $data, $ctx);
+            // Tipo/coincidencia/reglas solo si la app los manda: editar la
+            // información general no debe reescribirlos.
+            if (array_intersect(['type', 'match_type', 'rules'], array_keys($data))) {
+                $this->saveSettings($record->fresh(), $data, $ctx);
+            }
             if (array_key_exists('manual_product_ids', $data)) {
                 $this->syncManualProducts($record, (array) $data['manual_product_ids'], $ctx);
                 $record->touch();
@@ -156,7 +160,8 @@ class CollectionAdapter extends TiendaAdapter
         $type = $data['type'] ?? $c->type;
         $input = array_filter([
             'type'       => $type,
-            'match_type' => array_key_exists('match_type', $data) ? $data['match_type'] : $c->match_type,
+            // Vacío/null (campo oculto o default del formulario) = conservar el guardado.
+            'match_type' => filled($data['match_type'] ?? null) ? $data['match_type'] : $c->match_type,
             'rules'      => $rules,
         ], fn ($v) => $v !== null);
         if ($type === 'automatic' && blank($input['match_type'] ?? null)) {
