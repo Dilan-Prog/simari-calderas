@@ -286,6 +286,14 @@ class InboxDataController extends Controller
                 'isQr' => (bool) ($wa['is_qr'] ?? false),
                 'number' => ! empty($wa['number']) ? PhoneFormat::pretty($wa['number']) : null,
                 'firstName' => LeadQuickReply::firstName(trim((string) $sel->contact_name)),
+                // Menú del clip: cotizaciones del cliente que se pueden mandar en PDF, primero las de un negocio
+                // (null = no aplica: sin WhatsApp QR o sin permiso de cotizaciones; el clip abre directo los archivos).
+                'quotes' => ! empty($wa['is_qr']) && $quotes !== null && class_exists(\App\Services\QuotePdfService::class)
+                    ? array_map(fn ($q) => [
+                        'id' => $q['id'], 'n' => $q['number'], 'file' => $q['file_name'], 'deal' => $q['deal_label'],
+                        'st' => $q['status_label'], 'total' => $q['total_label'],
+                    ], app(\App\Services\QuotePdfService::class)->customerMenu($sel->customer_id))
+                    : null,
             ],
             'quick' => self::pairs(LeadQuickReply::forChannel($waChannel === 'qr' ? 'wa_qr' : 'wa_api', $sel)),
             'mailQuick' => self::pairs(LeadQuickReply::forChannel('email', $sel)),

@@ -85,7 +85,7 @@
         reset: function () {
             this.ctab = 'whatsapp'; this.waMode = ''; this.waText = ''; this.notaText = ''; this.noteDraft = ''; this.tagDraft = '';
             this.emojiOpen = false; this.editOpen = false; this.ce = null; this.nd = { name: '', amount: '', currency: 'MXN' };
-            this.newDealOpen = null; this.tpl = ''; this.tplParams = []; this.waFile = null;
+            this.newDealOpen = null; this.tpl = ''; this.tplParams = []; this.waFile = null; this.waThumb = ''; this.waQuote = null; this.attMenu = '';
         },
         modal: '', mf: null, tk: null, cu: null, custErr: '', tpls: null, tplsFor: null, busy: false, fp: null
     };
@@ -438,6 +438,25 @@
     var SEND_BTN = 'width: 46px; height: 46px; border: 0; border-radius: 50%; color: #ffffff; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; padding: 0; box-shadow: 0 2px 6px rgba(0,0,0,.12);';
     var SEND_SVG = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + IC.send1 + '"></path><path d="' + IC.send2 + '"></path></svg>';
 
+    // Menú del clip: archivo del equipo o cotización del cliente en PDF (con el negocio al que está ligada).
+    function attMenuHtml(quotes) {
+        var item = 'display: block; width: 100%; text-align: left; border: 0; border-radius: 8px; background: transparent; padding: 8px 10px; font: 600 13px Inter, sans-serif; color: #17191c; cursor: pointer;';
+        var h = '<div data-lvi-attmenu class="d-surf d-line" style="position: absolute; left: 0; bottom: 100%; margin-bottom: 6px; width: 340px; max-width: 100%; max-height: 300px; overflow-y: auto; box-sizing: border-box; padding: 6px; background: #ffffff; border: 1px solid #e6e8eb; border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,.12); z-index: 5;">';
+        if (S.attMenu === 'main') {
+            h += '<button type="button" class="lw-quick-b d-ink" data-a="attFile" style="' + item + '">Archivo o imagen de tu equipo</button>'
+                + '<button type="button" class="lw-quick-b d-ink" data-a="attQuotes" style="' + item + '">Cotización del negocio (PDF)' + (quotes.length ? ' · ' + quotes.length : '') + '</button>';
+        } else {
+            h += '<button type="button" class="lw-quick-b d-ink" data-a="attBack" style="' + item + ' font-size: 12px; color: #6b7280;">‹ Volver</button>'
+                + quotes.map(function (q) {
+                    return '<button type="button" class="lw-quick-b d-ink" data-a="attQuote" data-v="' + q.id + '" style="' + item + '"><span style="display: flex; justify-content: space-between; gap: 8px;"><b>' + esc(q.n) + '</b><span style="font-size: 11.5px; color: #6b7280;">' + esc(q.st) + '</span></span>'
+                        + (q.deal ? '<span style="display: block; font-size: 11.5px; color: #c2410c; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Negocio ' + esc(q.deal) + '</span>' : '')
+                        + '<span style="display: block; font-size: 11.5px; font-weight: 400; color: #6b7280;">' + esc(q.total) + '</span></button>';
+                }).join('')
+                + (quotes.length ? '' : '<p style="margin: 0; padding: 8px 10px; font-size: 12.5px; color: #6b7280;">' + (D.selected.customer ? 'Este cliente todavía no tiene cotizaciones.' : 'Este lead no tiene un cliente vinculado, así que no hay cotizaciones que mandar.') + '</p>');
+        }
+        return h + '</div>';
+    }
+
     function renderComposer() {
         var box = $('[data-lvi-composer]');
         var L = D.selected;
@@ -474,18 +493,21 @@
                             return '<button type="button" role="radio" aria-checked="' + on + '" data-a="waMode" data-v="' + m[0] + '" style="padding: 5px 16px; border: 0; border-radius: 999px; background: ' + (on ? '#ffffff' : 'transparent') + '; color: ' + (on ? '#c2410c' : '#6b7280') + '; box-shadow: ' + (on ? '0 1px 3px rgba(0,0,0,.12)' : 'none') + '; font: 700 12px Inter, sans-serif; cursor: pointer;">' + m[1] + '</button>';
                         }).join('') + '</div>';
                 }
-                if (S.waFile && mode === 'text') {
-                    h += '<div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;"><span style="display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 4px 0 9px; border: 1px solid #fed7aa; border-radius: 8px; background: #fff7ed; color: #9a3412; font-size: 12px; font-weight: 700;">' + svg(IC.doc, 13) + esc(S.waFile.name)
-                        + '<button type="button" data-a="clearFile" aria-label="Quitar archivo" class="lw-x" style="width: 20px; height: 20px; border: 0; border-radius: 6px; background: transparent; color: inherit; cursor: pointer; padding: 0; font-size: 14px; line-height: 1;">×</button></span><span style="font-size: 11.5px; color: #6b7280;">Se envía con tu mensaje, o solo si lo dejas vacío.</span></div>';
+                if ((S.waFile || S.waQuote) && mode === 'text') {
+                    h += '<div data-lvi-wachip style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">'
+                        + (S.waThumb ? '<img src="' + esc(S.waThumb) + '" alt="Vista previa de la imagen" style="width: 52px; height: 52px; object-fit: cover; border-radius: 8px; border: 1px solid #e6e8eb; flex-shrink: 0;">' : '')
+                        + '<span style="display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 4px 0 9px; border: 1px solid #fed7aa; border-radius: 8px; background: #fff7ed; color: #9a3412; font-size: 12px; font-weight: 700;">' + svg(IC.doc, 13) + esc(S.waFile ? S.waFile.name : S.waQuote.file)
+                        + '<button type="button" data-a="clearFile" aria-label="Quitar archivo" class="lw-x" style="width: 20px; height: 20px; border: 0; border-radius: 6px; background: transparent; color: inherit; cursor: pointer; padding: 0; font-size: 14px; line-height: 1;">×</button></span><span style="font-size: 11.5px; color: #6b7280;">' + (S.waQuote ? esc((S.waQuote.deal ? 'Negocio ' + S.waQuote.deal + ' · ' : '') + S.waQuote.total) + '. ' : '') + 'Se envía con tu mensaje, o solo si lo dejas vacío.</span></div>';
                 }
                 if (mode === 'text') {
                     h += '<div style="display: flex; align-items: flex-end; gap: 8px; position: relative;">'
                         + '<div class="d-field" style="flex: 1; min-width: 0; display: flex; align-items: flex-end; gap: 4px; border: 1px solid #d4d7dc; background: #ffffff; border-radius: 22px; padding: 4px 8px;">'
                         + '<button type="button" data-a="emoji" title="Emoji" aria-label="Insertar emoji" style="width: 34px; height: 34px; border: 0; background: transparent; color: #6b7280; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; padding: 0;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"></circle><path d="M8 14s1.5 2 4 2 4-2 4-2"></path><path d="M9 9.5h.01M15 9.5h.01" stroke-width="2.6"></path></svg></button>';
                     // Adjuntar archivo: solo WhatsApp QR lo envía (la API oficial no), como la bandeja clásica.
-                    if (wa.isQr) h += '<button type="button" data-a="attach" title="Adjuntar archivo (imagen, PDF, documento… máx. 16 MB)" aria-label="Adjuntar archivo" style="width: 30px; height: 34px; border: 0; background: transparent; color: ' + (S.waFile ? '#c2410c' : '#6b7280') + '; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; padding: 0;">' + svg(IC.clip, 19) + '</button><input type="file" data-lvi-wafile hidden accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,.dwg">';
+                    if (wa.isQr) h += '<button type="button" data-a="attach" title="Adjuntar archivo (imagen, PDF, documento… máx. 16 MB). También puedes pegar una imagen con Ctrl+V o arrastrarla aquí." aria-label="Adjuntar archivo" style="width: 30px; height: 34px; border: 0; background: transparent; color: ' + (S.waFile || S.waQuote ? '#c2410c' : '#6b7280') + '; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; padding: 0;">' + svg(IC.clip, 19) + '</button>';
                     h += '<textarea class="lw-f d-ink" data-lvi-in="waText" rows="1" maxlength="4000" aria-label="Mensaje de WhatsApp" placeholder="Escribe tu mensaje de WhatsApp…" style="flex: 1; min-width: 0; height: 34px; max-height: 120px; border: 0; outline: none; resize: none; background: transparent; font: 400 14px Inter, sans-serif; color: #17191c; padding: 7px 4px; box-sizing: border-box;">' + esc(S.waText) + '</textarea></div>'
                         + '<button type="submit" title="Enviar por WhatsApp" aria-label="Enviar por WhatsApp" style="' + SEND_BTN + ' background: #22a755;">' + SEND_SVG + '</button>';
+                    if (S.attMenu && wa.quotes) h += attMenuHtml(wa.quotes);
                     if (S.emojiOpen) {
                         h += '<div style="position: absolute; left: 0; bottom: 100%; margin-bottom: 6px; display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; padding: 8px; background: #ffffff; border: 1px solid #e6e8eb; border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,.12); z-index: 5;">'
                             + EMOJIS.map(function (x) { return '<button type="button" class="lw-emo" data-a="emojiPick" data-v="' + x + '" aria-label="Insertar ' + x + '" style="width: 32px; height: 32px; border: 0; background: transparent; border-radius: 8px; font-size: 18px; cursor: pointer; padding: 0;">' + x + '</button>'; }).join('') + '</div>';
@@ -900,6 +922,7 @@
 
     root.addEventListener('click', function (e) {
         var b = e.target.closest('[data-a]');
+        if (S.attMenu && !e.target.closest('[data-lvi-attmenu]') && !(b && b.getAttribute('data-a') === 'attach')) { S.attMenu = ''; var am = $('[data-lvi-attmenu]'); if (am) am.remove(); }
         var barBtn = e.target.closest('[data-lvi-act]');
         if (barBtn && !barBtn.disabled) return barAction(barBtn.getAttribute('data-lvi-act'));
         if (e.target.closest('[data-lvi-funnel]') && U.funnel) { navigate(U.funnel); return; }
@@ -932,8 +955,16 @@
             case 'quick': S.waText = (L.quick[Number(v)] || {}).text || ''; renderComposer(); focusEnd('waText'); dirty(); break;
             case 'emoji': S.emojiOpen = !S.emojiOpen; renderComposer(); break;
             case 'emojiPick': S.waText += v; S.emojiOpen = false; renderComposer(); focusEnd('waText'); dirty(); break;
-            case 'attach': var fi = $('[data-lvi-wafile]'); if (fi) fi.click(); break;
-            case 'clearFile': S.waFile = null; renderComposer(); break;
+            case 'attach':
+                if (!L.wa.quotes) { pickWaFile(); break; }
+                S.attMenu = S.attMenu ? '' : 'main'; S.emojiOpen = false; renderComposer(); break;
+            case 'attFile': S.attMenu = ''; renderComposer(); pickWaFile(); break;
+            case 'attQuotes': S.attMenu = 'quotes'; renderComposer(); break;
+            case 'attBack': S.attMenu = 'main'; renderComposer(); break;
+            case 'attQuote':
+                S.waQuote = (L.wa.quotes || []).filter(function (q) { return q.id === Number(v); })[0] || null;
+                S.waFile = null; S.waThumb = ''; S.attMenu = ''; renderComposer(); focusEnd('waText'); break;
+            case 'clearFile': S.waFile = null; S.waThumb = ''; S.waQuote = null; renderComposer(); break;
             case 'more': moreMessages(); break;
             case 'mailDeal': mailDeal(b.getAttribute('data-url'), b.getAttribute('data-email')); break;
             case 'tagDel': tagDel(v, b.getAttribute('data-n')); break;
@@ -995,20 +1026,90 @@
             return;
         }
         if (a === 'mailTpl') { syncMail(); mailTemplate(t.value); return; }
-        if (t.hasAttribute('data-lvi-wafile')) {
-            var f = t.files && t.files[0];
-            if (f && f.size > 16 * 1024 * 1024) { say('bad', 'WhatsApp permite archivos de hasta 16 MB.'); t.value = ''; return; }
-            S.waFile = f || null; renderComposer(); return;
-        }
         if (t.hasAttribute('data-lvi-mailfiles')) { syncMail(); S.mf.files = S.mf.files.concat(Array.prototype.slice.call(t.files || [])).slice(0, 4); renderModal(); return; }
         if (t.hasAttribute('data-mfq')) { syncMail(); var id = Number(t.getAttribute('data-mfq')); S.mf.quotes = t.checked ? S.mf.quotes.concat([id]) : S.mf.quotes.filter(function (x) { return x !== id; }); return; }
         if (t.hasAttribute('data-mfc')) { S.mf.closeTask = t.checked; return; }
+    });
+
+    // ── archivo de WhatsApp: clip, Ctrl+V y arrastrar ───────────────────
+    // El compositor se vuelve a pintar con el refresco en vivo: el selector de archivos vive fuera de él
+    // (si no, al refrescarse con la ventana de archivos abierta se perdía lo elegido).
+    var MAX_WA_FILE = 16 * 1024 * 1024;
+    var waPicker = null;
+    function canAttach() {
+        var wa = D.selected && D.selected.wa;
+        return !!(wa && wa.ready && wa.isQr && CAN.edit && S.ctab === 'whatsapp');
+    }
+    function setWaFile(file) {
+        if (!file) return;
+        if (file.size > MAX_WA_FILE) { say('bad', 'WhatsApp permite archivos de hasta 16 MB.'); return; }
+        if (!file.name || file.name === 'image.png') {
+            // Captura pegada: todas llegan como «image.png».
+            var d = new Date(), p = function (n) { return String(n).padStart(2, '0'); };
+            var ext = (file.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
+            file = new File([file], 'imagen-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + '.' + ext, { type: file.type });
+        }
+        S.waFile = file;
+        S.waQuote = null;
+        S.attMenu = '';
+        S.waThumb = '';
+        renderComposer();
+        focusEnd('waText');
+        dirty();
+        if (/^image\/(png|jpe?g|gif|webp)$/.test(file.type)) {
+            // data: y no blob:, que la CSP del panel no permite en img-src.
+            var rd = new FileReader();
+            rd.onload = function () {
+                if (S.waFile !== file) return;
+                S.waThumb = rd.result;
+                renderComposer();
+                focusEnd('waText');
+            };
+            rd.readAsDataURL(file);
+        }
+    }
+    function pickWaFile() {
+        if (waPicker) waPicker.remove();
+        var lead = S.sel;
+        var inp = waPicker = document.createElement('input');
+        inp.type = 'file';
+        inp.hidden = true;
+        inp.setAttribute('data-lvi-wafile', '');
+        inp.accept = 'image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,.dwg';
+        inp.addEventListener('change', function () {
+            var f = inp.files && inp.files[0];
+            inp.remove();
+            if (waPicker === inp) waPicker = null;
+            if (f && S.sel === lead) setWaFile(f);
+        });
+        document.body.appendChild(inp);
+        inp.click();
+    }
+    root.addEventListener('paste', function (e) {
+        if (!e.target.closest || !e.target.closest('[data-lvi-composer]') || S.ctab !== 'whatsapp' || !e.clipboardData) return;
+        var it = Array.prototype.filter.call(e.clipboardData.items || [], function (i) { return i.kind === 'file'; })[0];
+        var hasText = Array.prototype.indexOf.call(e.clipboardData.types || [], 'text/plain') >= 0;
+        if (!it || hasText) return; // texto (o celdas de Excel, que traen texto e imagen): se pega como siempre
+        e.preventDefault();
+        if (!canAttach()) { say('warn', 'Los archivos solo se pueden enviar por WhatsApp QR.'); return; }
+        setWaFile(it.getAsFile());
+    });
+    ['dragover', 'drop'].forEach(function (type) {
+        root.addEventListener(type, function (e) {
+            if (!e.target.closest || !e.target.closest('[data-lvi-conv]') || !e.dataTransfer) return;
+            if (Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') < 0) return;
+            e.preventDefault(); // sin esto el navegador abre el archivo y se pierde el chat
+            if (type !== 'drop') return;
+            if (!canAttach()) { say('warn', 'Los archivos solo se pueden enviar por WhatsApp QR, en la pestaña WhatsApp.'); return; }
+            setWaFile(e.dataTransfer.files[0]);
+        });
     });
 
     root.addEventListener('keydown', function (e) {
         var t = e.target;
         if (t.hasAttribute && t.hasAttribute('data-lvi-tagin') && e.key === 'Enter') { e.preventDefault(); tagAdd(t.value.trim()); return; }
         if (e.key === 'Escape') {
+            if (S.attMenu) { S.attMenu = ''; renderComposer(); return; }
             if (S.emojiOpen) { S.emojiOpen = false; renderComposer(); return; }
             if (S.modal) { closeModal(); return; }
             var nf = $('[data-lvi-new]'); if (nf && !nf.hidden) toggleNew(false);
@@ -1178,12 +1279,13 @@
             (S.tplParams || []).forEach(function (p) { fd.append('params[]', p || ''); });
         } else {
             var t = S.waText.trim();
-            if ((!t && !S.waFile) || t.indexOf('/') === 0) { say('warn', t ? 'Elige una respuesta rápida o escribe el mensaje' : 'Escribe el mensaje antes de enviar'); return; }
+            if ((!t && !S.waFile && !S.waQuote) || t.indexOf('/') === 0) { say('warn', t ? 'Elige una respuesta rápida o escribe el mensaje' : 'Escribe el mensaje antes de enviar'); return; }
             if (t) fd.append('text', t);
             if (S.waFile) fd.append('file', S.waFile);
+            else if (S.waQuote) fd.append('quote_id', S.waQuote.id);
         }
         act('whatsapp', fd, null).then(function (r) {
-            if (r && r.ok) { S.waText = ''; S.waFile = null; S.emojiOpen = false; S.tpl = ''; S.tplParams = []; renderComposer(); dirty(); }
+            if (r && r.ok) { S.waText = ''; S.waFile = null; S.waThumb = ''; S.waQuote = null; S.attMenu = ''; S.emojiOpen = false; S.tpl = ''; S.tplParams = []; renderComposer(); dirty(); }
         });
     }
 
