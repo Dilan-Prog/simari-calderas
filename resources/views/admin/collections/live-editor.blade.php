@@ -215,6 +215,8 @@
                 'products' => $collection->manualProducts->map(fn ($p) => [
                     'id' => $p->id, 'name' => $p->name, 'sku' => $p->sku, 'thumb' => $p->cover_image_url,
                 ])->values(),
+                // Grupos de condiciones + incluir/excluir a mano (automáticas). Ver Collection::editorConditionsState().
+                'conditions' => $collection->editorConditionsState(),
             ],
             'sections' => $collection->sections->sortBy('sort_order')->map(fn ($s) => [
                 'id' => $s->id,

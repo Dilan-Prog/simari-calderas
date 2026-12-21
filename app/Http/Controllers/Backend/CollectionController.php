@@ -91,6 +91,8 @@ class CollectionController extends Controller
             'redirect_old_slug' => 'nullable|boolean',
         ]);
 
+        $this->validateConditionsInput($request);
+
         $collection = new Collection();
         $collection->name        = $request->name;
         $collection->slug        = $request->slug;
@@ -106,7 +108,7 @@ class CollectionController extends Controller
         $this->fillSeoAndFaqs($collection, $request);
         $collection->save();
 
-        $this->syncRules($collection, $request);
+        $this->syncConditions($collection, $request);
 
         return response()->json([
             'success'    => true,
@@ -182,6 +184,8 @@ class CollectionController extends Controller
             'redirect_old_slug' => 'nullable|boolean',
         ]);
 
+        $this->validateConditionsInput($request);
+
         $collection->name        = $request->name;
         $collection->slug        = $request->slug;
         $collection->redirectOldSlug = $request->boolean('redirect_old_slug', true);
@@ -196,7 +200,7 @@ class CollectionController extends Controller
         $this->fillSeoAndFaqs($collection, $request);
         $collection->save();
 
-        $this->syncRules($collection, $request);
+        $this->syncConditions($collection, $request);
 
         return response()->json([
             'success'    => true,
@@ -512,18 +516,223 @@ class CollectionController extends Controller
             'rule_value.*'    => 'nullable|string|max:255',
         ]);
 
+        $this->validateConditionsInput($request);
+
         $collection->type       = $request->type;
         $collection->match_type = $request->type === 'automatic' ? $request->match_type : null;
         $collection->save();
 
-        $this->syncRules($collection, $request);
+        $this->syncConditions($collection, $request);
 
         return response()->json([
             'success'    => true,
             'type'       => $collection->type,
             'match_type' => $collection->match_type,
-            'rules'      => $collection->rules()->get(['id', 'field', 'operator', 'value']),
+            'rules'      => $collection->rules()->orderBy('id')->get(['id', 'field', 'operator', 'value']),
+            'conditions' => $collection->editorConditionsState(),
         ]);
+    }
+
+    /**
+     * Excepción individual de una automática: `{product_id, mode: include|exclude}`. Si el producto ya
+     * tenía la otra, cambia de modo.
+     */
+    public function storeOverride(Request $request, Collection $collection)
+    {
+        $request->validate([
+            'product_id' => 'required|integer|exists:products,id',
+            'mode'       => 'required|in:include,exclude',
+        ]);
+
+        if (!Collection::supportsProductOverrides()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Falta correr la migración de excepciones de colecciones.',
+            ], 422);
+        }
+
+        if ($collection->type !== 'automatic') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Solo las colecciones automáticas tienen productos incluidos o excluidos a mano.',
+            ], 422);
+        }
+
+        $collection->setOverride((int) $request->product_id, $request->mode);
+
+        return response()->json(['success' => true, 'conditions' => $collection->editorConditionsState()]);
+    }
+
+    public function destroyOverride(Collection $collection, string $product)
+    {
+        if (Collection::supportsProductOverrides()) {
+            $collection->removeOverride((int) $product);
+        }
+
+        return response()->json(['success' => true, 'conditions' => $collection->editorConditionsState()]);
+    }
+
+    /**
+     * Valida `groups: [{match, rules: [{field, operator, value}]}]`, `include_ids` y `exclude_ids`
+     * (todas opcionales). Valores numéricos (precio) en JSON se pasan a texto antes, igual que la lista plana.
+     */
+    protected function validateConditionsInput(Request $request): void
+    {
+        if (is_array($request->input('groups'))) {
+            $request->merge(['groups' => self::stringifyGroupValues($request->input('groups'))]);
+        }
+
+        $request->validate(self::groupAndOverrideRules());
+        $this->validateGroupsAndOverrides($request);
+    }
+
+    /** Reglas de validación de `groups`, `include_ids` y `exclude_ids` (todas opcionales). */
+    protected static function groupAndOverrideRules(): array
+    {
+        $fields    = implode(',', \App\Models\CollectionRule::FIELDS);
+        $operators = implode(',', \App\Models\CollectionRule::OPERATORS);
+
+        return [
+            'groups'                  => 'nullable|array|max:20',
+            'groups.*'                => 'array',
+            'groups.*.match'          => 'required|in:all,any',
+            'groups.*.rules'          => 'nullable|array|max:50',
+            'groups.*.rules.*.field'    => 'nullable|in:' . $fields,
+            'groups.*.rules.*.operator' => 'nullable|in:' . $operators,
+            'groups.*.rules.*.value'    => 'nullable|string|max:255',
+            'include_ids'             => 'nullable|array|max:500',
+            'include_ids.*'           => 'integer|distinct|exists:products,id',
+            'exclude_ids'             => 'nullable|array|max:500',
+            'exclude_ids.*'           => 'integer|distinct|exists:products,id',
+        ];
+    }
+
+    /** Pasa a texto los valores escalares de las reglas de `groups` (precio numérico en JSON). */
+    protected static function stringifyGroupValues(array $groups): array
+    {
+        foreach ($groups as $gi => $group) {
+            if (!is_array($group) || !is_array($group['rules'] ?? null)) {
+                continue;
+            }
+            foreach ($group['rules'] as $ri => $rule) {
+                if (is_array($rule) && (is_int($rule['value'] ?? null) || is_float($rule['value'] ?? null))) {
+                    $groups[$gi]['rules'][$ri]['value'] = (string) $rule['value'];
+                }
+            }
+        }
+
+        return $groups;
+    }
+
+    /**
+     * Validaciones cruzadas: precio numérico, un producto no puede estar incluido y excluido a la vez,
+     * y sin las migraciones no se aceptan varios grupos ni excepciones.
+     */
+    protected function validateGroupsAndOverrides(Request $request): void
+    {
+        $errors = [];
+
+        if (is_array($request->input('groups'))) {
+            $effective = 0;
+            foreach (array_values($request->input('groups')) as $gi => $group) {
+                $valid = 0;
+                foreach (array_values((array) ($group['rules'] ?? [])) as $ri => $rule) {
+                    $value = trim((string) ($rule['value'] ?? ''));
+                    if (empty($rule['field']) || $value === '') {
+                        continue;
+                    }
+                    $valid++;
+                    if ($rule['field'] === 'price' && !is_numeric($value)) {
+                        $errors["groups.$gi.rules.$ri.value"] = 'El precio debe ser un número.';
+                    }
+                }
+                $effective += $valid > 0 ? 1 : 0;
+            }
+            if ($effective > 1 && !Collection::supportsRuleGroups()) {
+                $errors['groups'] = 'Falta correr la migración de grupos de condiciones: por ahora solo se admite un grupo.';
+            }
+        }
+
+        $include = array_map('intval', (array) $request->input('include_ids', []));
+        $exclude = array_map('intval', (array) $request->input('exclude_ids', []));
+        if (array_intersect($include, $exclude)) {
+            $errors['exclude_ids'] = 'Un producto no puede estar incluido y excluido a la vez.';
+        }
+        if (($include || $exclude) && !Collection::supportsProductOverrides()) {
+            $errors['include_ids'] = 'Falta correr la migración de excepciones de colecciones.';
+        }
+
+        if ($errors) {
+            throw \Illuminate\Validation\ValidationException::withMessages($errors);
+        }
+    }
+
+    /**
+     * Reglas (grupos o lista plana) + excepciones. Con `groups` se reemplazan todas las reglas por
+     * grupos; con la lista plana (editor actual, modal, app móvil) se reemplazan y la colección vuelve
+     * al grupo implícito — salvo que tenga grupos y la lista llegue idéntica (solo cambió
+     * tipo/coincidencia): entonces se conservan.
+     */
+    protected function syncConditions(Collection $collection, Request $request): void
+    {
+        if (is_array($request->input('groups'))) {
+            if ($collection->type === 'automatic') {
+                $collection->replaceRuleGroups($request->input('groups'));
+            }
+        } elseif (!$this->flatRulesUnchangedOnGroupedCollection($collection, $request)) {
+            $this->syncRules($collection, $request);
+            if ($collection->type === 'automatic') {
+                $collection->clearRuleGroups();
+            }
+        }
+
+        $this->syncOverrides($collection, $request);
+
+        $collection->unsetRelation('rules');
+    }
+
+    /** Reemplaza incluidos/excluidos solo si la petición manda la llave (aunque sea vacía). */
+    protected function syncOverrides(Collection $collection, Request $request): void
+    {
+        if ($collection->type !== 'automatic' || !Collection::supportsProductOverrides()) {
+            return;
+        }
+
+        if ($request->has('include_ids')) {
+            $collection->replaceOverrides('include', (array) $request->input('include_ids', []));
+        }
+        if ($request->has('exclude_ids')) {
+            $collection->replaceOverrides('exclude', (array) $request->input('exclude_ids', []));
+        }
+    }
+
+    /**
+     * ¿Colección con grupos que recibe la MISMA lista plana que ya tiene (mismas reglas, sin importar
+     * orden)? Pasa cuando el editor actual o la app guardan solo tipo/coincidencia: no aplanar.
+     */
+    protected function flatRulesUnchangedOnGroupedCollection(Collection $collection, Request $request): bool
+    {
+        if ($collection->type !== 'automatic' || !$collection->hasRuleGroups()) {
+            return false;
+        }
+
+        $incoming = [];
+        foreach ((array) $request->input('rule_field', []) as $i => $field) {
+            $value = trim((string) ($request->rule_value[$i] ?? ''));
+            if (empty($field) || $value === '') {
+                continue;
+            }
+            $incoming[] = $field . '|' . (($request->rule_operator[$i] ?? null) ?: 'equals') . '|' . $value;
+        }
+
+        $current = $collection->rules()->get()
+            ->map(fn ($r) => $r->field . '|' . ($r->operator ?: 'equals') . '|' . trim((string) $r->value))
+            ->all();
+
+        sort($incoming);
+        sort($current);
+
+        return $incoming === $current;
     }
 
     protected function syncRules(Collection $collection, Request $request): void
