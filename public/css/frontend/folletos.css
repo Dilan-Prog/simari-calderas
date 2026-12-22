@@ -9,7 +9,8 @@
 .fol-lead{font-size:17px;line-height:1.55;color:var(--g);max-width:56ch;margin:0 0 36px}.fol-lead a{color:#c23f00}
 
 .fol-mini{display:block;position:relative;overflow:hidden;background:#fff;width:calc(816px*var(--s));height:calc(1056px*var(--s));pointer-events:none}
-.fol-host{display:block;position:absolute;left:0;top:0;width:816px;height:1056px;transform:scale(var(--s));transform-origin:0 0}
+/* Las hojas traen :host{all:initial}: sin heredar visibility y pointer-events, el visor cerrado sigue tapando la página. */
+.fol-host{display:block;position:absolute;left:0;top:0;width:816px;height:1056px;transform:scale(var(--s));transform-origin:0 0;visibility:inherit;pointer-events:inherit}
 
 .fol-main{display:grid;grid-template-columns:1.15fr 1fr;background:var(--bg);overflow:hidden}
 .fol-stage{--s:.407;position:relative;min-height:540px;background:var(--c);display:grid;place-items:center;overflow:hidden}
