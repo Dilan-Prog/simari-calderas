@@ -56,8 +56,6 @@ class RinnaiBrochure extends Brochure
 
     /** @var array<string, object[]> productos por familia */
     private array $families = [];
-    /** @var object[] lo que no cupo en el recuadro de su familia; sale en «Más versiones» */
-    private array $spill = [];
 
     public static function slug(): string
     {
@@ -174,6 +172,31 @@ class RinnaiBrochure extends Brochure
         return C::photo(public_path(self::ART . $file), 1000, $crop, false);
     }
 
+    private function sortFamilies(): void
+    {
+        $this->families = [];
+        foreach ($this->items as $p) {
+            $this->families[$this->family($p)][] = $p;
+        }
+        foreach ($this->families as &$ps) {
+            usort($ps, fn ($a, $b) => $a->price <=> $b->price ?: strnatcmp($a->name, $b->name));
+        }
+    }
+
+    /** Una familia para el catálogo general: sus productos (el más barato primero) y su foto. */
+    public function showcase(string $key): ?array
+    {
+        if (!$this->families) {
+            $this->sortFamilies();
+        }
+        $ps = $this->get($key);
+        if ($key === 'CX') {
+            $ps = array_values(array_filter($ps, fn ($p) => !str_contains($p->name, 'CXP'))) ?: $ps;
+        }
+
+        return $ps ? ['items' => $ps, 'photo' => $this->photo($key, $ps)] : null;
+    }
+
     /** @return object[] */
     private function get(string $key): array
     {
@@ -184,15 +207,7 @@ class RinnaiBrochure extends Brochure
 
     protected function draw(): void
     {
-        $this->families = $this->spill = [];
-        foreach ($this->items as $p) {
-            $this->families[$this->family($p)][] = $p;
-        }
-        foreach ($this->families as &$ps) {
-            usort($ps, fn ($a, $b) => $a->price <=> $b->price ?: strnatcmp($a->name, $b->name));
-        }
-        unset($ps);
-
+        $this->sortFamilies();
         $this->add($this->cover());
         $this->add(''); // el índice se llena al final, cuando ya se sabe en qué hoja quedó cada cosa
         $this->choose();
@@ -456,26 +471,6 @@ class RinnaiBrochure extends Brochure
         $this->toc[] = ['Calentadores eléctricos', 'MassterCal EPower', $first];
     }
 
-    /** Tabla con encabezado; la primera columna en negritas y la última (precio) en el color de la marca. */
-    private function grid(float $x, float $y, float $w, array $cols, array $rows, float $pad, float $size): string
-    {
-        $last = count($cols) - 1;
-        $h = "<table style=\"width:{$w}pt;border-collapse:collapse;font-size:{$size}pt\"><tr>";
-        foreach ($cols as $i => $c) {
-            $h .= '<td style="padding:0 0 6pt;color:#666;font-size:7.6pt;' . ($i === $last ? 'text-align:right' : '') . "\">$c</td>";
-        }
-        $h .= '</tr>';
-        foreach ($rows as $r) {
-            $h .= '<tr>';
-            foreach ($r as $i => $v) {
-                $h .= "<td style=\"padding:{$pad}pt " . ($i === $last ? 0 : 6) . "pt {$pad}pt 0;border-top:.6pt solid #ccc;" . ($i === 0 ? 'font-weight:bold' : ($i === $last ? "text-align:right;font-weight:bold;font-size:11pt;color:{$this->color}" : 'color:#555')) . "\">$v</td>";
-            }
-            $h .= '</tr>';
-        }
-
-        return C::box($x, $y, $w, 0, '', $h . '</table>');
-    }
-
     private function solarAndKitchen(): void
     {
         $sun = $this->get('SOLAR');
@@ -517,27 +512,6 @@ class RinnaiBrochure extends Brochure
             $this->add($h . $this->foot($this->next()));
         }
         $this->toc[] = ['Más productos Rinnai', 'Otros equipos', $first];
-    }
-
-    /** Los primeros $n renglones; el resto se apunta para la hoja «Más versiones», para que ningún producto se pierda. */
-    private function take(array $rows, int $n): array
-    {
-        array_push($this->spill, ...array_map(fn ($r) => $r[1], array_slice($rows, $n)));
-
-        return array_slice($rows, 0, $n);
-    }
-
-    private function moreVersions(): void
-    {
-        if (!$this->spill) {
-            return;
-        }
-        $first = $this->next();
-        foreach (array_chunk($this->spill, 14) as $chunk) {
-            $rows = array_map(fn ($p) => ["<a href=\"{$this->link($p)}\">" . e(\Illuminate\Support\Str::limit($p->name, 80)) . '</a>', '<span style="font-size:8pt">' . e($p->sku) . '</span>', C::money($p->price)], $chunk);
-            $this->add($this->head('Más versiones', 'Otras presentaciones de los equipos de este catálogo.', null, 150) . $this->grid(36, 176, 540, ['Modelo', 'SKU', 'Precio'], $rows, 11, 9.4) . $this->foot($this->next()));
-        }
-        $this->toc[] = ['Más versiones', 'Otras presentaciones', $first];
     }
 
     private function short(object $p): string

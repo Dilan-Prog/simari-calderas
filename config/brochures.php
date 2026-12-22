@@ -5,5 +5,8 @@
 return [
     'classes' => [
         App\Support\Brochures\RinnaiBrochure::class,
+        App\Support\Brochures\MasstercalBrochure::class,
+        App\Support\Brochures\AquaplusBrochure::class,
+        App\Support\Brochures\GeneralBrochure::class,
     ],
 ];
