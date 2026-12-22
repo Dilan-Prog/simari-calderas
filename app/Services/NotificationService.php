@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\AdminNotification;
 use App\Models\Lead;
+use App\Models\ProductReview;
 use App\Models\Task;
 use App\Models\User;
 use App\Models\WhatsappAccount;
@@ -139,6 +140,32 @@ class NotificationService
             $recipients = $this->withCopies($recipients, null);
 
             return $this->store($recipients, 'whatsapp_session', $title, $body, route('admin.integrations.index', ['panel' => 'whatsapp-web']), 'whatsapp_account', $account->id, $dedupeKey);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return 0;
+        }
+    }
+
+    /**
+     * Avisa que un cliente mandó una reseña de producto y falta aprobarla (type: product_review).
+     * Lo reciben quienes pueden aprobarla (permiso products/edit) y sus copias; no depende de los
+     * permisos notif-*. Una sola vez por reseña: si el cliente la cambia después no se repite.
+     *
+     * @return int notificaciones creadas
+     */
+    public function notifyProductReview(ProductReview $review, ?string $productName = null): int
+    {
+        try {
+            if ($this->alreadyNotified('product_review', 'review', $review->id, 'created')) {
+                return 0;
+            }
+
+            $recipients = $this->activeUsers()->filter(fn (User $u) => $u->hasPermission('products', 'edit'));
+            $recipients = $this->withCopies($recipients, null);
+            $body = self::preview(implode(' · ', array_filter([$review->display_name, $productName, $review->body ?: $review->title])));
+
+            return $this->store($recipients, 'product_review', 'Reseña por aprobar: ' . $review->rating . ' ★', $body, route('admin.product-reviews.show', $review->id), 'review', $review->id, 'created');
         } catch (\Throwable $e) {
             report($e);
 
