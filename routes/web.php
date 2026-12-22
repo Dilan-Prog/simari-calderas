@@ -6,6 +6,7 @@ use App\Http\Controllers\Frontend\Shop\CatalogController;
 use App\Http\Controllers\Frontend\Shop\CheckoutController;
 use App\Http\Controllers\Frontend\Shop\CollectionController as ShopCollectionController;
 use App\Http\Controllers\Frontend\Shop\AboutController;
+use App\Http\Controllers\Frontend\Shop\BrochureController;
 use App\Http\Controllers\Frontend\Shop\LegalController;
 use App\Http\Controllers\Frontend\Shop\MercadoPagoCheckoutController;
 use App\Http\Controllers\Frontend\Shop\ProductController as ShopProductController;
@@ -133,6 +134,15 @@ Route::get('/servicio/{slug}', [ShopServicePageController::class, 'showLegacy'])
 
 // Nosotros (quiénes somos, misión y visión)
 Route::get('/nosotros', [AboutController::class, 'show'])->name('about');
+
+// Folletos por marca (visor y PDF), armados con los productos públicos de la tienda.
+Route::controller(BrochureController::class)->prefix('folletos')->name('folletos.')->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::get('/img/{file}', 'image')->where('file', '[a-f0-9]{32}\\.(jpg|png)')->name('image');
+    Route::get('/{slug}/hojas', 'pages')->middleware('throttle:60,1')->name('pages');
+    Route::get('/{slug}/pdf', 'pdf')->middleware('throttle:20,1')->name('pdf');
+    Route::get('/{slug}', 'index')->name('show');
+});
 
 // Aviso de Privacidad / Términos y Condiciones — únicas 2 páginas del sitio
 // viejo que sobreviven, migradas a shop porque el footer y el registro de

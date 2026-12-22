@@ -1,0 +1,316 @@
+<?php
+
+namespace App\Support\Brochures;
+
+use App\Models\Brand;
+use App\Models\Products;
+use App\Models\Setting;
+use Dompdf\Dompdf;
+use Dompdf\Options;
+use Illuminate\Support\Collection;
+
+/**
+ * Folleto de una marca. Se arma con lo que hay en la tienda (productos públicos, precios, fotos y logo de la marca):
+ * si algo de eso cambia, cambia la firma y se vuelve a generar solo. El PDF descargado se queda como estaba ese día.
+ */
+abstract class Brochure
+{
+    /** Subir cuando cambie el diseño, para no servir hojas viejas. */
+    protected const VERSION = 1;
+
+    protected const CSS = '.p{position:relative;width:612pt;height:792pt;overflow:hidden;background:#fff;font-family:Helvetica,Arial,sans-serif;color:#1c1c1c;text-align:left;line-height:1.2}.p a{color:inherit;text-decoration:none}';
+
+    protected string $color = '#D7001A';
+    protected ?Brand $brand = null;
+    protected Collection $items;
+    /** @var array<int, array{0:string,1:string,2:int}> */
+    protected array $toc = [];
+    /** @var string[] hojas, la primera es la portada */
+    protected array $sheets = [];
+    private ?array $built = null;
+
+    abstract public static function slug(): string;
+
+    abstract protected function draw(): void;
+
+    abstract public function description(): string;
+
+    /** Hoja interior que asoma detrás de la portada en /folletos. */
+    abstract protected function sampleSheet(): int;
+
+    /** @return array<string, class-string<Brochure>> */
+    public static function classes(): array
+    {
+        return collect(config('brochures.classes', []))->mapWithKeys(fn ($c) => [$c::slug() => $c])->all();
+    }
+
+    /** @return Collection<int, Brochure> solo los que tienen productos públicos */
+    public static function ready(): Collection
+    {
+        return collect(static::classes())->map(fn ($c) => new $c())->filter(fn (Brochure $b) => $b->available())->values();
+    }
+
+    public static function find(string $slug): ?self
+    {
+        $class = static::classes()[$slug] ?? null;
+        $b = $class ? new $class() : null;
+
+        return $b && $b->available() ? $b : null;
+    }
+
+    public function __construct()
+    {
+        $this->brand = Brand::where('slug', static::slug())->where('is_active', true)->first();
+        $this->items = !$this->brand ? collect() : Products::with(['images', 'brand', 'category'])
+            ->where('brand_id', $this->brand->id)->where('is_active', true)->where('publish_on_website', true)
+            ->orderBy('id')->get()
+            ->map(fn (Products $p) => (object) [
+                'sku' => (string) $p->sku,
+                'name' => trim((string) $p->name),
+                'slug' => $p->slug,
+                'price' => (float) $p->base_price,
+                'desc' => trim(strip_tags((string) $p->resolveVariables($p->seo_description ?: $p->short_description))),
+                'category' => (string) $p->category?->name,
+                'photo' => $p->cover_image_url ?: $p->images->pluck('url')->filter()->first(),
+            ])->values();
+    }
+
+    public function available(): bool
+    {
+        return $this->brand !== null && $this->items->isNotEmpty();
+    }
+
+    public function title(): string
+    {
+        return "Catálogo {$this->brand->name} " . $this->year();
+    }
+
+    public function year(): int
+    {
+        return (int) now()->year;
+    }
+
+    /** Cambia con cualquier dato que se vea en el folleto. Incluye el día porque la última hoja dice de cuándo son los precios. */
+    public function signature(): string
+    {
+        return substr(md5(json_encode([
+            static::VERSION, self::CSS, now()->toDateString(), $this->items->all(), $this->brand?->logo_url, $this->brand?->name,
+            $this->phone(), $this->email(), url('/'), filemtime((new \ReflectionClass($this))->getFileName()), filemtime(__DIR__ . '/Canvas.php'),
+        ])), 0, 16);
+    }
+
+    /** @return array{pages: string[], text: string[], sample: int} con marcas brochure-img: sin resolver */
+    private function build(): array
+    {
+        if ($this->built) {
+            return $this->built;
+        }
+        $file = Canvas::dir() . '/' . static::slug() . '-' . $this->signature() . '.json';
+        $data = is_file($file) ? json_decode((string) file_get_contents($file), true) : null;
+        if (!isset($data['pages']) || !$this->imagesPresent($data['pages'])) {
+            @ini_set('memory_limit', '512M');
+            $this->sheets = $this->toc = [];
+            $this->draw();
+            $pages = array_map(fn ($h) => $this->clean($h), $this->sheets);
+            $data = [
+                'pages' => $pages,
+                'text' => array_map(fn ($h) => trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags(str_replace(['<br>', '</div>', '</td>'], ' ', $h)), ENT_QUOTES, 'UTF-8'))), $pages),
+                'sample' => min($this->sampleSheet(), count($pages)),
+            ];
+            Canvas::save(fn ($f) => file_put_contents($f, json_encode($data, JSON_UNESCAPED_UNICODE)), $file);
+            $this->prune();
+        }
+
+        return $this->built = $data;
+    }
+
+    private function clean(string $html): string
+    {
+        return mb_convert_encoding($html, 'UTF-8', 'UTF-8');
+    }
+
+    private function imagesPresent(array $pages): bool
+    {
+        preg_match_all('~' . Canvas::TOKEN . '([\w.]+)~', implode('', $pages), $m);
+        foreach (array_unique($m[1]) as $f) {
+            if (!is_file(Canvas::dir('img') . '/' . $f)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /** Borra las versiones anteriores de este folleto (los JSON y PDF que generó esta clase). */
+    private function prune(): void
+    {
+        foreach (glob(Canvas::dir() . '/' . static::slug() . '-*.{json,pdf}', GLOB_BRACE) ?: [] as $f) {
+            if (!str_contains($f, $this->signature()) && filemtime($f) < time() - 3600) {
+                @unlink($f);
+            }
+        }
+    }
+
+    public function css(): string
+    {
+        return self::CSS;
+    }
+
+    /** @return string[] hojas para el visor */
+    public function pages(): array
+    {
+        $base = rtrim(url('/folletos/img'), '/') . '/';
+
+        return array_map(fn ($h) => '<div class="p">' . str_replace(Canvas::TOKEN, $base, $h) . '</div>', $this->build()['pages']);
+    }
+
+    /** @return string[] */
+    public function texts(): array
+    {
+        return $this->build()['text'];
+    }
+
+    /** Datos de la tarjeta en /folletos. */
+    public function card(): array
+    {
+        $pages = $this->pages();
+
+        return [
+            'slug' => static::slug(), 'title' => $this->title(), 'brand' => $this->brand->name, 'description' => $this->description(),
+            'products' => $this->items->count(), 'pages' => count($pages), 'updated' => now()->format('d/m/Y'),
+            'logo_url' => ($l = Canvas::path($this->brand->logo_url)) ? \App\Support\UploadPath::url($this->brand->logo_url) : null,
+            'cover' => $pages[0], 'second' => $pages[$this->build()['sample'] - 1], 'color' => $this->color,
+        ];
+    }
+
+    /** Ruta del PDF, generado una vez por versión. */
+    public function pdf(): string
+    {
+        $file = Canvas::dir() . '/' . static::slug() . '-' . $this->signature() . '.pdf';
+        if (is_file($file)) {
+            return $file;
+        }
+        $img = str_replace('\\', '/', Canvas::dir('img')) . '/';
+        $pages = $this->build()['pages'];
+        $html = '<html><head><meta charset="utf-8"><style>@page{margin:0;size:612pt 792pt}body{margin:0}' . self::CSS . '.p{page-break-after:always}.p.u{page-break-after:auto}</style></head><body>';
+        foreach ($pages as $i => $p) {
+            $html .= '<div class="p' . ($i === count($pages) - 1 ? ' u' : '') . '"><a name="p' . ($i + 1) . '"></a>' . str_replace(Canvas::TOKEN, $img, $p) . '</div>';
+        }
+        @ini_set('memory_limit', '512M');
+        $o = new Options();
+        $o->setChroot([Canvas::dir('img')]);
+        $o->setIsRemoteEnabled(false);
+        $o->setTempDir(sys_get_temp_dir());
+        $o->setFontCache(Canvas::dir());
+        $d = new Dompdf($o);
+        $d->loadHtml($html . '</body></html>', 'UTF-8');
+        $d->setPaper([0, 0, 612, 792]);
+        $d->render();
+        $d->addInfo('Title', $this->title() . ' · Equiterm Industries');
+        Canvas::save(fn ($f) => file_put_contents($f, $d->output()), $file);
+
+        return $file;
+    }
+
+    public function filename(): string
+    {
+        return 'Catalogo-' . ucfirst(static::slug()) . '-' . $this->year() . '-Equiterm.pdf';
+    }
+
+    // ── Piezas comunes ───────────────────────────────────────────────────────
+
+    protected function add(string $html): int
+    {
+        $this->sheets[] = $html;
+
+        return count($this->sheets);
+    }
+
+    protected function next(): int
+    {
+        return count($this->sheets) + 1;
+    }
+
+    protected function phone(): string
+    {
+        $d = substr(preg_replace('/\D/', '', (string) Setting::get('footer.phone', '449 457 7320')), -10);
+
+        return preg_replace('/^(\d{3})(\d{3})(\d{4})$/', '$1 $2 $3', $d);
+    }
+
+    protected function email(): string
+    {
+        return (string) Setting::get('footer.email', 'administracion@equitermindustries.com.mx');
+    }
+
+    protected function site(): string
+    {
+        return preg_replace('~^www\.~', '', (string) parse_url(url('/'), PHP_URL_HOST));
+    }
+
+    protected function whatsapp(): string
+    {
+        return 'https://wa.me/52' . str_replace(' ', '', $this->phone());
+    }
+
+    protected function link(object $p): string
+    {
+        return e(url('/producto/' . $p->slug));
+    }
+
+    protected function brandLogo(): ?string
+    {
+        return Canvas::photo(Canvas::path($this->brand->logo_url), 600);
+    }
+
+    protected function houseLogo(): ?string
+    {
+        return Canvas::logoPng(public_path('images/logo/Negro-color/Recurso 5equiterm-logo-negro-color-3x.png'), 760);
+    }
+
+    protected function foot(int $n, bool $onColor = false): string
+    {
+        [$c, $k] = $onColor ? ['#fff', '#fff'] : ['#777', $this->color];
+        $line = $onColor ? '' : Canvas::box(36, 762, 540, 1, 'border-top:.6pt solid #ccc');
+
+        return $line . ($n % 2
+            ? Canvas::text(36, 768, 330, 7.2, e($this->brand->name) . ' · Catálogo ' . $this->year() . '. Los precios pueden cambiar sin previo aviso.', "color:$c")
+                . Canvas::text(376, 768, 200, 7.2, $this->site() . " &nbsp; <b style=\"color:$k\">$n</b>", "color:$c;text-align:right")
+            : Canvas::text(36, 768, 250, 7.2, "<b style=\"color:$k\">$n</b> &nbsp; Equiterm Industries · " . $this->phone(), "color:$c")
+                . Canvas::text(276, 768, 300, 7.2, 'Precios en MXN, más IVA. Pueden cambiar sin previo aviso.', "color:$c;text-align:right"));
+    }
+
+    /** Encabezado de color, con foto a la derecha si hay. */
+    protected function head(string $title, string $txt, ?string $img = null, float $h = 176): string
+    {
+        $lines = substr_count($title, '<br>') + 1;
+
+        return Canvas::box(0, 0, 612, $h, "background:{$this->color}") . ($img ? Canvas::stretch($img, 306, 0, 306, $h) : '')
+            . Canvas::text(36, 40, $img ? 252 : 500, 29, $title, 'color:#fff;font-weight:bold;letter-spacing:-.7pt;line-height:1.0')
+            . Canvas::text(36, 52 + 29 * $lines, $img ? 240 : 470, 9.4, $txt, 'color:#fff;line-height:1.4');
+    }
+
+    /** Lista «presentación · SKU» (y precio, si las presentaciones no cuestan lo mismo). $rows: [[etiqueta, producto], …] */
+    protected function variants(float $x, float $y, float $w, array $rows): string
+    {
+        $mixed = count(array_unique(array_map(fn ($r) => $r[1]->price, $rows))) > 1;
+        $h = "<table style=\"width:{$w}pt;border-collapse:collapse;font-size:8pt\">";
+        foreach ($rows as [$label, $p]) {
+            $td = 'padding:4.6pt 0;border-top:.6pt solid #ccc;';
+            $h .= "<tr><td style=\"$td\"><a href=\"{$this->link($p)}\" style=\"color:#1c1c1c;font-weight:bold\">" . e($label) . "</a></td><td style=\"{$td}color:#666;font-size:7.4pt;text-align:right\">" . e($p->sku) . '</td>'
+                . ($mixed ? "<td style=\"{$td}text-align:right;font-weight:bold;color:{$this->color}\">" . Canvas::money($p->price) . '</td>' : '') . '</tr>';
+        }
+
+        return Canvas::box($x, $y, $w, 0, '', $h . '</table>');
+    }
+
+    /** Precio de un grupo: el único, o «Desde» el menor. */
+    protected function price(float $x, float $y, float $w, float $size, array $ps, string $css = '', string $noteColor = '#666'): string
+    {
+        $all = array_map(fn ($p) => $p->price, $ps);
+        $from = count(array_unique($all)) > 1;
+
+        return Canvas::text($x, $y, $w, $size, ($from ? '<span style="font-size:8pt;font-weight:normal">Desde </span>' : '') . Canvas::money(min($all)), "font-weight:bold;letter-spacing:-.4pt;$css")
+            . Canvas::text($x, $y + $size * 1.2 + 1, $w, 7.4, 'MXN, más IVA', "color:$noteColor;" . (str_contains($css, 'text-align:right') ? 'text-align:right' : ''));
+    }
+}
