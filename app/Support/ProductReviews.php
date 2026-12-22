@@ -11,6 +11,7 @@ use App\Models\ReviewRequest;
 use App\Models\SalesOrder;
 use App\Models\SalesOrderDelivery;
 use App\Models\StoreOrder;
+use App\Services\NotificationService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -280,7 +281,7 @@ class ProductReviews
             return null;
         }
 
-        return DB::transaction(function () use ($order, $item, $productId, $data, $displayName, $origin, $request, $ip) {
+        $review = DB::transaction(function () use ($order, $item, $productId, $data, $displayName, $origin, $request, $ip) {
             $review = ProductReview::where('order_type', $order['type'])->where('order_id', $order['id'])->where('product_id', $productId)->lockForUpdate()->first();
             if ($review && ! $review->isEditableByCustomer()) {
                 return null;
@@ -322,6 +323,11 @@ class ProductReviews
 
             return $review;
         });
+        if ($review?->wasRecentlyCreated) {
+            app(NotificationService::class)->notifyProductReview($review, (string) $item['name']);
+        }
+
+        return $review;
     }
 
     private static function clean(?string $s, int $max): ?string

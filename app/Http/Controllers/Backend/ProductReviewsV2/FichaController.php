@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Backend\ProductReviewsV2;
 
 use App\Http\Controllers\Controller;
+use App\Models\AdminNotification;
 use App\Models\ProductReview;
 use App\Support\LogisticsV2\Grid;
 use App\Support\ProductReviews;
@@ -21,6 +22,7 @@ class FichaController extends Controller
     {
         abort_unless(ProductReviews::supported(), 404);
         $r = ProductReview::with(['product', 'customer', 'photos', 'events.user', 'request'])->findOrFail($review);
+        AdminNotification::markSubjectRead(auth()->id(), 'review', $r->id);
 
         return $this->render($r);
     }

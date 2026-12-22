@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\ProductReviews;
 
+use App\Models\AdminNotification;
 use App\Models\Customer;
 use App\Models\Permission;
 use App\Models\ProductReview;
@@ -476,5 +477,30 @@ class ProductReviewsTest extends TestCase
         $req = $this->request($this->order($this->customer(), [$p]), [$p->id]);
 
         $this->get(route('reviews.link', $req->token))->assertOk()->assertSee('https://cdn.test/boiler-galeria.jpg', false);
+    }
+
+    public function test_resena_nueva_avisa_en_la_campana_una_sola_vez_a_quien_puede_aprobarla(): void
+    {
+        $editor = $this->user('editor', [['products', 'view'], ['products', 'edit']]);
+        $lector = $this->user('lector', [['products', 'view']]);
+        $p = $this->product();
+        $req = $this->request($this->order($this->customer(), [$p]), [$p->id]);
+
+        $this->post(route('reviews.link.submit', $req->token), $this->submitPayload($p->id))->assertRedirect();
+        $review = ProductReview::firstOrFail();
+        $n = AdminNotification::where('type', 'product_review')->get();
+        $this->assertSame([$editor->id], $n->pluck('user_id')->all());
+        $this->assertStringContainsString('5 ★', $n[0]->title);
+        $this->assertStringContainsString($p->name, $n[0]->body);
+
+        $this->post(route('reviews.link.submit', $req->token), $this->submitPayload($p->id, ['rating' => 4]))->assertRedirect();
+        $this->assertSame(4, (int) $review->fresh()->rating);
+        $this->assertSame(1, AdminNotification::where('type', 'product_review')->count(), 'Cambiar la reseña no repite el aviso');
+
+        $feed = $this->actingAs($editor)->getJson(route('admin.notifications.feed'))->assertOk()->json();
+        $this->assertSame(1, $feed['unread']);
+        $this->actingAs($editor)->get($feed['items'][0]['url'])->assertOk();
+        $this->assertNotNull($n[0]->fresh()->read_at, 'Abrir la reseña marca el aviso como leído');
+        $this->actingAs($lector)->getJson(route('admin.notifications.feed'))->assertOk()->assertJson(['unread' => 0]);
     }
 }
