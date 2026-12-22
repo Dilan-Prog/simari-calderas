@@ -52,6 +52,7 @@
       <nav class="footer-legal" aria-label="Enlaces legales">
                 <ul class="footer-legal-links">
                     <li><a href="{{ route('about') }}">Nosotros</a></li>
+                    <li><a href="{{ route('folletos.index') }}">Folletos</a></li>
                     <li><a href="{{ route('privacy-notice') }}">Aviso de privacidad</a></li>
                     <li><a href="{{ route('terms-of-service') }}">Términos y condiciones</a></li>
                     <li><a href="{{ route('return-policy') }}">Política de devoluciones</a></li>

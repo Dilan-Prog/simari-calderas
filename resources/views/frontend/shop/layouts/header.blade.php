@@ -185,12 +185,17 @@
       @foreach ($headerMainItems as $item)
         <a href="{{ $item->resolved_url }}" target="{{ $item->target }}" @mouseenter="close()">{{ $item->title }}</a>
       @endforeach
-      {{-- "Nosotros" va fijo en el menú; si alguien ya lo agrega desde Menús (enlace a /nosotros) no se duplica. --}}
+      {{-- "Nosotros" y "Folletos" van fijos en el menú; si alguien ya los agrega desde Menús (enlace a /nosotros o /folletos) no se duplican. --}}
       @php
-        $showAboutLink = ! $headerMainItems->contains(fn ($i) => rtrim((string) parse_url($i->resolved_url, PHP_URL_PATH), '/') === '/nosotros');
+        $headerHasLink = fn (string $path) => $headerMainItems->contains(fn ($i) => rtrim((string) parse_url($i->resolved_url, PHP_URL_PATH), '/') === $path);
+        $showAboutLink = ! $headerHasLink('/nosotros');
+        $showFoldersLink = ! $headerHasLink('/folletos');
       @endphp
       @if ($showAboutLink)
         <a href="{{ route('about') }}" @mouseenter="close()" @if (request()->routeIs('about')) aria-current="page" @endif>Nosotros</a>
+      @endif
+      @if ($showFoldersLink)
+        <a href="{{ route('folletos.index') }}" @mouseenter="close()" @if (request()->routeIs('folletos.*')) aria-current="page" @endif>Folletos</a>
       @endif
 
       {{-- MEGA MENU: CATEGORÍAS --}}
@@ -408,6 +413,9 @@
       @endforeach
       @if ($showAboutLink)
         <a href="{{ route('about') }}" class="eq-mnav__big" @click="closeMobileNav()" @if (request()->routeIs('about')) aria-current="page" @endif><span>Nosotros</span></a>
+      @endif
+      @if ($showFoldersLink)
+        <a href="{{ route('folletos.index') }}" class="eq-mnav__big" @click="closeMobileNav()" @if (request()->routeIs('folletos.*')) aria-current="page" @endif><span>Folletos</span></a>
       @endif
 
       <div class="eq-mnav__secondary">
