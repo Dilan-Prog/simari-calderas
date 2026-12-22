@@ -467,4 +467,14 @@ class ProductReviewsTest extends TestCase
         $this->get('/r/Abcd-123456')->assertNotFound();
         ProductReviews::flush();
     }
+
+    public function test_formulario_usa_la_foto_de_la_galeria_si_no_hay_portada(): void
+    {
+        $p = $this->product();
+        $p->forceFill(['cover_image_url' => null])->save();
+        $p->images()->create(['image_url' => 'https://cdn.test/boiler-galeria.jpg', 'sort_order' => 0]);
+        $req = $this->request($this->order($this->customer(), [$p]), [$p->id]);
+
+        $this->get(route('reviews.link', $req->token))->assertOk()->assertSee('https://cdn.test/boiler-galeria.jpg', false);
+    }
 }
