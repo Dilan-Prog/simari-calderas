@@ -80,7 +80,7 @@ class ProductReviews
     public static function order(string $type, int $id): ?array
     {
         if ($type === 'store') {
-            $o = StoreOrder::with(['items.product', 'statusLogs', 'customer'])->find($id);
+            $o = StoreOrder::with(['items.product.images', 'statusLogs', 'customer'])->find($id);
             if (! $o) {
                 return null;
             }
@@ -96,12 +96,12 @@ class ProductReviews
                 'items' => $o->items->filter(fn ($i) => $i->product_id)->map(fn ($i) => [
                     'item_id' => $i->id, 'product_id' => (int) $i->product_id, 'name' => (string) $i->product_name, 'sku' => (string) ($i->product_sku ?: $i->product?->sku),
                     'qty' => (float) $i->quantity, 'unit' => 'pza', 'delivered' => $delivered, 'delivered_at' => $deliveredAt,
-                    'image' => $i->product?->cover_image_url, 'slug' => $i->product?->slug,
+                    'image' => self::productImage($i->product), 'slug' => $i->product?->slug,
                 ])->values()->all(),
             ];
         }
         if ($type === 'sales') {
-            $o = SalesOrder::with(['items.product', 'customer', 'contact'])->find($id);
+            $o = SalesOrder::with(['items.product.images', 'customer', 'contact'])->find($id);
             if (! $o) {
                 return null;
             }
@@ -114,7 +114,7 @@ class ProductReviews
                 return [
                     'item_id' => $i->id, 'product_id' => (int) $i->product_id, 'name' => (string) $i->product_name, 'sku' => (string) ($i->product_sku ?: $i->product?->sku),
                     'qty' => (float) $i->quantity_ordered, 'unit' => (string) ($i->unit ?: 'pza'), 'delivered' => $del, 'delivered_at' => $at,
-                    'image' => $i->product?->cover_image_url, 'slug' => $i->product?->slug,
+                    'image' => self::productImage($i->product), 'slug' => $i->product?->slug,
                 ];
             })->values();
             $c = $o->customer;
@@ -134,6 +134,12 @@ class ProductReviews
         }
 
         return null;
+    }
+
+    /** Foto del producto como en la tienda: la portada o, si no tiene, la primera de su galería. */
+    private static function productImage(?Products $product): ?string
+    {
+        return $product?->cover_image_url ?: $product?->images->pluck('url')->filter()->first();
     }
 
     public static function orderLabel(?string $number): string
