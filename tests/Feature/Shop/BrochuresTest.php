@@ -187,4 +187,11 @@ class BrochuresTest extends TestCase
         $this->assertLessThan(90, $w);
         $this->assertLessThan(130, $h);
     }
+
+    /** Las hojas usan :host{all:initial}: si no heredan visibility, al cerrar el visor siguen encima y bloquean los menús. */
+    public function test_closed_viewer_does_not_cover_the_page(): void
+    {
+        $css = file_get_contents(public_path('css/frontend/folletos.css'));
+        $this->assertMatchesRegularExpression('/\.fol-host\{[^}]*visibility:inherit;pointer-events:inherit/', $css);
+    }
 }
