@@ -5,9 +5,11 @@ namespace App\Support\Brochures;
 use App\Models\Brand;
 use App\Models\Products;
 use App\Models\Setting;
+use App\Support\UploadPath;
 use Dompdf\Dompdf;
 use Dompdf\Options;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 /**
  * Folleto de una marca. Se arma con lo que hay en la tienda (productos públicos, precios, fotos y logo de la marca):
@@ -27,6 +29,8 @@ abstract class Brochure
     protected array $toc = [];
     /** @var string[] hojas, la primera es la portada */
     protected array $sheets = [];
+    /** @var object[] lo que no cupo en el recuadro de su familia; sale en «Más versiones» */
+    protected array $spill = [];
     private ?array $built = null;
 
     abstract public static function slug(): string;
@@ -60,9 +64,21 @@ abstract class Brochure
 
     public function __construct()
     {
-        $this->brand = Brand::where('slug', static::slug())->where('is_active', true)->first();
-        $this->items = !$this->brand ? collect() : Products::with(['images', 'brand', 'category'])
-            ->where('brand_id', $this->brand->id)->where('is_active', true)->where('publish_on_website', true)
+        $this->brand = static::brandNamed(static::slug());
+        $this->items = $this->brand ? static::publicItems($this->brand) : collect();
+    }
+
+    /** La marca activa con ese slug o ese nombre (sin importar mayúsculas). */
+    protected static function brandNamed(string $name): ?Brand
+    {
+        return Brand::where('is_active', true)->where(fn ($q) => $q->where('slug', $name)->orWhere('name', str_replace('-', ' ', $name)))->orderBy('id')->first();
+    }
+
+    /** Productos públicos de una marca, con lo que necesita una hoja. */
+    protected static function publicItems(Brand $brand): Collection
+    {
+        return Products::with(['images', 'brand', 'category'])
+            ->where('brand_id', $brand->id)->where('is_active', true)->where('publish_on_website', true)
             ->orderBy('id')->get()
             ->map(fn (Products $p) => (object) [
                 'sku' => (string) $p->sku,
@@ -82,7 +98,19 @@ abstract class Brochure
 
     public function title(): string
     {
-        return "Catálogo {$this->brand->name} " . $this->year();
+        return "Catálogo {$this->label()} " . $this->year();
+    }
+
+    /** Nombre como se escribe en el folleto. */
+    public function label(): string
+    {
+        return (string) $this->brand?->name;
+    }
+
+    /** Cuántos productos anuncia la tarjeta. */
+    protected function count(): int
+    {
+        return $this->items->count();
     }
 
     public function year(): int
@@ -95,11 +123,11 @@ abstract class Brochure
     {
         return substr(md5(json_encode([
             static::VERSION, self::CSS, now()->toDateString(), $this->items->all(), $this->brand?->logo_url, $this->brand?->name,
-            $this->phone(), $this->email(), url('/'), filemtime((new \ReflectionClass($this))->getFileName()), filemtime(__DIR__ . '/Canvas.php'),
+            $this->phone(), $this->email(), url('/'), max(array_map('filemtime', glob(__DIR__ . '/*.php'))),
         ])), 0, 16);
     }
 
-    /** @return array{pages: string[], text: string[], sample: int} con marcas brochure-img: sin resolver */
+    /** @return array{pages: string[], text: string[], sample: int, count: int} con marcas brochure-img: sin resolver */
     private function build(): array
     {
         if ($this->built) {
@@ -107,15 +135,16 @@ abstract class Brochure
         }
         $file = Canvas::dir() . '/' . static::slug() . '-' . $this->signature() . '.json';
         $data = is_file($file) ? json_decode((string) file_get_contents($file), true) : null;
-        if (!isset($data['pages']) || !$this->imagesPresent($data['pages'])) {
+        if (!isset($data['pages'], $data['count']) || !$this->imagesPresent($data['pages'])) {
             @ini_set('memory_limit', '512M');
-            $this->sheets = $this->toc = [];
+            $this->sheets = $this->toc = $this->spill = [];
             $this->draw();
             $pages = array_map(fn ($h) => $this->clean($h), $this->sheets);
             $data = [
                 'pages' => $pages,
                 'text' => array_map(fn ($h) => trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags(str_replace(['<br>', '</div>', '</td>'], ' ', $h)), ENT_QUOTES, 'UTF-8'))), $pages),
                 'sample' => min($this->sampleSheet(), count($pages)),
+                'count' => $this->count(),
             ];
             Canvas::save(fn ($f) => file_put_contents($f, json_encode($data, JSON_UNESCAPED_UNICODE)), $file);
             $this->prune();
@@ -176,11 +205,16 @@ abstract class Brochure
         $pages = $this->pages();
 
         return [
-            'slug' => static::slug(), 'title' => $this->title(), 'brand' => $this->brand->name, 'description' => $this->description(),
-            'products' => $this->items->count(), 'pages' => count($pages), 'updated' => now()->format('d/m/Y'),
-            'logo_url' => ($l = Canvas::path($this->brand->logo_url)) ? \App\Support\UploadPath::url($this->brand->logo_url) : null,
+            'slug' => static::slug(), 'title' => $this->title(), 'brand' => $this->label(), 'description' => $this->description(),
+            'products' => $this->build()['count'], 'pages' => count($pages), 'updated' => now()->format('d/m/Y'),
+            'logo_url' => $this->logoUrl(),
             'cover' => $pages[0], 'second' => $pages[$this->build()['sample'] - 1], 'color' => $this->color,
         ];
+    }
+
+    protected function logoUrl(): ?string
+    {
+        return Canvas::path($this->brand?->logo_url) ? UploadPath::url($this->brand->logo_url) : null;
     }
 
     /** Ruta del PDF, generado una vez por versión. */
@@ -260,7 +294,7 @@ abstract class Brochure
 
     protected function brandLogo(): ?string
     {
-        return Canvas::photo(Canvas::path($this->brand->logo_url), 600);
+        return Canvas::photo(Canvas::path($this->brand?->logo_url), 600);
     }
 
     protected function houseLogo(): ?string
@@ -274,7 +308,7 @@ abstract class Brochure
         $line = $onColor ? '' : Canvas::box(36, 762, 540, 1, 'border-top:.6pt solid #ccc');
 
         return $line . ($n % 2
-            ? Canvas::text(36, 768, 330, 7.2, e($this->brand->name) . ' · Catálogo ' . $this->year() . '. Los precios pueden cambiar sin previo aviso.', "color:$c")
+            ? Canvas::text(36, 768, 330, 7.2, e($this->label()) . ' · Catálogo ' . $this->year() . '. Los precios pueden cambiar sin previo aviso.', "color:$c")
                 . Canvas::text(376, 768, 200, 7.2, $this->site() . " &nbsp; <b style=\"color:$k\">$n</b>", "color:$c;text-align:right")
             : Canvas::text(36, 768, 250, 7.2, "<b style=\"color:$k\">$n</b> &nbsp; Equiterm Industries · " . $this->phone(), "color:$c")
                 . Canvas::text(276, 768, 300, 7.2, 'Precios en MXN, más IVA. Pueden cambiar sin previo aviso.', "color:$c;text-align:right"));
@@ -312,5 +346,46 @@ abstract class Brochure
 
         return Canvas::text($x, $y, $w, $size, ($from ? '<span style="font-size:8pt;font-weight:normal">Desde </span>' : '') . Canvas::money(min($all)), "font-weight:bold;letter-spacing:-.4pt;$css")
             . Canvas::text($x, $y + $size * 1.2 + 1, $w, 7.4, 'MXN, más IVA', "color:$noteColor;" . (str_contains($css, 'text-align:right') ? 'text-align:right' : ''));
+    }
+
+    /** Tabla con encabezado; la primera columna en negritas y la última (precio) en el color de la marca. */
+    protected function grid(float $x, float $y, float $w, array $cols, array $rows, float $pad, float $size): string
+    {
+        $last = count($cols) - 1;
+        $h = "<table style=\"width:{$w}pt;border-collapse:collapse;font-size:{$size}pt\"><tr>";
+        foreach ($cols as $i => $c) {
+            $h .= '<td style="padding:0 0 6pt;color:#666;font-size:7.6pt;' . ($i === $last ? 'text-align:right' : '') . "\">$c</td>";
+        }
+        $h .= '</tr>';
+        foreach ($rows as $r) {
+            $h .= '<tr>';
+            foreach ($r as $i => $v) {
+                $h .= "<td style=\"padding:{$pad}pt " . ($i === $last ? 0 : 6) . "pt {$pad}pt 0;border-top:.6pt solid #ccc;" . ($i === 0 ? 'font-weight:bold' : ($i === $last ? "text-align:right;font-weight:bold;font-size:11pt;color:{$this->color}" : 'color:#555')) . "\">$v</td>";
+            }
+            $h .= '</tr>';
+        }
+
+        return Canvas::box($x, $y, $w, 0, '', $h . '</table>');
+    }
+
+    /** Los primeros $n renglones; el resto se apunta para la hoja «Más versiones», para que ningún producto se pierda. */
+    protected function take(array $rows, int $n): array
+    {
+        array_push($this->spill, ...array_map(fn ($r) => $r[1], array_slice($rows, $n)));
+
+        return array_slice($rows, 0, $n);
+    }
+
+    protected function moreVersions(): void
+    {
+        if (!$this->spill) {
+            return;
+        }
+        $first = $this->next();
+        foreach (array_chunk($this->spill, 14) as $chunk) {
+            $rows = array_map(fn ($p) => ["<a href=\"{$this->link($p)}\">" . e(Str::limit($p->name, 80)) . '</a>', '<span style="font-size:8pt">' . e($p->sku) . '</span>', Canvas::money($p->price)], $chunk);
+            $this->add($this->head('Más versiones', 'Otras presentaciones de los equipos de este catálogo.', null, 150) . $this->grid(36, 176, 540, ['Modelo', 'SKU', 'Precio'], $rows, 11, 9.4) . $this->foot($this->next()));
+        }
+        $this->toc[] = ['Más versiones', 'Otras presentaciones', $first];
     }
 }

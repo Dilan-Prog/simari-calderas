@@ -64,9 +64,14 @@ class BrochuresTest extends TestCase
         return $this->makeProduct($extra + ['brand_id' => $b->id, 'name' => $name]);
     }
 
-    private function pages(): array
+    private function brand(string $name, ?string $slug = null): Brand
     {
-        return $this->getJson('/folletos/rinnai/hojas')->assertOk()->json();
+        return Brand::create(['name' => $name, 'slug' => $slug ?? \Illuminate\Support\Str::slug($name), 'is_active' => true, 'logo_url' => $this->image(uniqid() . '.jpg', 0xffffff, random_int(0, 0xffff))]);
+    }
+
+    private function pages(string $slug = 'rinnai'): array
+    {
+        return $this->getJson("/folletos/$slug/hojas")->assertOk()->json();
     }
 
     public function test_without_products_there_is_no_brochure(): void
@@ -186,5 +191,84 @@ class BrochuresTest extends TestCase
         [$w, $h] = getimagesize(Canvas::dir('img') . '/' . $n);
         $this->assertLessThan(90, $w);
         $this->assertLessThan(130, $h);
+    }
+
+    public function test_masstercal_shows_every_model_and_no_warranty(): void
+    {
+        $b = $this->brand('Masstercal');
+        $names = ['Calentador LC II 650-CR EI/IO GAS LP ALTURA DE 0-800 MSNM', 'LC II 750 EI/IO SMART', 'LC IV 3000-CF/IO', 'AFJ II 650-CR EI/IO GAS LP', 'Bomba de calor BCP 110', 'Bomba de Calor BCP 50', 'Bomba de calor BCP 200', 'Calentador Masstercal E Solar 150', 'Equipo desconocido'];
+        foreach ([100, 200, 300, 400, 500] as $c) {
+            foreach (['Gas LP -800', 'Gas LP + 800', 'Gas Natural -800', 'Gas Natural +800msnm'] as $g) {
+                $names[] = "MINIMASSTER PRO MMS-II $c EI-D (I.TIRO) $g";
+            }
+        }
+        for ($i = 0; $i < 14; $i++) {
+            $names[] = "LC IV 90$i-CF/IO";
+        }
+        foreach ($names as $i => $n) {
+            $this->item($b, $n, ['sku' => "MC-$i-X", 'seo_description' => "$n con 5 años de garantía."]);
+        }
+        $all = implode(' ', $this->pages('masstercal')['text']);
+        foreach (array_keys($names) as $i) {
+            $this->assertStringContainsString("MC-$i-X", $all, $names[$i]);
+        }
+        $this->assertDoesNotMatchRegularExpression('/garant[ií]a/iu', $all);
+    }
+
+    public function test_aquaplus_merges_repeated_models_and_keeps_every_sku(): void
+    {
+        $b = $this->brand('Aquaplus');
+        $this->item($b, 'LPF-09 AQT-56SE', ['sku' => 'ALMC-9001', 'price' => 9700]);
+        $this->item($b, 'FILTRO AQUAPLUS LPF 09 AQT56SE', ['sku' => 'ALMC-9002', 'price' => 9700]);
+        foreach (['TXF 09 1”', 'CAF-48 WS3', 'SF-90 AQT-275', 'SF-TWIN-60 WS 1 EE', '4-SS/UV - S/G 15 LPM', 'Tanque especial'] as $i => $n) {
+            $this->item($b, $n, ['sku' => 'ALMC-91' . $i . '0']);
+        }
+        for ($i = 0; $i < 45; $i++) {
+            $this->item($b, "SF $i 1.5”", ['sku' => sprintf('ALMC-8%03d', $i), 'price' => 1000 + $i]);
+        }
+        $all = implode(' ', $this->pages('aquaplus')['text']);
+        $this->assertMatchesRegularExpression('/ALMC-900[12] y 900[12]/', $all);
+        for ($i = 0; $i < 45; $i++) {
+            $this->assertStringContainsString(sprintf('ALMC-8%03d', $i), $all);
+        }
+        for ($i = 0; $i < 6; $i++) {
+            $this->assertStringContainsString("ALMC-91{$i}0", $all);
+        }
+    }
+
+    public function test_general_uses_live_prices_and_every_brand_logo(): void
+    {
+        $r = $this->rinnai();
+        $p = $this->item($r, 'CALENTADOR REU-9 GAS LP', ['price' => 4340]);
+        $this->item($this->brand('Masstercal'), 'MINIMASSTER PRO MMS-II 100 EI-D Gas LP -800', ['price' => 67020]);
+        $this->item($this->brand('Aquaplus'), 'LPF-09 AQT-56SE', ['price' => 9700]);
+        $h = $this->brand('Honeywell');
+        $this->item($h, 'Pressuretrol Honeywell L404F1102', ['price' => 5818]);
+        $this->item($this->brand('mcdonnell & miller'), '157S Control de Nivel McDonnell & Miller', ['price' => 44192]);
+        $this->item($this->brand('Industrias Mass'), 'SF-60 AQT-56', ['price' => 19560]);
+        $d = $this->pages('general');
+        $all = implode(' ', $d['text']);
+        foreach (['$4,340', '$67,020', '$9,700', '$5,818', '$44,192', '$19,560', 'Servicios industriales'] as $t) {
+            $this->assertStringContainsString($t, $all);
+        }
+        $p->update(['price' => 4999]);
+        $this->assertStringContainsString('$4,999', implode(' ', $this->pages('general')['text']));
+        $v = $this->pages('general')['version'];
+        $h->update(['logo_url' => $this->image('otro.jpg', 0xffffff, 0x118811)]);
+        $this->assertNotSame($v, $this->pages('general')['version']);
+
+        $this->get('/folletos')->assertOk()->assertSeeInOrder(['Catálogo Rinnai', 'Catálogo MassterCal', 'Catálogo Aquaplus', 'Catálogo general']);
+        foreach (['masstercal', 'aquaplus', 'general'] as $s) {
+            $this->get("/folletos/$s/pdf")->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        }
+    }
+
+    public function test_general_works_with_a_single_brand(): void
+    {
+        $this->item($this->brand('Honeywell'), 'Modutrol M7284A1004 Honeywell', ['price' => 15371]);
+        $all = implode(' ', $this->pages('general')['text']);
+        $this->assertStringContainsString('$15,371', $all);
+        $this->assertStringNotContainsString('Rinnai en casa', $all);
+        $this->get('/folletos/masstercal')->assertNotFound();
     }
 }

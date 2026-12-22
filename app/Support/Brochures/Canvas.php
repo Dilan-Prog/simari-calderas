@@ -126,6 +126,33 @@ final class Canvas
         return $name;
     }
 
+    /** Foto que llena una caja de $w × $h, recortada al centro ($fy: qué tan abajo queda el recorte). */
+    public static function cover(?string $src, float $w, float $h, float $fy = .5): ?string
+    {
+        if (!$src || !is_file($src)) {
+            return null;
+        }
+        $name = md5('cover' . $src . filemtime($src) . filesize($src) . json_encode([$w, $h, $fy])) . '.jpg';
+        $out = self::dir('img') . '/' . $name;
+        if (is_file($out)) {
+            return $name;
+        }
+        $s = self::flat($src);
+        if (!$s) {
+            return null;
+        }
+        [$iw, $ih] = [imagesx($s), imagesy($s)];
+        $f = max($w / $iw, $h / $ih);
+        [$cw, $ch] = [max(1, (int) ($w / $f)), max(1, (int) ($h / $f))];
+        $z = min(1100 / $w, 1 / $f);
+        [$nw, $nh] = [max(1, (int) ($w * $z)), max(1, (int) ($h * $z))];
+        $o = imagecreatetruecolor($nw, $nh);
+        imagecopyresampled($o, $s, 0, 0, (int) (($iw - $cw) / 2), (int) (($ih - $ch) * $fy), $nw, $nh, $cw, $ch);
+        self::save(fn ($f2) => imagejpeg($o, $f2, 86), $out);
+
+        return $name;
+    }
+
     /** PNG con transparencia (logo), solo reducido. */
     public static function logoPng(string $src, int $w): ?string
     {
