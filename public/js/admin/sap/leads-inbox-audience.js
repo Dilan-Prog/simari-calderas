@@ -89,13 +89,57 @@
         head.appendChild(tpl('head'));
     }
 
-    function applyAll() { applyListTop(); applyRows(); applyHead(); }
+    // Tarjeta «Audiencias» de la Ficha (después de Etiquetas). Se pide una vez por lead y al agregarlo a otra;
+    // la Ficha se vuelve a pintar seguido, así que se repone de lo ya cargado.
+    var own = { id: null, list: null, err: false, seq: 0 };
+    function cardBody() {
+        var h;
+        if (own.err) h = '<span class="lvi-aud-own__msg">No se pudieron cargar. <button type="button" class="lw-mini" data-aud-own-retry>Reintentar</button></span>';
+        else if (!own.list) h = '<span class="lvi-aud-own__msg">Cargando…</span>';
+        else if (!own.list.length) h = '<span class="lvi-aud-own__msg">No pertenece a ninguna audiencia.</span>';
+        else h = own.list.map(function (a) {
+            var tip = a.name + ' · ' + (a.tipo === 'Dinámica' ? 'Dinámica: cumple sus reglas' : 'Personalizada: agregado a mano');
+            var inner = '<span class="lvi-aud-own__name">' + esc(a.name) + '</span><span class="lvi-aud-tipo' + (a.tipo === 'Dinámica' ? ' lvi-aud-tipo--dyn' : '') + '">' + esc(a.tipo) + '</span>';
+            return a.url ? '<a class="lvi-aud-own__it" href="' + esc(a.url) + '" data-aud-own-go title="' + esc(tip) + '">' + inner + '</a>' : '<span class="lvi-aud-own__it" title="' + esc(tip) + '">' + inner + '</span>';
+        }).join('');
+        return '<div class="lvi-aud-own" data-aud-own>' + h + '</div>';
+    }
+    function applyCard() {
+        var L = LI.selected();
+        var info = $('[data-lvi-info]');
+        if (!L || !info || !CFG.lead || !LI.card) return;
+        if (own.id !== L.id) { fetchOwn(L.id); return; }
+        var old = info.querySelector('[data-sec="audiencias"]');
+        var n = own.list && own.list.length;
+        var html = LI.card('audiencias', 'Audiencias' + (n ? ' (' + n + ')' : ''), cardBody(), true);
+        if (old) { old.outerHTML = html; return; }
+        var after = info.querySelector('[data-sec="etiquetas"]');
+        if (after) after.insertAdjacentHTML('afterend', html);
+    }
+    function fetchOwn(id) {
+        var seq = ++own.seq;
+        if (own.id !== id) own.list = null;
+        own.id = id;
+        own.err = false;
+        applyCard();
+        SAP.fetchJson(CFG.lead.replace(/\/0$/, '/' + id) + '?box=' + encodeURIComponent(LI.box)).then(function (res) {
+            if (seq !== own.seq) return;
+            if (res.ok) own.list = (res.data && res.data.audiences) || []; else own.err = true;
+            applyCard();
+        }, function () {
+            if (seq !== own.seq) return;
+            own.err = true;
+            applyCard();
+        });
+    }
+
+    function applyAll() { applyListTop(); applyRows(); applyHead(); applyCard(); }
 
     root.addEventListener('lvi:rendered', function (e) {
         var p = e.detail && e.detail.part;
         if (p === 'listTop') applyListTop();
         else if (p === 'rows') { applyRows(); applyListTop(); }
-        else if (p === 'info') applyHead();
+        else if (p === 'info') { applyHead(); applyCard(); }
     });
 
     // Selección múltiple: el clic en una fila marca/desmarca en lugar de abrir la conversación.
@@ -136,6 +180,9 @@
             open(picked);
             return;
         }
+        var goA = t.closest('[data-aud-own-go]');
+        if (goA && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); go(goA.href); return; }
+        if (t.closest('[data-aud-own-retry]')) { fetchOwn(own.id); return; }
         if (t.closest('[data-aud-open]')) {
             var L = LI.selected();
             if (!L) { status('warn', 'Selecciona un lead'); return; }
@@ -368,6 +415,7 @@
             A.sel = false;
             A.picks = [];
             applyAll();
+            if (own.id && body.lead_ids.indexOf(own.id) >= 0) fetchOwn(own.id);
             var url = (d2.audience && d2.audience.url) || d2.hub;
             status('ok', d2.message || 'Listo.');
             if (SAP.toast) {

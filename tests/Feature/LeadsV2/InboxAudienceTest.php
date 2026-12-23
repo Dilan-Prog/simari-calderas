@@ -234,4 +234,32 @@ class InboxAudienceTest extends TestCase
         $this->actingAs($user)->postJson(route('admin.leads-v2.audiences.add'), ['box' => 'entrada', 'lead_ids' => [$lead->id], 'new_name' => 'Nueva'])->assertForbidden();
         $this->actingAs($user)->postJson(route('admin.leads-v2.audiences.add'), ['box' => 'entrada', 'lead_ids' => [$lead->id], 'audience_id' => $m->id])->assertOk();
     }
+
+    /** Tarjeta «Audiencias» de la Ficha: personalizadas donde es miembro y dinámicas cuyas reglas cumple; no las demás. */
+    public function test_lead_lists_its_audiences(): void
+    {
+        $this->audOn();
+        $lead = $this->makeLead(['source' => 'whatsapp']);
+        $other = $this->makeLead(['source' => 'formulario']);
+        $mine = $this->manual('Expo Agua');
+        $this->manual('Ajena');
+        AudienceMember::create(['audience_id' => $mine->id, 'lead_id' => $lead->id, 'source' => 'inbox_entrada']);
+        $this->dynamic('De WhatsApp');
+        $admin = $this->makeAdmin();
+
+        $res = $this->actingAs($admin)->getJson(route('admin.leads-v2.audiences.lead', ['lead' => $lead->id, 'box' => 'entrada']))->assertOk();
+        $this->assertSame([['Expo Agua', 'Personalizada'], ['De WhatsApp', 'Dinámica']], collect($res->json('audiences'))->map(fn ($a) => [$a['name'], $a['tipo']])->all());
+        $this->assertNotEmpty($res->json('audiences.0.url'));
+
+        $this->actingAs($admin)->getJson(route('admin.leads-v2.audiences.lead', ['lead' => $other->id, 'box' => 'entrada']))->assertOk()->assertJsonCount(0, 'audiences');
+        $this->actingAs($admin)->getJson(route('admin.leads-v2.audiences.lead', ['lead' => 999999, 'box' => 'entrada']))->assertNotFound();
+    }
+
+    public function test_lead_audiences_need_the_same_permission(): void
+    {
+        $this->audOn();
+        $lead = $this->makeLead();
+        $user = $this->userWith([['leads-inbox-v2', 'view'], ['leads-inbox', 'view'], ['audiences-v2', 'view'], ['audiences', 'view']]);
+        $this->actingAs($user)->getJson(route('admin.leads-v2.audiences.lead', $lead->id))->assertNotFound();
+    }
 }

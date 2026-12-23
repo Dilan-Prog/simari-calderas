@@ -1408,6 +1408,7 @@
         rows: function () { return (D.rows || []).slice(); },
         say: function (tone, text) { say(tone, text); },
         reload: function () { return load({ lead: S.sel, keepDrafts: true, silent: true }); },
+        card: function (key, title, body, open) { return card(key, title, body, open); },
         navigate: function (url) { navigate(url); }
     };
 
