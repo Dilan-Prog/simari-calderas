@@ -345,7 +345,8 @@
     }
     /**
      * SAP.dialog.open({title, content, width, buttons:[{label, primary, danger, onClick}], onClose, layer:'dialog'|'f4'|'confirm', className, hint})
-     * onClick(handle) puede devolver false para dejar el diálogo abierto.
+     * onClick(handle) puede devolver false para dejar el diálogo abierto. beforeClose() → bool o Promise<bool>: con false,
+     * la X, Esc y el clic fuera no cierran.
      */
     SAP.dialog = {
         open: function (o) {
@@ -402,11 +403,17 @@
                 if (prevFocus && prevFocus.focus) { try { prevFocus.focus(); } catch (e) {} }
                 if (o.onClose) o.onClose(reason);
             }
-            x.addEventListener('click', function () { close('x'); });
-            back.addEventListener('mousedown', function (e) { if (e.target === back && o.closeOnBackdrop !== false) close('backdrop'); });
+            var asking = false;
+            function tryClose(reason) {
+                if (!o.beforeClose) { close(reason); return; }
+                if (asking) return; asking = true;
+                Promise.resolve(o.beforeClose(reason)).then(function (ok) { asking = false; if (ok !== false) close(reason); }, function () { asking = false; });
+            }
+            x.addEventListener('click', function () { tryClose('x'); });
+            back.addEventListener('mousedown', function (e) { if (e.target === back && o.closeOnBackdrop !== false) tryClose('backdrop'); });
             dlg.addEventListener('keydown', function (e) {
                 if (dialogStack[dialogStack.length - 1] !== handle) return;
-                if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); e.stopPropagation(); close('esc'); }
+                if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); e.stopPropagation(); tryClose('esc'); }
                 else if (e.key === 'Tab') {
                     var f = focusables(dlg); if (!f.length) return;
                     var first = f[0], last = f[f.length - 1];

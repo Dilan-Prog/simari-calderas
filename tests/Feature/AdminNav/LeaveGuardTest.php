@@ -42,4 +42,32 @@ class LeaveGuardTest extends TestCase
         $stb = $this->js('sap-stb.js');
         $this->assertStringContainsString('SAP.confirmLeave(custom)', $stb);
     }
+
+    /** La Bandeja de leads y sus submódulos abren en ventana desde cualquier pantalla; los demás módulos, solo desde un documento. */
+    public function test_la_bandeja_de_leads_abre_siempre_en_ventana(): void
+    {
+        $nav = $this->js('sap-nav.js');
+        $this->assertSame(1, preg_match('~var ALWAYS_WINDOW = /(.+)/;~', $nav, $m));
+        foreach (['ventas.leads-inbox', 'ventas.leads-inbox.create', 'ventas.leads-inbox.entrada.view', 'ventas.leads-inbox.correo.edit', 'ventas.leads-inbox.quick-replies'] as $key) {
+            $this->assertMatchesRegularExpression('/' . $m[1] . '/', $key);
+        }
+        foreach (['ventas.products', 'ventas.quotes.view', 'marketing.pool-calculator-leads'] as $key) {
+            $this->assertDoesNotMatchRegularExpression('/' . $m[1] . '/', $key);
+        }
+        $this->assertStringContainsString('inDocument() || ALWAYS_WINDOW.test(key', $nav);
+        // Dentro de la ventana la bandeja navega en la misma ventana; solo la Ficha del lead del Embudo sale a pantalla completa.
+        $this->assertStringContainsString("!window.frameElement.hasAttribute('data-sap-embed-frame')", $this->js('leads-inbox.js'));
+        $this->assertStringContainsString('if (leavesFrame()) window.top.location.href = url;', $this->js('leads-inbox.js'));
+    }
+
+    public function test_cerrar_la_ventana_con_cambios_pregunta_primero(): void
+    {
+        $nav = $this->js('sap-nav.js');
+        $this->assertStringContainsString('beforeClose: mayClose', $nav);
+        $this->assertStringContainsString("{ label: 'Cerrar', primary: true, onClick: mayClose }", $nav);
+        $shell = $this->js('sap-shell.js');
+        foreach (["tryClose('x')", "tryClose('backdrop')", "tryClose('esc')"] as $way) {
+            $this->assertStringContainsString($way, $shell);
+        }
+    }
 }

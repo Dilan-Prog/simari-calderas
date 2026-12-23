@@ -235,11 +235,28 @@
         if (!n.url) return;
         post(cfg.recent, { key: n.key }).catch(function () {});
         closeAll();
-        if (inDocument() && window.SAP && SAP.dialog) { openInModal(n.url, n.label); return; }
-        leaveTo(n.url);
+        openUrl(n.key, n.url, n.label);
+    }
+    /* La Bandeja de leads (Inbox de entrada, Inbox de correo y Respuestas rápidas, con sus acciones) se abre siempre en
+       ventana, también desde un listado: se contesta un lead sin perder la pantalla en la que se estaba. */
+    var ALWAYS_WINDOW = /(^|\.)leads-inbox(\.|$)/;
+    function openUrl(key, url, label) {
+        if (window.self !== window.top || !(inDocument() || ALWAYS_WINDOW.test(key || ''))) { leaveTo(url); return; }
+        withDialog(function (ok) { if (ok) openInModal(url, label); else leaveTo(url); });
+    }
+    /* Las pantallas clásicas no cargan la capa SAP: se trae al abrir la primera ventana. Si no carga, se navega normal. */
+    function withDialog(cb) {
+        if (window.SAP && SAP.dialog) { cb(true); return; }
+        var me = document.querySelector('script[data-sap-shell]');
+        if (!me) { cb(false); return; }
+        var css = document.createElement('link'); css.rel = 'stylesheet'; css.href = me.getAttribute('data-sap-css');
+        var js = document.createElement('script'); js.src = me.getAttribute('data-sap-shell');
+        var left = 2, step = function () { if (--left === 0) cb(!!(window.SAP && SAP.dialog)); };
+        css.onload = css.onerror = js.onload = js.onerror = step;
+        document.head.appendChild(css); document.head.appendChild(js);
     }
     /* Dentro de un documento (crear / editar / ver, p. ej. una cotización) Directorios abre la pantalla elegida en un
-       modal grande encima, sin salir ni perder lo capturado. Desde una lista navega como siempre. */
+       modal grande encima, sin salir ni perder lo capturado. Desde una lista navega, salvo ALWAYS_WINDOW. */
     function inDocument() {
         var p = document.querySelector('[data-sap-page][data-sap-mode]');
         return !!p && window.self === window.top;
@@ -264,22 +281,28 @@
             try { var t = fr.contentDocument.title, h = dlg && dlg.el && dlg.el.querySelector('.sap-dialog__title'); if (t && h) h.textContent = t; } catch (e) {}
         });
         wrap.appendChild(fr);
+        // Con algo escrito sin guardar dentro de la ventana, cerrar pregunta primero.
+        function mayClose() {
+            var inner; try { inner = fr.contentWindow.SAP; } catch (e) { return true; }
+            if (!inner || !inner.dirty || !inner.dirty.get || !inner.dirty.get()) return true;
+            return SAP.confirmLeave({}).then(function (ok) { if (ok) inner.dirty.set(false); return ok; });
+        }
         dlg = SAP.dialog.open({
-            title: label || 'Directorios', hint: 'Se abre encima del documento: lo que llevas capturado no se pierde · Esc cierra',
-            content: wrap, className: 'sapnav-modal', layer: 'dialog',
+            title: label || 'Directorios', hint: inDocument() ? 'Se abre encima del documento: lo que llevas capturado no se pierde · Esc cierra' : 'Se abre encima de la pantalla en la que estás · Esc cierra',
+            content: wrap, className: 'sapnav-modal', layer: 'dialog', beforeClose: mayClose,
             buttons: [
                 { label: 'Abrir en pantalla completa', onClick: function () {
                     var cur; try { cur = new URL(fr.contentWindow.location.href); cur.searchParams.delete('embed'); cur = cur.toString(); } catch (e) { cur = url; }
-                    dlg.close(); leaveTo(cur);
+                    return Promise.resolve(mayClose()).then(function (ok) { if (ok) { dlg.close(); leaveTo(cur); } return ok; });
                 } },
-                { label: 'Cerrar', primary: true, onClick: function () { dlg.close(); } }
+                { label: 'Cerrar', primary: true, onClick: mayClose }
             ]
         });
     }
     function goRecent(r) {
         var n = S.nodes[r.key];
         if (n) { go(n); return; }
-        if (r.url) { closeAll(); leaveTo(r.url); }
+        if (r.url) { closeAll(); openUrl(r.key, r.url, r.label); }
     }
     /** Con cambios sin guardar en una pantalla SAP, pregunta con el modal de la app (SAP.navigate), no con el del navegador. */
     function leaveTo(url) {

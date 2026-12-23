@@ -132,3 +132,7 @@
     .lvi-grid { grid-template-columns: 300px minmax(0, 1fr); }
     .lvi-info { display: none; }
 }
+
+/* Campos con lupa F4: el botón que sustituye al <select> no hereda su estilo en línea. */
+.lvi .lw-f.sap-f4s__disp:not(.lvi-inp) { height: 34px; border: 1px solid #d4d7dc; border-radius: 8px; padding: 0 8px; font: 400 13.5px Inter, sans-serif; color: #17191c; background-color: #fff; }
+.lvi .lw-chip.sap-f4s__disp { height: 28px; border: 0; border-radius: 14px; padding: 0 10px; font: 700 12px Inter, sans-serif; color: #4b5563; background-color: #f0f1f3; }

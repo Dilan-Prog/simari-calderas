@@ -1151,12 +1151,17 @@
         if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
     }
 
+    /* En la ventana de Directorios la bandeja navega dentro de la ventana; en la Ficha del lead del Embudo sale a pantalla completa. */
+    function leavesFrame() {
+        if (!C.embed || window.top === window.self) return false;
+        try { return !window.frameElement.hasAttribute('data-sap-embed-frame'); } catch (e) { return true; }
+    }
     function navigate(url) {
         if (SAP.dirty && SAP.dirty.get && SAP.dirty.get() && SAP.confirmLeave) {
             SAP.confirmLeave({}).then(function (go) { if (go) { SAP.dirty.set(false); window.location.href = url; } });
             return;
         }
-        if (C.embed && window.top !== window.self) window.top.location.href = url; else window.location.href = url;
+        if (leavesFrame()) window.top.location.href = url; else window.location.href = url;
     }
 
     function barAction(id) {
@@ -1398,6 +1403,7 @@
         root: root,
         box: C.box,
         embed: !!C.embed,
+        leavesFrame: leavesFrame,
         selected: function () { return D.selected || null; },
         rows: function () { return (D.rows || []).slice(); },
         say: function (tone, text) { say(tone, text); },
