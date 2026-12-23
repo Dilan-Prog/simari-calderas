@@ -88,8 +88,10 @@
     $actOpts = array_merge([['', 'Cualquier fecha']], array_map(fn ($k, $v) => [$k, $v[0]], array_keys(S::ACT), S::ACT));
     // Una etapa, etiqueta o responsable guardado que ya no está en el catálogo se conserva como opción.
     $keepOpt = function (array $list, string $fk) use ($form) {
-        if ($form[$fk] !== '' && ! collect($list)->contains(fn ($o) => (string) $o[0] === (string) $form[$fk])) {
-            $list[] = [$form[$fk], '#' . $form[$fk] . ' (ya no existe)'];
+        foreach (S::many($form[$fk]) as $v) {
+            if (! collect($list)->contains(fn ($o) => (string) $o[0] === $v)) {
+                $list[] = [$v, '#' . $v . ' (ya no existe)'];
+            }
         }
 
         return $list;
@@ -342,9 +344,9 @@
                             <section class="auf-sec is-half">
                                 <div class="auf-sec__head"><span class="auf-sec__t">Embudo y canal</span></div>
                                 <div class="auf-form">
-                                    @include('admin.audiences-v2.ficha._field', ['k' => 'rStage', 'l' => 'Etapa del embudo', 'type' => 'select', 'value' => $form['rStage'], 'opts' => $stageOpts])
-                                    @include('admin.audiences-v2.ficha._field', ['k' => 'rCanal', 'l' => 'Canal', 'type' => 'select', 'value' => $form['rCanal'], 'opts' => $canalOpts])
-                                    @include('admin.audiences-v2.ficha._field', ['k' => 'rTag', 'l' => 'Etiqueta', 'type' => 'select', 'value' => $form['rTag'], 'opts' => $tagOpts])
+                                    @include('admin.audiences-v2.ficha._field', ['k' => 'rStage', 'l' => 'Etapas del embudo', 'type' => 'multi', 'value' => $form['rStage'], 'opts' => $stageOpts])
+                                    @include('admin.audiences-v2.ficha._field', ['k' => 'rCanal', 'l' => 'Canales de entrada', 'type' => 'multi', 'value' => $form['rCanal'], 'opts' => $canalOpts])
+                                    @include('admin.audiences-v2.ficha._field', ['k' => 'rTag', 'l' => 'Etiquetas', 'type' => 'multi', 'value' => $form['rTag'], 'opts' => $tagOpts])
                                     @include('admin.audiences-v2.ficha._field', ['k' => 'rResp', 'l' => 'Responsable', 'type' => 'select', 'value' => $form['rResp'], 'opts' => $respOpts])
                                 </div>
                             </section>
@@ -373,7 +375,7 @@
                                 <div class="auf-kv" id="aufPvRows">
                                     {!! $kvRow('Miembros que coinciden', '—', 'is-ok') !!}
                                 </div>
-                                <div class="auf-sec__note">Se recalcula al cambiar cualquier regla (vista previa en el servidor). Abajo, primeros miembros que coinciden.</div>
+                                <div class="auf-sec__note">Con varias etiquetas, etapas o canales basta con que el lead tenga uno de cada campo. Se recalcula al cambiar cualquier regla (vista previa en el servidor). Abajo, primeros miembros que coinciden.</div>
                             </section>
                         </div>
                     </div>

@@ -186,6 +186,39 @@ class AudiencesV2Test extends TestCase
         $this->get(route('admin.audiences-v2.show', $a))->assertOk()->assertSee('DINÁMICA POR REGLAS')->assertSee('Empresa contiene: Hotel');
     }
 
+    public function test_dinamica_con_varias_etiquetas_y_canales(): void
+    {
+        $this->enable();
+        [$rinnai, $honey, $otra] = [$this->tag('Rinnai'), $this->tag('Honeywell'), $this->tag('Otra')];
+        $this->lead(['contact_name' => 'Correo Rinnai', 'source' => 'correo'], [$rinnai]);
+        $this->lead(['contact_name' => 'WA Honeywell', 'source' => 'whatsapp'], [$honey]);
+        $this->lead(['contact_name' => 'Llamada Honeywell', 'source' => 'llamada'], [$honey]);
+        $this->lead(['contact_name' => 'WA Otra', 'source' => 'whatsapp'], [$otra]);
+        $this->actingAs($this->admin);
+
+        $def = ['tipo' => 'dinamica', 'chEnt' => true, 'chCor' => true, 'match' => 'all', 'rTag' => $rinnai->id . ',' . $honey->id];
+        $p = $this->postJson(route('admin.audiences-v2.preview'), $def)->assertOk()->json();
+        $this->assertSame([3, 2, 1], [$p['total'], $p['ent'], $p['cor']]);
+
+        $id = $this->postJson(route('admin.audiences-v2.store'), $def + ['name' => 'Marcas', 'rCanal' => 'correo,whatsapp'])->assertOk()->json('id');
+        $a = Audience::findOrFail($id);
+        $this->assertEquals([
+            ['field' => 'lead.source', 'op' => 'in', 'value' => ['correo', 'whatsapp']],
+            ['field' => 'tags', 'op' => 'any', 'value' => [(string) $rinnai->id, (string) $honey->id]],
+        ], $a->rules);
+        $this->assertSame(2, app(AudienceBuilder::class)->count($a->spec()));
+
+        $f = Shape::decode($a);
+        $this->assertSame(['correo,whatsapp', $def['rTag'], true, true, []], [$f['rCanal'], $f['rTag'], $f['chEnt'], $f['chCor'], $f['extra']]);
+        $this->get(route('admin.audiences-v2.edit', $a))->assertOk()->assertSee('data-auf-multi="rTag"', false)->assertSee('value="' . $def['rTag'] . '"', false);
+
+        // Varios canales con una sola bandeja: avisa el canal que no cabe.
+        $this->postJson(route('admin.audiences-v2.store'), ['chCor' => false, 'name' => 'Y', 'rCanal' => 'whatsapp,correo'] + $def)
+            ->assertStatus(422)->assertJsonPath('tabs.rCanal', 'reglas');
+        $this->postJson(route('admin.audiences-v2.store'), ['chEnt' => false, 'name' => 'Y', 'rCanal' => 'correo,llamada'] + $def)
+            ->assertStatus(422)->assertJsonPath('errors.rCanal.0', 'El canal «Llamada» solo existe en el Inbox de entrada: actívalo en Origen y canales.');
+    }
+
     public function test_personalizada_solo_cuenta_sus_miembros_en_el_builder_y_la_pantalla_clasica(): void
     {
         $this->enable();

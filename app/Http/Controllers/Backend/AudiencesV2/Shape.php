@@ -48,6 +48,12 @@ class Shape
 
     public const TYPES = ['dinamica' => 'Dinámica por reglas', 'manual' => 'Personalizada manual'];
 
+    /** Reglas del formulario que aceptan varios valores: viajan separados por coma («10,12»). */
+    public static function many(?string $v): array
+    {
+        return array_values(array_unique(array_filter(array_map('trim', explode(',', (string) $v)), fn ($x) => $x !== '')));
+    }
+
     /** Del registro al formulario. $memberInboxes = ['ent' => bool, 'cor' => bool] (solo personalizadas). */
     public static function decode(Audience $a, array $memberInboxes = []): array
     {
@@ -86,21 +92,22 @@ class Shape
             $op = $r['op'] ?? '';
             $v = $r['value'] ?? null;
             $one = is_array($v) && count($v) === 1 ? (string) array_values($v)[0] : null;
+            $list = is_array($v) && $v ? implode(',', array_map('strval', array_filter($v, 'is_scalar'))) : '';
             $slot = null;
 
             if ($field === 'lead.source' && $one === 'correo' && $f['match'] === 'all' && ! isset($taken['origin'])) {
                 $slot = 'origin';
                 $f['chEnt'] = $op === 'not_in';
                 $f['chCor'] = $op === 'in';
-            } elseif ($field === 'lead.source' && $op === 'in' && $one !== null && ! isset($taken['rCanal'])) {
+            } elseif ($field === 'lead.source' && $op === 'in' && $list !== '' && ! isset($taken['rCanal'])) {
                 $slot = 'rCanal';
-                $f['rCanal'] = $one;
-            } elseif ($field === 'lead.stage' && $op === 'in' && $one !== null && ! isset($taken['rStage'])) {
+                $f['rCanal'] = $list;
+            } elseif ($field === 'lead.stage' && $op === 'in' && $list !== '' && ! isset($taken['rStage'])) {
                 $slot = 'rStage';
-                $f['rStage'] = $one;
-            } elseif ($field === 'tags' && $op === 'any' && $one !== null && ! isset($taken['rTag'])) {
+                $f['rStage'] = $list;
+            } elseif ($field === 'tags' && $op === 'any' && $list !== '' && ! isset($taken['rTag'])) {
                 $slot = 'rTag';
-                $f['rTag'] = $one;
+                $f['rTag'] = $list;
             } elseif ($field === 'lead.assigned_to' && ! isset($taken['rResp']) && ($op === 'unassigned' || ($op === 'in' && $one !== null))) {
                 $slot = 'rResp';
                 $f['rResp'] = $op === 'unassigned' ? 'none' : $one;
@@ -135,19 +142,19 @@ class Shape
         $match = ($f['match'] ?? 'all') === 'any' ? 'any' : 'all';
 
         $rules = [];
-        $canal = (string) ($f['rCanal'] ?? '');
-        if ($leads && $canal === '' && (empty($f['chEnt']) xor empty($f['chCor']))) {
+        $canal = self::many($f['rCanal'] ?? '');
+        if ($leads && ! $canal && (empty($f['chEnt']) xor empty($f['chCor']))) {
             // Una sola bandeja: la regla de origen (solo tiene sentido con «Cumplir todas»; lo valida el controlador).
             $rules[] = ['field' => 'lead.source', 'op' => ! empty($f['chCor']) ? 'in' : 'not_in', 'value' => ['correo']];
         }
-        if (($s = (string) ($f['rStage'] ?? '')) !== '') {
-            $rules[] = ['field' => 'lead.stage', 'op' => 'in', 'value' => [$s]];
+        if ($s = self::many($f['rStage'] ?? '')) {
+            $rules[] = ['field' => 'lead.stage', 'op' => 'in', 'value' => $s];
         }
-        if ($canal !== '') {
-            $rules[] = ['field' => 'lead.source', 'op' => 'in', 'value' => [$canal]];
+        if ($canal) {
+            $rules[] = ['field' => 'lead.source', 'op' => 'in', 'value' => $canal];
         }
-        if (($t = (string) ($f['rTag'] ?? '')) !== '') {
-            $rules[] = ['field' => 'tags', 'op' => 'any', 'value' => [$t]];
+        if ($t = self::many($f['rTag'] ?? '')) {
+            $rules[] = ['field' => 'tags', 'op' => 'any', 'value' => $t];
         }
         if (($r = (string) ($f['rResp'] ?? '')) !== '') {
             $rules[] = $r === 'none' ? ['field' => 'lead.assigned_to', 'op' => 'unassigned', 'value' => null] : ['field' => 'lead.assigned_to', 'op' => 'in', 'value' => [$r]];

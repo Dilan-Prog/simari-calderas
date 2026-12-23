@@ -204,11 +204,13 @@ class FichaController extends Controller
         if (! $manual && $f['chCli'] && ! $f['chEnt'] && ! $f['chCor'] && $leadRules) {
             $add('chCli', 'origen', 'Hay reglas de leads (etapa, canal, responsable…) y el único origen es «Clientes»: activa una bandeja o quita esas reglas.');
         }
-        if (! $manual && $f['rCanal'] === 'correo' && ! $f['chCor']) {
+        $canales = Shape::many($f['rCanal']);
+        $deEntrada = array_values(array_diff($canales, ['correo']));
+        if (! $manual && in_array('correo', $canales, true) && ! $f['chCor']) {
             $add('rCanal', 'reglas', 'El canal «Correo» solo existe en el Inbox de correo: actívalo en Origen y canales.');
         }
-        if (! $manual && $f['rCanal'] !== '' && $f['rCanal'] !== 'correo' && $f['chCor'] && ! $f['chEnt']) {
-            $add('rCanal', 'reglas', 'El canal «' . (Lead::SOURCES[$f['rCanal']] ?? $f['rCanal']) . '» solo existe en el Inbox de entrada: actívalo en Origen y canales.');
+        if (! $manual && $deEntrada && $f['chCor'] && ! $f['chEnt']) {
+            $add('rCanal', 'reglas', 'El canal «' . (Lead::SOURCES[$deEntrada[0]] ?? $deEntrada[0]) . '» solo existe en el Inbox de entrada: actívalo en Origen y canales.');
         }
         if (! $manual && $f['match'] === 'any' && $f['rCanal'] === '' && ($f['chEnt'] xor $f['chCor'])) {
             // Dato real: el origen por bandeja se guarda como una regla más; con «Cualquiera» se sumaría a las demás.
