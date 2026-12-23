@@ -60,6 +60,16 @@ class LeaveGuardTest extends TestCase
         $this->assertStringContainsString('if (leavesFrame()) window.top.location.href = url;', $this->js('leads-inbox.js'));
     }
 
+    /** En Inicio no hay nada detrás: la bandeja abre a pantalla completa. «Elegir registro» comparte el lienzo, pero no es Inicio. */
+    public function test_desde_inicio_vacio_abre_a_pantalla_completa(): void
+    {
+        $nav = $this->js('sap-nav.js');
+        $this->assertStringContainsString("querySelector('main.sapnav-home:not(.sap-pick)')", $nav);
+        $this->assertStringContainsString('onEmptyHome() || !(inDocument()', $nav);
+        $this->assertStringContainsString('<main class="sapnav-home"', file_get_contents(resource_path('views/admin/nav/home.blade.php')));
+        $this->assertStringContainsString('<main class="sapnav-home sap-pick"', file_get_contents(resource_path('views/admin/nav/pick.blade.php')));
+    }
+
     public function test_cerrar_la_ventana_con_cambios_pregunta_primero(): void
     {
         $nav = $this->js('sap-nav.js');
