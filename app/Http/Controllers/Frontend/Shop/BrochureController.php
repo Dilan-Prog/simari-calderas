@@ -17,6 +17,7 @@ class BrochureController extends Controller
 
         return view('frontend.shop.folletos.index', [
             'folletos' => $ready->map(fn (Brochure $b) => $b->card())->all(),
+            'proximos' => Brochure::upcoming(),
             'css' => $ready->first()?->css() ?? '',
             'abierto' => $slug,
             'pagina' => max(1, (int) $request->query('pagina', 1)),

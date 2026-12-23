@@ -54,6 +54,14 @@ abstract class Brochure
         return collect(static::classes())->map(fn ($c) => new $c())->filter(fn (Brochure $b) => $b->available())->values();
     }
 
+    /** @return array[] tarjetas de los folletos anunciados que todavía no tienen productos */
+    public static function upcoming(): array
+    {
+        return collect(static::classes())->map(fn ($c) => new $c())->filter(fn (Brochure $b) => $b->soon() && !$b->available())
+            ->map(fn (Brochure $b) => ['slug' => $b::slug(), 'title' => $b->label(), 'description' => $b->description(), 'whatsapp' => $b->whatsapp() . '?text=' . rawurlencode("Hola, busco un equipo {$b->label()}."),
+                'cover' => '<div class="p">' . str_replace(Canvas::TOKEN, rtrim(url('/folletos/img'), '/') . '/', $b->teaserSheet()) . '</div>'])->values()->all();
+    }
+
     public static function find(string $slug): ?self
     {
         $class = static::classes()[$slug] ?? null;
@@ -94,6 +102,17 @@ abstract class Brochure
     public function available(): bool
     {
         return $this->brand !== null && $this->items->isNotEmpty();
+    }
+
+    /** Se anuncia como «Próximamente» mientras no tenga productos. */
+    public function soon(): bool
+    {
+        return false;
+    }
+
+    protected function teaserSheet(): string
+    {
+        return '';
     }
 
     public function title(): string
@@ -302,16 +321,47 @@ abstract class Brochure
         return Canvas::logoPng(public_path('images/logo/Negro-color/Recurso 5equiterm-logo-negro-color-3x.png'), 760);
     }
 
+    /** Logo de Equiterm en blanco, para fondos de color. */
+    protected function houseLogoWhite(): ?string
+    {
+        return Canvas::logoPng(public_path('images/logo/Blanco/Recurso 1equiterm-logo-blanco-3x.png'), 760);
+    }
+
+    /** Pie de hoja: logo de Equiterm, aviso de precios y número. */
     protected function foot(int $n, bool $onColor = false): string
     {
-        [$c, $k] = $onColor ? ['#fff', '#fff'] : ['#777', $this->color];
-        $line = $onColor ? '' : Canvas::box(36, 762, 540, 1, 'border-top:.6pt solid #ccc');
+        [$c, $k] = $onColor ? ['#fff', '#fff'] : ['#666', $this->color];
+        $logo = $onColor ? $this->houseLogoWhite() : $this->houseLogo();
+        $line = Canvas::box(36, 758, 540, 1, 'border-top:.6pt solid ' . ($onColor ? '#fff' : '#ccc'));
+        $num = Canvas::text($n % 2 ? 546 : 36, 767.5, 30, 9, "<b>$n</b>", "color:$k;" . ($n % 2 ? 'text-align:right' : ''));
 
-        return $line . ($n % 2
-            ? Canvas::text(36, 768, 330, 7.2, e($this->label()) . ' · Catálogo ' . $this->year() . '. Los precios pueden cambiar sin previo aviso.', "color:$c")
-                . Canvas::text(376, 768, 200, 7.2, $this->site() . " &nbsp; <b style=\"color:$k\">$n</b>", "color:$c;text-align:right")
-            : Canvas::text(36, 768, 250, 7.2, "<b style=\"color:$k\">$n</b> &nbsp; Equiterm Industries · " . $this->phone(), "color:$c")
-                . Canvas::text(276, 768, 300, 7.2, 'Precios en MXN, más IVA. Pueden cambiar sin previo aviso.', "color:$c;text-align:right"));
+        return $line . $num . ($n % 2
+            ? Canvas::fit($logo, 470, 763, 76, 20, 'r') . Canvas::text(36, 768.5, 420, 7.2, e($this->label()) . ' · Catálogo ' . $this->year() . '. Precios en MXN, más IVA. Pueden cambiar sin previo aviso.', "color:$c")
+            : Canvas::fit($logo, 60, 763, 76, 20, 'l') . Canvas::text(156, 768.5, 420, 7.2, 'Venta, instalación y servicio &nbsp; <b>' . $this->phone() . '</b> &nbsp; ' . $this->site(), "color:$c;text-align:right"));
+    }
+
+    /** Franja blanca al pie de la portada. */
+    protected function coverBand(): string
+    {
+        return Canvas::box(0, 700, 612, 92, 'background:#fff') . Canvas::fit($this->houseLogo(), 36, 715, 236, 62, 'l') . Canvas::text(306, 720, 270, 13, 'Venta, instalación y servicio', 'font-weight:bold;text-align:right;letter-spacing:-.2pt')
+            . Canvas::text(306, 740, 270, 10.5, '<b>' . $this->phone() . '</b> &nbsp; WhatsApp', 'text-align:right') . Canvas::text(306, 757, 270, 9.4, $this->site(), 'text-align:right;color:#555');
+    }
+
+    /** Hoja «Equiterm Industries», con lo que dice la página Nosotros. Va antes de la contraportada. */
+    protected function company(): void
+    {
+        $n = $this->next();
+        $h = Canvas::stretch(Canvas::cover(public_path('images/about/hero.jpg'), 612, 316, .62), 0, 0, 612, 316) . Canvas::box(0, 316, 612, 116, 'background:#141516')
+            . Canvas::fit(Canvas::logoPng(public_path('images/logo/equiterm-logo-blanco-color-3x.png'), 1000), 36, 338, 270, 72, 'l') . Canvas::text(336, 352, 240, 12.5, 'Empresa mexicana con sede en Aguascalientes.', 'color:#fff;font-weight:bold;line-height:1.35;text-align:right')
+            . Canvas::text(36, 458, 540, 21, 'Especialistas en vapor, agua caliente<br>y tratamiento de agua', 'font-weight:bold;letter-spacing:-.5pt;line-height:1.15')
+            . Canvas::text(36, 516, 500, 10.5, 'Atendemos a plantas industriales, empresas de alimentos, hoteles y hospitales, donde la operación depende del buen funcionamiento de sus equipos.', 'color:#444;line-height:1.5');
+        foreach ([['Calderas y calentadores', 'Venta, instalación, mantenimiento y reparación.'], ['Quemadores', 'Calibración y conversión, con control de la combustión.'], ['Tratamiento de agua', 'Equipos y nuestra línea Caldesim.']] as $i => [$a, $t]) {
+            $x = 36 + $i * 186;
+            $h .= Canvas::box($x, 574, 168, 1, 'border-top:2pt solid #FF6213') . Canvas::text($x, 586, 168, 13, $a, 'font-weight:bold;letter-spacing:-.2pt') . Canvas::text($x, 606, 164, 9.6, $t, 'color:#444;line-height:1.4');
+        }
+        $h .= Canvas::box(36, 660, 540, 78, 'background:#F3F3F3') . Canvas::text(54, 678, 150, 13, 'En cada servicio', 'font-weight:bold') . Canvas::text(206, 676, 352, 10, 'Evaluamos las condiciones reales de operación, documentamos los hallazgos y te explicamos qué requiere atención y por qué.', 'color:#444;line-height:1.45');
+        $this->add($h . $this->foot($n));
+        $this->toc[] = ['Equiterm Industries', 'Quiénes somos y qué hacemos', $n];
     }
 
     /** Encabezado de color, con foto a la derecha si hay. */

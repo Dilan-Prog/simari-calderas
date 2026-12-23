@@ -84,10 +84,10 @@ abstract class ModelBrochure extends Brochure
 
     protected function front(?string $logo, string $note, string $photo, string $title, string $sub, string $bg): string
     {
-        return C::box(0, 408, 612, 304, "background:$bg") . ($logo ? C::fit($logo, 36, 40, 170, 64, 'l') : C::fit($this->houseLogo(), 36, 40, 190, 60, 'l'))
+        return C::box(0, 408, 612, 292, "background:$bg") . ($logo ? C::fit($logo, 36, 40, 170, 64, 'l') : C::fit($this->houseLogo(), 36, 40, 190, 60, 'l'))
             . C::text(336, 46, 240, 26, 'Catálogo ' . $this->year(), 'font-weight:bold;text-align:right;letter-spacing:-.6pt') . C::text(336, 78, 240, 8.6, $note, 'text-align:right;color:#555') . $photo
             . C::text(36, 438, 540, 50, $title, 'color:#fff;font-weight:bold;letter-spacing:-2pt;line-height:.96') . C::text(36, 640, 360, 11, $sub, 'color:#fff;line-height:1.45')
-            . C::fit($this->houseLogo(), 36, 730, 170, 44, 'l') . C::text(306, 738, 270, 9, '<b>' . $this->phone() . '</b> &nbsp; WhatsApp', 'text-align:right') . C::text(306, 752, 270, 9, $this->site(), 'text-align:right;color:#555');
+            . $this->coverBand();
     }
 
     /** Índice (hoja 2) con lo que se haya apuntado en $this->toc. Llamar al final. */
@@ -114,7 +114,7 @@ abstract class ModelBrochure extends Brochure
     {
         return C::box(0, 0, 612, 560, "background:$bg") . C::text(36, 60, 520, 54, $title, 'color:#fff;font-weight:bold;letter-spacing:-2pt;line-height:.98') . C::text(36, 196, 380, 12.5, $txt, 'color:#fff;line-height:1.5')
             . C::text(36, 330, 540, 60, $this->phone(), 'color:#fff;font-weight:bold;letter-spacing:-2pt') . C::text(36, 400, 500, 12.5, "<a href=\"{$this->whatsapp()}\" style=\"color:#fff\">WhatsApp y teléfono</a>", 'color:#fff')
-            . C::text(36, 470, 500, 11, e($this->email()) . '<br>' . $this->site(), 'color:#fff;line-height:1.6') . C::fit($this->houseLogo(), 36, 592, 220, 60, 'l') . ($logo ? C::fit($logo, 416, 596, 160, 54, 'r') : '')
+            . C::text(36, 470, 500, 11, e($this->email()) . '<br>' . $this->site(), 'color:#fff;line-height:1.6') . C::fit($this->houseLogo(), 36, 586, 280, 74, 'l') . ($logo ? C::fit($logo, 436, 598, 140, 48, 'r') : '')
             . C::text(36, 676, 540, 10.5, 'Los precios pueden cambiar sin previo aviso.', self::BOLD)
             . C::text(36, 696, 540, 7.8, 'Precios en pesos mexicanos, más IVA, vigentes en ' . $this->site() . ' el ' . now()->format('d/m/Y') . ". Las imágenes son ilustrativas. $marks", 'color:#666;line-height:1.5');
     }

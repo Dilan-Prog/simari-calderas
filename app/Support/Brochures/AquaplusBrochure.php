@@ -170,6 +170,7 @@ class AquaplusBrochure extends ModelBrochure
         $this->photoList('Más productos Aquaplus', 'Otros equipos disponibles en la tienda.', 'Otros equipos', array_merge(...array_values($f['OTHER'] ?? [])));
         $this->moreVersions();
         $this->service();
+        $this->company();
         $this->add($this->closing('¿Cómo está<br>tu agua?', 'Dinos para qué la usas y cuántos litros necesitas. Te recomendamos el equipo y te mandamos la cotización.', $this->color, $this->brandLogo(), 'Aquaplus es marca de su respectivo dueño.'));
         $this->sheets[2] = $this->choose();
         $this->sheets[1] = $this->contents($this->color);

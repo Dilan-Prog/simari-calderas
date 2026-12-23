@@ -12,6 +12,7 @@
 
     $folletos = array_values(collect($folletos)->all());
     $abierto = $abierto ?? null;
+    $proximos = $proximos ?? [];
     $pagina = max(1, (int) ($pagina ?? 1));
     $actual = $abierto ? collect($folletos)->firstWhere('slug', $abierto) : null;
     $destacado = $folletos[0] ?? null;
@@ -92,7 +93,7 @@
                 </div>
             </section>
 
-            @if ($otros)
+            @if ($otros || $proximos)
                 <section class="fol-grid" aria-label="Más folletos">
                     @foreach ($otros as $f)
                         <article class="fol-card">
@@ -102,6 +103,16 @@
                             <div class="fol-btns">
                                 <a class="fol-btn fol-btn--line" href="{{ route('folletos.show', $f['slug']) }}" data-folleto="{{ $f['slug'] }}">Ver folleto</a>
                                 <a class="fol-btn" href="{{ route('folletos.pdf', $f['slug']) }}" rel="nofollow" download aria-label="Descargar PDF de {{ $f['title'] }}">Descargar PDF</a>
+                            </div>
+                        </article>
+                    @endforeach
+                    @foreach ($proximos as $f)
+                        <article class="fol-card">
+                            <div class="fol-cover">{!! $hoja($f['cover']) !!}</div>
+                            <h3>{{ $f['title'] }}, próximamente</h3>
+                            <p>{{ $f['description'] }}</p>
+                            <div class="fol-btns">
+                                <a class="fol-btn fol-btn--line" href="{{ $f['whatsapp'] }}" target="_blank" rel="noopener">Preguntar por WhatsApp</a>
                             </div>
                         </article>
                     @endforeach

@@ -278,4 +278,55 @@ class BrochuresTest extends TestCase
         $this->assertStringNotContainsString('Rinnai en casa', $all);
         $this->get('/folletos/masstercal')->assertNotFound();
     }
+
+    public function test_honeywell_and_mcdonnell_show_every_model(): void
+    {
+        $h = $this->brand('Honeywell');
+        foreach (['Control de flama RM7890A1015 Honeywell', 'Pressuretrol L404F1102', 'Válvula de gas V5055A1020', 'Controlador DC1202-1000-1400', 'Módulo 900H01-0202', 'Variador MVH1004-0055-CMNGS-E0', 'Pieza desconocida'] as $i => $n) {
+            $this->item($h, $n, ['sku' => "HW-$i-X"]);
+        }
+        for ($i = 0; $i < 60; $i++) {
+            $this->item($h, "Controlador DC2800-CE-$i", ['sku' => "HD-$i-X"]);
+        }
+        $m = $this->brand('mcdonnell & miller', 'mcdonnell-&-miller');
+        foreach (['157S Control de Nivel McDonnell & Miller', 'Interruptor de flujo FS8-W', 'Flotador SA150-11', 'Producto raro'] as $i => $n) {
+            $this->item($m, $n, ['sku' => "MM-$i-X"]);
+        }
+        $all = implode(' ', $this->pages('honeywell')['text']);
+        foreach ([...array_map(fn ($i) => "HW-$i-X", range(0, 6)), ...array_map(fn ($i) => "HD-$i-X", range(0, 59))] as $sku) {
+            $this->assertStringContainsString($sku, $all);
+        }
+        $all = implode(' ', $this->pages('mcdonnell-miller')['text']);
+        for ($i = 0; $i < 4; $i++) {
+            $this->assertStringContainsString("MM-$i-X", $all);
+        }
+        foreach (['honeywell', 'mcdonnell-miller'] as $s) {
+            $this->get("/folletos/$s/pdf")->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        }
+    }
+
+    public function test_ecoflam_is_announced_until_it_has_products(): void
+    {
+        $this->item($this->rinnai(), 'CALENTADOR RINNAI REU-13 GAS LP');
+        $this->get('/folletos')->assertOk()->assertSee('Ecoflam, próximamente')->assertSee('Preguntar por WhatsApp');
+        $this->get('/folletos/ecoflam')->assertNotFound();
+
+        $this->item($this->brand('Ecoflam'), 'Quemador de prueba', ['sku' => 'ECO-1']);
+        $this->get('/folletos')->assertOk()->assertSee('Catálogo Ecoflam')->assertDontSee('Ecoflam, próximamente');
+        $this->assertStringContainsString('ECO-1', implode(' ', $this->pages('ecoflam')['text']));
+    }
+
+    public function test_every_brochure_presents_equiterm(): void
+    {
+        $this->item($this->rinnai(), 'CALENTADOR RINNAI REU-13 GAS LP');
+        foreach (['Masstercal' => 'LC IV 3000-CF/IO', 'Aquaplus' => 'LPF-09 AQT-56SE', 'Honeywell' => 'Pressuretrol L404F1102', 'McDonnell Miller' => '157S Control de Nivel'] as $b => $n) {
+            $this->item($this->brand($b), $n);
+        }
+        foreach (['rinnai', 'masstercal', 'aquaplus', 'honeywell', 'mcdonnell-miller', 'general'] as $s) {
+            $t = $this->pages($s)['text'];
+            $this->assertStringContainsString('Venta, instalación y servicio', $t[0], $s);
+            $this->assertStringContainsString('Quiénes somos y qué hacemos', $t[1], $s);
+            $this->assertStringContainsString('Empresa mexicana con sede en Aguascalientes', $t[count($t) - 2], $s);
+        }
+    }
 }
