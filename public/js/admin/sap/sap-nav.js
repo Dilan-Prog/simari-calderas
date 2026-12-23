@@ -238,10 +238,12 @@
         openUrl(n.key, n.url, n.label);
     }
     /* La Bandeja de leads (Inbox de entrada, Inbox de correo y Respuestas rápidas, con sus acciones) se abre siempre en
-       ventana, también desde un listado: se contesta un lead sin perder la pantalla en la que se estaba. */
+       ventana, también desde un listado: se contesta un lead sin perder la pantalla en la que se estaba.
+       Desde Inicio (lienzo vacío) no hay nada que conservar: ahí todo abre a pantalla completa. */
     var ALWAYS_WINDOW = /(^|\.)leads-inbox(\.|$)/;
+    function onEmptyHome() { return !!document.querySelector('main.sapnav-home:not(.sap-pick)'); }
     function openUrl(key, url, label) {
-        if (window.self !== window.top || !(inDocument() || ALWAYS_WINDOW.test(key || ''))) { leaveTo(url); return; }
+        if (window.self !== window.top || onEmptyHome() || !(inDocument() || ALWAYS_WINDOW.test(key || ''))) { leaveTo(url); return; }
         withDialog(function (ok) { if (ok) openInModal(url, label); else leaveTo(url); });
     }
     /* Las pantallas clásicas no cargan la capa SAP: se trae al abrir la primera ventana. Si no carga, se navega normal. */
