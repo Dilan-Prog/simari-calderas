@@ -378,7 +378,17 @@ Route::controller(\App\Http\Controllers\Backend\InventoryDocumentController::cla
     ->prefix('inventario/documentos')
     ->name('inventory.docs.')
     ->group(function () {
-        Route::get('/', 'index')->name('index');
+        // Vista general: hoja ALV compartida de Logística (datos, variantes y eliminar con dependencias).
+        $list = \App\Http\Controllers\Backend\InventoryDocumentListController::class;
+        $layouts = \App\Http\Controllers\Backend\ProductsV2\GridLayoutController::class;
+        Route::get('/', [$list, 'index'])->name('index');
+        Route::get('/datos', [$list, 'data'])->name('data');
+        Route::post('/eliminar/dependencias', [$list, 'dependencies'])->name('delete.dependencies');
+        Route::delete('/eliminar', [$list, 'destroyMany'])->name('delete.destroy')->middleware('permission:inventory,delete');
+        Route::get('/layouts', [$layouts, 'index'])->name('layouts.index');
+        Route::post('/layouts', [$layouts, 'store'])->name('layouts.store');
+        Route::put('/layouts/{layout}', [$layouts, 'update'])->name('layouts.update')->whereNumber('layout');
+        Route::delete('/layouts/{layout}', [$layouts, 'destroy'])->name('layouts.destroy')->whereNumber('layout');
         Route::get('/kardex', 'kardex')->name('kardex');
         Route::get('/crear', 'create')->name('create')->middleware('permission:inventory,create');
         Route::post('/', 'store')->name('store')->middleware('permission:inventory,create');
@@ -1271,6 +1281,8 @@ Route::controller(CollectionController::class)
         // un usuario con permiso de collections pero no de products no debe
         // depender del permiso ajeno solo para ver sugerencias de etiqueta.
         Route::get('/etiquetas/buscar', [ProductController::class, 'tagSuggestions'])->name('tags.suggestions');
+        // Lupa F4 de etiquetas en las condiciones: todas, con cuántos productos visibles la tienen.
+        Route::get('/etiquetas/f4', 'tagsF4')->name('tags.f4');
         // Editor en vivo (segmentos estáticos distintos de /productos: sin sombra)
         Route::get('/{collection}/editor-en-vivo', 'liveEditor')->name('live-editor')->middleware('permission:collections,edit');
         Route::post('/{collection}/editor-en-vivo/preview', 'liveEditorPreview')->name('live-editor.preview')->middleware('permission:collections,edit');

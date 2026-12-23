@@ -225,7 +225,42 @@ class CollectionController extends Controller
             $q->with(['category:id,name', 'brand:id,name']);
         }])->findOrFail($id);
 
-        return view('admin.collections.show', compact('collection'));
+        // Automática: los productos salen de las reglas (solo consulta, igual que en la tienda).
+        $ruleProducts = $collection->type === 'manual'
+            ? null
+            : $collection->productsQuery()->orderBy('name')->paginate(60);
+
+        return view('admin.collections.show', compact('collection', 'ruleProducts'));
+    }
+
+    /**
+     * Ayuda de valores (lupa F4) de etiquetas para las condiciones: todas las del
+     * catálogo tal como están escritas (la condición compara el texto exacto),
+     * con cuántos productos visibles en la tienda tiene cada una.
+     */
+    public function tagsF4()
+    {
+        $counts = [];
+        Products::query()->whereNotNull('tags')->select('id', 'tags', 'is_active', 'publish_on_website')
+            ->get()->each(function (Products $p) use (&$counts) {
+                $visible = $p->is_active && $p->publish_on_website ? 1 : 0;
+                foreach (array_unique(array_filter((array) $p->tags, fn ($t) => is_string($t) && trim($t) !== '')) as $tag) {
+                    $counts[$tag] = ($counts[$tag] ?? 0) + $visible;
+                }
+            });
+
+        $rows = collect($counts)
+            ->map(fn (int $n, $tag) => ['id' => (string) $tag, 'label' => (string) $tag, 'products' => $n])
+            ->sortBy(fn ($r) => Str::lower(Str::ascii($r['label'])))->values();
+
+        return response()->json([
+            'columns' => [
+                ['key' => 'label', 'label' => 'Etiqueta'],
+                ['key' => 'products', 'label' => 'Productos en tienda', 'type' => 'number', 'width' => '170px'],
+            ],
+            'rows' => $rows,
+            'meta' => ['noun' => ['etiqueta', 'etiquetas'], 'placeholder' => 'Buscar etiqueta…'],
+        ]);
     }
 
     public function searchProducts(Request $request)

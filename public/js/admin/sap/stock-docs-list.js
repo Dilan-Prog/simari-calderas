@@ -711,7 +711,7 @@
             case 'edit':
                 if (!one) { status('Editar: selecciona una sola fila', 'warn'); break; }
                 if (one.can_edit === false) { status(one.number + ': un ' + N.one + ' enviado ya no se edita (se cancela o se recibe).', 'warn'); break; }
-                openDoc(one, '/editar'); break;
+                openDoc(one, cfg.editSuffix == null ? '/editar' : cfg.editSuffix); break;
             case 'copy': if (one && U.create) go(U.create + '?copiar=' + one.id); else status('Copiar: selecciona una sola fila', 'warn'); break;
             case 'delete': askDelete(targetIds()); break;
             case 'search': toggleFilterPop('f:q'); status('Escribe para buscar · Enter aplica', 'info'); break;

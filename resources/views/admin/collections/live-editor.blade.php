@@ -167,9 +167,13 @@
 
 @push('styles')
     @include('admin.service-pages.partials._live_editor_styles')
+    {{-- Lupa F4 en las condiciones (campo, operador y valor) --}}
+    <link rel="stylesheet" href="{{ asset('css/admin/sap/sap.css') }}?v={{ @filemtime(public_path('css/admin/sap/sap.css')) }}">
 @endpush
 
 @push('scripts')
+    <script src="{{ asset('js/admin/sap/sap-shell.js') }}?v={{ @filemtime(public_path('js/admin/sap/sap-shell.js')) }}"></script>
+    <script src="{{ asset('js/admin/sap/sap-f4.js') }}?v={{ @filemtime(public_path('js/admin/sap/sap-f4.js')) }}"></script>
     <script>
         window.__LIVE_EDITOR__ = {!! \Illuminate\Support\Js::from([
             'kind' => 'collection',
@@ -188,6 +192,7 @@
                 ? route('admin.redirects-v2.index', ['q' => '/coleccion/'])
                 : null,
             'tagsSuggestUrl' => route('admin.collections.tags.suggestions'),
+            'tagsF4Url' => route('admin.collections.tags.f4'),
             'ruleOptions' => [
                 'categories' => $categories->map(fn ($c) => ['id' => $c->id, 'name' => $c->name])->values(),
                 'brands' => $brands->map(fn ($b) => ['id' => $b->id, 'name' => $b->name])->values(),

@@ -18,7 +18,7 @@
 
 /* Variante */
 .pv-variant { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #4b5563; white-space: nowrap; }
-.pv-variant__sel { height: 26px; min-width: 170px; }
+.pv-variant__sel { height: 26px; min-width: 170px; box-sizing: border-box; border: 1px solid #c4c9cf; border-radius: 5px; padding: 0 6px; font: 600 12px Inter, sans-serif; color: #17191c; background: #ffffff; cursor: pointer; }
 
 /* Acciones en lote */
 .pv-batch { padding: 6px 14px; }
