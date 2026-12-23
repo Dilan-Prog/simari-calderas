@@ -11,5 +11,6 @@ Route::prefix('leads-v2/audiencias')
     ->middleware(['permission:leads-inbox', 'sap.audiences:inbox'])
     ->group(function () {
         Route::get('/opciones', [InboxAudienceController::class, 'options'])->name('options');
+        Route::get('/lead/{lead}', [InboxAudienceController::class, 'lead'])->whereNumber('lead')->name('lead');
         Route::post('/agregar', [InboxAudienceController::class, 'add'])->name('add');
     });

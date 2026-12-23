@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Audience;
 use App\Models\AudienceMember;
 use App\Models\Lead;
+use App\Services\AudienceBuilder;
 use App\Services\AudienceMembership;
 use App\Support\SapAudiencesUi;
 use Illuminate\Http\JsonResponse;
@@ -81,6 +82,33 @@ class InboxAudienceController extends Controller
         })->values()->all();
 
         return response()->json(['leads' => $leadRows, 'audiences' => $rows, 'hub' => $this->hubUrl()]);
+    }
+
+    /** GET audiencias del lead (tarjeta «Audiencias» de la Ficha): personalizadas donde es miembro + dinámicas cuyas reglas cumple hoy. */
+    public function lead(Request $request, int $lead, AudienceBuilder $builder): JsonResponse
+    {
+        $data = $request->validate(['box' => ['nullable', 'in:' . implode(',', self::BOXES)]]);
+        abort_unless($this->visibleIds($data['box'] ?? Lead::INBOX_ENTRADA, [$lead]), 404);
+
+        $manual = AudienceMember::query()->where('lead_id', $lead)->pluck('audience_id')->map(fn ($v) => (int) $v)->all();
+        $rows = Audience::query()->orderBy('name')->get()
+            ->filter(function (Audience $a) use ($manual, $lead, $builder) {
+                if ($a->isManual()) {
+                    return in_array((int) $a->id, $manual, true);
+                }
+
+                // Una regla dañada no debe tumbar la tarjeta: se reporta y esa audiencia se omite.
+                return rescue(fn () => (bool) $builder->leadQuery($a->spec())?->where('leads.id', $lead)->exists(), false);
+            })
+            ->sortBy(fn (Audience $a) => $a->isManual() ? 0 : 1)
+            ->map(fn (Audience $a) => [
+                'id'   => $a->id,
+                'name' => $a->name,
+                'tipo' => $a->isManual() ? 'Personalizada' : 'Dinámica',
+                'url'  => $this->audienceUrl($a),
+            ])->values()->all();
+
+        return response()->json(['lead' => $lead, 'audiences' => $rows]);
     }
 
     /** POST agregar: {lead_ids[], box, audience_id? | new_name (+ new_description)}. */
