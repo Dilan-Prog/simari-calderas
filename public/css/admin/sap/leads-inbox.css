@@ -136,3 +136,12 @@
 /* Campos con lupa F4: el botón que sustituye al <select> no hereda su estilo en línea. */
 .lvi .lw-f.sap-f4s__disp:not(.lvi-inp) { height: 34px; border: 1px solid #d4d7dc; border-radius: 8px; padding: 0 8px; font: 400 13.5px Inter, sans-serif; color: #17191c; background-color: #fff; }
 .lvi .lw-chip.sap-f4s__disp { height: 28px; border: 0; border-radius: 14px; padding: 0 10px; font: 700 12px Inter, sans-serif; color: #4b5563; background-color: #f0f1f3; }
+
+/* Etiquetas de la Ficha: campo con lupa, igual que Etapa y Responsable. */
+.lvi .lvi-tagf { position: relative; display: flex; flex: 1 0 100%; }
+.lvi .lvi-tagf .lw-f { width: 100%; height: 34px; border: 1px solid #d4d7dc; border-radius: 8px; padding: 0 38px 0 8px; font: 400 13.5px Inter, sans-serif; color: #17191c; background: #fff; }
+.lvi .lvi-tagf .lw-f::-webkit-calendar-picker-indicator { display: none !important; }
+.lvi .lvi-tagf__lupa { position: absolute; right: 1px; top: 1px; bottom: 1px; width: 28px; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; border-left: 1px solid #e6e8eb; border-radius: 0 7px 7px 0; background: #f8f9fa; color: #4b5563; cursor: pointer; }
+.lvi .lvi-tagf__lupa:hover { color: #c2410c; }
+.lvi .lvi-tagf__lupa:focus-visible { outline: 2px solid #c2410c; outline-offset: 1px; }
+.lw-dark .lvi-tagf__lupa { background: #272b31; border-color: #343a44; color: #cfd3d9; }
