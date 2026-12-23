@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\Schema;
  * Documento de inventario — Logística › Gestión de materiales › Inventarios.
  * Porte del diseño aprobado (16 dic 2026): Logistica-inventory.dc.html, pantallas
  * Vista general, Crear, Editar y Eliminar.
+ *   Vista general        InventoryDocumentListController (hoja ALV compartida de Logística).
  *   General              acceso estilo SAP MI01 (fechas, centro, almacén y especificaciones).
  *   Agregar Inventario   hoja de posiciones (SKU con lupa o escrito, lote, cantidad; SKU nuevo = alta de producto).
  *   Kárdex               buscador de SKU: entradas, salidas, traspasos, ajustes, reservas y asignados con saldo por almacén.
@@ -30,29 +31,6 @@ class InventoryDocumentController extends Controller
 {
     public function __construct(private InventoryService $inventory)
     {
-    }
-
-    // ------------------------------------------------------------
-    // Vista general
-    // ------------------------------------------------------------
-
-    public function index(Request $request)
-    {
-        $q = trim((string) $request->query('q', ''));
-        $st = (string) $request->query('estado', '');
-
-        $docs = InventoryDocument::with('warehouse')->withCount('items')
-            ->when($q !== '', fn ($w) => $w->where(fn ($x) => $x->where('number', 'like', "%{$q}%")->orWhere('inv_reference', 'like', "%{$q}%")))
-            ->when(isset(InventoryDocument::STATUSES[$st]), fn ($w) => $w->where('status', $st))
-            ->orderByDesc('doc_date')->orderByDesc('id')
-            ->limit(500)->get();
-
-        // Posiciones con diferencia por documento (contado o reconteo ≠ teórico).
-        $diffs = InventoryDocumentItem::whereIn('document_id', $docs->pluck('id'))
-            ->whereRaw('COALESCE(recount_qty, counted_qty) IS NOT NULL AND COALESCE(recount_qty, counted_qty) <> book_qty')
-            ->selectRaw('document_id, COUNT(*) AS n')->groupBy('document_id')->pluck('n', 'document_id');
-
-        return view('admin.inventory.documents.index', compact('docs', 'diffs', 'q', 'st'));
     }
 
     // ------------------------------------------------------------

@@ -11,6 +11,7 @@
  *                      productsAddUrl, productsRemoveUrlTemplate (con __ID__),
  *                      productsReorderUrl, ruleOptions {categories, brands}
  *                      [opcional] tagsSuggestUrl (GET ?q= -> ["etiqueta", ...])
+ *                      [opcional] tagsF4Url (lupa F4 de etiquetas; requiere sap-f4.js)
  *                      [opcional] previewCountUrl (POST conteo en vivo del borrador)
  *   csrfToken        string
  *   escHtml(s)       escape HTML
@@ -901,22 +902,47 @@ function renderAutomatic(ctx, wrap, onChange) {
     const optionsFor = (list, selected) =>
         '<option value=""></option>' + (list || []).map((o) => `<option value="${o.id}" ${String(selected) === String(o.id) ? 'selected' : ''}>${escHtml(o.name)}</option>`).join('');
 
+    // Lupa F4 (sap-f4.js): los <select data-f4> se pintan solos; la etiqueta lleva su propio botón.
+    const hasF4 = () => !!(window.SAP && window.SAP.f4 && window.SAP.f4.open);
+    const openTagF4 = (input) => {
+        window.SAP.f4.open({
+            title: 'Seleccionar etiqueta',
+            url: DATA.tagsF4Url,
+            selected: input.value ? [input.value] : [],
+            onSelect: (rows) => {
+                if (!rows || !rows[0]) return;
+                input.value = String(rows[0].id);
+                input.dispatchEvent(new Event('change', { bubbles: true }));
+            },
+            // Al botón, no al campo: enfocarlo abriría la lista de sugerencias.
+            onClose: () => input.parentElement.querySelector('.le-cg-f4__lupa')?.focus(),
+        });
+    };
+
     const valueHtml = (rule) => {
         switch (rule.field) {
             case 'category_id':
             case 'brand_id': {
                 const list = rule.field === 'category_id' ? opts.categories : opts.brands;
+                const name = rule.field === 'category_id' ? 'Categoría' : 'Marca';
+                if (hasF4()) {
+                    return `<select class="users-manager-select le-rule-value" data-f4 aria-label="${name}" data-placeholder="Elegir ${name.toLowerCase()}… (F4)">${optionsFor(list, rule.value)}</select>`;
+                }
                 const ph = rule.field === 'category_id' ? 'Buscar categoría...' : 'Buscar marca...';
                 return `<input type="text" class="users-manager-input le-rule-filter" placeholder="${ph}" autocomplete="off" style="margin-bottom:4px;">
                         <select class="users-manager-select le-rule-value">${optionsFor(list, rule.value)}</select>`;
             }
             case 'price':
                 return `<input type="number" class="users-manager-input le-rule-value" step="0.01" placeholder="0.00" value="${escHtml(rule.value)}">`;
-            default:
+            default: {
                 // Search-select de etiquetas: rule-value-picker.js (global) busca en
                 // el servidor cuando el usuario deja de escribir (data-rvp-delay).
-                return `<input type="text" class="users-manager-input le-rule-value${DATA.tagsSuggestUrl ? ' rvp-input' : ''}" placeholder="Escribe para buscar una etiqueta..." autocomplete="off" data-no-link="1"
+                const input = `<input type="text" class="users-manager-input le-rule-value${DATA.tagsSuggestUrl ? ' rvp-input' : ''}" placeholder="Escribe para buscar una etiqueta..." autocomplete="off" data-no-link="1"
                         data-rvp-mode="ajax" data-rvp-endpoint="${escHtml(DATA.tagsSuggestUrl || '')}" data-rvp-delay="3000" value="${escHtml(rule.value)}">`;
+                return DATA.tagsF4Url && hasF4()
+                    ? `<span class="le-cg-f4">${input}<button type="button" class="le-cg-f4__lupa" title="Elegir etiqueta (F4)" aria-label="Elegir etiqueta (F4)">${SEARCH_ICON}</button></span>`
+                    : input;
+            }
         }
     };
 
@@ -930,10 +956,10 @@ function renderAutomatic(ctx, wrap, onChange) {
         row.className = 'le-cg-rule';
         row.innerHTML = `
             <div class="le-cg-rule-top">
-                <select class="users-manager-select le-rule-field" aria-label="Campo">
+                <select class="users-manager-select le-rule-field" data-f4 aria-label="Campo">
                     ${RULE_FIELDS.map((f) => `<option value="${f.value}" ${rule.field === f.value ? 'selected' : ''}>${f.label}</option>`).join('')}
                 </select>
-                <select class="users-manager-select le-rule-operator" aria-label="Operador">
+                <select class="users-manager-select le-rule-operator" data-f4 aria-label="Operador">
                     ${RULE_OPERATORS.filter((o) => isPrice || o.value === 'equals').map((o) => `<option value="${o.value}" ${rule.operator === o.value ? 'selected' : ''}>${o.label.toLowerCase()}</option>`).join('')}
                 </select>
                 <button type="button" class="le-cg-trash" title="Quitar condición" aria-label="Quitar condición">${TRASH_ICON}</button>
@@ -953,6 +979,17 @@ function renderAutomatic(ctx, wrap, onChange) {
         const onValue = () => { if (rule.value !== valueEl.value) { rule.value = valueEl.value; changed(); } };
         valueEl.addEventListener('input', onValue);
         valueEl.addEventListener('change', onValue);
+
+        const lupa = row.querySelector('.le-cg-f4__lupa');
+        if (lupa) {
+            lupa.addEventListener('click', () => openTagF4(valueEl));
+            valueEl.addEventListener('keydown', (e) => {
+                if (e.key !== 'F4' && !(e.altKey && e.key === 'ArrowDown')) return;
+                e.preventDefault();
+                e.stopPropagation();
+                openTagF4(valueEl);
+            });
+        }
 
         const filter = row.querySelector('.le-rule-filter');
         if (filter) {

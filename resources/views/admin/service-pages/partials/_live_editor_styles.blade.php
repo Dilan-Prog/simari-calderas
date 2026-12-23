@@ -671,6 +671,12 @@
         .le-cg-link-danger:hover { text-decoration: underline; }
         .le-cg-rule { display: grid; gap: 6px; }
         .le-cg-rule-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 34px; gap: 6px; align-items: center; }
+        .le-cg-rule .sap-f4s { display: flex; width: 100%; }
+        .le-cg-rule .sap-f4s__disp { background-color: #fff; }
+        .le-cg-f4 { position: relative; display: block; }
+        .le-cg-f4 > .le-rule-value { width: 100%; padding-right: 38px; }
+        .le-cg-f4__lupa { position: absolute; right: 1px; top: 1px; bottom: 1px; width: 32px; display: flex; align-items: center; justify-content: center; border: 0; border-left: 1px solid #e6e8eb; border-radius: 0 7px 7px 0; background: #f8f9fa; color: #4b5563; cursor: pointer; }
+        .le-cg-f4__lupa:hover { color: #c2410c; }
         .le-cg-trash { width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #e5e7eb; border-radius: 8px; background: #fff; color: #374151; cursor: pointer; }
         .le-cg-trash:hover { border-color: #dc2626; color: #dc2626; }
         .le-cg-sep { position: relative; text-align: center; margin: 8px 0; }

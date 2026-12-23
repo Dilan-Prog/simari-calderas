@@ -8,6 +8,7 @@
 @endpush
 
 @section('content')
+@php($isManual = $collection->type === 'manual')
 <div class="container user-manager">
 <section class="clients-manager-section">
 
@@ -19,12 +20,18 @@
             </a>
             <h1 style="margin:0 0 4px;">{{ $collection->name }}</h1>
             <p class="breadcrumb-clients-manager main">
-                Gestiona los productos de esta colección manual y su orden de aparición
+                @if ($isManual)
+                    Gestiona los productos de esta colección manual y su orden de aparición
+                @else
+                    Los productos entran solos según las condiciones de la colección.
+                    <a href="{{ route('admin.collections.live-editor', $collection->id) }}">Cambiar condiciones en el editor</a>
+                @endif
             </p>
         </div>
-        <span class="collection-type-badge manual">Manual</span>
+        <span class="collection-type-badge {{ $isManual ? 'manual' : 'automatic' }}">{{ $isManual ? 'Manual' : 'Automática' }}</span>
     </div>
 
+    @if ($isManual)
     {{-- Product search --}}
     <div class="collection-product-search" id="collectionProductSearch">
         <div class="collection-product-search__input-wrap">
@@ -69,12 +76,44 @@
             </p>
         @endforelse
     </div>
+    @else
+    {{-- Automática: lista de consulta, sin buscar, arrastrar ni quitar --}}
+    <p class="breadcrumb-clients-manager main" style="margin-bottom:12px;">
+        {{ number_format($ruleProducts->total()) }} {{ $ruleProducts->total() === 1 ? 'producto cumple' : 'productos cumplen' }} las condiciones y se ven en la tienda
+    </p>
+    <div class="collection-products-grid">
+        @forelse ($ruleProducts as $product)
+            <div class="collection-product-card" style="cursor:default;">
+                <div class="collection-product-card__img">
+                    @if ($product->cover_image_url)
+                        <img src="{{ $product->cover_image_url }}" alt="{{ $product->name }}" loading="lazy">
+                    @endif
+                </div>
+                <div class="collection-product-card__info">
+                    <span class="collection-product-card__name">{{ $product->name }}</span>
+                    <span class="collection-product-card__sku">SKU: {{ $product->sku }}</span>
+                </div>
+                <span class="collection-product-card__price">${{ number_format($product->price, 2) }}</span>
+            </div>
+        @empty
+            <p class="collection-products-empty">Ningún producto visible en la tienda cumple las condiciones de esta colección.</p>
+        @endforelse
+    </div>
+    @if ($ruleProducts->hasPages())
+        <nav style="display:flex;gap:12px;align-items:center;margin-top:16px;" aria-label="Páginas">
+            @if ($ruleProducts->previousPageUrl())<a href="{{ $ruleProducts->previousPageUrl() }}">&larr; Anterior</a>@endif
+            <span>Página {{ $ruleProducts->currentPage() }} de {{ $ruleProducts->lastPage() }}</span>
+            @if ($ruleProducts->nextPageUrl())<a href="{{ $ruleProducts->nextPageUrl() }}">Siguiente &rarr;</a>@endif
+        </nav>
+    @endif
+    @endif
 
 </section>
 @include('admin.components.center-toast')
 </div>
 @endsection
 
+@if ($isManual)
 @push('scripts')
 <script>
 (function () {
@@ -315,3 +354,4 @@
 })();
 </script>
 @endpush
+@endif
