@@ -21,7 +21,8 @@
     var EDITING = MODE !== 'ver';
     var form = $('aufForm');
     var TEXTS = ['name', 'desc'];
-    var SELECTS = ['tipo', 'rStage', 'rCanal', 'rTag', 'rResp', 'rAct', 'rCli', 'match', 'list'];
+    var MULTIS = ['rStage', 'rCanal', 'rTag']; // varios valores, separados por coma
+    var SELECTS = ['tipo', 'rResp', 'rAct', 'rCli', 'match', 'list'];
     var SWITCHES = ['chEnt', 'chCor', 'chCli', 'sync'];
     var RULE_KEYS = ['chEnt', 'chCor', 'chCli', 'rStage', 'rCanal', 'rTag', 'rResp', 'rAct', 'rCli', 'match'];
     var CH = { chEnt: 'Inbox de entrada', chCor: 'Inbox de correo', chCli: 'Clientes' };
@@ -53,6 +54,7 @@
     }
     function write(v) { vals = JSON.parse(JSON.stringify(v)); paint(); afterChange(true); }
     var manual = function () { return vals.tipo === 'manual'; };
+    var corTouched = vals.chCor;
 
     function setSwitch(k, on) {
         var b = $('fld-' + k);
@@ -61,8 +63,37 @@
         var l = b.querySelector('[data-sw-label]');
         if (l) l.textContent = on ? b.getAttribute('data-on') : b.getAttribute('data-off');
     }
+    function many(v) { return S(v).split(',').filter(Boolean); }
+    // ---------- campos de varios valores (chips + lupa con casillas) ----------
+    function multiBox(k) { return document.querySelector('[data-auf-multi="' + k + '"]'); }
+    function multiOpts(w) { try { return JSON.parse(w.getAttribute('data-opts') || '[]'); } catch (x) { return []; } }
+    function paintMulti(k) {
+        var w = multiBox(k);
+        if (!w) return;
+        var names = {};
+        multiOpts(w).forEach(function (o) { names[o.id] = o.label; });
+        var ids = many(vals[k]);
+        $('fld-' + k).value = vals[k];
+        w.querySelector('[data-multi-chips]').innerHTML = ids.map(function (id) {
+            var l = names[id] || '#' + id;
+            return '<span class="sap-chip"><span class="sap-chip__label" title="' + esc(l) + '">' + esc(l) + '</span>' +
+                (EDITING ? '<button type="button" class="sap-chip__x" data-multi-x="' + esc(id) + '" aria-label="Quitar ' + esc(l) + '">×</button>' : '') + '</span>';
+        }).join('') || '<span class="sap-f4__placeholder" style="color:var(--sap-text-faint)">' + esc(w.getAttribute('data-ph')) + '</span>';
+    }
+    function setMulti(k, ids) { vals[k] = ids.join(','); paintMulti(k); afterChange(); }
+    function openMulti(k) {
+        var w = multiBox(k), title = w.getAttribute('data-title');
+        SAP.f4.open({
+            title: title, multi: true, selected: many(vals[k]), clearLabel: 'Quitar todo',
+            data: { columns: [{ key: 'label', label: title }], rows: multiOpts(w), meta: { placeholder: 'Buscar…' } },
+            onSelect: function (rows) { setMulti(k, rows.map(function (r) { return String(r.id); })); },
+            onClear: function () { setMulti(k, []); },
+            onClose: function () { var c = w.querySelector('[data-multi-chips]'); if (c) c.focus(); }
+        });
+    }
     function paint() {
         TEXTS.concat(SELECTS).forEach(function (k) { var i = $('fld-' + k); if (i && i.value !== vals[k]) i.value = vals[k]; });
+        MULTIS.forEach(paintMulti);
         SWITCHES.forEach(function (k) { setSwitch(k, vals[k]); });
         paintType();
         paintHeader();
@@ -79,13 +110,33 @@
             i.addEventListener('change', function () {
                 vals[k] = i.value;
                 if (k === 'list') { vals.sync = vals.list !== '' ? true : vals.sync; setSwitch('sync', vals.sync); }
-                if (k === 'tipo') { paintType(); renderMembers(); }
+                if (k === 'tipo') {
+                    // Dinámica nueva: busca en las dos bandejas mientras no se haya tocado «Inbox de correo».
+                    if (MODE === 'crear' && !corTouched && vals.chEnt) { vals.chCor = !manual(); setSwitch('chCor', vals.chCor); }
+                    paintType(); renderMembers();
+                }
                 afterChange();
+            });
+        });
+        MULTIS.forEach(function (k) {
+            var w = multiBox(k);
+            if (!w) return;
+            paintMulti(k);
+            w.addEventListener('click', function (e) {
+                var x = e.target.closest('[data-multi-x]');
+                if (x) { var id = x.getAttribute('data-multi-x'); setMulti(k, many(vals[k]).filter(function (v) { return v !== id; })); return; }
+                openMulti(k);
+            });
+            w.addEventListener('keydown', function (e) {
+                var onChips = e.target.hasAttribute('data-multi-chips');
+                if (e.key === 'F4' || (e.altKey && e.key === 'ArrowDown') || (onChips && (e.key === 'Enter' || e.key === ' '))) { e.preventDefault(); openMulti(k); }
+                else if (onChips && (e.key === 'Backspace' || e.key === 'Delete')) { e.preventDefault(); setMulti(k, many(vals[k]).slice(0, -1)); }
             });
         });
         SWITCHES.forEach(function (k) {
             var b = $('fld-' + k);
             if (b) b.addEventListener('click', function () {
+                if (k === 'chCor') corTouched = true;
                 vals[k] = !vals[k]; setSwitch(k, vals[k]);
                 if (k === 'sync') {
                     if (vals.sync && !vals.list) { vals.list = C.listName ? String(V0.list || '') : '__nueva'; var ls = $('fld-list'); if (ls) ls.value = vals.list; }
@@ -170,8 +221,9 @@
         if (vals.desc.length > 1000) e.push({ k: 'desc', tab: 'general', msg: 'La descripción admite hasta 1000 caracteres.' });
         if (!vals.chEnt && !vals.chCor && !vals.chCli) e.push({ k: 'chEnt', tab: 'origen', msg: 'Elige al menos un origen: Inbox de entrada, Inbox de correo o Clientes.' });
         if (!m && vals.chCli && !vals.chEnt && !vals.chCor && leadRules) e.push({ k: 'chCli', tab: 'origen', msg: 'Hay reglas de leads (etapa, canal, responsable…) y el único origen es «Clientes»: activa una bandeja o quita esas reglas.' });
-        if (!m && vals.rCanal === 'correo' && !vals.chCor) e.push({ k: 'rCanal', tab: 'reglas', msg: 'El canal «Correo» solo existe en el Inbox de correo: actívalo en Origen y canales.' });
-        if (!m && vals.rCanal && vals.rCanal !== 'correo' && vals.chCor && !vals.chEnt) e.push({ k: 'rCanal', tab: 'reglas', msg: 'El canal «' + (SRC_LABEL[vals.rCanal] || vals.rCanal) + '» solo existe en el Inbox de entrada: actívalo en Origen y canales.' });
+        var canales = many(vals.rCanal), deEntrada = canales.filter(function (c) { return c !== 'correo'; })[0];
+        if (!m && canales.indexOf('correo') !== -1 && !vals.chCor) e.push({ k: 'rCanal', tab: 'reglas', msg: 'El canal «Correo» solo existe en el Inbox de correo: actívalo en Origen y canales.' });
+        if (!m && deEntrada && vals.chCor && !vals.chEnt) e.push({ k: 'rCanal', tab: 'reglas', msg: 'El canal «' + (SRC_LABEL[deEntrada] || deEntrada) + '» solo existe en el Inbox de entrada: actívalo en Origen y canales.' });
         if (!m && vals.match === 'any' && !vals.rCanal && (vals.chEnt !== vals.chCor)) e.push({ k: 'chEnt', tab: 'origen', msg: 'Con «Cualquiera de las reglas» elige las dos bandejas: una sola bandeja se guarda como regla y se sumaría a las demás.' });
         if (m && !vals.members.length) e.push({ k: 'members', tab: 'miembros', msg: 'Una audiencia personalizada necesita al menos un miembro: usa «Agregar desde Inbox…».' });
         if (vals.sync && !vals.list) e.push({ k: 'list', tab: 'destino', msg: 'Elige la lista de correo o «Crear lista nueva al sincronizar».' });

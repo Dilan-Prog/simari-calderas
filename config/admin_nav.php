@@ -104,7 +104,9 @@ return [
                         ],
                     ]],
                 ['key' => 'sales-products', 'label' => 'Listado de Productos', 'icon' => 'clipboard-list', 'permission' => 'sales-products', 'route' => 'admin.sales-products.index',
-                    'summary' => 'Lista de precios interna para vender y cotizar: equipos, refacciones y servicios con su precio de lista y descuentos.'],
+                    'summary' => 'Lista de precios interna para vender y cotizar: equipos, refacciones y servicios con su precio de lista y descuentos.',
+                    // Ya usa la hoja del Índice de productos (misma ruta, mismo interruptor SapUi): sin «Pendiente».
+                    'sap' => ['route' => 'admin.sales-products.index']],
                 ['key' => 'quotes', 'label' => 'Cotizaciones', 'icon' => 'file-signature', 'permission' => 'quotes', 'route' => 'admin.quotes.index',
                     'summary' => 'Cotizaciones a clientes con partidas, tiempo de entrega y seguimiento hasta convertirse en requisición.',
                     'actions' => [
