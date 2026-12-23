@@ -40,7 +40,7 @@
     function listIds() { return LI.rows().map(function (r) { return r.id; }); }
     function go(url) {
         if (!url) return;
-        if (LI.embed && window.top !== window.self) window.top.location.href = url;
+        if (LI.leavesFrame && LI.leavesFrame()) window.top.location.href = url;
         else if (LI.navigate) LI.navigate(url);
         else window.location.href = url;
     }
@@ -152,7 +152,7 @@
         $('[data-aud-desc]', dlg).value = '';
         var hub = $('[data-aud-hub]', dlg);
         hub.removeAttribute('href');
-        if (LI.embed) hub.setAttribute('target', '_top');
+        if (LI.leavesFrame && LI.leavesFrame()) hub.setAttribute('target', '_top');
         dlg.hidden = false;
         renderDlg();
         $('[data-aud-q]', dlg).focus();

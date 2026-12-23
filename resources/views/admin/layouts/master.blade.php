@@ -126,7 +126,9 @@
     @include('admin.layouts.scripts')
     @if ($sapNavAssets)
         <script type="application/json" id="sapNavConfig">@json(\App\Http\Controllers\Backend\Nav\NavPagesController::config())</script>
-        <script src="{{ asset('js/admin/sap/sap-nav.js') }}?v={{ @filemtime(public_path('js/admin/sap/sap-nav.js')) }}" defer></script>
+        <script src="{{ asset('js/admin/sap/sap-nav.js') }}?v={{ @filemtime(public_path('js/admin/sap/sap-nav.js')) }}" defer
+            data-sap-shell="{{ asset('js/admin/sap/sap-shell.js') }}?v={{ @filemtime(public_path('js/admin/sap/sap-shell.js')) }}"
+            data-sap-css="{{ asset('css/admin/sap/sap.css') }}?v={{ @filemtime(public_path('css/admin/sap/sap.css')) }}"></script>
     @endif
     @stack('scripts')
 </body>
