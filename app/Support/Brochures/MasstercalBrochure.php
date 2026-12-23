@@ -133,6 +133,7 @@ class MasstercalBrochure extends ModelBrochure
         $this->photoList('Más productos', 'Otros equipos MassterCal disponibles en la tienda.', 'Otros equipos', $this->get('other'));
         $this->moreVersions();
         $this->service();
+        $this->company();
         $this->add($this->closing('¿Qué necesitas<br>calentar?', 'Dinos el uso, el tipo de gas y la ciudad. Te recomendamos el equipo y te mandamos la cotización.', self::DARK, $this->brandLogo(), 'MassterCal es marca de su respectivo dueño.'));
         $this->sheets[1] = $this->index();
     }
@@ -306,7 +307,7 @@ class MasstercalBrochure extends ModelBrochure
     private function service(): void
     {
         $n = $this->next();
-        $this->add($this->title1('Servicio para tu equipo', 'Equiterm Industries también da servicio a los equipos térmicos de tu empresa.') . C::stretch(C::cover(public_path('images/about/area-1.jpg'), 612, 230, .45), 0, 112, 612, 230)
+        $this->add($this->title1('Servicio para tu equipo', 'Equiterm Industries también da servicio a los equipos térmicos de tu empresa.') . C::stretch(C::cover(public_path('images/about/area-2.jpg'), 612, 230, .45), 0, 112, 612, 230)
             . $this->services(['calderas', 'quemadores', 'agua', 'hidraulica'], 368, 88) . $this->callout(566, 'Agenda tu<br>servicio', 'Dinos qué equipo tienes y en qué ciudad está.') . $this->foot($n));
         $this->toc[] = ['Servicio', 'Mantenimiento y reparación', $n];
     }

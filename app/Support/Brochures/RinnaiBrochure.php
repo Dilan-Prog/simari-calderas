@@ -222,6 +222,7 @@ class RinnaiBrochure extends Brochure
         $this->parts();
         $this->service();
         $this->industrial();
+        $this->company();
         $this->add($this->back());
         $this->sheets[1] = $this->index();
     }
@@ -240,9 +241,7 @@ class RinnaiBrochure extends Brochure
             . C::fit($hero, 296, 176, 280, 330, 'r', 't')
             . C::text(36, 470, 300, 50, 'Agua<br>caliente<br>al instante', 'color:#fff;font-weight:bold;letter-spacing:-2pt;line-height:.94')
             . C::text(36, 640, 270, 11, 'Calentadores para casa, comercio e industria. Accesorios, instalación y mantenimiento.', 'color:#fff;line-height:1.4')
-            . C::box(0, 712, 612, 80, 'background:#fff') . C::fit($this->houseLogo(), 36, 730, 170, 44, 'l')
-            . C::text(306, 738, 270, 9, '<b>' . $this->phone() . '</b> &nbsp; WhatsApp', 'text-align:right')
-            . C::text(306, 752, 270, 9, $this->site(), 'text-align:right;color:#555');
+            . $this->coverBand();
     }
 
     private function index(): string
@@ -256,7 +255,7 @@ class RinnaiBrochure extends Brochure
                 . C::text(300, $y + 19, 220, 9.4, $b, 'color:#fff') . C::text(516, $y + 14, 60, 19, (string) $n, 'color:#fff;font-weight:bold;text-align:right');
         }
 
-        return $h . C::text(36, 768, 300, 7.2, '<b>2</b> &nbsp; Equiterm Industries · ' . $this->phone(), 'color:#fff');
+        return $h . $this->foot(2, true);
     }
 
     /** @return array<string, object[]> familias REU, de menor a mayor caudal */
@@ -563,7 +562,7 @@ class RinnaiBrochure extends Brochure
         }
         $h .= C::box(58, 560, 496, 150, 'background:#F3F3F3') . C::text(80, 584, 200, 24, 'Agenda tu<br>servicio', 'font-weight:bold;letter-spacing:-.6pt;line-height:1.05') . C::text(80, 646, 200, 9.6, 'Dinos el modelo de tu equipo y en qué ciudad estás.', 'color:#444;line-height:1.4')
             . C::text(290, 592, 250, 30, $this->phone(), "color:{$this->color};font-weight:bold;letter-spacing:-1pt") . C::text(290, 634, 250, 9.6, "<a href=\"{$this->whatsapp()}\" style=\"color:#444\">WhatsApp y teléfono</a><br>" . e($this->email()), 'color:#444;line-height:1.5')
-            . C::text(36, 768, 300, 7.2, "<b>$n</b> &nbsp; Equiterm Industries · " . $this->phone(), 'color:#fff');
+            . $this->foot($n, true);
         $this->add($h);
         $this->toc[] = ['Servicio Rinnai', 'Mantenimiento, instalación y reparación', $n];
     }
@@ -586,7 +585,7 @@ class RinnaiBrochure extends Brochure
         return C::box(0, 0, 612, 560, "background:{$this->color}") . C::text(36, 60, 520, 54, '¿Cuál es el<br>tuyo?', 'color:#fff;font-weight:bold;letter-spacing:-2pt;line-height:.98')
             . C::text(36, 196, 360, 12.5, 'Dinos cuántos baños tienes, qué gas usas y en qué ciudad estás. Te recomendamos el modelo y te mandamos la cotización.', 'color:#fff;line-height:1.5')
             . C::text(36, 330, 540, 60, $this->phone(), 'color:#fff;font-weight:bold;letter-spacing:-2pt') . C::text(36, 400, 500, 12.5, "<a href=\"{$this->whatsapp()}\" style=\"color:#fff\">WhatsApp y teléfono</a>", 'color:#fff')
-            . C::text(36, 470, 500, 11, e($this->email()) . '<br>' . $this->site(), 'color:#fff;line-height:1.6') . C::fit($this->houseLogo(), 36, 592, 220, 60, 'l') . C::fit($this->brandLogo(), 436, 588, 140, 74, 'r')
+            . C::text(36, 470, 500, 11, e($this->email()) . '<br>' . $this->site(), 'color:#fff;line-height:1.6') . C::fit($this->houseLogo(), 36, 586, 280, 74, 'l') . C::fit($this->brandLogo(), 446, 590, 130, 66, 'r')
             . C::text(36, 680, 540, 10.5, 'Los precios pueden cambiar sin previo aviso.', 'font-weight:bold')
             . C::text(36, 696, 540, 7.8, 'Precios en pesos mexicanos, más IVA, vigentes en ' . $this->site() . ' el ' . now()->format('d/m/Y') . '. Equipos sobre pedido. Las capacidades en litros por minuto son a nivel del mar. Las imágenes son ilustrativas. Rinnai y MassterCal son marcas de sus respectivos dueños.', 'color:#666;line-height:1.5');
     }

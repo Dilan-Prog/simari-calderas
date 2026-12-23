@@ -117,6 +117,7 @@ class GeneralBrochure extends ModelBrochure
         $this->controls();
         $this->industrial();
         $this->rinnaiService();
+        $this->company();
         $this->add($this->closing('Cuéntanos<br>qué necesitas', 'Mándanos el modelo, una foto del equipo o el problema que tienes. Te respondemos con una cotización.', self::NAVY, null, 'Rinnai, MassterCal, Aquaplus, Honeywell, McDonnell &amp; Miller e Industrias Mass son marcas de sus respectivos dueños.')
             . C::box(36, 182, 60, 3, "background:{$this->color}"));
 
@@ -286,7 +287,7 @@ class GeneralBrochure extends ModelBrochure
     private function industrial(): void
     {
         $n = $this->next();
-        $this->add($this->title1('Servicios industriales', 'Mantenimiento, reparación e ingeniería para los equipos térmicos de tu planta.') . C::stretch(C::cover(public_path('images/about/area-1.jpg'), 612, 256, .45), 0, 112, 612, 256)
+        $this->add($this->title1('Servicios industriales', 'Mantenimiento, reparación e ingeniería para los equipos térmicos de tu planta.') . C::stretch(C::cover(public_path('images/about/hero-2.jpg'), 612, 256, .45), 0, 112, 612, 256)
             . $this->services(['calderas', 'agua', 'quemadores', 'chillers', 'automatizacion', 'hidraulica'], 396, 112) . $this->foot($n));
         $this->toc[] = ['Servicios industriales', 'Calderas, chillers y más', $n];
     }

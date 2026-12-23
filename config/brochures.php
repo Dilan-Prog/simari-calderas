@@ -7,6 +7,9 @@ return [
         App\Support\Brochures\RinnaiBrochure::class,
         App\Support\Brochures\MasstercalBrochure::class,
         App\Support\Brochures\AquaplusBrochure::class,
+        App\Support\Brochures\HoneywellBrochure::class,
+        App\Support\Brochures\McdonnellBrochure::class,
         App\Support\Brochures\GeneralBrochure::class,
+        App\Support\Brochures\EcoflamBrochure::class,
     ],
 ];
