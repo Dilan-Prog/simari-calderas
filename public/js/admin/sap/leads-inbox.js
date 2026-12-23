@@ -613,7 +613,7 @@
                     + (CAN.edit ? '<button type="button" data-a="tagDel" data-v="' + g.id + '" data-n="' + esc(g.name) + '" aria-label="Quitar etiqueta ' + esc(g.name) + '" style="width: 18px; height: 18px; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; padding: 0; display: inline-flex; align-items: center; justify-content: center;"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>' : '') + '</span>';
             }).join('');
         if (CAN.edit) {
-            t += '<input class="lw-f d-field" data-lvi-in="tagDraft" data-lvi-tagin value="' + esc(S.tagDraft) + '" list="lvi-tag-list" aria-label="Agregar etiqueta" placeholder="+ Etiqueta (Enter)" style="flex: 1; min-width: 110px; height: 26px; border: 1px dashed #d4d7dc; border-radius: 999px; padding: 0 10px; font: 400 12px Inter, sans-serif; color: #17191c; background: #ffffff;">'
+            t += '<span class="lvi-tagf"><input class="lw-f d-field" data-lvi-in="tagDraft" data-lvi-tagin value="' + esc(S.tagDraft) + '" list="lvi-tag-list" aria-label="Agregar etiqueta. F4 abre la lista" placeholder="Agregar etiqueta (F4)"><button type="button" class="lvi-tagf__lupa" data-a="tagF4" title="Elegir etiquetas de la lista (F4)" aria-label="Elegir etiquetas de la lista" aria-haspopup="dialog"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM21 21l-4.3-4.3"></path></svg></button></span>'
                 + '<datalist id="lvi-tag-list">' + (D.tagOptions || []).map(function (o) { return '<option value="' + esc(o.name) + '"></option>'; }).join('') + '</datalist>';
         } else if (!(L.tags || []).length) {
             t += '<span style="font-size: 12.5px; color: #6b7280;">—</span>';
@@ -967,6 +967,7 @@
             case 'clearFile': S.waFile = null; S.waThumb = ''; S.waQuote = null; renderComposer(); break;
             case 'more': moreMessages(); break;
             case 'mailDeal': mailDeal(b.getAttribute('data-url'), b.getAttribute('data-email')); break;
+            case 'tagF4': tagF4(); break;
             case 'tagDel': tagDel(v, b.getAttribute('data-n')); break;
             case 'openCust': S.cu = Object.assign({}, L.custDraft); S.custErr = ''; openModal('cust'); break;
             case 'openTask': S.tk = { title: '', type: '', who: L.assignee || C.user.id, due: tomorrow10(), desc: '', err: '' }; openModal('task'); break;
@@ -1107,6 +1108,7 @@
 
     root.addEventListener('keydown', function (e) {
         var t = e.target;
+        if (t.hasAttribute && t.hasAttribute('data-lvi-tagin') && (e.key === 'F4' || (e.altKey && e.key === 'ArrowDown'))) { e.preventDefault(); tagF4(); return; }
         if (t.hasAttribute && t.hasAttribute('data-lvi-tagin') && e.key === 'Enter') { e.preventDefault(); tagAdd(t.value.trim()); return; }
         if (e.key === 'Escape') {
             if (S.attMenu) { S.attMenu = ''; renderComposer(); return; }
@@ -1226,6 +1228,43 @@
         if ((L.tags || []).some(function (t) { return t.name.toLowerCase() === name.toLowerCase(); })) { S.tagDraft = ''; renderInfo(); return; }
         post(idUrl(U.tagsAdd, L.id), { name: name }).then(function (res) {
             if (res && res.ok) { S.tagDraft = ''; say('ok', 'Etiqueta «' + name + '» agregada'); load({ lead: L.id, keepDrafts: true }); }
+        });
+    }
+    /* Lupa de Etiquetas: marcadas = las del lead. Al aplicar se agregan las nuevas y se quitan las desmarcadas. */
+    function tagF4() {
+        var L = D.selected;
+        if (!L || !CAN.edit || !SAP.f4) return;
+        var had = (L.tags || []).map(function (g) { return { id: String(g.id), name: g.name }; });
+        SAP.f4.open({
+            title: 'Etiquetas de ' + L.name,
+            url: U.tagsF4 || null,
+            data: U.tagsF4 ? null : { columns: [{ key: 'name', label: 'Etiqueta' }], rows: (D.tagOptions || []).map(function (o) { return { id: String(o.id), label: o.name, name: o.name }; }) },
+            multi: true,
+            selected: had.map(function (g) { return g.id; }),
+            createLabel: 'Crear etiqueta',
+            createTip: 'Crea la etiqueta con el texto buscado y la pone al lead.',
+            onCreate: function (q) {
+                q = String(q || '').trim();
+                if (q) { tagAdd(q); return; }
+                var inp = $('[data-lvi-tagin]');
+                if (inp) inp.focus();
+                say('info', 'Escribe el nombre de la etiqueta nueva y presiona Enter');
+            },
+            onSelect: function (rows) {
+                var now = rows.map(function (r) { return String(r.id); });
+                var add = rows.filter(function (r) { return !had.some(function (g) { return g.id === String(r.id); }); });
+                var del = had.filter(function (g) { return now.indexOf(g.id) < 0; });
+                if (!add.length && !del.length) return;
+                var ok = 0;
+                var steps = add.map(function (r) { return function () { return post(idUrl(U.tagsAdd, L.id), { tag_id: Number(r.id) }); }; })
+                    .concat(del.map(function (g) { return function () { return post(idUrl(U.tagsDel, L.id).replace('__TAG__', g.id), {}, { method: 'DELETE' }); }; }));
+                steps.reduce(function (p, fn) { return p.then(fn).then(function (res) { if (res && res.ok) ok++; }); }, Promise.resolve()).then(function () {
+                    if (ok === steps.length) {
+                        say('ok', [add.length ? add.length + (add.length === 1 ? ' etiqueta agregada' : ' etiquetas agregadas') : '', del.length ? del.length + (del.length === 1 ? ' quitada' : ' quitadas') : ''].filter(Boolean).join(' · '));
+                    }
+                    if (D.selected && D.selected.id === L.id) load({ lead: L.id, keepDrafts: true });
+                });
+            }
         });
     }
     function tagDel(id, name) {

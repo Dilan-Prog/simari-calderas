@@ -123,6 +123,7 @@ class InboxController extends Controller
                 'act'      => collect(['assign', 'close', 'reopen', 'note', 'contact', 'whatsapp', 'email', 'stage', 'task', 'deal'])
                     ->mapWithKeys(fn ($a) => [$a => route('admin.leads-v2.inbox.' . $a, ['box' => $box, 'lead' => $id])])->all(),
                 'tagsAdd'  => route('admin.leads-inbox.tags.attach', ['lead' => $id]),
+                'tagsF4'   => $v2('admin.leads-v2.f4', ['entity' => 'tags']),
                 'tagsDel'  => route('admin.leads-inbox.tags.detach', ['lead' => $id, 'tag' => '__TAG__']),
                 'customer' => $r('admin.leads-inbox.customer.store', ['lead' => $id]),
                 'waTpl'    => route('admin.leads-inbox.whatsapp.templates', ['lead' => $id]),

@@ -259,4 +259,26 @@ class InboxTest extends TestCase
 
         return json_decode($m[1], true, 512, JSON_THROW_ON_ERROR);
     }
+
+    /** Etiquetas de la Ficha con lupa F4: la lista trae todas y agregar o quitar por id funciona. */
+    public function test_lead_tags_use_the_f4_list(): void
+    {
+        $this->enableLeadsV2(\App\Support\SapLeadsUi::SCREEN_LEADS, \App\Support\SapLeadsUi::SCREEN_ENTRY);
+        $this->resetSettingCache();
+        $admin = $this->makeAdmin();
+        $lead = $this->makeLead();
+        $tag = \App\Models\Tag::create(['name' => 'Rinnai']);
+
+        $this->actingAs($admin)->get(route('admin.leads-v2.inbox', ['box' => 'entrada', 'lead' => $lead->id]))->assertOk()
+            ->assertSee('"tagsF4":' . json_encode(route('admin.leads-v2.f4', 'tags')), false);
+        $this->getJson(route('admin.leads-v2.f4', 'tags'))->assertOk()->assertJsonPath('rows.0.name', 'Rinnai');
+        $this->postJson(route('admin.leads-inbox.tags.attach', $lead->id), ['tag_id' => $tag->id])->assertOk();
+        $this->assertSame([$tag->id], $lead->tags()->pluck('tags.id')->all());
+        $this->deleteJson(route('admin.leads-inbox.tags.detach', [$lead->id, $tag->id]))->assertOk();
+        $this->assertSame(0, $lead->tags()->count());
+
+        $js = file_get_contents(public_path('js/admin/sap/leads-inbox.js'));
+        $this->assertStringContainsString('data-a="tagF4"', $js);
+        $this->assertStringContainsString("case 'tagF4': tagF4();", $js);
+    }
 }
