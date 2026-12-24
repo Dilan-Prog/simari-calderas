@@ -161,6 +161,7 @@ a.card-carousel__card:hover { box-shadow: 0 8px 18px rgba(0,0,0,0.1); transform:
 .pc-compact__arrow:hover:not(:disabled) { border-color: #141516; }
 .pc-compact__arrow:disabled { opacity: .4; cursor: default; }
 .pc-compact__track {
+    position: relative; /* recorta los .product-card__sr (absolute) de las tarjetas que no se ven */
     --pc-gap: 12px; --pc-cols: 2;
     display: flex; gap: var(--pc-gap); overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth;
     scrollbar-width: none; -webkit-overflow-scrolling: touch;
