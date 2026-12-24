@@ -121,7 +121,7 @@ class ValueHelpTest extends TestCase
 
     public function test_listas_fijas_no_admiten_alta(): void
     {
-        // Categorías ya admiten alta (ValueHelpCrudTest); las listas fijas del sistema no.
+        // Categorías y unidades ya admiten alta (ValueHelpCrudTest, StockUnitsTest); las listas fijas del sistema no.
         $this->actingAs($this->admin)->postJson(route('admin.products-v2.f4.store', 'availability'), ['name' => 'X'])->assertStatus(405);
         $this->postJson(route('admin.products-v2.f4.store', 'units'), ['name' => 'X'])->assertStatus(405);
     }

@@ -40,6 +40,8 @@ class SapCatalogController extends Controller
         $data = $this->validated($request, $catalog, $o);
         if ($o->is_standard) {
             unset($data['code']);   // la clave estándar no cambia: los documentos la guardan
+        } elseif ($data['code'] !== $o->code) {
+            $this->assertUnitFree($catalog, $o, 'code');
         }
         $o->update($data);
 
@@ -50,6 +52,7 @@ class SapCatalogController extends Controller
     {
         $this->guard($request, $catalog);
         $o = $this->resolve($catalog, $option);
+        abort_if($o->is_active && $this->isDefaultUnit($catalog, $o), 422, self::DEFAULT_UNIT_MSG);
         $o->update(['is_active' => ! $o->is_active]);
 
         return response()->json(['ok' => true, 'row' => SapCatalog::row($catalog, $o), 'message' => '«' . $o->name . '» ' . ($o->is_active ? 'activado.' : 'desactivado.')]);
@@ -59,11 +62,13 @@ class SapCatalogController extends Controller
     {
         $this->guard($request, $catalog);
         $o = $this->resolve($catalog, $option);
+        abort_if($this->isDefaultUnit($catalog, $o), 422, self::DEFAULT_UNIT_MSG);
         if ($o->is_standard) {
             $o->update(['is_active' => false]);
 
             return response()->json(['ok' => true, 'deleted' => false, 'message' => '«' . $o->name . '» es estándar del sistema: no se elimina, quedó desactivado.']);
         }
+        $this->assertUnitFree($catalog, $o, 'option');
         $name = $o->name;
         $o->delete();
 
@@ -97,8 +102,27 @@ class SapCatalogController extends Controller
         abort_unless(SapCatalog::exists($catalog), 404);
         abort_unless(SapCatalogOption::tableExists(), 409, 'Falta correr la migración del catálogo (sap_catalog_options).');
         abort_if(! empty(SapCatalog::defs()[$catalog]['base']) && ! SapCatalog::hasBase(), 409, 'Falta correr la migración de tipos de pago.');
-        abort_unless(SapCatalog::canManage($request->user()), 403, 'No tienes permiso para cambiar este catálogo.');
+        abort_unless(SapCatalog::canManage($request->user(), $catalog), 403, 'No tienes permiso para cambiar este catálogo.');
         SapCatalog::ensureSeeded($catalog);
+    }
+
+    private const DEFAULT_UNIT_MSG = '«Pieza» es la unidad predeterminada de los productos: no se desactiva ni se elimina.';
+
+    private function isDefaultUnit(string $catalog, SapCatalogOption $o): bool
+    {
+        return $catalog === 'stock-units' && $o->code === SapCatalog::DEFAULT_STOCK_UNIT;
+    }
+
+    /** Una unidad que ya usa algún producto no se elimina ni cambia de clave (el producto guarda la clave). */
+    private function assertUnitFree(string $catalog, SapCatalogOption $o, string $field): void
+    {
+        if ($catalog !== 'stock-units') {
+            return;
+        }
+        $used = array_sum(SapCatalog::stockUnitUsage($o->code));
+        if ($used) {
+            throw ValidationException::withMessages([$field => SapCatalog::unitInUse($o->name, $used)]);
+        }
     }
 
     private function resolve(string $catalog, string $option): SapCatalogOption
@@ -118,7 +142,7 @@ class SapCatalogController extends Controller
         if (in_array($catalog, ['cfdi-uses', 'sat-payment-methods'], true)) {
             $code = mb_strtoupper($code);
         }
-        if (in_array($catalog, ['shipping-methods', 'collection-methods', 'payment-types'], true)) {
+        if (in_array($catalog, ['shipping-methods', 'collection-methods', 'payment-types', 'stock-units'], true)) {
             $code = mb_strtolower($code);
         }
         $request->merge(['code' => $code, 'name' => $clean($request->input('name')), 'description' => $clean($request->input('description')) ?: null]);

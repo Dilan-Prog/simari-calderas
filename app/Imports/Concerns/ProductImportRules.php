@@ -19,9 +19,13 @@ use Illuminate\Support\Str;
  */
 trait ProductImportRules
 {
-    protected static function importStockUnits(): array
+    /** @var list<string>|null */
+    private ?array $stockUnitCodes = null;
+
+    /** Claves del catálogo de unidades (se lee una sola vez por importación). */
+    protected function importStockUnits(): array
     {
-        return ['pieza', 'juego', 'kit', 'metro', 'kg', 'litro'];
+        return $this->stockUnitCodes ??= \App\Support\SapCatalog::stockUnitCodes();
     }
 
     protected static function importCurrencies(): array
@@ -140,7 +144,7 @@ trait ProductImportRules
             }],
             'stock' => 'nullable|integer|min:0',
             'unidad_stock' => ['nullable', function ($attribute, $value, $fail) {
-                if ($this->present($value) && !in_array(strtolower(trim($value)), array_map('strtolower', self::importStockUnits()), true)) {
+                if ($this->present($value) && !in_array(strtolower(trim($value)), array_map('strtolower', $this->importStockUnits()), true)) {
                     $fail("La unidad de stock \"{$value}\" no es válida.");
                 }
             }],

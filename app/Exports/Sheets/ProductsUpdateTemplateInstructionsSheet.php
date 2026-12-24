@@ -43,7 +43,7 @@ class ProductsUpdateTemplateInstructionsSheet implements FromArray, WithTitle, W
             ['Precio Comparativo', 'No', 'Vacío = no cambia.'],
             ['Costo', 'No', 'Vacío = no cambia.'],
             ['Stock', 'No', 'Vacío = no cambia. Si se llena, número entero.'],
-            ['Unidad Stock', 'No', 'Vacío = no cambia. Selecciónala del menú desplegable: pieza, juego, kit, metro, kg, litro.'],
+            ['Unidad Stock', 'No', 'Vacío = no cambia. Selecciónala del menú desplegable: ' . implode(', ', \App\Support\SapCatalog::stockUnitCodes(true)) . '.'],
             ['Moneda', 'No', 'Vacío = no cambia. Selecciónala del menú desplegable: MXN, USD.'],
             ['Disponibilidad', 'No', 'Vacío = no cambia. Selecciónala del menú desplegable: Disponible, Agotado, Sobre Pedido.'],
             ['Activo', 'No', 'Vacío = no cambia. Si / No.'],

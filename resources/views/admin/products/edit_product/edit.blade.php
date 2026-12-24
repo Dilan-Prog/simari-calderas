@@ -638,12 +638,9 @@
                                         {{-- FIX BUG 9: added name="stock_unit" + preselected value —
                                              existed but was never submitted nor recovered. --}}
                                         <select class="pform-select @error('stock_unit') pform-field-error @enderror" name="stock_unit">
-                                            <option value="pieza" {{ old('stock_unit', $product->stock_unit ?? 'pieza') == 'pieza' ? 'selected' : '' }}>Pieza</option>
-                                            <option value="juego" {{ old('stock_unit', $product->stock_unit ?? 'pieza') == 'juego' ? 'selected' : '' }}>Juego</option>
-                                            <option value="kit" {{ old('stock_unit', $product->stock_unit ?? 'pieza') == 'kit' ? 'selected' : '' }}>Kit</option>
-                                            <option value="metro" {{ old('stock_unit', $product->stock_unit ?? 'pieza') == 'metro' ? 'selected' : '' }}>Metro</option>
-                                            <option value="kg" {{ old('stock_unit', $product->stock_unit ?? 'pieza') == 'kg' ? 'selected' : '' }}>Kilogramo</option>
-                                            <option value="litro" {{ old('stock_unit', $product->stock_unit ?? 'pieza') == 'litro' ? 'selected' : '' }}>Litro</option>
+                                            @foreach (\App\Support\SapCatalog::stockUnits() as $unitCode => $unitName)
+                                                <option value="{{ $unitCode }}" @selected(old('stock_unit', $product->stock_unit ?? 'pieza') == $unitCode)>{{ $unitName }}</option>
+                                            @endforeach
                                         </select>
                                         @error('stock_unit')
                                             <p class="pform-error-msg">{{ $message }}</p>

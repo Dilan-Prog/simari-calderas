@@ -76,7 +76,40 @@ class SapCatalog
                 'code' => ['Clave', 40, '/^[a-z0-9_\-]+$/', 'anticipo', 'La clave va en minúsculas, sin espacios ni acentos (p. ej. anticipo).'],
                 'showCode' => false, 'description' => null, 'base' => true,
             ],
+            // Unidad de medida de un producto (products.stock_unit, varchar 20). La descripción es el tipo (Conteo, Peso…).
+            'stock-units' => [
+                'noun' => ['unidad', 'unidades'], 'name' => 'Unidad',
+                'code' => ['Clave', 20, '/^[a-z0-9_\-]+$/', 'caja', 'La clave va en minúsculas, sin espacios ni acentos (p. ej. caja).'],
+                'showCode' => false, 'description' => 'Tipo',
+            ],
         ];
+    }
+
+    /** Unidad que se usa cuando el producto no trae otra: no se desactiva. */
+    public const DEFAULT_STOCK_UNIT = 'pieza';
+
+    /**
+     * Unidades de medida de los productos: clave => nombre. Sin $activeOnly incluye las desactivadas (validación).
+     *
+     * @return array<string,string>
+     */
+    public static function stockUnits(bool $activeOnly = false): array
+    {
+        return self::map('stock-units', $activeOnly);
+    }
+
+    /** Claves de unidad como texto (lo que guarda products.stock_unit). @return list<string> */
+    public static function stockUnitCodes(bool $activeOnly = false): array
+    {
+        return array_map('strval', array_keys(self::stockUnits($activeOnly)));
+    }
+
+    /** Productos que usan cada unidad (también los de la papelera): clave => cuántos. */
+    public static function stockUnitUsage(?string $code = null): array
+    {
+        return \Illuminate\Support\Facades\DB::table('products')->whereNotNull('stock_unit')
+            ->when($code !== null, fn ($q) => $q->where('stock_unit', $code))
+            ->selectRaw('stock_unit, COUNT(*) c')->groupBy('stock_unit')->pluck('c', 'stock_unit')->map(fn ($n) => (int) $n)->all();
     }
 
     /** Bases de un tipo de pago: valor del formulario de la lupa => [dirección, etiqueta]. */
@@ -142,6 +175,10 @@ class SapCatalog
             'shipping-methods' => array_map(fn ($v) => [$v[0], $v[1]], QuoteCatalogs::SHIPPING_METHODS),
             'collection-methods' => $pairs(\App\Services\Finance\ReceivableV2Data::METHODS),
             'payment-types' => ['in' => ['Cobro de cliente (recibido)', null], 'out' => ['Pago a proveedor (emitido)', null]],
+            'stock-units' => [
+                'pieza' => ['Pieza', 'Conteo'], 'juego' => ['Juego', 'Conteo'], 'kit' => ['Kit', 'Conteo'],
+                'metro' => ['Metro', 'Longitud'], 'kg' => ['Kilogramo', 'Peso'], 'litro' => ['Litro', 'Volumen'],
+            ],
             default => [],
         };
     }
@@ -241,8 +278,11 @@ class SapCatalog
         return self::map($catalog)[$code] ?? null;
     }
 
-    /** Pueden administrarlos quienes crean o editan cotizaciones o documentos de Finanzas (el administrador siempre). */
-    public static function canManage(?User $user): bool
+    /**
+     * Pueden administrarlos quienes crean o editan cotizaciones o documentos de Finanzas (el administrador siempre).
+     * Las unidades de medida son de Productos: piden crear o editar productos.
+     */
+    public static function canManage(?User $user, ?string $catalog = null): bool
     {
         if ($user === null) {
             return false;
@@ -250,7 +290,7 @@ class SapCatalog
         if (method_exists($user, 'isAdmin') && $user->isAdmin()) {
             return true;
         }
-        foreach (['quotes', 'payments', 'finance', 'receivables', 'payables'] as $mod) {
+        foreach ($catalog === 'stock-units' ? ['products'] : ['quotes', 'payments', 'finance', 'receivables', 'payables'] as $mod) {
             if ($user->hasPermission($mod, 'create') || $user->hasPermission($mod, 'edit')) {
                 return true;
             }
@@ -259,7 +299,8 @@ class SapCatalog
         return false;
     }
 
-    public static function row(string $catalog, SapCatalogOption $o): array
+    /** $used: productos que usan la unidad (solo stock-units). */
+    public static function row(string $catalog, SapCatalogOption $o, int $used = 0): array
     {
         $def = self::defs()[$catalog];
         $base = null;
@@ -280,8 +321,14 @@ class SapCatalog
             'origin' => $o->is_standard ? 'Estándar' : 'Creada',
             'standard' => $o->is_standard ?: null,
             // La ayuda F4 no arma la eliminación de las estándar: explica que solo se desactivan.
-            'inUse' => $o->is_standard ? 'Opción estándar del sistema: no se elimina; puedes desactivarla o cambiar su nombre.' : null,
+            'inUse' => $o->is_standard ? 'Opción estándar del sistema: no se elimina; puedes desactivarla o cambiar su nombre.'
+                : ($used ? self::unitInUse($o->name, $used) : null),
         ], fn ($v) => $v !== null);
+    }
+
+    public static function unitInUse(string $name, int $used): string
+    {
+        return '«' . $name . '» la ' . ($used === 1 ? 'usa 1 producto' : "usan $used productos") . ': no se elimina ni cambia su clave; puedes desactivarla o cambiar su nombre.';
     }
 
     /** Campos del mini formulario de la ayuda F4 (alta y edición). */
@@ -337,15 +384,16 @@ class SapCatalog
             ]]];
         }
 
-        $can = self::canManage($request?->user() ?? auth()->user());
+        $can = self::canManage($request?->user() ?? auth()->user(), $catalog);
+        $used = $catalog === 'stock-units' ? self::stockUnitUsage() : [];
         $args = ['catalog' => $catalog, 'option' => 0];
         $columns[] = ['key' => 'origin', 'label' => 'Origen', 'width' => '90px'];
         $columns[] = ['key' => 'status', 'label' => 'Estatus', 'status' => true, 'width' => '92px'];
-        $noPerm = 'No tienes permiso para cambiar este catálogo (se necesita crear o editar en Cotizaciones o Finanzas).';
+        $noPerm = 'No tienes permiso para cambiar este catálogo (se necesita crear o editar en ' . ($catalog === 'stock-units' ? 'Productos' : 'Cotizaciones o Finanzas') . ').';
 
         return array_filter([
             'columns' => $columns,
-            'rows' => self::options($catalog)->map(fn ($o) => self::row($catalog, $o))->values()->all(),
+            'rows' => self::options($catalog)->map(fn ($o) => self::row($catalog, $o, $used[$o->code] ?? 0))->values()->all(),
             'createUrl' => $can ? route('admin.sap-catalogs.store', ['catalog' => $catalog]) : null,
             'allowCreate' => $can ?: null,
             'editUrl' => $can ? route('admin.sap-catalogs.update', $args) : null,

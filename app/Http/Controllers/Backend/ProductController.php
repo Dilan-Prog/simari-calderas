@@ -421,7 +421,8 @@ class ProductController extends Controller
         'sku', 'supplier_sku', 'warranty_text', 'reorder_point', 'weight', 'height', 'width', 'length',
     ];
 
-    private const BULK_EDIT_STOCK_UNITS = ['pieza', 'juego', 'kit', 'metro', 'kg', 'litro'];
+    /** Claves de unidad que acepta el editor en lote (se leen una vez por petición). */
+    private ?array $bulkStockUnits = null;
     private const BULK_EDIT_CURRENCIES = ['MXN', 'USD'];
     private const BULK_EDIT_AVAILABILITY = ['draft', 'available', 'out_of_stock', 'on_order'];
 
@@ -739,7 +740,7 @@ class ProductController extends Controller
 
             case 'stock_unit':
                 $v = trim((string) $value);
-                if (!in_array($v, self::BULK_EDIT_STOCK_UNITS, true)) {
+                if (!in_array($v, $this->bulkStockUnits ??= \App\Support\SapCatalog::stockUnitCodes(), true)) {
                     return [false, null, 'Unidad de stock no válida.'];
                 }
 
@@ -1380,7 +1381,7 @@ class ProductController extends Controller
             // FIX BUG 9: added validation for the new currency/stock_unit
             // columns.
             'currency'          => 'nullable|in:MXN,USD',
-            'stock_unit'        => 'nullable|in:pieza,juego,kit,metro,kg,litro',
+            'stock_unit'        => ['nullable', \Illuminate\Validation\Rule::in(\App\Support\SapCatalog::stockUnitCodes())],
             'slug'              => 'nullable|string|max:255|unique:products,slug',
             'is_active'         => 'nullable|boolean',
             'is_featured'       => 'nullable|boolean',
@@ -1698,7 +1699,7 @@ class ProductController extends Controller
             // FIX BUG 9: added validation for the new currency/stock_unit
             // columns.
             'currency'          => 'nullable|in:MXN,USD',
-            'stock_unit'        => 'nullable|in:pieza,juego,kit,metro,kg,litro',
+            'stock_unit'        => ['nullable', \Illuminate\Validation\Rule::in(\App\Support\SapCatalog::stockUnitCodes())],
             'slug'              => 'nullable|string|max:255|unique:products,slug,' . $id,
             'is_active'         => 'nullable|boolean',
             'is_featured'       => 'nullable|boolean',

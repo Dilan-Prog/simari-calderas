@@ -10,6 +10,7 @@ use App\Models\Products;
 use App\Models\Setting;
 use App\Models\Supplier;
 use App\Models\SupplierCatalogItem;
+use App\Support\SapCatalog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -27,14 +28,6 @@ use Illuminate\Validation\Rule;
 class ValueHelpController extends Controller
 {
     private const ENTITIES = ['brands', 'categories', 'suppliers', 'tags', 'material-types', 'currencies', 'units', 'availability', 'products', 'supplier-skus'];
-
-    /** Tipo de cada unidad (columna «Tipo» del diseño). */
-    private const UNIT_KINDS = ['pieza' => 'Conteo', 'juego' => 'Conteo', 'kit' => 'Conteo', 'metro' => 'Longitud', 'kg' => 'Peso', 'litro' => 'Volumen'];
-
-    private const UNITS = [
-        'pieza' => 'Pieza', 'juego' => 'Juego', 'kit' => 'Kit',
-        'metro' => 'Metro', 'kg' => 'Kilogramo', 'litro' => 'Litro',
-    ];
 
     /** code => [nombre, descripción, color del punto], en el orden del diseño. Predeterminada: «Borrador». */
     public const AVAILABILITY = [
@@ -55,7 +48,7 @@ class ValueHelpController extends Controller
         'tags' => ['Seleccionar etiquetas', ['etiqueta', 'etiquetas'], 'Buscar o escribir una etiqueta nueva…', null, null],
         'material-types' => ['Seleccionar tipo de material', ['tipo', 'tipos'], 'Buscar por tipo, código o descripción…', null, null],
         'currencies' => ['Seleccionar moneda', ['moneda', 'monedas'], 'Buscar por código o moneda…', '640px', ['MXN', 'Usar predeterminada (MXN)']],
-        'units' => ['Seleccionar unidad de medida', ['unidad', 'unidades'], 'Buscar por código o unidad…', '600px', ['pieza', 'Usar predeterminada (Pieza)']],
+        'units' => ['Seleccionar unidad de medida', ['unidad', 'unidades'], 'Buscar por clave, unidad o tipo…', '720px', ['pieza', 'Usar predeterminada (Pieza)']],
         'availability' => ['Seleccionar disponibilidad', ['disponibilidad', 'disponibilidades'], 'Buscar por nombre, descripción o código…', '680px', ['draft', 'Usar predeterminada (Borrador)']],
         'supplier-skus' => ['Seleccionar SKU del proveedor', ['SKU', 'SKU'], 'Buscar por SKU o nombre del proveedor…', '760px', null],
         'products' => ['Seleccionar producto', ['producto', 'productos'], 'Buscar por SKU o nombre…', '900px', null],
@@ -82,7 +75,7 @@ class ValueHelpController extends Controller
             'title' => $title, 'noun' => $noun, 'placeholder' => $ph, 'width' => $width,
             'default' => $default ? ['id' => $default[0], 'label' => $default[1]] : null,
             // Motivo que se muestra en el tooltip de + ✎ ⏻ cuando la lista no lo permite.
-            'locked' => $this->lockedReasons($entity, $data) ?: null,
+            'locked' => ($data['meta']['locked'] ?? $this->lockedReasons($entity, $data)) ?: null,
         ]);
         // El servidor decide el alta por permisos: el campo ya no necesita allow-create.
         $data['allowCreate'] = ! empty($data['createFields']);
@@ -424,17 +417,10 @@ class ValueHelpController extends Controller
         ];
     }
 
+    /** Unidades de medida: catálogo editable (SapCatalog «stock-units»), con crear, editar, activar y eliminar. */
     private function units(): array
     {
-        $rows = [];
-        foreach (self::UNITS as $code => $name) {
-            $rows[] = ['id' => $code, 'label' => $name, 'code' => $code, 'name' => $name, 'kind' => self::UNIT_KINDS[$code] ?? ''];
-        }
-
-        return [
-            'columns' => [['key' => 'code', 'label' => 'Código', 'mono' => true, 'width' => '96px'], ['key' => 'name', 'label' => 'Unidad'], ['key' => 'kind', 'label' => 'Tipo', 'width' => '130px']],
-            'rows' => $rows,
-        ];
+        return SapCatalog::f4('stock-units', request());
     }
 
     private function availability(): array
@@ -533,7 +519,7 @@ class ValueHelpController extends Controller
         $noPerm = 'No tienes permiso para esto en ' . (['brands' => 'Marcas', 'categories' => 'Categorías', 'suppliers' => 'Proveedores'][$entity] ?? 'Productos') . '.';
 
         return match ($entity) {
-            'currencies', 'units', 'availability' => ['new' => $fixed, 'edit' => $fixed, 'toggle' => $fixed],
+            'currencies', 'availability' => ['new' => $fixed, 'edit' => $fixed, 'toggle' => $fixed],
             'products' => ['new' => 'Lista de productos del catálogo: aquí solo se elige.', 'edit' => 'Lista de productos del catálogo: aquí solo se elige.', 'toggle' => 'Lista de productos del catálogo: aquí solo se elige.'],
             'tags' => array_filter([
                 'new' => empty($data['createFields']) ? 'No tienes permiso para editar productos.' : null,

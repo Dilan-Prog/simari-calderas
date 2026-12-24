@@ -17,6 +17,8 @@
     var cfgEl = function () { return document.getElementById('sapBulkConfig'); };
 
     var UNITS = [['pieza', 'Pieza'], ['juego', 'Juego'], ['kit', 'Kit'], ['metro', 'Metro'], ['kg', 'Kilogramo'], ['litro', 'Litro']];
+    // Catálogo de unidades del servidor (incluye las creadas desde la lupa).
+    try { var u = JSON.parse((cfgEl() || document.createElement('i')).getAttribute('data-units') || 'null'); if (u && u.length) UNITS = u; } catch (e) {}
     var AVAIL = [['draft', 'Borrador'], ['available', 'Disponible'], ['on_order', 'Sobre pedido'], ['out_of_stock', 'Agotado']];
     var CURR = [['MXN', 'MXN · Peso mexicano'], ['USD', 'USD · Dólar estadounidense']];
 

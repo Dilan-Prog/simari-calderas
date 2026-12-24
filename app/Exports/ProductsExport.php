@@ -149,7 +149,7 @@ class ProductsExport implements FromQuery, WithHeadings, WithMapping, ShouldAuto
 
         CategoryCascadeDropdownBuilder::apply($sheet, 'F', 'G', 'H', 2, $dropdownLastRow);
 
-        ExcelDropdown::applyListDropdown($sheet, 'P', 2, $dropdownLastRow, ['pieza', 'juego', 'kit', 'metro', 'kg', 'litro'], 'Unidad de Stock');
+        ExcelDropdown::applyListDropdown($sheet, 'P', 2, $dropdownLastRow, \App\Support\SapCatalog::stockUnitCodes(true), 'Unidad de Stock');
         ExcelDropdown::applyListDropdown($sheet, 'Q', 2, $dropdownLastRow, ['MXN', 'USD'], 'Moneda');
         ExcelDropdown::applyListDropdown($sheet, 'R', 2, $dropdownLastRow, ['Disponible', 'Agotado', 'Sobre Pedido'], 'Disponibilidad');
         foreach (['S', 'T', 'U', 'V', 'W'] as $boolColumn) {

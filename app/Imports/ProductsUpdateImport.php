@@ -39,7 +39,6 @@ class ProductsUpdateImport implements ToModel, WithHeadingRow, WithValidation, W
     use ResolvesAdditionalCategories;
     use ProductImportRules;
 
-    private const STOCK_UNITS = ['pieza', 'juego', 'kit', 'metro', 'kg', 'litro'];
     private const CURRENCIES = ['MXN', 'USD'];
 
     /** @var array<string,string> sku => URL de imagen pendiente de descargar */
@@ -170,7 +169,7 @@ class ProductsUpdateImport implements ToModel, WithHeadingRow, WithValidation, W
             $product->stock = (int) $row['stock'];
         }
         if ($this->present($row['unidad_stock'] ?? null)) {
-            $product->stock_unit = $this->normalizeProductEnum($row['unidad_stock'], self::STOCK_UNITS, $product->stock_unit);
+            $product->stock_unit = $this->normalizeProductEnum($row['unidad_stock'], $this->importStockUnits(), $product->stock_unit);
         }
         if ($this->present($row['moneda'] ?? null)) {
             $product->currency = $this->normalizeProductEnum($row['moneda'], self::CURRENCIES, $product->currency, true);

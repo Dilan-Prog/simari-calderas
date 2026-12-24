@@ -7,12 +7,17 @@
 @php
     $sapBulkCss = 'css/admin/sap/products-bulk.css';
     $sapBulkJs = 'js/admin/sap/products-bulk.js';
+    $sapBulkUnits = [];
+    foreach (\App\Support\SapCatalog::stockUnits(true) as $code => $name) {
+        $sapBulkUnits[] = [(string) $code, $name];
+    }
 @endphp
 <div id="sapBulkConfig" hidden
      data-values-url="{{ route('admin.products-v2.bulk-values') }}"
      data-save-url="{{ route('admin.products.bulk.save') }}"
      data-categories-url="{{ route('admin.products-v2.bulk-categories') }}"
      data-undo-url="{{ Route::has('admin.products-v2.bulk.undo') ? route('admin.products-v2.bulk.undo') : '' }}"
+     data-units="{{ json_encode($sapBulkUnits, JSON_UNESCAPED_UNICODE) }}"
      data-csrf="{{ csrf_token() }}"
      data-can-edit="{{ auth()->user()?->hasPermission('products', 'edit') ? '1' : '0' }}"></div>
 

@@ -38,6 +38,18 @@ class ListController extends Controller
 
     /** Unidad de medida: valor guardado => código corto que muestra la hoja (como SAP: PZA, JGO…). */
     public const STOCK_UNITS = ['pieza' => 'PZA', 'juego' => 'JGO', 'kit' => 'KIT', 'metro' => 'M', 'kg' => 'KG', 'litro' => 'L'];
+
+    /** Todas las unidades del catálogo con su código corto; las creadas por el usuario muestran su clave en mayúsculas. */
+    public static function stockUnits(): array
+    {
+        $out = [];
+        foreach (\App\Support\SapCatalog::stockUnitCodes() as $code) {
+            $out[$code] = self::STOCK_UNITS[$code] ?? mb_strtoupper($code);
+        }
+
+        return $out;
+    }
+
     public const CURRENCIES = ['MXN' => 'MXN', 'USD' => 'USD'];
     public const AVAILABILITY = ['draft' => 'Borrador', 'available' => 'Disponible', 'on_order' => 'Sobre pedido', 'out_of_stock' => 'Agotado'];
     /** «Borrador» es el estatus derivado de is_active = 0 (decisión D1: no es un valor de disponibilidad). */
@@ -524,7 +536,7 @@ class ListController extends Controller
         // Proveedor (18 dic 2026): el principal del producto (si no hay principal, el primero); el filtro busca en todos sus proveedores.
         $cols[] = ['key' => 'supplier_id', 'label' => 'Proveedor', 'title' => 'Proveedor principal', 'type' => 'enum', 'editable' => true, 'sortable' => false, 'width' => 150, 'visible' => false,
             'labelKey' => 'supplier_label', 'options' => $this->supplierOptions()];
-        $cols[] = ['key' => 'stock_unit', 'label' => 'UM', 'title' => 'Unidad', 'type' => 'enum', 'editable' => true, 'width' => 44, 'options' => self::options(self::STOCK_UNITS)];
+        $cols[] = ['key' => 'stock_unit', 'label' => 'UM', 'title' => 'Unidad', 'type' => 'enum', 'editable' => true, 'width' => 44, 'options' => self::options(self::stockUnits())];
         $cols[] = ['key' => 'stock', 'label' => 'Existencia', 'type' => 'int', 'editable' => true, 'sum' => true, 'width' => 76];
         $cols[] = ['key' => 'price', 'label' => 'Precio', 'type' => 'money', 'editable' => true, 'required' => true, 'sum' => true, 'width' => 92];
         $cols[] = ['key' => 'currency', 'label' => 'Mon.', 'title' => 'Moneda', 'type' => 'enum', 'editable' => true, 'width' => 44, 'options' => self::options(self::CURRENCIES)];

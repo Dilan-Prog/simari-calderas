@@ -136,7 +136,6 @@ class ProductsColumnsExport implements FromQuery, WithMapping, WithHeadings, Wit
 
     /** Opciones fijas por columna (deben ser las que acepta la importación). */
     public const FIXED_LISTS = [
-        'unidad_stock' => ['pieza', 'juego', 'kit', 'metro', 'kg', 'litro'],
         'moneda' => ['MXN', 'USD'],
         'disponibilidad' => ['Disponible', 'Agotado', 'Sobre Pedido'],
     ];
@@ -162,6 +161,7 @@ class ProductsColumnsExport implements FromQuery, WithMapping, WithHeadings, Wit
         ];
         $lists = null;
         $col = 0;
+        $catalogs['unidad_stock'] = \App\Support\SapCatalog::stockUnitCodes(true);
         foreach ($catalogs as $id => $values) {
             if (!isset($letter[$id]) || !$values) {
                 continue;

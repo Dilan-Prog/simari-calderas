@@ -131,6 +131,7 @@ class ValueHelpController extends Controller
     private function units(): array
     {
         $units = collect(['pieza', 'juego', 'kit', 'caja', 'litro', 'kg', 'metro', 'servicio'])
+            ->merge(\App\Support\SapCatalog::stockUnitCodes(true))
             ->merge(DB::table('products')->whereNotNull('stock_unit')->where('stock_unit', '<>', '')->distinct()->pluck('stock_unit'))
             ->map(fn ($u) => trim((string) $u))->filter()->unique()->sort()->values();
 
