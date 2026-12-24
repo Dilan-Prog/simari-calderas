@@ -193,7 +193,7 @@ return [
         'order'  => ['name', 'asc'],
         'search' => ['name', 'sku', 'model', 'brand.name'],
         'list'   => ['title' => 'name', 'subtitle' => 'sku', 'status' => 'availability', 'amount' => 'price'],
-        'status_labels' => ['available' => 'Disponible', 'out_of_stock' => 'Agotado', 'on_order' => 'Sobre pedido'],
+        'status_labels' => ['available' => 'Disponible', 'out_of_stock' => 'Agotado', 'on_order' => 'Sobre pedido', 'discontinued' => 'Descontinuado'],
         'fields' => [
             ['key' => 'sku', 'label' => 'SKU'],
             ['key' => 'model', 'label' => 'Modelo'],

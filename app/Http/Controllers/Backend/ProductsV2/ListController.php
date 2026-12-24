@@ -51,7 +51,7 @@ class ListController extends Controller
     }
 
     public const CURRENCIES = ['MXN' => 'MXN', 'USD' => 'USD'];
-    public const AVAILABILITY = ['draft' => 'Borrador', 'available' => 'Disponible', 'on_order' => 'Sobre pedido', 'out_of_stock' => 'Agotado'];
+    public const AVAILABILITY = ['draft' => 'Borrador', 'available' => 'Disponible', 'on_order' => 'Sobre pedido', 'out_of_stock' => 'Agotado', 'discontinued' => 'Descontinuado'];
     /** «Borrador» es el estatus derivado de is_active = 0 (decisión D1: no es un valor de disponibilidad). */
     public const STATUSES = ['1' => 'Activo', '0' => 'Borrador'];
 

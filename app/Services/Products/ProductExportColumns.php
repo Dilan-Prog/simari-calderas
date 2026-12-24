@@ -162,6 +162,7 @@ class ProductExportColumns
                     'out_of_stock' => 'Agotado',
                     'on_order' => 'Sobre Pedido',
                     'draft' => 'Borrador',
+                    'discontinued' => 'Descontinuado',
                     default => 'Disponible',
                 };
             case 'costo_envio': return $p->shipping_cost;

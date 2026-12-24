@@ -607,19 +607,63 @@ class Products extends Model
         return $this->primarySupplierSkuCache;
     }
 
+    /** Equipo que ya no se fabrica: la ficha se publica, pero no se vende ni muestra precio. */
+    public const DISCONTINUED = 'discontinued';
+
+    public function getIsDiscontinuedAttribute(): bool
+    {
+        return $this->availability === self::DISCONTINUED;
+    }
+
+    /** Todo menos los descontinuados (availability puede venir en NULL). */
+    public function scopeNotDiscontinued($query)
+    {
+        return $query->where(fn ($q) => $q->whereNull('products.availability')
+            ->orWhere('products.availability', '!=', self::DISCONTINUED));
+    }
+
+    /** Los descontinuados van después de los vigentes; se llama antes que los demás orderBy. */
+    public function scopeDiscontinuedLast($query)
+    {
+        return $query->orderByRaw("CASE WHEN products.availability = ? THEN 1 ELSE 0 END", [self::DISCONTINUED]);
+    }
+
+    /** WhatsApp con el mensaje para pedir el reemplazo de un equipo descontinuado. */
+    public function replacementWhatsappUrl(): string
+    {
+        $message = "Hola, busco el reemplazo de este equipo descontinuado: {$this->resolveVariables($this->name)} (SKU: {$this->sku}) - " . route('product.show', $this->slug);
+
+        return 'https://wa.me/' . Setting::get('footer.phone_link', '5214494577320') . '?text=' . urlencode($message);
+    }
+
+    /**
+     * Aviso para el cliente si alguna línea (de carrito o de pedido, con
+     * `product` cargado) pasó a descontinuado; null si todas se pueden pagar.
+     */
+    public static function discontinuedNotice(iterable $items): ?string
+    {
+        $names = collect($items)
+            ->filter(fn ($item) => $item->product?->is_discontinued)
+            ->map(fn ($item) => $item->product->resolveVariables($item->product->name))
+            ->values();
+
+        return $names->isEmpty() ? null
+            : 'Ya no se fabrica y no se puede comprar: ' . $names->implode(', ') . '. Quítalo del carrito para continuar o escríbenos para cotizar su reemplazo.';
+    }
+
     /**
      * Fuente única de verdad para "¿se puede comprar este producto ahora
      * mismo?" -- usada por el badge visible, el schema JSON-LD, y el guard
      * de CartController::add(), para que nunca puedan divergir entre sí
      * (antes cada uno tenía su propia regla, y podían contradecirse).
      * 'on_order' se vende aunque stock=0 (es su propósito: pedido especial).
-     * 'out_of_stock' nunca se vende, sin importar el número de stock.
+     * 'out_of_stock' y 'discontinued' nunca se venden, sin importar el stock.
      * 'available' (o cualquier valor inesperado) confía en stock > 0.
      */
     public function getIsPurchasableAttribute(): bool
     {
         return match ($this->availability) {
-            'out_of_stock', 'draft' => false,
+            'out_of_stock', 'draft', self::DISCONTINUED => false,
             'on_order'     => true,
             default        => $this->stock > 0,
         };
@@ -644,6 +688,10 @@ class Products extends Model
             return 'Sobre pedido';
         }
 
+        if ($this->is_discontinued) {
+            return 'Descontinuado';
+        }
+
         return $this->is_purchasable ? 'Disponible' : 'Agotado';
     }
 
@@ -651,6 +699,10 @@ class Products extends Model
     {
         if ($this->availability === 'on_order') {
             return 'https://schema.org/PreOrder';
+        }
+
+        if ($this->is_discontinued) {
+            return 'https://schema.org/Discontinued';
         }
 
         return $this->is_purchasable ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock';

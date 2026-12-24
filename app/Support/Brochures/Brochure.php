@@ -87,6 +87,7 @@ abstract class Brochure
     {
         return Products::with(['images', 'brand', 'category'])
             ->where('brand_id', $brand->id)->where('is_active', true)->where('publish_on_website', true)
+            ->notDiscontinued()
             ->orderBy('id')->get()
             ->map(fn (Products $p) => (object) [
                 'sku' => (string) $p->sku,

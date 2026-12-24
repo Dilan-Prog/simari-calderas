@@ -128,6 +128,7 @@ class HistoryController extends Controller
         'available'    => 'Disponible',
         'on_order'     => 'Sobre pedido',
         'out_of_stock' => 'Agotado',
+        'discontinued' => 'Descontinuado',
     ];
 
     public function page(int $id)

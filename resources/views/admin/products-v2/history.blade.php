@@ -47,7 +47,7 @@
     } catch (\Throwable $e) {
         $histSupplier = null;
     }
-    $histAvail = ['available' => 'Disponible', 'on_order' => 'Sobre pedido', 'out_of_stock' => 'Agotado'][$product->availability] ?? null;
+    $histAvail = ['available' => 'Disponible', 'on_order' => 'Sobre pedido', 'out_of_stock' => 'Agotado', 'discontinued' => 'Descontinuado'][$product->availability] ?? null;
     $histCat = $product->category;
     $histCatPath = $histCat ? (($histCat->parent_id && $histCat->parent ? $histCat->parent->name . ' › ' : '') . $histCat->name) : null;
 @endphp

@@ -39,7 +39,7 @@
     // Elevado desde price-box.blade.php: gallery.blade.php también lo
     // necesita (badge de descuento sobre la imagen principal en móvil), y
     // @include comparte este scope con ambos partials.
-    $hasDiscount = $product->compare_base_price && $product->compare_base_price > $product->base_price;
+    $hasDiscount = ! $product->is_discontinued && $product->compare_base_price && $product->compare_base_price > $product->base_price;
     $discountPct = $hasDiscount ? round((1 - ($product->base_price / $product->compare_base_price)) * 100) : null;
 @endphp
 
@@ -86,9 +86,10 @@
     // JSON-LD Product: solo si el producto tiene un precio público real
     // (price > 0 — "cotización bajo pedido" no tiene un estado propio en la
     // BD todavía, así que se omite el schema completo en vez de anunciar
-    // un precio de $0.00).
+    // un precio de $0.00). Un descontinuado no se vende: tampoco lleva schema
+    // Product, aunque conserve un precio guardado.
     $productSchema = null;
-    if ($product->price > 0) {
+    if ($product->price > 0 && ! $product->is_discontinued) {
         $productSchema = [
             '@context' => 'https://schema.org',
             '@type' => 'Product',
@@ -229,14 +230,18 @@
                 </div>
                 @endif
 
+                {{-- Descontinuado: no se envía; queda solo «Instalación», y solo si hay manual. --}}
+                @php $hasManual = $product->documents->where('type', 'manual')->isNotEmpty(); @endphp
+                @if (! $product->is_discontinued || $hasManual)
                 <div class="product-accordion__item">
                     <button type="button" class="product-accordion__question" @click="open = open === 1 ? null : 1">
-                        <span>Envío e instalación</span>
+                        <span>{{ $product->is_discontinued ? 'Instalación' : 'Envío e instalación' }}</span>
                         <span x-text="open === 1 ? '−' : '+'">+</span>
                     </button>
                     <div class="product-accordion__answer" x-show="open === 1" x-cloak>
                         @php $accShip = $product->shippingInfo(); @endphp
-                        @if ($accShip['cost'] <= 0 && !$accShip['quoted'])
+                        @if ($product->is_discontinued)
+                        @elseif ($accShip['cost'] <= 0 && !$accShip['quoted'])
                             <p>Envío gratis a toda la República Mexicana.</p>
                         @else
                             <p>Envío a toda la República Mexicana. Este producto no cuenta con envío gratis; {{ $accShip['cost'] > 0 ? 'costo de envío: $' . number_format($accShip['cost'], 2) . ' MXN.' : 'el costo de envío se cotiza según tu ubicación y pedido.' }}
@@ -245,11 +250,12 @@
                                 @endif
                             </p>
                         @endif
-                        @if ($product->documents->where('type', 'manual')->isNotEmpty())
+                        @if ($hasManual)
                             <p>Este producto incluye manual de instalación descargable más abajo, en la sección de documentos.</p>
                         @endif
                     </div>
                 </div>
+                @endif
 
                 @php $hasWarrantyDoc = $product->documents->where('type', 'garantia')->isNotEmpty(); @endphp
                 @if (filled($product->warranty_text) || $hasWarrantyDoc)

@@ -24,6 +24,7 @@ use Illuminate\Support\Facades\DB;
  *                   'st'=>bool (en stock), 'f24'=>bool (available y stock>0),
  *                   'fg'=>bool (envío gratis: shippingInfo cost<=0),
  *                   'ls'=>bool (últimas piezas), 'nw'=>bool (nuevo),
+ *                   'x'=>bool (descontinuado: sin precio, siempre al final),
  *                   'ts'=>int (created_at unix), 'feat'=>bool, 'u'=>int (unidades vendidas),
  *                   'o'=>int[] (ids de opciones de filtro técnico que cumple) ], ... ],
  *   'cats'   => [ id => ['id','parent_id','name','slug','sort_order','is_active'] ],
@@ -177,8 +178,8 @@ class CatalogIndex
         return is_array($cached)
             && ($cached['v'] ?? null) === $version
             && isset($cached['rows'], $cached['cats'], $cached['groups'], $cached['brands'])
-            // Forma vieja (sin 'cs' de categorías adicionales): se reconstruye.
-            && ($cached['rows'] === [] || isset($cached['rows'][0]['cs']));
+            // Forma vieja (sin 'cs' de categorías adicionales o sin 'x' de descontinuado): se reconstruye.
+            && ($cached['rows'] === [] || isset($cached['rows'][0]['cs'], $cached['rows'][0]['x']));
     }
 
     private static function build(string $version): array
@@ -241,7 +242,8 @@ class CatalogIndex
                     $base = (float) $product->base_price;
                     $compare = $product->compare_base_price;
                     $discount = null;
-                    if ($compare !== null && $compare > $base && $compare > 0) {
+                    $gone = $product->is_discontinued;
+                    if (! $gone && $compare !== null && $compare > $base && $compare > 0) {
                         $pct = (int) round(($compare - $base) / $compare * 100);
                         $discount = $pct >= 1 ? $pct : null;
                     }
@@ -274,9 +276,10 @@ class CatalogIndex
                         'd'    => $discount,
                         'st'   => $stock > 0 && $product->is_purchasable,
                         'f24'  => $stock > 0 && $product->availability === 'available',
-                        'fg'   => (fn ($s) => $s['cost'] <= 0 && !$s['quoted'])($product->shippingInfo()),
+                        'fg'   => ! $gone && (fn ($s) => $s['cost'] <= 0 && !$s['quoted'])($product->shippingInfo()),
                         'ls'   => $product->availability === 'available' && $stock >= 1 && $stock <= $lastUnits,
                         'nw'   => (bool) $product->is_new || ($newSince !== null && $timestamp >= $newSince),
+                        'x'    => $gone,
                         'ts'   => $timestamp,
                         'feat' => (bool) $product->is_featured,
                         'u'    => (int) ($sales[$product->id] ?? 0),

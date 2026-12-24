@@ -368,6 +368,17 @@ class Collection extends Model
      * sus reglas con su propio `match`. Sin grupos guardados el SQL es el
      * mismo de siempre (un grupo implícito con el match_type de la colección).
      */
+    /**
+     * productsQuery() con el orden de la tienda: en las automáticas (sin orden
+     * propio) los descontinuados van al final; la manual respeta el del admin.
+     */
+    public function shopQuery()
+    {
+        $query = $this->productsQuery();
+
+        return $this->type === 'manual' ? $query : $query->discontinuedLast()->orderBy('products.id');
+    }
+
     public function productsQuery()
     {
         if ($this->type === 'manual') {
@@ -481,11 +492,11 @@ class Collection extends Model
 
     /**
      * Colección ejecutada (con límite opcional) — la usan los carruseles
-     * de secciones. La página pública usa productsQuery()->paginate().
+     * de secciones. La página pública usa shopQuery()->paginate().
      */
     public function resolveProducts(?int $limit = null)
     {
-        $query = $this->productsQuery();
+        $query = $this->shopQuery();
 
         return $limit ? $query->limit($limit)->get() : $query->get();
     }

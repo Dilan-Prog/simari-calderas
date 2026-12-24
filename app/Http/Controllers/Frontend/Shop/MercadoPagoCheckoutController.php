@@ -6,6 +6,7 @@ use App\Actions\AdvanceMercadoPagoPaymentStatus;
 use App\Actions\ReconcileStoreOrderPaymentStatus;
 use App\Http\Controllers\Controller;
 use App\Models\MercadoPagoPayment;
+use App\Models\Products;
 use App\Models\StoreOrder;
 use App\Services\MercadoPago\MercadoPagoPaymentService;
 use Illuminate\Http\Request;
@@ -73,6 +74,12 @@ class MercadoPagoCheckoutController extends Controller
                 'status' => 'error',
                 'message' => 'Este cobro ya fue aprobado.',
             ], 422);
+        }
+
+        // El pedido se crea al abrir «Método de pago»: el equipo pudo
+        // descontinuarse entre ese momento y el cobro.
+        if ($notice = Products::discontinuedNotice($order->load('items.product')->items)) {
+            return response()->json(['status' => 'error', 'message' => $notice], 422);
         }
 
         // 'token' es nullable a propósito: solo lo genera el flujo de
@@ -364,6 +371,10 @@ class MercadoPagoCheckoutController extends Controller
 
         if ($payment->status === 'approved') {
             return response()->json(['message' => 'Este cobro ya fue aprobado.'], 422);
+        }
+
+        if ($notice = Products::discontinuedNotice($order->load('items.product')->items)) {
+            return response()->json(['message' => $notice], 422);
         }
 
         if ($order->payments()->count() > 1) {

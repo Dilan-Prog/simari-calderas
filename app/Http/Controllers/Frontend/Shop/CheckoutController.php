@@ -7,6 +7,7 @@ use App\Models\Cart;
 use App\Models\CustomerAddress;
 use App\Models\MercadoPagoPayment;
 use App\Models\PaymentMethod;
+use App\Models\Products;
 use App\Models\StoreOrder;
 use App\Models\StoreOrderItem;
 use Illuminate\Http\Request;
@@ -380,6 +381,9 @@ class CheckoutController extends Controller
                 && $existing->status === 'pendiente_pago'
                 && $existing->created_at->gt(now()->subMinutes(30))
                 && $existing->payments()->where('status', 'approved')->doesntExist()) {
+                if ($notice = Products::discontinuedNotice($existing->load('items.product')->items)) {
+                    return $this->rejectDiscontinued($request, $notice);
+                }
                 $storeOrder = $existing;
             }
         }
@@ -397,6 +401,11 @@ class CheckoutController extends Controller
 
             if ($cart->items->isEmpty()) {
                 return redirect()->route('checkout.index')->with('error', 'Tu carrito está vacío.');
+            }
+
+            // Pudo pasar a descontinuado cuando ya estaba en el carrito.
+            if ($notice = Products::discontinuedNotice($cart->items)) {
+                return $this->rejectDiscontinued($request, $notice);
             }
 
             $shipping = session('checkout.shipping');
@@ -514,6 +523,13 @@ class CheckoutController extends Controller
         // del checkout son solo las 9 especificadas): se renderiza la vista
         // directamente desde este POST, mostrando el folio recién creado.
         return view('frontend.shop.checkout.confirmation', ['storeOrder' => $storeOrder]);
+    }
+
+    private function rejectDiscontinued(Request $request, string $notice)
+    {
+        return $request->wantsJson()
+            ? response()->json(['message' => $notice], 422)
+            : redirect()->route('checkout.index')->with('error', $notice);
     }
 
     /**

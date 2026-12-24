@@ -13,12 +13,12 @@
     // OCULTAS por ahora "Destacado" y "Recomendado" (quitar el // para volver a mostrarlas).
     $flagBadges = collect([
         // ['key' => 'featured', 'label' => 'Destacado', 'on' => $product->is_featured],
-        ['key' => 'new', 'label' => 'Nuevo', 'on' => $product->is_new],
+        ['key' => 'new', 'label' => 'Nuevo', 'on' => $product->is_new && ! $product->is_discontinued],
         // ['key' => 'recommended', 'label' => 'Recomendado', 'on' => $product->is_recommended],
     ])->where('on', true)->values();
 @endphp
 <div class="product-price-box">
-    @php $showStockInEyebrow = $product->availability !== 'on_order' && (int) $product->stock > 0; @endphp
+    @php $showStockInEyebrow = $product->availability !== 'on_order' && ! $product->is_discontinued && (int) $product->stock > 0; @endphp
     {{-- Teléfono: "Disponibles: N" sustituye a la etiqueta y el contador sale de la fila de cantidad (ver product-detail.css). --}}
     {{-- Barra superior: estado/SKU + botón Compartir. Teléfono con Web Share API -> hoja nativa; si no existe,
          o en escritorio, menú (hoja inferior en móvil). Ver productShare() en product-detail.js. --}}
@@ -54,6 +54,16 @@
         </div>
     @endif
 
+    @if ($product->is_discontinued)
+        {{-- Ya no se fabrica: sin precio, envío, cantidad, carrito ni formas de pago. --}}
+        <div class="product-price-box__discontinued" role="note">
+            <strong>Descontinuado</strong>
+            <span>Este modelo ya no se fabrica. Te ayudamos a elegir su reemplazo.</span>
+        </div>
+        <div class="product-price-box__actions">
+            <a href="{{ $product->replacementWhatsappUrl() }}" target="_blank" rel="noopener nofollow" class="product-price-box__replace-btn" data-ad-track="quote_start" data-ad-element="producto" data-product-id="{{ $product->id }}">Cotizar reemplazo</a>
+        </div>
+    @else
     @if ($hasDiscount)
         <div class="product-price-box__discount-row">
             <span class="product-price-box__discount-badge">{{ $discountPct }}% OFF</span>
@@ -127,6 +137,7 @@
         </button>
         <a href="{{ $quoteWhatsappUrl }}" target="_blank" rel="noopener nofollow" class="product-price-box__quote-btn" data-ad-track="quote_start" data-ad-element="producto" data-product-id="{{ $product->id }}">Solicitar cotización</a>
     </div>
+    @endif
 
     @if ($product->short_description)
         <div class="product-price-box__highlights">
@@ -189,12 +200,14 @@
     @endphp
 
     {{-- Compra protegida --}}
+    @unless ($product->is_discontinued)
     <div class="product-price-box__trust">
         <svg class="product-price-box__trust-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ff6213" stroke-width="2">
             <path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"></path>
         </svg>
         <span class="product-price-box__trust-label">Compra 100% protegida</span>
     </div>
+    @endunless
 
     {{-- Bloques dinámicos de la zona "sidebar" (carrusel de fichas chicas),
          justo arriba de "Medios de pago". Sin bloques no se pinta nada. --}}
@@ -208,7 +221,7 @@
     @endif
 
     {{-- Medios de pago --}}
-    @if ($tier1Methods->isNotEmpty())
+    @if ($tier1Methods->isNotEmpty() && ! $product->is_discontinued)
         <div class="product-price-box__payments">
             <div class="product-price-box__payments-header">
                 <div>

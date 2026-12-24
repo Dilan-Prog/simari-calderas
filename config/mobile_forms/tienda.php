@@ -98,7 +98,7 @@ return [
             ['key' => 'availability', 'label' => 'Disponibilidad', 'type' => 'select', 'default' => 'available', 'section' => 'Inventario',
              'options' => [
                  ['value' => 'available', 'label' => 'Disponible'], ['value' => 'on_order', 'label' => 'Sobre pedido'],
-                 ['value' => 'out_of_stock', 'label' => 'Agotado'],
+                 ['value' => 'out_of_stock', 'label' => 'Agotado'], ['value' => 'discontinued', 'label' => 'Descontinuado'],
              ]],
             ['key' => 'lead_time_text', 'label' => 'Tiempo de entrega', 'type' => 'text', 'max' => 150, 'section' => 'Inventario',
              'visible_when' => ['availability' => ['on_order']], 'help' => 'Solo se guarda con «Sobre pedido».'],

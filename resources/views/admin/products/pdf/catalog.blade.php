@@ -50,6 +50,7 @@
                     $disponibilidad = match ($product->availability) {
                         'out_of_stock' => 'Agotado',
                         'on_order' => 'Sobre Pedido',
+                        'discontinued' => 'Descontinuado',
                         default => 'Disponible',
                     };
                 @endphp
@@ -58,7 +59,7 @@
                     <td class="td-sku">{{ $product->sku }}</td>
                     <td>{{ $categoria ?: '—' }}</td>
                     <td>{{ $product->brand->name ?? '—' }}</td>
-                    <td class="td-right">${{ number_format($product->price, 2) }}</td>
+                    <td class="td-right">{{ $product->is_discontinued ? '—' : '$' . number_format($product->price, 2) }}</td>
                     <td class="td-right">{{ $product->stock }}</td>
                     <td>{{ $disponibilidad }}</td>
                     <td>{{ $product->is_active ? 'Sí' : 'No' }}</td>

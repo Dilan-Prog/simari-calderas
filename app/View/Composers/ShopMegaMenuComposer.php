@@ -35,6 +35,7 @@ class ShopMegaMenuComposer
             // nombre ({marca}, {categoria}, {categoria_padre}) y sin esto cada
             // tarjeta del megamenú disparaba 2-4 consultas (N+1 en TODA página).
             ->with(['images' => fn ($q) => $q->orderBy('sort_order'), 'brand', 'category.parent'])
+            ->discontinuedLast()
             ->orderByDesc('is_featured')
             ->orderByDesc('created_at')
             ->get();

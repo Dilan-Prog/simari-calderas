@@ -172,6 +172,17 @@
     display: block; transition: background .15s ease;
 }
 .eq-shop-product .product-price-box__quote-btn:hover { background: rgba(0,0,0,0.03); }
+/* Descontinuado: aviso y botón principal de WhatsApp en lugar de precio y carrito. */
+.eq-shop-product .product-price-box__discontinued {
+    display: flex; flex-direction: column; gap: 4px; margin-bottom: 16px; padding: 14px 16px;
+    background: #f5f6f7; border: 1px solid rgba(0,0,0,0.1); border-radius: 8px; font-size: 14.5px; line-height: 1.45; color: #374151;
+}
+.eq-shop-product .product-price-box__discontinued strong { font-size: 18px; color: #141516; }
+.eq-shop-product .product-price-box__replace-btn {
+    display: block; background: var(--button-primary-color); color: #fff; border-radius: 8px; padding: 15px;
+    font-size: 14.5px; font-weight: 700; text-align: center; text-decoration: none; transition: opacity .15s;
+}
+.eq-shop-product .product-price-box__replace-btn:hover { opacity: .9; color: #fff; }
 .eq-shop-product .product-price-box__highlights-title { font-size: 15px; font-weight: 800; margin-bottom: 10px; }
 .eq-shop-product .product-price-box__highlights p { font-size: 14px; color: #4b5563; line-height: 1.5; }
 .eq-shop-product .product-price-box__highlights {
@@ -264,7 +275,7 @@
         z-index: 800;
     }
     .eq-shop-product .product-price-box__quote-btn { flex: 0 0 46%; }
-    .eq-shop-product .product-price-box__add-btn { flex: 1; }
+    .eq-shop-product .product-price-box__add-btn, .eq-shop-product .product-price-box__replace-btn { flex: 1; }
     .eq-shop-product { padding-bottom: 76px; }
 }
 
