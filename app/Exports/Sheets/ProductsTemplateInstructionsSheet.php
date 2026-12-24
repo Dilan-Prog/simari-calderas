@@ -44,7 +44,7 @@ class ProductsTemplateInstructionsSheet implements FromArray, WithTitle, WithSty
             ['Stock', 'No', 'Número entero. Si se deja vacío, se guarda como 0.'],
             ['Unidad Stock', 'No', 'Selecciónala del menú desplegable: ' . implode(', ', \App\Support\SapCatalog::stockUnitCodes(true)) . '. Si se deja vacío, se usa "pieza".'],
             ['Moneda', 'No', 'Selecciónala del menú desplegable: MXN o USD. Si se deja vacío, se usa "MXN".'],
-            ['Disponibilidad', 'No', 'Selecciónala del menú desplegable: Disponible, Agotado o Sobre Pedido. Si se deja vacío, se usa "Disponible".'],
+            ['Disponibilidad', 'No', 'Selecciónala del menú desplegable: Disponible, Agotado, Sobre Pedido o Descontinuado (se publica sin precio ni carrito). Si se deja vacío, se usa "Disponible".'],
             ['Activo', 'No', 'Si / No. Si se deja vacío, se considera "Si" (el producto se muestra en el catálogo).'],
             ['Destacado', 'No', 'Si / No. Si se deja vacío, se considera "No".'],
             ['Nuevo', 'No', 'Si / No. Si se deja vacío, se considera "No".'],

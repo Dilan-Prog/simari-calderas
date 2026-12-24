@@ -26,7 +26,8 @@
     // no-array, o sin esa key -> el producto simplemente se excluye de la
     // lista de modelos (no debe tronar la página por un producto mal
     // capturado; el admin puede seguir curando la Colección con calma).
-    $modelos = $products->map(function ($p) {
+    // Un descontinuado no se recomienda: ya no se vende.
+    $modelos = $products->reject(fn ($p) => $p->is_discontinued)->map(function ($p) {
         $specs = $p->specifications ? (json_decode($p->specifications, true) ?: []) : [];
         if (!is_array($specs)) {
             return null;

@@ -677,6 +677,10 @@
                                             <div class="pform-avail-btn-title">Agotado</div>
                                             <div class="pform-avail-btn-sub">Sin inventario disponible</div>
                                         </button>
+                                        <button type="button" class="pform-avail-btn {{ old('availability', $product->availability ?? 'available') == 'discontinued' ? 'active' : '' }}">
+                                            <div class="pform-avail-btn-title">Descontinuado</div>
+                                            <div class="pform-avail-btn-sub">Se publica sin precio ni carrito</div>
+                                        </button>
                                     </div>
                                     @error('availability')
                                         <p class="pform-error-msg">{{ $message }}</p>

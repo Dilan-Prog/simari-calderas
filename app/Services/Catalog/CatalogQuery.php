@@ -187,7 +187,10 @@ class CatalogQuery
             if ($scopeSet !== null && !self::anyIn($row, $scopeSet)) {
                 continue;
             }
-            $scopePrices[] = $row['p'];
+            // Un descontinuado no tiene precio público: no cuenta en los rangos.
+            if (! $row['x']) {
+                $scopePrices[] = $row['p'];
+            }
 
             $viol = 0;
             $dim = '';
@@ -196,7 +199,7 @@ class CatalogQuery
                 $viol++;
                 $dim = 'brand';
             }
-            if ($hasPrice && !PriceBuckets::within($row['p'], $min, $max)) {
+            if ($hasPrice && ($row['x'] || !PriceBuckets::within($row['p'], $min, $max))) {
                 if (++$viol > 1) {
                     continue;
                 }
@@ -256,7 +259,7 @@ class CatalogQuery
             if (($all || $dim === 'brand') && $row['b'] !== null) {
                 $brandCounts[$row['b']] = ($brandCounts[$row['b']] ?? 0) + 1;
             }
-            if ($all || $dim === 'price') {
+            if (($all || $dim === 'price') && ! $row['x']) {
                 $priceList[] = $row['p'];
             }
             if ($all || $dim === 'avail') {
@@ -336,7 +339,8 @@ class CatalogQuery
             default       => $relevance,
         };
 
-        usort($rows, $compare);
+        // En cualquier orden, los descontinuados van después de los vigentes.
+        usort($rows, fn (array $a, array $b) => ($a['x'] <=> $b['x']) ?: $compare($a, $b));
 
         return $rows;
     }

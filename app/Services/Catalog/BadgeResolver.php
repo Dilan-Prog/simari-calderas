@@ -32,6 +32,11 @@ class BadgeResolver
     /** @return array<int, array{key:string,label:string,bg:string,fg:string}> */
     public static function for(Products $product): array
     {
+        // Descontinuado: ya no se vende, ninguna etiqueta comercial aplica.
+        if ($product->is_discontinued) {
+            return [];
+        }
+
         $badges = [];
 
         foreach (self::ORDER as $key) {
@@ -184,6 +189,8 @@ class BadgeResolver
             ->whereNull('products.deleted_at')
             ->where('products.is_active', true)
             ->where('products.publish_on_website', true)
+            // Un descontinuado no ocupa lugar en el ranking.
+            ->where(fn ($q) => $q->whereNull('products.availability')->orWhere('products.availability', '!=', Products::DISCONTINUED))
             ->whereNotNull('products.category_id');
 
         $totals = $published()

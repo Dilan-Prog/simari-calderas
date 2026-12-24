@@ -424,7 +424,7 @@ class ProductController extends Controller
     /** Claves de unidad que acepta el editor en lote (se leen una vez por petición). */
     private ?array $bulkStockUnits = null;
     private const BULK_EDIT_CURRENCIES = ['MXN', 'USD'];
-    private const BULK_EDIT_AVAILABILITY = ['draft', 'available', 'out_of_stock', 'on_order'];
+    private const BULK_EDIT_AVAILABILITY = ['draft', 'available', 'out_of_stock', 'on_order', 'discontinued'];
 
     // Copiada a mano (no derivada de BULK_EDIT_FIELDS con array_diff) para
     // que un cambio futuro a una lista no afecte silenciosamente a la otra:
@@ -1390,7 +1390,7 @@ class ProductController extends Controller
             'publish_on_website' => 'nullable|boolean',
             'show_in_merchant_center' => 'nullable|boolean',
             'accepts_msi'       => 'nullable|boolean',
-            'availability'      => 'nullable|in:draft,available,on_order,out_of_stock',
+            'availability'      => 'nullable|in:draft,available,on_order,out_of_stock,discontinued',
             'lead_time_text'    => 'nullable|string|max:150',
             'warranty_text'     => 'nullable|string|max:1000',
             // Vista SAP (12 dic 2026): campos que la pantalla clásica no envía. Solo se tocan si llegan.
@@ -1708,7 +1708,7 @@ class ProductController extends Controller
             'publish_on_website' => 'nullable|boolean',
             'show_in_merchant_center' => 'nullable|boolean',
             'accepts_msi'       => 'nullable|boolean',
-            'availability'      => 'nullable|in:draft,available,on_order,out_of_stock',
+            'availability'      => 'nullable|in:draft,available,on_order,out_of_stock,discontinued',
             'lead_time_text'    => 'nullable|string|max:150',
             'warranty_text'     => 'nullable|string|max:1000',
             // Vista SAP (12 dic 2026): campos que la pantalla clásica no envía. Solo se tocan si llegan.

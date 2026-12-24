@@ -63,15 +63,23 @@
                         <span class="pc-compact__sku">{{ $item->sku }}</span>
                     @endif
                     <span class="pc-compact__name">{{ $itemName }}</span>
+                    @if ($item->is_discontinued)
+                        <span class="product-card__discontinued">Descontinuado</span>
+                    @else
                     <span class="pc-compact__price-row">
                         <span class="pc-compact__price">${{ number_format($item->base_price, 2) }} MXN</span>
                         <span class="pc-compact__iva">Precio + IVA</span>
                     </span>
                     <x-frontend.shop.shipping-line :product="$item" />
+                    @endif
                 </a>
+                @if ($item->is_discontinued)
+                    <a href="{{ $item->replacementWhatsappUrl() }}" target="_blank" rel="noopener nofollow" class="product-card__replace-btn" data-ad-track="quote_start" data-ad-element="tarjeta" data-product-id="{{ $item->id }}">Cotizar reemplazo<span class="product-card__sr"> (se abre en una pestaña nueva)</span></a>
+                @else
                 <button type="button" class="product-card__add-btn pc-compact__add" data-product-id="{{ $item->id }}"
                     data-sku="{{ $item->sku }}" data-name="{{ $itemName }}" data-price="{{ $item->base_price }}">Agregar al carrito</button>
                 <a href="{{ $quoteUrl }}" target="_blank" rel="noopener nofollow" class="product-card__quote-btn pc-compact__quote" data-ad-track="quote_start" data-ad-element="tarjeta" data-product-id="{{ $item->id }}">Solicitar cotización<span class="product-card__sr"> (se abre en una pestaña nueva)</span></a>
+                @endif
             </article>
         @endforeach
     </div>

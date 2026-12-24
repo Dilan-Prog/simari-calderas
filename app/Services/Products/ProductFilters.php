@@ -58,7 +58,7 @@ class ProductFilters
         'updated_to'   => ['updated_at', '<=', 'Actualizado hasta'],
     ];
 
-    public const AVAILABILITY = ['draft' => 'Borrador', 'available' => 'Disponible', 'out_of_stock' => 'Sin existencias', 'on_order' => 'Sobre pedido'];
+    public const AVAILABILITY = ['draft' => 'Borrador', 'available' => 'Disponible', 'out_of_stock' => 'Sin existencias', 'on_order' => 'Sobre pedido', 'discontinued' => 'Descontinuado'];
 
     /**
      * "Ordenar por" del listado (?sort=…): valor => etiqueta. '' (o un valor

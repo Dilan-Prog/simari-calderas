@@ -54,6 +54,9 @@
         @endif
         <div class="product-card__name">{{ $resolvedName }}</div>
         <div class="product-card__sku">{{ $product->sku }}</div>
+        @if ($product->is_discontinued)
+            <div class="product-card__discontinued">Descontinuado</div>
+        @else
         <div class="product-card__price-row">
             <span class="product-card__price">${{ number_format($product->base_price, 2) }} {{ $currency }}</span>
             @if ($hasDiscount)
@@ -62,11 +65,16 @@
             <span class="product-card__iva-note">Precio + IVA</span>
         </div>
         <x-frontend.shop.shipping-line :product="$product" />
+        @endif
     </a>
+    @if ($product->is_discontinued)
+        <a href="{{ $product->replacementWhatsappUrl() }}" target="_blank" rel="noopener nofollow" class="product-card__replace-btn" data-ad-track="quote_start" data-ad-element="tarjeta" data-product-id="{{ $product->id }}">Cotizar reemplazo<span class="product-card__sr"> (se abre en una pestaña nueva)</span></a>
+    @else
     <button type="button" class="product-card__add-btn" data-product-id="{{ $product->id }}"
         data-sku="{{ $product->sku }}" data-name="{{ $resolvedName }}" data-price="{{ $product->base_price }}">Agregar al carrito</button>
     {{-- Acción secundaria: enlace de texto discreto (conserva la clase
          .product-card__quote-btn, data-ad-track y wa.me que usan el tracking
          y el carrusel compacto). --}}
     <a href="{{ $quoteWhatsappUrl }}" target="_blank" rel="noopener nofollow" class="product-card__quote-btn" data-ad-track="quote_start" data-ad-element="tarjeta" data-product-id="{{ $product->id }}">Solicitar cotización<span class="product-card__sr"> (se abre en una pestaña nueva)</span></a>
+    @endif
 </div>

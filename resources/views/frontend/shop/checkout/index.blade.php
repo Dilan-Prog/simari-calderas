@@ -27,7 +27,10 @@
 <div class="eq-checkout" data-clarity-mask="True">
     <h1 class="checkout-title">Finalizar pedido</h1>
 
-    @if (session('error'))
+    @php $discontinuedNotice = \App\Models\Products::discontinuedNotice($cart->items); @endphp
+    @if ($discontinuedNotice)
+        <div class="checkout-alert checkout-alert--error">{{ $discontinuedNotice }}</div>
+    @elseif (session('error'))
         <div class="checkout-alert checkout-alert--error">{{ session('error') }}</div>
     @endif
 

@@ -27,7 +27,7 @@ class CollectionController extends Controller
             abort(404);
         }
 
-        $products = $collection->productsQuery()
+        $products = $collection->shopQuery()
             ->paginate(24)
             ->withQueryString();
 

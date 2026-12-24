@@ -110,7 +110,8 @@ class ProductsExport implements FromQuery, WithHeadings, WithMapping, ShouldAuto
             match ($product->availability) {
                 'out_of_stock' => 'Agotado',
                 'on_order' => 'Sobre Pedido',
-                    'draft' => 'Borrador',
+                'draft' => 'Borrador',
+                'discontinued' => 'Descontinuado',
                 default => 'Disponible',
             },
             $product->is_active ? 'Si' : 'No',
@@ -151,7 +152,7 @@ class ProductsExport implements FromQuery, WithHeadings, WithMapping, ShouldAuto
 
         ExcelDropdown::applyListDropdown($sheet, 'P', 2, $dropdownLastRow, \App\Support\SapCatalog::stockUnitCodes(true), 'Unidad de Stock');
         ExcelDropdown::applyListDropdown($sheet, 'Q', 2, $dropdownLastRow, ['MXN', 'USD'], 'Moneda');
-        ExcelDropdown::applyListDropdown($sheet, 'R', 2, $dropdownLastRow, ['Disponible', 'Agotado', 'Sobre Pedido'], 'Disponibilidad');
+        ExcelDropdown::applyListDropdown($sheet, 'R', 2, $dropdownLastRow, ['Disponible', 'Agotado', 'Sobre Pedido', 'Descontinuado'], 'Disponibilidad');
         foreach (['S', 'T', 'U', 'V', 'W'] as $boolColumn) {
             ExcelDropdown::applyListDropdown($sheet, $boolColumn, 2, $dropdownLastRow, ['Si', 'No'], 'Sí / No');
         }

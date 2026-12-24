@@ -82,7 +82,7 @@ class CatalogCacheTest extends TestCase
 
         $row = $this->row($product->id);
         $this->assertEqualsCanonicalizing(
-            ['id', 'c', 'cs', 'b', 'p', 'cp', 'd', 'st', 'f24', 'fg', 'ls', 'nw', 'ts', 'feat', 'u', 'o'],
+            ['id', 'c', 'cs', 'b', 'p', 'cp', 'd', 'st', 'f24', 'fg', 'ls', 'nw', 'x', 'ts', 'feat', 'u', 'o'],
             array_keys($row)
         );
         $this->assertSame($c->id, $row['c']);

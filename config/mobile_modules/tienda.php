@@ -60,7 +60,7 @@ return [
         'search' => ['name', 'sku', 'model', 'brand.name', 'category.name'],
         'list'   => ['title' => 'name', 'subtitle' => 'sku', 'status' => 'availability', 'amount' => 'price'],
         // Products::getAvailabilityLabelAttribute
-        'status_labels' => ['available' => 'Disponible', 'on_order' => 'Sobre pedido'],
+        'status_labels' => ['available' => 'Disponible', 'on_order' => 'Sobre pedido', 'discontinued' => 'Descontinuado'],
         'fields' => [
             ['key' => 'cover_image_url', 'label' => 'Imagen', 'type' => 'image'],
             ['key' => 'sku', 'label' => 'SKU'],

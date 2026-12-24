@@ -137,7 +137,7 @@ class ProductsColumnsExport implements FromQuery, WithMapping, WithHeadings, Wit
     /** Opciones fijas por columna (deben ser las que acepta la importación). */
     public const FIXED_LISTS = [
         'moneda' => ['MXN', 'USD'],
-        'disponibilidad' => ['Disponible', 'Agotado', 'Sobre Pedido'],
+        'disponibilidad' => ['Disponible', 'Agotado', 'Sobre Pedido', 'Descontinuado'],
     ];
 
     public const YES_NO = ['activo', 'destacado', 'nuevo', 'recomendado', 'publicar_web', 'mostrar_merchant_center', 'precio_incluye_iva', 'acepta_msi'];

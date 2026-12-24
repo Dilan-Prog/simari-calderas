@@ -19,6 +19,7 @@ class GoogleMerchantFeedController extends Controller
         $products = Products::where('is_active', true)
             ->where('publish_on_website', true)
             ->where('show_in_merchant_center', true)
+            ->notDiscontinued() // nunca se anuncian, sin importar el interruptor
             // Google exige image_link como campo obligatorio y rechaza
             // (o marca como "Falta la imagen del producto") cualquier item
             // sin uno — se excluyen del feed en vez de enviarlos sin

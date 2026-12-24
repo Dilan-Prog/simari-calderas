@@ -29,7 +29,7 @@
             ['key' => 'currency', 'label' => 'Moneda', 'group' => 'Precios / Inventario', 'type' => 'select',
                 'options' => ['MXN' => 'MXN', 'USD' => 'USD']],
             ['key' => 'availability', 'label' => 'Estado de disponibilidad', 'group' => 'Precios / Inventario', 'type' => 'select',
-                'options' => ['available' => 'Disponible', 'out_of_stock' => 'Agotado', 'on_order' => 'Bajo pedido']],
+                'options' => ['available' => 'Disponible', 'out_of_stock' => 'Agotado', 'on_order' => 'Bajo pedido', 'discontinued' => 'Descontinuado']],
             ['key' => 'lead_time_text', 'label' => 'Tiempo de entrega estimado', 'group' => 'Precios / Inventario', 'type' => 'text', 'maxlength' => 150,
                 'placeholder' => 'Solo con "Bajo pedido"'],
 

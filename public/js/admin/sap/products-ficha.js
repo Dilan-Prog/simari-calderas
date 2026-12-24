@@ -495,7 +495,7 @@
     });
 
     /* Disponibilidad: tiempo de entrega solo para «Sobre pedido». */
-    var AVAIL = { draft: 'Borrador', available: 'Disponible', on_order: 'Sobre pedido', out_of_stock: 'Agotado' };
+    var AVAIL = { draft: 'Borrador', available: 'Disponible', on_order: 'Sobre pedido', out_of_stock: 'Agotado', discontinued: 'Descontinuado' };
     function syncAvailability() {
         var a = f4Value('availability') || 'available';
         qsa('[data-show-if-avail]').forEach(function (n) { n.hidden = n.getAttribute('data-show-if-avail') !== a; });

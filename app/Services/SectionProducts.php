@@ -69,7 +69,7 @@ class SectionProducts
                 return ['products' => collect(), 'source_collection' => null];
             }
 
-            $query = $sourceCollection->productsQuery()->with($with);
+            $query = $sourceCollection->shopQuery()->with($with);
             if ($sort) {
                 $query->reorder();
                 self::applySort($query, $sort);
@@ -132,6 +132,7 @@ class SectionProducts
     private static function applySort($query, string $sort): void
     {
         $table = 'products';
+        $query->discontinuedLast();
 
         match ($sort) {
             'price_asc'    => $query->orderBy("$table.base_price"),

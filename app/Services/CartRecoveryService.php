@@ -44,7 +44,7 @@ class CartRecoveryService
         foreach ($source->items as $item) {
             $product = $item->product;
 
-            if (!$product || !$product->is_active) {
+            if (!$product || !$product->is_active || $product->is_discontinued) {
                 continue;
             }
 

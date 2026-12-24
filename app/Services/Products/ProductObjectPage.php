@@ -43,6 +43,7 @@ class ProductObjectPage
         'available'    => ['Disponible', '#15803d', '#e6f4ea', '#16a34a'],
         'on_order'     => ['Sobre pedido', '#a16207', '#fef3c7', '#d97706'],
         'out_of_stock' => ['Agotado', '#b91c1c', '#fde8e8', '#dc2626'],
+        'discontinued' => ['Descontinuado', '#6d28d9', '#f1ebfd', '#7c3aed'],
     ];
 
     /** Pestañas del modo ver: [clave, etiqueta, icono] (PV_TABS del diseño). */

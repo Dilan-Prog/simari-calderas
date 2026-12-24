@@ -298,6 +298,7 @@
                             'Disponible': 'available',
                             'Bajo Pedido': 'on_order',
                             'Agotado': 'out_of_stock',
+                            'Descontinuado': 'discontinued',
                         };
                         const newAvailability = map[titleEl?.textContent.trim()] ?? 'available';
                         document.getElementById('pformAvailability').value = newAvailability;

@@ -35,6 +35,7 @@ class ValueHelpController extends Controller
         'available' => ['Disponible', 'En stock y listo para envío', '#16a34a'],
         'on_order' => ['Sobre pedido', 'Se fabrica o se pide al recibir la orden', '#ea580c'],
         'out_of_stock' => ['Agotado', 'Sin inventario disponible', '#dc2626'],
+        'discontinued' => ['Descontinuado', 'Ya no se fabrica · se publica sin precio ni carrito', '#7c3aed'],
     ];
 
     /** Módulo de permisos de cada catálogo (mismos nombres que sus pantallas clásicas). */

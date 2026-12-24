@@ -47,7 +47,7 @@
         $defaultVisibleIndexColumns = ['sku', 'category_id', 'price', 'cost', 'stock', 'is_active'];
         $indexColumnGroups = collect($indexColumns)->groupBy('group');
         $indexGridColumns = collect($indexColumns)->where('showInGrid', true);
-        $availabilityLabels = ['available' => 'Disponible', 'out_of_stock' => 'Agotado', 'on_order' => 'Sobre pedido'];
+        $availabilityLabels = ['available' => 'Disponible', 'out_of_stock' => 'Agotado', 'on_order' => 'Sobre pedido', 'discontinued' => 'Descontinuado'];
         // "Vendidos" (ProductFilters::unitsSoldQuery): cotizaciones aceptadas + pedidos pagados de la tienda.
         $soldOf = fn ($p) => (int) ($unitsSold[$p->id] ?? 0);
         // Valor crudo de cada columna para la hoja de cálculo (data-dg-v: ordenar/filtrar/sumar en la página).
@@ -437,7 +437,7 @@
                                             @case('units_sold') {{ number_format($soldOf($product)) }} @break
                                             @case('currency') {{ $product->currency ?: '—' }} @break
                                             @case('availability')
-                                                {{ ['available' => 'Disponible', 'out_of_stock' => 'Agotado', 'on_order' => 'Sobre pedido'][$product->availability] ?? '—' }}
+                                                {{ ['available' => 'Disponible', 'out_of_stock' => 'Agotado', 'on_order' => 'Sobre pedido', 'discontinued' => 'Descontinuado'][$product->availability] ?? '—' }}
                                                 @break
                                             @case('publish_on_website')
                                             @case('is_featured')

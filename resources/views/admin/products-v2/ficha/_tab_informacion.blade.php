@@ -152,7 +152,7 @@
                     <x-sap.f4-field id="f4-availability" :disabled="$isView" name="availability" label="Disponibilidad" entity="availability"
                         :value="$availCode" :display="$availDef[0]" :row-meta="['dot' => $availDef[2], 'description' => $availDef[1]]" default="draft" required
                         title="Seleccionar disponibilidad" clear-label="Usar predeterminada (Borrador)" placeholder="Borrador" />
-                    <p class="sapf-help">F4 o lupa: Borrador, Disponible, Sobre pedido o Agotado</p>
+                    <p class="sapf-help">F4 o lupa: Borrador, Disponible, Sobre pedido, Agotado o Descontinuado</p>
                 </div>
                 <div class="sapf-field" id="fld-lead_time_text" data-field="lead_time_text" data-tab="informacion" data-show-if-avail="on_order">
                     <label for="sapfLead">Tiempo de entrega (sobre pedido)</label>
