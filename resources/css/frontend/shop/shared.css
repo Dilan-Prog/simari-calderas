@@ -566,8 +566,8 @@ img { max-width: 100%; height: auto; display: block; }
 .product-card--compact .product-card__iva-note { display: none; }
 .product-card__shipping { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; }
 .product-card__shipping svg { color: var(--secondary-color); }
-.product-card__shipping--paid { font-size: 11px; font-weight: 600; color: #6b7280; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.product-card__shipping--paid svg { color: #6b7280; flex-shrink: 0; }
+.product-card__shipping--paid { font-size: 11px; font-weight: 600; color: #6b7280; align-items: flex-start; line-height: 1.35; }
+.product-card__shipping--paid svg { color: #6b7280; flex-shrink: 0; margin-top: 1px; }
 /* Acción principal única: botón grande naranja de marca. */
 .product-card__add-btn {
     margin-top: 6px; width: 100%; min-height: 44px; box-sizing: border-box;
