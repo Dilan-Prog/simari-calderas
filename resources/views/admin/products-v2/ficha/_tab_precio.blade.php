@@ -79,7 +79,7 @@
                     </div>
                     @php
                         $unitCode = $product->stock_unit ?: 'pieza';
-                        $unitNames = ['pieza' => 'Pieza', 'juego' => 'Juego', 'kit' => 'Kit', 'metro' => 'Metro', 'kg' => 'Kilogramo', 'litro' => 'Litro'];
+                        $unitNames = \App\Support\SapCatalog::stockUnits();
                     @endphp
                     <div class="sapf-field sapf-f4wrap" id="fld-stock_unit" data-field="stock_unit" data-tab="precio">
                         <x-sap.f4-field id="f4-stock_unit" :disabled="$isView" name="stock_unit" label="Unidad de medida" entity="units"

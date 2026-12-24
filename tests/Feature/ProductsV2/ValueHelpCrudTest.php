@@ -242,7 +242,7 @@ class ValueHelpCrudTest extends TestCase
     public function test_listas_fijas_explican_por_que_no_se_editan(): void
     {
         $this->actingAs($this->admin);
-        foreach (['availability', 'units', 'currencies'] as $entity) {
+        foreach (['availability', 'currencies'] as $entity) {
             $res = $this->getJson(route('admin.products-v2.f4', $entity))->assertOk();
             $this->assertStringContainsString('Lista fija', $res->json('meta.locked.edit'));
             $this->assertFalse($res->json('allowCreate'));

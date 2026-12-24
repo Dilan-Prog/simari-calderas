@@ -25,7 +25,7 @@
             ['key' => 'free_shipping_threshold', 'label' => 'Envío Gratis Desde', 'group' => 'Precios / Inventario', 'type' => 'text'],
             ['key' => 'stock', 'label' => 'Stock', 'group' => 'Precios / Inventario', 'type' => 'number'],
             ['key' => 'stock_unit', 'label' => 'Unidad Stock', 'group' => 'Precios / Inventario', 'type' => 'select',
-                'options' => ['pieza' => 'Pieza', 'juego' => 'Juego', 'kit' => 'Kit', 'metro' => 'Metro', 'kg' => 'Kg', 'litro' => 'Litro']],
+                'options' => \App\Support\SapCatalog::stockUnits()],
             ['key' => 'currency', 'label' => 'Moneda', 'group' => 'Precios / Inventario', 'type' => 'select',
                 'options' => ['MXN' => 'MXN', 'USD' => 'USD']],
             ['key' => 'availability', 'label' => 'Estado de disponibilidad', 'group' => 'Precios / Inventario', 'type' => 'select',

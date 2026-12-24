@@ -143,7 +143,7 @@ class ProductsTemplateDataSheet implements FromArray, WithHeadings, WithTitle, W
 
         // Dropdowns simples (lista fija) para el resto de campos de valor
         // constante, para que el usuario no cometa errores de tipeo.
-        ExcelDropdown::applyListDropdown($sheet, 'O', 2, 1000, ['pieza', 'juego', 'kit', 'metro', 'kg', 'litro'], 'Unidad de Stock');
+        ExcelDropdown::applyListDropdown($sheet, 'O', 2, 1000, \App\Support\SapCatalog::stockUnitCodes(true), 'Unidad de Stock');
         ExcelDropdown::applyListDropdown($sheet, 'P', 2, 1000, ['MXN', 'USD'], 'Moneda');
         ExcelDropdown::applyListDropdown($sheet, 'Q', 2, 1000, ['Disponible', 'Agotado', 'Sobre Pedido'], 'Disponibilidad');
         foreach (['R', 'S', 'T', 'U', 'V'] as $boolColumn) {

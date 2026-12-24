@@ -40,6 +40,9 @@ class ExcelDropdown
     ): void {
         $optionsList = implode(',', $options);
         $optionsText = implode(', ', $options);
+        // Excel rechaza el archivo si la lista o los mensajes pasan de 255 caracteres.
+        $clip = fn (string $t) => mb_strlen($t) > 250 ? mb_substr($t, 0, 249) . '…' : $t;
+        $fits = mb_strlen($optionsList) <= 253;
 
         for ($row = $firstRow; $row <= $lastRow; $row++) {
             $cell = $sheet->getCell("{$column}{$row}");
@@ -52,6 +55,10 @@ class ExcelDropdown
                 ->setFillType(Fill::FILL_SOLID)
                 ->getStartColor()->setRGB(self::DROPDOWN_CELL_FILL_COLOR);
 
+            if (! $fits) {
+                continue;   // sin menú: la importación valida el valor
+            }
+
             $validation = $cell->getDataValidation();
 
             $validation->setType(DataValidation::TYPE_LIST);
@@ -61,9 +68,9 @@ class ExcelDropdown
             $validation->setShowErrorMessage(true);
             $validation->setShowDropDown(false);
             $validation->setPromptTitle($promptTitle);
-            $validation->setPrompt('Elige una opción de la lista: ' . $optionsText);
+            $validation->setPrompt($clip('Elige una opción de la lista: ' . $optionsText));
             $validation->setErrorTitle($errorTitle);
-            $validation->setError($errorMessage ?? ('El valor debe ser uno de: ' . $optionsText));
+            $validation->setError($clip($errorMessage ?? ('El valor debe ser uno de: ' . $optionsText)));
             $validation->setFormula1('"' . $optionsList . '"');
         }
     }
