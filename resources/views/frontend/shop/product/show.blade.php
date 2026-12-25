@@ -241,7 +241,7 @@
                     <div class="product-accordion__answer" x-show="open === 1" x-cloak>
                         @php $accShip = $product->shippingInfo(); @endphp
                         @if ($product->is_discontinued)
-                        @elseif ($accShip['cost'] <= 0 && !$accShip['quoted'])
+                        @elseif ($accShip['qualifies'] || ($accShip['cost'] <= 0 && !$accShip['quoted']))
                             <p>Envío gratis a toda la República Mexicana.</p>
                         @else
                             <p>Envío a toda la República Mexicana. Este producto no cuenta con envío gratis; {{ $accShip['cost'] > 0 ? 'costo de envío: $' . number_format($accShip['cost'], 2) . ' MXN.' : 'el costo de envío se cotiza según tu ubicación y pedido.' }}

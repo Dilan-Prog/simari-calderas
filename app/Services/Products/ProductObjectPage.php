@@ -266,11 +266,14 @@ class ProductObjectPage
             $this->row('Disponibilidad', $av['t'], ['pill' => $av['pill']]),
         ];
         $ship = $p->shippingInfo();
+        // Igual que la ficha de la tienda: si una pieza alcanza el mínimo, no se cotiza flete.
+        $shipFree = $ship['qualifies'] && ! $p->is_discontinued;
+        $needsFreight = $ship['quoted'] && ! $shipFree;
         $shipping = [
             $this->row('Costo de envío adicional', $p->shipping_cost !== null ? $this->money($p->shipping_cost) : null),
             $this->row('Envío gratis a partir de', $p->free_shipping_threshold !== null ? $this->money($p->free_shipping_threshold) : null),
             $this->row('Peso de envío', $p->weight !== null && (float) $p->weight > 0 ? $this->num((float) $p->weight) . ' kg' : null),
-            $this->row('Requiere flete', $ship['quoted'] ? 'Sí' : 'No', ['pill' => $ship['quoted'] ? self::PILL_BLUE : self::PILL_NO, 'sub' => $ship['quoted'] ? 'se cotiza aparte' : null]),
+            $this->row('Requiere flete', $needsFreight ? 'Sí' : 'No', ['pill' => $needsFreight ? self::PILL_BLUE : self::PILL_NO, 'sub' => $needsFreight ? 'se cotiza aparte' : ($shipFree ? 'envío gratis: su precio alcanza el mínimo' : null)]),
         ];
 
         // ---- Organización

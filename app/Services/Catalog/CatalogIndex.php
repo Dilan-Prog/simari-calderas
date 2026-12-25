@@ -16,13 +16,14 @@ use Illuminate\Support\Facades\DB;
  * get() devuelve:
  * [
  *   'v'      => string  (CatalogCache::version() con la que se construyó),
+ *   'r'      => int     (RULES con las que se calcularon las filas),
  *   'rows'   => [ [ 'id'=>int, 'c'=>?int (category_id principal),
  *                   'cs'=>int[] (principal + adicionales de product_category_map, sin repetir),
  *                   'b'=>?int (brand_id),
  *                   'p'=>float (base_price MXN sin IVA), 'cp'=>?float (compare_base),
  *                   'd'=>?int (% descuento, solo si compare>base),
  *                   'st'=>bool (en stock), 'f24'=>bool (available y stock>0),
- *                   'fg'=>bool (envío gratis: shippingInfo cost<=0),
+ *                   'fg'=>bool (envío gratis: sin costo, o una pieza ya alcanza el mínimo),
  *                   'ls'=>bool (últimas piezas), 'nw'=>bool (nuevo),
  *                   'x'=>bool (descontinuado: sin precio, siempre al final),
  *                   'ts'=>int (created_at unix), 'feat'=>bool, 'u'=>int (unidades vendidas),
@@ -45,6 +46,9 @@ class CatalogIndex
 {
     private const KEY = 'catalog.index';
     private const LOCK = 'catalog.build';
+
+    /** Subir al cambiar cómo se calcula una fila: lo cacheado con otras reglas se reconstruye solo. */
+    private const RULES = 2;
 
     /** Memo por request/proceso (se invalida solo si cambia la versión). */
     private static ?array $memo = null;
@@ -177,6 +181,7 @@ class CatalogIndex
     {
         return is_array($cached)
             && ($cached['v'] ?? null) === $version
+            && ($cached['r'] ?? null) === self::RULES
             && isset($cached['rows'], $cached['cats'], $cached['groups'], $cached['brands'])
             // Forma vieja (sin 'cs' de categorías adicionales o sin 'x' de descontinuado): se reconstruye.
             && ($cached['rows'] === [] || isset($cached['rows'][0]['cs'], $cached['rows'][0]['x']));
@@ -276,7 +281,7 @@ class CatalogIndex
                         'd'    => $discount,
                         'st'   => $stock > 0 && $product->is_purchasable,
                         'f24'  => $stock > 0 && $product->availability === 'available',
-                        'fg'   => ! $gone && (fn ($s) => $s['cost'] <= 0 && !$s['quoted'])($product->shippingInfo()),
+                        'fg'   => ! $gone && (fn ($s) => $s['qualifies'] || ($s['cost'] <= 0 && !$s['quoted']))($product->shippingInfo()),
                         'ls'   => $product->availability === 'available' && $stock >= 1 && $stock <= $lastUnits,
                         'nw'   => (bool) $product->is_new || ($newSince !== null && $timestamp >= $newSince),
                         'x'    => $gone,
@@ -308,6 +313,7 @@ class CatalogIndex
 
         return [
             'v'      => $version,
+            'r'      => self::RULES,
             'rows'   => $rows,
             'cats'   => $cats,
             'groups' => $groups,

@@ -78,7 +78,7 @@ class CatalogCacheTest extends TestCase
 
         $this->assertSame(CatalogCache::version(), $index['v']);
         $this->assertSame($index['v'], Cache::get('catalog.index')['v']);
-        $this->assertEqualsCanonicalizing(['v', 'rows', 'cats', 'groups', 'brands'], array_keys($index));
+        $this->assertEqualsCanonicalizing(['v', 'r', 'rows', 'cats', 'groups', 'brands'], array_keys($index));
 
         $row = $this->row($product->id);
         $this->assertEqualsCanonicalizing(
@@ -226,6 +226,31 @@ class CatalogCacheTest extends TestCase
 
         $rule->update(['is_active' => false]);
         $this->assertTrue($this->row($product->id)['fg']);
+    }
+
+    public function test_free_shipping_flag_includes_products_whose_price_reaches_the_minimum(): void
+    {
+        $c = $this->makeCategory();
+        ShippingRule::create(['category_id' => $c->id, 'quote_separately' => true, 'free_shipping_threshold' => 1000, 'is_active' => true]);
+        $below = $this->makeProduct($c, ['price' => 999.99]);
+        $equal = $this->makeProduct($c, ['price' => 1000]);
+        $gone = $this->makeProduct($c, ['price' => 5000, 'availability' => 'discontinued']);
+
+        $this->assertFalse($this->row($below->id)['fg']);
+        $this->assertTrue($this->row($equal->id)['fg']);
+        $this->assertFalse($this->row($gone->id)['fg']);
+    }
+
+    public function test_cache_built_with_previous_rules_is_rebuilt(): void
+    {
+        $p = $this->makeProduct($this->makeCategory());
+        $old = CatalogIndex::get();
+        unset($old['r']);
+        $old['rows'][0]['fg'] = false;
+        Cache::put('catalog.index', $old, 600);
+        CatalogIndex::flushMemo();
+
+        $this->assertTrue($this->row($p->id)['fg']);
     }
 
     public function test_stale_cache_with_another_version_is_rebuilt(): void

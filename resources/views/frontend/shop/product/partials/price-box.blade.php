@@ -97,10 +97,11 @@
             default    => null,
         };
     @endphp
-    @php $noFreeShipping = $shipInfo['cost'] > 0 || $shipInfo['quoted']; @endphp
+    {{-- qualifies: una pieza ya alcanza el mínimo, igual que en el carrito. --}}
+    @php $noFreeShipping = ($shipInfo['cost'] > 0 || $shipInfo['quoted']) && ! $shipInfo['qualifies']; @endphp
     <div class="product-price-box__shipping {{ $noFreeShipping ? 'product-price-box__shipping--paid' : '' }}">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h11l4 4v6h-2M3 7v10h2M3 7l2-3h7l2 3M7 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></svg>
-        Envío a toda la República Mexicana
+        {{ $shipInfo['qualifies'] ? 'Este producto tiene envío gratis a toda la República Mexicana.' : 'Envío a toda la República Mexicana' }}
     </div>
     @if ($noFreeShipping)
         <div class="product-price-box__shipping-note product-price-box__shipping-note--warning" role="note">
