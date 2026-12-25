@@ -508,12 +508,16 @@ class Products extends Model
      * Las reglas activas se leen una sola vez por request (cache "array"),
      * no una query por tarjeta.
      *
-     * @return array{cost: float, threshold: ?float, source: ?string, quoted: bool}
+     * @return array{cost: float, threshold: ?float, source: ?string, quoted: bool, qualifies: bool}
      *   source: 'product' | 'brand' | 'category' | null (sin cargo)
      *   quoted: true cuando la regla de marca/categoría tiene activado
      *   "Envío se cotiza aparte" -- no hay costo fijo (cost = 0) y el envío
      *   se cotiza a la dirección del cliente; threshold sigue indicando
      *   desde qué monto (de esa marca/categoría) el envío es gratis.
+     *   qualifies: true cuando UNA pieza ya alcanza por sí sola el mínimo de
+     *   envío gratis (base_price, en MXN y sin IVA, >= mínimo). Es la misma
+     *   comparación de Cart::shippingGroups(), donde base_price es el
+     *   unit_price_snapshot de la línea. false si no hay mínimo.
      */
     public function shippingInfo(): array
     {
@@ -523,6 +527,7 @@ class Products extends Model
                 'threshold' => $this->free_shipping_threshold ? (float) $this->free_shipping_threshold : null,
                 'source'    => 'product',
                 'quoted'    => false,
+                'qualifies' => $this->reachesFreeShipping($this->free_shipping_threshold),
             ];
         }
 
@@ -540,6 +545,7 @@ class Products extends Model
                 'threshold' => $rule->free_shipping_threshold ? (float) $rule->free_shipping_threshold : null,
                 'source'    => $rule->brand_id ? 'brand' : 'category',
                 'quoted'    => true,
+                'qualifies' => $this->reachesFreeShipping($rule->free_shipping_threshold),
             ];
         }
 
@@ -549,10 +555,21 @@ class Products extends Model
                 'threshold' => $rule->free_shipping_threshold ? (float) $rule->free_shipping_threshold : null,
                 'source'    => $rule->brand_id ? 'brand' : 'category',
                 'quoted'    => false,
+                'qualifies' => $this->reachesFreeShipping($rule->free_shipping_threshold),
             ];
         }
 
-        return ['cost' => 0.0, 'threshold' => null, 'source' => null, 'quoted' => false];
+        return ['cost' => 0.0, 'threshold' => null, 'source' => null, 'quoted' => false, 'qualifies' => false];
+    }
+
+    /**
+     * ¿Una pieza alcanza este mínimo de envío gratis? Recibe el valor guardado
+     * (no el 'threshold' de shippingInfo(), que convierte 0 en null) para
+     * decidir igual que Cart::shippingGroups(): solo null significa "sin mínimo".
+     */
+    private function reachesFreeShipping(mixed $threshold): bool
+    {
+        return $threshold !== null && (float) $this->base_price >= (float) $threshold;
     }
 
     /**
