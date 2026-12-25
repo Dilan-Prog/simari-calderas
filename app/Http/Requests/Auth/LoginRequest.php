@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Models\User;
 use App\Services\Portal\PortalMemberAuth;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Foundation\Http\FormRequest;
@@ -45,7 +46,13 @@ class LoginRequest extends FormRequest
         $credentials = $this->only('email', 'password');
         $remember = $this->boolean('remember');
 
-        if (Auth::guard('web')->attempt($credentials, $remember)) {
+        // Un usuario suspendido no entra; se avisa al final y solo si la contraseña era correcta.
+        $suspended = false;
+        $notSuspended = function (User $user) use (&$suspended) {
+            return ! ($suspended = $user->isSuspended());
+        };
+
+        if (Auth::guard('web')->attemptWhen($credentials, $notSuspended, $remember)) {
             RateLimiter::clear($this->throttleKey());
 
             return;
@@ -80,7 +87,9 @@ class LoginRequest extends FormRequest
         RateLimiter::hit($this->throttleKey());
 
         throw ValidationException::withMessages([
-            'email' => trans('auth.failed'),
+            'email' => $suspended
+                ? 'Tu cuenta está suspendida. Contacta al administrador.'
+                : trans('auth.failed'),
         ]);
     }
 

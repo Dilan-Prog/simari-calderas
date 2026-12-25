@@ -104,6 +104,8 @@
                                     <td data-col="estado" data-label="Estado">
                                         @if ($user->status == 'active')
                                             <span class="users-manager-badge status">Activo</span>
+                                        @elseif ($user->status == 'suspended')
+                                            <span class="users-manager-badge status-inactive">Suspendido</span>
                                         @else
                                             <span class="users-manager-badge status-inactive">Inactivo</span>
                                         @endif

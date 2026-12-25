@@ -45,6 +45,12 @@ class User extends Authenticatable
         });
     }
 
+    /** Suspendido: sin acceso al panel web (EnsureUserNotSuspended) ni a la app móvil. */
+    public function isSuspended(): bool
+    {
+        return $this->status === 'suspended';
+    }
+
     /**
      * Borra todos los tokens de la app móvil del usuario (los `User` solo
      * reciben tokens con ability `mobile`, emitidos por POST /api/mobile/v1/login).

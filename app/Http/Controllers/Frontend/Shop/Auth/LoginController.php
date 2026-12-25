@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Frontend\Shop\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\Cart;
+use App\Models\User;
 use App\Services\CartRecoveryService;
 use App\Services\Portal\PortalMemberAuth;
 use Illuminate\Http\Request;
@@ -63,7 +64,13 @@ class LoginController extends Controller
 
             // ¿Es alguien del equipo Equiterm (usuario del panel, cualquier rol)? Entra por esta misma
             // pantalla y va directo al panel: ya no hay enlace aparte en el footer ni en la página.
-            if (Auth::guard('web')->attempt($credentials, $request->boolean('remember'))) {
+            // Un usuario suspendido no entra; se avisa solo si la contraseña era correcta.
+            $suspended = false;
+            $notSuspended = function (User $user) use (&$suspended) {
+                return ! ($suspended = $user->isSuspended());
+            };
+
+            if (Auth::guard('web')->attemptWhen($credentials, $notSuspended, $request->boolean('remember'))) {
                 RateLimiter::clear($throttleKey);
                 $request->session()->regenerate();
 
@@ -73,7 +80,9 @@ class LoginController extends Controller
             RateLimiter::hit($throttleKey);
 
             throw ValidationException::withMessages([
-                'email' => trans('auth.failed'),
+                'email' => $suspended
+                    ? 'Tu cuenta está suspendida. Contacta al administrador.'
+                    : trans('auth.failed'),
             ]);
         }
 

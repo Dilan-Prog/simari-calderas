@@ -33,8 +33,8 @@ class AuthController extends Controller
             return response()->json(['message' => 'Credenciales incorrectas'], 422);
         }
 
-        // Solo se bloquea a los usuarios SUSPENDIDOS. El login web no revisa
-        // users.status y los usuarios nuevos nacen como 'inactive' por defecto,
+        // Solo se bloquea a los usuarios SUSPENDIDOS. Es el mismo criterio
+        // del login web: los usuarios nuevos nacen como 'inactive' por defecto,
         // así que exigir 'active' dejaría fuera de la app a gente que hoy sí
         // entra al panel. Solo se revela después de validar la contraseña.
         if ($user->status === 'suspended') {

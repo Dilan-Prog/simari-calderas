@@ -39,6 +39,7 @@ class Kernel extends HttpKernel
             \Illuminate\Routing\Middleware\SubstituteBindings::class,
             \App\Http\Middleware\SecurityHeaders::class,
             \App\Http\Middleware\KeepEmbedMode::class,
+            \App\Http\Middleware\EnsureUserNotSuspended::class,
         ],
 
         'api' => [
