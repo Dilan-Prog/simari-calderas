@@ -463,6 +463,19 @@ function initInvoiceToggle() {
     }
 }
 
+// Cómo guardan el estado los navegadores en sus direcciones ("Mor.", "Q.R.",
+// "México") cuando no basta con comparar el inicio del nombre. Sin acentos,
+// puntos ni espacios.
+const ESTADO_ALIASES = {
+    bc: 'Baja California', bcn: 'Baja California', bcs: 'Baja California Sur',
+    cdmx: 'Ciudad de México', df: 'Ciudad de México', distritofederal: 'Ciudad de México', mexicocity: 'Ciudad de México',
+    mexico: 'Estado de México', mex: 'Estado de México', edomex: 'Estado de México', edodemexico: 'Estado de México', edodemex: 'Estado de México',
+    ags: 'Aguascalientes', chis: 'Chiapas', dgo: 'Durango', gto: 'Guanajuato', gro: 'Guerrero', hgo: 'Hidalgo',
+    nl: 'Nuevo León', qro: 'Querétaro', qr: 'Quintana Roo', qroo: 'Quintana Roo', slp: 'San Luis Potosí',
+    tamps: 'Tamaulipas', tlax: 'Tlaxcala', coahuiladezaragoza: 'Coahuila', michoacandeocampo: 'Michoacán',
+    veracruzdeignaciodelallave: 'Veracruz', queretarodearteaga: 'Querétaro',
+};
+
 function initSearchableCombos() {
     document.querySelectorAll('[data-combo]').forEach((wrap) => {
         const input = wrap.querySelector('[data-combo-input]');
@@ -472,34 +485,109 @@ function initSearchableCombos() {
 
         const options = Array.prototype.slice.call(list.querySelectorAll('.checkout-form__combo-option'));
 
+        // Sin acentos ni mayúsculas: "queretaro" encuentra "Querétaro".
+        const normalize = (text) => text.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        let active = null; // opción resaltada: la que eligen Enter y Tab
+
+        function setActive(opt) {
+            if (active) active.classList.remove('is-active');
+            active = opt || null;
+            if (active) {
+                active.classList.add('is-active');
+                active.scrollIntoView({ block: 'nearest' });
+            }
+        }
+
+        // La opción a la que equivale el texto, solo si no hay duda: abreviatura
+        // conocida, nombre exacto o el único que empieza así ("Mor." = Morelos).
+        const compact = (text) => normalize(text).replace(/[.\s]/g, '');
+        function resolve(text) {
+            const q = compact(text);
+            if (!q) return null;
+            const alias = wrap.dataset.combo === 'estado' && Object.hasOwn(ESTADO_ALIASES, q) ? compact(ESTADO_ALIASES[q]) : q;
+            const exact = options.find((opt) => compact(opt.textContent) === alias);
+            if (exact) return exact;
+            const starts = q.length >= 3 ? options.filter((opt) => compact(opt.textContent).startsWith(q)) : [];
+            return starts.length === 1 ? starts[0] : null;
+        }
+
+        function choose(opt) {
+            input.value = opt.dataset.label || opt.dataset.value;
+            if (hidden) hidden.value = opt.dataset.value;
+
+            // Asignar .value no dispara 'input': si el campo venía marcado en
+            // rojo por validateShippingForm(), se limpia aquí.
+            if (wrap.classList.contains('has-error')) {
+                wrap.classList.remove('has-error');
+                const errorEl = wrap.querySelector('.checkout-field-error');
+                if (errorEl) errorEl.textContent = '';
+            }
+        }
+
+        const visibleOptions = () => options.filter((opt) => opt.style.display !== 'none');
+
         function filter() {
-            const q = input.value.trim().toLowerCase();
+            const q = normalize(input.value);
+            const match = resolve(input.value);
             options.forEach((opt) => {
-                opt.style.display = opt.textContent.toLowerCase().indexOf(q) !== -1 ? '' : 'none';
+                opt.style.display = opt === match || normalize(opt.textContent).indexOf(q) !== -1 ? '' : 'none';
             });
+
+            // Se resalta la mejor coincidencia: la segura, luego la que
+            // empieza igual ("baja california" no es Baja California Sur) y si
+            // no, la primera. Sin texto no se resalta nada.
+            const visible = q ? visibleOptions() : [];
+            setActive(
+                match
+                || visible.find((opt) => normalize(opt.textContent).startsWith(q))
+                || visible[0]
+            );
         }
 
         input.addEventListener('focus', () => { filter(); wrap.classList.add('is-open'); });
+        input.addEventListener('keydown', (e) => {
+            if (e.isComposing) return;
+            const isOpen = wrap.classList.contains('is-open');
+
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                wrap.classList.add('is-open');
+                const visible = visibleOptions();
+                if (!visible.length) return;
+                const step = e.key === 'ArrowDown' ? 1 : -1;
+                const from = active ? visible.indexOf(active) : (step === 1 ? -1 : 0);
+                setActive(visible[(from + step + visible.length) % visible.length]);
+            } else if (e.key === 'Enter' && isOpen) {
+                e.preventDefault(); // con la lista abierta, Enter elige; no envía el formulario
+                if (active) active.click();
+            } else if (e.key === 'Tab') {
+                if (isOpen && active) active.click();
+                wrap.classList.remove('is-open');
+            } else if (e.key === 'Escape') {
+                wrap.classList.remove('is-open');
+            }
+        });
         input.addEventListener('input', () => {
             filter();
+            // El autocompletado del navegador llena el campo sin enfocarlo:
+            // ahí no se abre la lista.
+            if (document.activeElement === input) wrap.classList.add('is-open');
             if (hidden) hidden.value = ''; // el usuario está escribiendo, invalida la selección previa hasta que elija de nuevo
         });
+        // Al autocompletar el navegador o al salir del campo. No cierra la
+        // lista: el clic sobre otra opción todavía está por llegar.
+        const settle = () => {
+            const match = resolve(input.value);
+            if (match) choose(match);
+        };
+        input.addEventListener('change', settle);
+        input.addEventListener('blur', settle);
+        settle(); // dirección guardada con abreviatura
 
         options.forEach((opt) => {
             opt.addEventListener('click', () => {
-                input.value = opt.dataset.label || opt.dataset.value;
-                if (hidden) hidden.value = opt.dataset.value;
+                choose(opt);
                 wrap.classList.remove('is-open');
-
-                // Elegir del dropdown no dispara 'input' (solo se asigna
-                // .value directo) -- si el campo venía marcado en rojo por
-                // validateShippingForm(), esto lo limpia igual que si
-                // hubiera escrito.
-                if (wrap.classList.contains('has-error')) {
-                    wrap.classList.remove('has-error');
-                    const errorEl = wrap.querySelector('.checkout-field-error');
-                    if (errorEl) errorEl.textContent = '';
-                }
             });
         });
 

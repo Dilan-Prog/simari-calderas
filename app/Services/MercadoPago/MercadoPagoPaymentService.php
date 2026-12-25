@@ -66,6 +66,17 @@ class MercadoPagoPaymentService
     }
 
     /**
+     * ¿El rol tiene las credenciales que necesita para cobrar? Tarjeta ("api")
+     * usa Public Key (navegador) y Access Token (servidor); Checkout Pro solo
+     * Access Token. Sin ellas la tienda no ofrece esa forma de pago.
+     */
+    public static function isReady(string $role): bool
+    {
+        return filled(config("services.mercadopago.{$role}.access_token"))
+            && ($role !== 'api' || filled(self::publicKeyFor($role)));
+    }
+
+    /**
      * Intenta obtener un pago probando cada rol configurado, en orden,
      * hasta que uno tenga acceso -- usado cuando no se sabe de antemano
      * bajo qué Aplicación se creó el pago (notificaciones webhook,

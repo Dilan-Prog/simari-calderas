@@ -16,9 +16,7 @@
 
     // Detecta cuál (si acaso) de los métodos ya cargados es Mercado Pago --
     // mismo criterio que CheckoutController::confirm() usa para ramificar.
-    $mercadoPagoMethodId = optional($paymentMethods->first(function ($m) {
-        return in_array($m->type, ['pasarela', 'digital'], true) && ($m->details['processor'] ?? null) === 'mercadopago';
-    }))->id;
+    $mercadoPagoMethodId = optional($paymentMethods->first(fn ($m) => $m->isMercadoPago()))->id;
 @endphp
 
 @section('title', 'Finalizar pedido — Equiterm Industries')
@@ -346,7 +344,7 @@
                                 <div class="checkout-form__section-label">Dirección de entrega</div>
                                 <div class="checkout-form__grid checkout-form__grid--tight">
                                     <div class="checkout-field checkout-form__span2">
-                                        <input type="text" name="shipping_postal_code" id="shippingPostalCode" maxlength="5" inputmode="numeric" required placeholder="Código postal"
+                                        <input type="text" name="shipping_postal_code" autocomplete="postal-code" id="shippingPostalCode" maxlength="5" inputmode="numeric" required placeholder="Código postal"
                                             pattern="\d{5}" title="El código postal debe tener exactamente 5 dígitos."
                                             value="{{ old('shipping_postal_code', $prefill->postal_code ?? '') }}">
                                         <div class="checkout-form__hint" id="shippingCpHint">Escribe tu código postal para habilitar el resto de la dirección.</div>
@@ -365,21 +363,21 @@
                                     </div>
 
                                     <div class="checkout-field">
-                                        <input type="text" name="shipping_city" maxlength="100" required placeholder="Ciudad" data-cp-gated
+                                        <input type="text" name="shipping_city" autocomplete="address-level2" maxlength="100" required placeholder="Ciudad" data-cp-gated
                                             pattern="[A-Za-zÀ-ÖØ-öø-ÿÑñ\s.,'-]+" title="Solo letras, espacios y puntuación básica (. , ' -)."
                                             value="{{ old('shipping_city', $prefill->city ?? '') }}">
                                         <span class="checkout-field-error" data-error-for="shipping_city"></span>
                                     </div>
 
                                     <div class="checkout-field">
-                                        <input type="text" name="shipping_address_line2" maxlength="255" required placeholder="Colonia" data-cp-gated
+                                        <input type="text" name="shipping_address_line2" autocomplete="address-level3" maxlength="255" required placeholder="Colonia" data-cp-gated
                                             pattern="[A-Za-zÀ-ÖØ-öø-ÿÑñ0-9\s.,#'-]+" title="Letras, números y puntuación básica (. , # ' -)."
                                             value="{{ old('shipping_address_line2', $prefill->address_line2 ?? '') }}">
                                         <span class="checkout-field-error" data-error-for="shipping_address_line2"></span>
                                     </div>
 
                                     <div class="checkout-field checkout-form__span2">
-                                        <input type="text" name="shipping_address_line1" maxlength="255" required placeholder="Calle y número" data-cp-gated
+                                        <input type="text" name="shipping_address_line1" autocomplete="address-line1" maxlength="255" required placeholder="Calle y número" data-cp-gated
                                             pattern="[A-Za-zÀ-ÖØ-öø-ÿÑñ0-9\s.,#'\/-]+" title="Letras, números y puntuación básica (. , # ' / -)."
                                             value="{{ old('shipping_address_line1', $prefill->address_line1 ?? '') }}">
                                         <span class="checkout-field-error" data-error-for="shipping_address_line1"></span>
@@ -534,7 +532,7 @@
                                      radios de aquí evita ese anidamiento por completo. --}}
                                 <form method="POST" action="{{ route('checkout.confirm') }}" id="paymentForm" data-mp-method-id="{{ $mercadoPagoMethodId }}">
                                     @csrf
-                                    <input type="hidden" name="mp_payment_flow" id="mpPaymentFlow" value="card">
+                                    <input type="hidden" name="mp_payment_flow" id="mpPaymentFlow" value="{{ $mpCardReady ? 'card' : 'checkout_pro' }}">
                                 </form>
 
                                 <div id="paymentMethodsWrap">
@@ -553,6 +551,7 @@
                                                     ]);
                                                 @endphp
 
+                                                @if ($mpCardReady)
                                                 {{-- TARJETA: Mercado Pago Checkout API vía CardForm/Secure
                                                      Fields (mercadopago-checkout.js) -- número, vencimiento y
                                                      CVV quedan dentro de iframes seguros de MP, el resto del
@@ -601,13 +600,16 @@
                                                     </div>
                                                 </div>
 
+                                                @endif
+
+                                                @if ($mpCheckoutProReady)
                                                 {{-- MERCADO PAGO (Checkout Pro): Wallet/Efectivo/Transferencia/
                                                      Mercado Crédito -- 100% redirect al entorno hospedado de
                                                      MP (checkoutPro(), ya probado en vivo). Nunca comparte
                                                      formulario con la Tarjeta de arriba. --}}
                                                 <div class="checkout-payment-method-group">
                                                     <label class="checkout-payment-method checkout-payment-method--split{{ $cartWouldSplitMsi ? ' checkout-payment-method--disabled' : '' }}">
-                                                        <input type="radio" name="payment_method_id" form="paymentForm" value="{{ $method->id }}" required data-mp-radio data-mp-flow="checkout_pro" {{ $cartWouldSplitMsi ? 'disabled' : '' }}>
+                                                        <input type="radio" name="payment_method_id" form="paymentForm" value="{{ $method->id }}" {{ $loop->first && ! $mpCardReady ? 'checked' : '' }} required data-mp-radio data-mp-flow="checkout_pro" {{ $cartWouldSplitMsi ? 'disabled' : '' }}>
                                                         <div class="checkout-payment-method__main">
                                                             <div class="checkout-payment-method__name-row">
                                                                 <div class="checkout-payment-method__name">Mercado Pago</div>
@@ -661,6 +663,7 @@
                                                         </div>
                                                     @endunless
                                                 </div>
+                                                @endif
                                             @continue
                                             @endif
                                             <div class="checkout-payment-method-group">

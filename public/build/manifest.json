@@ -286,7 +286,7 @@
     "isEntry": true
   },
   "resources/css/frontend/shop/checkout.css": {
-    "file": "assets/checkout-BzvBLJA2.css",
+    "file": "assets/checkout-C5McFE7p.css",
     "src": "resources/css/frontend/shop/checkout.css",
     "isEntry": true
   },
@@ -700,7 +700,7 @@
     ]
   },
   "resources/js/frontend/shop/checkout-accordion.js": {
-    "file": "assets/checkout-accordion-f--k0Nei.js",
+    "file": "assets/checkout-accordion-nLeHJEFa.js",
     "name": "checkout-accordion",
     "src": "resources/js/frontend/shop/checkout-accordion.js",
     "isEntry": true

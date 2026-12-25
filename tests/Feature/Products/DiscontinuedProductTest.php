@@ -239,6 +239,7 @@ class DiscontinuedProductTest extends TestCase
 
     public function test_tampoco_se_cobra_el_pedido_ya_abierto_en_mercado_pago(): void
     {
+        config(['services.mercadopago.api.access_token' => 'TEST-a', 'services.mercadopago.api.public_key' => 'TEST-p', 'services.mercadopago.checkout_pro.access_token' => 'TEST-c']);
         $method = $this->method(['processor' => 'mercadopago']);
         $p = $this->makeProduct();
         $this->cartWith($p);
