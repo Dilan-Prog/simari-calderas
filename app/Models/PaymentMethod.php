@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use App\Services\MercadoPago\MercadoPagoPaymentService;
 use App\Support\UploadPath;
 use App\Traits\LogsActivity;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 
 /**
  * Catálogo de métodos de pago del admin (transferencia, efectivo contra
@@ -44,6 +46,25 @@ class PaymentMethod extends Model
     protected static function logEntityType(): string
     {
         return 'payment_method';
+    }
+
+    public function isMercadoPago(): bool
+    {
+        return in_array($this->type, ['pasarela', 'digital'], true)
+            && ($this->details['processor'] ?? null) === 'mercadopago';
+    }
+
+    /**
+     * Métodos que la tienda puede ofrecer: los activos, sin Mercado Pago
+     * mientras ninguna de sus dos aplicaciones tenga credenciales.
+     */
+    public static function availableInShop(): Collection
+    {
+        $mercadoPagoReady = MercadoPagoPaymentService::isReady('api') || MercadoPagoPaymentService::isReady('checkout_pro');
+
+        return static::where('is_active', true)->orderBy('sort_order')->orderBy('name')->get()
+            ->reject(fn (self $method) => $method->isMercadoPago() && ! $mercadoPagoReady)
+            ->values();
     }
 
     public function getLogoUrlAttribute(?string $value): ?string

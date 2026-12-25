@@ -650,7 +650,8 @@
     color: #141516;
     cursor: pointer;
 }
-.checkout-form__combo-option:hover { background: #fff2e9; color: var(--secondary-color); }
+.checkout-form__combo-option:hover,
+.checkout-form__combo-option.is-active { background: #fff2e9; color: var(--secondary-color); }
 
 .checkout-form__checkbox {
     display: flex;

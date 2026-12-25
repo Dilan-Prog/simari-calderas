@@ -10,6 +10,7 @@ use App\Models\PaymentMethod;
 use App\Models\Products;
 use App\Models\StoreOrder;
 use App\Models\StoreOrderItem;
+use App\Services\MercadoPago\MercadoPagoPaymentService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -132,7 +133,7 @@ class CheckoutController extends Controller
         // Precarga: dirección default del cliente si existe, si no la primera.
         $prefill = $addresses->firstWhere('is_default', true) ?? $addresses->first();
 
-        $paymentMethods = PaymentMethod::where('is_active', true)->orderBy('sort_order')->get();
+        $paymentMethods = PaymentMethod::availableInShop();
 
         // La opción "Mercado Pago" (Checkout Pro) se deshabilita de antemano
         // cuando el carrito ya mezcla productos con/sin MSI -- ese caso
@@ -141,6 +142,15 @@ class CheckoutController extends Controller
         // clic muerto: sin esto, el radio se vería seleccionable y solo al
         // confirmar aparecería el 422.
         $cartWouldSplitMsi = $this->cartHasMixedMsiProducts($cart);
+
+        // Cada opción de Mercado Pago se muestra solo si su aplicación tiene
+        // credenciales. Checkout Pro no puede cobrar un carrito mezclado: sin
+        // Tarjeta como alternativa no se muestra (en vez de deshabilitada).
+        $mpCardReady = MercadoPagoPaymentService::isReady('api');
+        $mpCheckoutProReady = MercadoPagoPaymentService::isReady('checkout_pro') && ($mpCardReady || ! $cartWouldSplitMsi);
+        if (! $mpCardReady && ! $mpCheckoutProReady) {
+            $paymentMethods = $paymentMethods->reject(fn (PaymentMethod $method) => $method->isMercadoPago())->values();
+        }
 
         $termsUrl = route('terms-of-service');
         $usoCfdiOptions = self::USO_CFDI_OPTIONS;
@@ -159,7 +169,7 @@ class CheckoutController extends Controller
         return view('frontend.shop.checkout.index', compact(
             'cart', 'subtotal', 'taxTotal', 'shippingTotal', 'freeShippingProgress', 'summary',
             'customer', 'addresses', 'prefill', 'termsUrl', 'usoCfdiOptions', 'regimenFiscalOptions', 'estadosMexico',
-            'paymentMethods', 'shippingCompleted', 'cartWouldSplitMsi', 'deliveryEstimateLabel'
+            'paymentMethods', 'shippingCompleted', 'cartWouldSplitMsi', 'mpCardReady', 'mpCheckoutProReady', 'deliveryEstimateLabel'
         ));
     }
 
@@ -357,8 +367,20 @@ class CheckoutController extends Controller
         ]);
 
         $paymentMethod = PaymentMethod::find($data['payment_method_id']);
-        $isMercadoPago = $paymentMethod && in_array($paymentMethod->type, ['pasarela', 'digital'], true)
-            && ($paymentMethod->details['processor'] ?? null) === 'mercadopago';
+        $isMercadoPago = (bool) $paymentMethod?->isMercadoPago();
+        $mpFlow = $data['mp_payment_flow'] ?? 'card';
+
+        // Se revisa ANTES de crear el pedido: si no, el cliente se quedaba con
+        // el carrito vacío y un pedido que no podía pagar.
+        if ($isMercadoPago && ! MercadoPagoPaymentService::isReady($mpFlow === 'card' ? 'api' : 'checkout_pro')) {
+            $notice = $mpFlow === 'card'
+                ? 'El pago con tarjeta no está disponible en este momento. Elige otra forma de pago o contáctanos.'
+                : 'El pago con Mercado Pago no está disponible en este momento. Elige otra forma de pago o contáctanos.';
+
+            return $request->wantsJson()
+                ? response()->json(['message' => $notice], 503)
+                : redirect()->route('checkout.index')->with('error', $notice);
+        }
 
         // Tarjeta (auto-arranca al abrir la sección de Pago, ver
         // maybeAutoStartMercadoPago() en checkout-accordion.js) ya
@@ -433,8 +455,6 @@ class CheckoutController extends Controller
             }
             session(['checkout.mp_order_id' => $storeOrder->id]);
 
-            $mpFlow = $data['mp_payment_flow'] ?? 'card';
-
             // Flujo "Mercado Pago" (Wallet/Efectivo/Transferencia/Mercado
             // Crédito): 100% delegado a Checkout Pro -- ya NO se ofrece como
             // link secundario bajo la tarjeta, es su propio radio. Solo
@@ -482,24 +502,9 @@ class CheckoutController extends Controller
             // deshabilitado, fetch fallido antes de llegar aquí, etc.) --
             // checkout.payment.mercadopago sigue existiendo y sirviendo esta
             // misma orden.
-            $cardPublicKey = \App\Services\MercadoPago\MercadoPagoPaymentService::publicKeyFor('api');
-
-            // Sin esto, un rol "api" (Checkout API/Tarjeta) sin Public Key
-            // configurada en /admin/integraciones (o su .env de respaldo)
-            // hacía que new MercadoPago(null) fallara en silencio del lado
-            // del cliente: los 3 campos de tarjeta se quedaban como <div>
-            // vacíos para siempre, sin ningún mensaje -- parecía que el
-            // checkout entero estaba roto en vez de solo faltar una
-            // credencial por configurar.
-            if ($request->wantsJson() && blank($cardPublicKey)) {
-                return response()->json([
-                    'message' => 'El pago con tarjeta no está disponible en este momento (falta configurar Mercado Pago). Intenta con la otra opción de pago o contáctanos.',
-                ], 503);
-            }
-
             if ($request->wantsJson()) {
                 return response()->json([
-                    'publicKey' => $cardPublicKey,
+                    'publicKey' => MercadoPagoPaymentService::publicKeyFor('api'),
                     'retryOnly' => null,
                     // CardForm necesita un email de payer para tokenizar
                     // (cardholderEmail, campo oculto no sensible) -- el

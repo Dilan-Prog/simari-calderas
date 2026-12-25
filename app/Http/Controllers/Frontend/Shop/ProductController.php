@@ -52,10 +52,7 @@ class ProductController extends Controller
         $blocksStack = $blocks['stack'];
         $blocksSidebar = $blocks['sidebar'];
 
-        $paymentMethods = PaymentMethod::where('is_active', true)
-            ->orderBy('sort_order')
-            ->orderBy('name')
-            ->get();
+        $paymentMethods = PaymentMethod::availableInShop();
 
         return view('frontend.shop.product.show', compact(
             'product', 'specifications', 'sections', 'blocksStack', 'blocksSidebar', 'paymentMethods'
