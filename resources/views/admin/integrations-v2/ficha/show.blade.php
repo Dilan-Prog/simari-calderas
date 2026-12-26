@@ -96,6 +96,7 @@
         </div>
     </div>
 </x-sap.page>
+@include('admin.integrations-v2._tour')
 
 <script>window.SAP_TABLE_EXPORT_URL = @json(route('admin.sap.table-export'));</script>
 <script>window.INTEGRATIONS_FICHA = @json($config, JSON_UNESCAPED_UNICODE);</script>

@@ -206,4 +206,12 @@ class PaymentMethodsV2Test extends TestCase
         $this->assertStringContainsString('metodos-pago-v2', $node['url']);
         $this->assertCount(4, $node['actions']);
     }
+
+    public function test_recorrido_en_la_hoja_y_en_la_ficha(): void
+    {
+        $this->actingAs($this->makeAdmin());
+        foreach (['admin.payment-methods-v2.index', 'admin.payment-methods-v2.create'] as $name) {
+            $this->get(route($name))->assertOk()->assertSeeInOrder(['data-sap-tour', 'id="eqNotifBtn"', 'id="sapTourData"'], false);
+        }
+    }
 }

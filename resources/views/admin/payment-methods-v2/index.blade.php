@@ -181,6 +181,7 @@
 
     @include('admin.payment-methods-v2._delete')
 </x-sap.page>
+@include('admin.payment-methods-v2._tour')
 @endsection
 
 @push('scripts')
