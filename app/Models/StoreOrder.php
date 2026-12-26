@@ -18,7 +18,7 @@ class StoreOrder extends Model
 {
     use LogsActivity;
 
-    /** El siguiente cambio de estatus no avisa por correo (no se guarda). Ver CartController::restoreDraftOrderIfAny(). */
+    /** El siguiente cambio de estatus no avisa por correo (no se guarda). Ver App\Actions\ReturnStoreOrderToCart. */
     public bool $skipStatusEmail = false;
 
     protected $fillable = [
@@ -117,6 +117,17 @@ class StoreOrder extends Model
             && in_array($payment->status, ['pending', 'rejected', 'cancelled'], true)
             && (($last['status'] ?? null) !== 'action_required' || ($last['status_detail'] ?? null) === 'waiting_retry')
             && MercadoPagoPaymentService::isReady('checkout_pro');
+    }
+
+    /** Datos de envío y factura del pedido, como los guarda el checkout en session('checkout.shipping'). */
+    public function checkoutShipping(): array
+    {
+        return $this->only([
+            'contact_name', 'contact_email', 'contact_phone',
+            'shipping_address_line1', 'shipping_address_line2', 'shipping_reference',
+            'shipping_city', 'shipping_state', 'shipping_postal_code',
+            'requires_invoice', 'rfc', 'uso_cfdi', 'razon_social', 'regimen_fiscal', 'cp_fiscal', 'tax_certificate_path',
+        ]);
     }
 
     // Folio "PW-YYYY-XXXX" ("Pedido Web") — mismo patrón que

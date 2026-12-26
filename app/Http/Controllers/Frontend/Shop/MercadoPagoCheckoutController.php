@@ -4,12 +4,16 @@ namespace App\Http\Controllers\Frontend\Shop;
 
 use App\Actions\AdvanceMercadoPagoPaymentStatus;
 use App\Actions\ReconcileStoreOrderPaymentStatus;
+use App\Actions\ReturnStoreOrderToCart;
 use App\Http\Controllers\Controller;
+use App\Models\Cart;
 use App\Models\MercadoPagoPayment;
+use App\Models\PaymentMethod;
 use App\Models\Products;
 use App\Models\StoreOrder;
 use App\Services\MercadoPago\MercadoPagoPaymentService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Throwable;
@@ -369,7 +373,67 @@ class MercadoPagoCheckoutController extends Controller
         return response()->view('frontend.shop.checkout.payment-incomplete', [
             'storeOrder' => $order->load('items.product.images'),
             'payment'    => $order->payments->first(),
+            // Sin otra forma de pago que ofrecer, el botón no llevaría a nada.
+            'canChangeMethod' => MercadoPagoPaymentService::isReady('api')
+                || PaymentMethod::availableInShop((float) $order->total)->contains(fn (PaymentMethod $m) => ! $m->isMercadoPago()),
         ])->header('Cache-Control', 'no-store, private');
+    }
+
+    /**
+     * «Cambiar método de pago» de incomplete(): los artículos y la dirección
+     * vuelven al checkout, abierto en Método de pago, y el pedido sin pagar se
+     * cancela. Antes se le pregunta a Mercado Pago: si ya se pagó (otra pestaña,
+     * aviso que no llegó), elegir otra forma lo cobraría dos veces.
+     */
+    public function changeMethod(StoreOrder $order)
+    {
+        abort_unless(session('checkout.mp_order_id') === $order->id, 404);
+
+        if (! $order->canRetryCheckoutPro()) {
+            return redirect()->route('checkout.payment.mercadopago.thanks', $order->order_number);
+        }
+
+        $payment = $order->payments->first();
+
+        if ($mpOrderId = $payment->mp_preference_id) {
+            try {
+                $service = new MercadoPagoPaymentService('checkout_pro');
+                $result = $service->fetchOrder($mpOrderId);
+            } catch (Throwable $e) {
+                report($e);
+
+                return redirect()->route('checkout.payment.mercadopago.incomplete', $order->order_number)
+                    ->with('error', 'No pudimos revisar tu pago con Mercado Pago. Espera un momento e intenta de nuevo.');
+            }
+
+            $mpStatus = $result['raw']['status'] ?? null;
+            $waitingPayment = $mpStatus === 'action_required' && $result['status_detail'] !== 'waiting_retry';
+
+            // Pagado, en revisión o con ficha de OXXO/SPEI: thanks() lo registra y lo explica.
+            if ($waitingPayment || in_array($result['status'], ['approved', 'in_process'], true)) {
+                return redirect()->route('checkout.payment.mercadopago.thanks', [$order->order_number, 'order_id' => $mpOrderId]);
+            }
+
+            if (in_array($mpStatus, ['created', 'action_required'], true)) {
+                try {
+                    $service->cancelOrder($mpOrderId);
+                } catch (Throwable $e) {
+                    report($e); // no detiene al cliente; el cobro se conserva abajo por si llegara un pago tardío
+                }
+            }
+        }
+
+        $cart = Cart::firstOrCreate(['session_id' => session()->getId()], ['customer_id' => Auth::guard('customer')->id()]);
+
+        if (! (new ReturnStoreOrderToCart())($order, $cart, 'Cancelado en automático: el cliente eligió cambiar la forma de pago -- sus artículos volvieron al carrito.')) {
+            return redirect()->route('checkout.payment.mercadopago.thanks', $order->order_number);
+        }
+
+        (new AdvanceMercadoPagoPaymentStatus())($payment, 'cancelled', 'El cliente eligió cambiar la forma de pago.', 'checkout');
+        session()->forget('checkout.mp_order_id');
+        session(['checkout.shipping' => $order->checkoutShipping()]);
+
+        return redirect()->route('checkout.index');
     }
 
     /**
