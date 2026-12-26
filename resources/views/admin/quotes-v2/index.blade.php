@@ -220,6 +220,7 @@
         </div>
     </div>
 </x-sap.page>
+@include('admin.quotes-v2._tour')
 @endsection
 
 @push('scripts')

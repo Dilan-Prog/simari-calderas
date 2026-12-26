@@ -2,7 +2,7 @@
     Recorrido guiado de una pantalla SAP. Pone el botón «Recorrido» en el header, a la izquierda de las notificaciones.
     steps: [['sel' => selector CSS | 'col' => título de columna de la hoja, 'title' =>, 'text' =>]]. Sin sel ni col, la
     tarjeta sale al centro. Los pasos cuyo elemento no existe o está oculto (permisos, modo, tipo) se omiten; si está en
-    otra pestaña, la abre. next: ['label', 'url'] en el último paso sigue el recorrido en otra pantalla (?recorrido=1).
+    otra pestaña, la abre; show = selector de lo que se ilumina si aparece al abrirla. next: ['label', 'url'] en el último paso sigue el recorrido en otra pantalla (?recorrido=1).
 --}}
 @props(['steps' => [], 'next' => null])
 

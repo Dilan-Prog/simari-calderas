@@ -123,4 +123,22 @@ class SwitchTest extends TestCase
         $this->enableQuotesV2();
         $this->assertTrue(\App\Support\SapQuotesUi::enabled($admin));
     }
+
+    public function test_recorrido_en_la_hoja_y_en_el_documento(): void
+    {
+        $admin = $this->makeAdmin();
+        $q = $this->makeQuote([], $admin);
+        $this->actingAs($admin);
+        $urls = [route('admin.quotes-v2.index') => 'Seguir en Crear', route('admin.quotes-v2.create') => 'Guardar borrador', route('admin.quotes-v2.show', $q) => 'La cotización', route('admin.quotes-v2.edit', $q) => 'Cambiar estado'];
+        foreach ($urls as $url => $text) {
+            $html = $this->get($url)->assertOk()->assertSeeInOrder(['data-sap-tour', 'id="eqNotifBtn"', 'id="sapTourData"', $text], false)->getContent();
+            // Cada pestaña del documento tiene su paso.
+            preg_match_all('/data-qd-panel="([a-z]+)"/', $html, $panels);
+            preg_match('/id="sapTourData">(.*?)<\/script>/s', $html, $m);
+            $sels = array_column(json_decode($m[1], true)['steps'], 'sel');
+            foreach (array_unique($panels[1]) as $panel) {
+                $this->assertContains('[data-qd-panel="' . $panel . '"]', $sels);
+            }
+        }
+    }
 }
