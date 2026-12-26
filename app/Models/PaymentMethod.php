@@ -82,6 +82,16 @@ class PaymentMethod extends Model
             ->values();
     }
 
+    /** Meses sin intereses marcados en Métodos de Pago, de menor a mayor. Vacío = no se anuncian en la tienda. */
+    public function msiMonths(): array
+    {
+        if (! in_array($this->type, ['pasarela', 'digital'], true)) {
+            return [];
+        }
+
+        return collect($this->details['msi'] ?? [])->map(fn ($m) => (int) $m)->filter(fn (int $m) => $m > 1)->unique()->sort()->values()->all();
+    }
+
     public function getLogoUrlAttribute(?string $value): ?string
     {
         return UploadPath::url($value);

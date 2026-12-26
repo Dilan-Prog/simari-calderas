@@ -81,6 +81,30 @@ class MercadoPagoAvailabilityTest extends TestCase
         $this->get(route('checkout.index'))->assertOk()->assertDontSee(self::PRO, false)->assertSee('Transferencia SPEI');
     }
 
+    public function test_meses_sin_intereses_salen_de_la_configuracion(): void
+    {
+        $this->keys(null, null, 'TEST-c');
+        $this->cart(true);
+        $product = \App\Models\Products::first();
+        $see = function (array $months, ?string $label) use ($product) {
+            $this->mp->update(['details' => ['processor' => 'mercadopago', 'msi' => $months]]);
+            $shop = $this->get(route('checkout.index'))->assertOk()->assertSee(self::PRO, false);
+            $page = $this->get(route('product.show', $product->slug))->assertOk();
+            foreach ([$shop, $page] as $res) {
+                $label ? $res->assertSee($label) : $res->assertDontSee('sin intereses')->assertDontSee('Meses sin intereses');
+            }
+
+            return $shop;
+        };
+
+        $see([], null);
+        $see(['6', '3'], 'Hasta 6 meses sin intereses')->assertSeeInOrder(['3 pagos de', '6 pagos de'])->assertDontSee('9 pagos de')->assertDontSee('12 pagos de');
+        $see([3], '3 meses sin intereses')->assertDontSee('Hasta 3 meses');
+
+        $product->forceFill(['accepts_msi' => false])->save();
+        $see([3, 6], null);
+    }
+
     public function test_contacto_valida_telefono_correo_y_estado(): void
     {
         $this->cart();
