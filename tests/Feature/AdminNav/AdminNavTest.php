@@ -245,10 +245,13 @@ class AdminNavTest extends TestCase
         $this->assertNull($byKey['ecommerce.products']['status']);
         $this->assertNull($byKey['ventas.quotes']['status']);
         $this->assertNull($byKey['ventas.sales-products']['status']);
+        $this->assertNull($byKey['ecommerce.redirects']['status']);
+        $this->assertNull($byKey['ecommerce.product-reviews']['status']);
         $this->assertSame('pendiente', $byKey['ecommerce.categories']['status']);
         $this->assertSame('pendiente', $byKey['ventas.clients']['status']);
         $flat = array_column(app(AdminNav::class)->flat($admin), 'key');
         $this->assertContains('ventas.quotes.create', $flat);
+        $this->assertContains('ecommerce.redirects.create', $flat);
         $this->assertNotContains('ecommerce.categories.create', $flat, 'Un módulo pendiente no ofrece acciones extra');
 
         // Al encender Clientes v2, Clientes vuelve a ofrecerse (apuntando a la vista nueva).
