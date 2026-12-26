@@ -1,0 +1,117 @@
+<?php
+
+namespace Tests\Feature\Shop;
+
+use App\Models\MercadoPagoPayment;
+use App\Models\PaymentMethod;
+use App\Models\StoreOrder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use MercadoPago\Http\HttpRequest;
+use MercadoPago\SDK;
+use Tests\Concerns\CreatesCatalogFixtures;
+use Tests\TestCase;
+
+/** Regreso de Checkout Pro: solo se confirma lo que Mercado Pago dice que se pagó. */
+class MercadoPagoReturnTest extends TestCase
+{
+    use CreatesCatalogFixtures;
+    use RefreshDatabase;
+
+    private StoreOrder $order;
+    private MercadoPagoPayment $payment;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->resetCatalogState();
+        $this->withoutVite();
+        $this->withCredentials()->withCookie(config('session.cookie'), str_repeat('a', 40));
+        config([
+            'services.mercadopago.api.access_token' => null, 'services.mercadopago.api.public_key' => null,
+            'services.mercadopago.checkout_pro.access_token' => 'TEST-c',
+        ]);
+        $mp = PaymentMethod::forceCreate(['name' => 'Mercado Pago', 'type' => 'pasarela', 'is_active' => true, 'details' => ['processor' => 'mercadopago'], 'sort_order' => 1]);
+        $this->postJson('/carrito/agregar', ['product_id' => $this->makeProduct()->id, 'quantity' => 1])->assertOk();
+        $this->withSession(['checkout.shipping' => [
+            'contact_name' => 'Ana', 'contact_email' => 'ana@example.com', 'contact_phone' => '4491234567',
+            'shipping_address_line1' => 'Calle 1', 'shipping_address_line2' => 'Centro', 'shipping_city' => 'Aguascalientes',
+            'shipping_state' => 'Aguascalientes', 'shipping_postal_code' => '20000',
+        ]])->postJson(route('checkout.confirm'), ['payment_method_id' => $mp->id, 'mp_payment_flow' => 'checkout_pro'])->assertOk();
+        $this->order = StoreOrder::firstOrFail();
+        $this->payment = MercadoPagoPayment::firstOrFail();
+    }
+
+    protected function tearDown(): void
+    {
+        SDK::initialize(); // quita el transporte simulado
+        parent::tearDown();
+    }
+
+    /** Lo que contesta GET /v1/orders/{id}. country_id: el SDK consulta antes la cuenta del token. */
+    private function mercadoPagoSays(array $body): void
+    {
+        $body += ['id' => 'ORD01', 'country_id' => 'MX', 'external_reference' => $this->order->order_number . '_1'];
+        SDK::initialize();
+        // El cliente REST es protegido: se lee por reflexión.
+        $client = (new \ReflectionClass(SDK::class))->getStaticPropertyValue('_restClient');
+        $client->setHttpRequest(new class(json_encode($body)) implements HttpRequest {
+            public function __construct(private string $body) {}
+            public function setOption($name, $value) {}
+            public function execute() { return $this->body; }
+            public function getInfo($name) { return 200; }
+            public function close() {}
+            public function error() { return ''; }
+        });
+    }
+
+    private function thanks(array $query = ['payment_id' => 'null', 'collection_id' => 'null', 'order_id' => 'ORD01']): string
+    {
+        return route('checkout.payment.mercadopago.thanks', [$this->order->order_number] + $query);
+    }
+
+    private function assertNotPaid(): void
+    {
+        $this->getJson($this->thanks())->assertOk()->assertJson(['failed' => true]);
+        $this->get($this->thanks())->assertRedirect(route('checkout.index'));
+        $this->assertSame('pendiente_pago', $this->order->fresh()->status);
+    }
+
+    public function test_volver_a_la_tienda_sin_pagar_no_confirma_el_pedido(): void
+    {
+        $this->mercadoPagoSays(['status' => 'created']); // así llega la orden real, sin status_detail
+        $this->assertNotPaid();
+        $this->mercadoPagoSays(['status' => 'created', 'status_detail' => 'created', 'transactions' => ['payments' => []]]);
+        $this->assertNotPaid();
+        $this->mercadoPagoSays(['status' => 'action_required', 'status_detail' => 'waiting_retry']);
+        $this->assertNotPaid();
+    }
+
+    public function test_pago_aprobado_confirma_y_marca_pagado(): void
+    {
+        $this->mercadoPagoSays(['status' => 'processed', 'status_detail' => 'accredited']);
+        $this->getJson($this->thanks())->assertJson(['failed' => false]);
+        $this->get($this->thanks())->assertOk()->assertSee('¡Pedido confirmado!')->assertSee('Tu pago fue aprobado');
+        $this->assertSame('pagado', $this->order->fresh()->status);
+    }
+
+    public function test_pago_en_oxxo_queda_registrado_pero_no_confirmado(): void
+    {
+        $this->mercadoPagoSays(['status' => 'action_required', 'status_detail' => 'waiting_payment']);
+        $this->getJson($this->thanks())->assertJson(['failed' => false]);
+        $this->get($this->thanks())->assertOk()->assertSee('Pedido registrado, falta tu pago')->assertDontSee('¡Pedido confirmado!');
+        $this->assertSame('pendiente_pago', $this->order->fresh()->status);
+    }
+
+    public function test_el_pago_de_otro_pedido_no_sirve(): void
+    {
+        $this->mercadoPagoSays(['status' => 'processed', 'status_detail' => 'accredited', 'external_reference' => 'PW-2020-0001_1']);
+        $this->assertNotPaid();
+        $this->assertSame('pending', $this->payment->fresh()->status);
+    }
+
+    public function test_tarjeta_en_revision_no_se_da_por_fallida(): void
+    {
+        $this->payment->forceFill(['status' => 'in_process'])->save();
+        $this->get($this->thanks([]))->assertOk()->assertSee('Pedido registrado, falta tu pago');
+    }
+}

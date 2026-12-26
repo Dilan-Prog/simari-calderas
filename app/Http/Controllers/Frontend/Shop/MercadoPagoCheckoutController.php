@@ -11,6 +11,7 @@ use App\Models\StoreOrder;
 use App\Services\MercadoPago\MercadoPagoPaymentService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -239,6 +240,7 @@ class MercadoPagoCheckoutController extends Controller
                     // retorno de MP no lo indica. Se prueba cada rol
                     // configurado hasta que uno tenga acceso.
                     $result = MercadoPagoPaymentService::fetchPaymentTryingAllRoles((string) $mpPaymentId);
+                    $this->assertBelongsTo($result, $order, $payment);
 
                     $payment->forceFill([
                         'mp_payment_id'     => $result['id'],
@@ -278,6 +280,7 @@ class MercadoPagoCheckoutController extends Controller
                 if ($payment) {
                     try {
                         $result = MercadoPagoPaymentService::fetchOrderTryingAllRoles((string) $mpOrderId);
+                        $this->assertBelongsTo($result, $order, $payment);
 
                         $payment->forceFill([
                             'mp_payment_id'     => $result['id'],
@@ -308,7 +311,11 @@ class MercadoPagoCheckoutController extends Controller
                         // el cliente necesita reintentar YA, así que cuenta
                         // como fallo igual que rejected/cancelled.
                         $failed = in_array($result['status'], ['rejected', 'cancelled'], true)
-                            || $result['status_detail'] === 'waiting_retry';
+                            || $result['status_detail'] === 'waiting_retry'
+                            // Orden "created": el cliente dio «Volver a la
+                            // tienda» sin pagar. Solo "action_required" es un
+                            // pago iniciado que se completa después (OXXO/SPEI).
+                            || ($result['status'] === 'pending' && ($result['raw']['status'] ?? null) !== 'action_required');
                         $verified = true;
                     } catch (Throwable $e) {
                         report($e);
@@ -326,8 +333,9 @@ class MercadoPagoCheckoutController extends Controller
         // además el pedido no tiene ya un pago aprobado de antes (otro
         // intento, un webhook que llegó primero), no hay ninguna base para
         // decir "confirmado" -- mismo criterio ya aplicado a un rechazo real
-        // y al cierre manual del popup.
-        if (! $verified && $order->payments()->where('status', 'approved')->doesntExist()) {
+        // y al cierre manual del popup. Un cobro con tarjeta en revisión
+        // (in_process/authorized, ver charge()) sí llega aquí sin parámetros.
+        if (! $verified && $order->payments()->whereIn('status', ['approved', 'authorized', 'in_process'])->doesntExist()) {
             $failed = true;
         }
 
@@ -353,6 +361,20 @@ class MercadoPagoCheckoutController extends Controller
         return view('frontend.shop.checkout.confirmation', [
             'storeOrder' => $order->fresh(),
         ]);
+    }
+
+    /**
+     * El id viene en la URL de regreso, que cualquiera puede editar: el pago u
+     * orden debe ser de ESTE cobro. Sin esto, el pago aprobado de un pedido
+     * barato serviría para marcar como pagado otro más caro.
+     */
+    private function assertBelongsTo(array $result, StoreOrder $order, MercadoPagoPayment $payment): void
+    {
+        $expected = $order->order_number . '_' . $payment->charge_group;
+
+        if (($result['raw']['external_reference'] ?? null) !== $expected) {
+            throw new RuntimeException("La respuesta de Mercado Pago ({$result['id']}) no corresponde al cobro {$expected}.");
+        }
     }
 
     /**
