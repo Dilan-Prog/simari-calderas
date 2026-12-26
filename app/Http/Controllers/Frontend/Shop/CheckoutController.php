@@ -196,6 +196,12 @@ class CheckoutController extends Controller
             return redirect()->route('checkout.index')->with('error', 'Tu carrito está vacío.');
         }
 
+        // Teléfonos guardados o autocompletados con formato ("+52 734 103-6410"):
+        // se conservan solo los números. Con letras no pasa la validación.
+        if (is_string($request->input('contact_phone'))) {
+            $request->merge(['contact_phone' => preg_replace('/[\s\-+().]/', '', $request->input('contact_phone'))]);
+        }
+
         $data = $request->validate([
             // Validación de "dominio" (caracteres válidos por campo), no solo
             // presencia/longitud -- mismo criterio que los formularios de
@@ -204,8 +210,8 @@ class CheckoutController extends Controller
             // dato en la vida real, así el mensaje de error dice exactamente
             // qué está mal en vez de un genérico "formato inválido".
             'contact_name'            => ['required', 'string', 'max:150', 'regex:/^[\pL\s.,&\'()-]+$/u'],
-            'contact_email'           => ['required', 'email', 'max:150'],
-            'contact_phone'           => ['required', 'string', 'max:30', 'regex:/^[0-9\s\-\+\(\)]{7,30}$/'],
+            'contact_email'           => ['required', 'email', 'max:150', 'regex:/^[A-Za-z0-9._%+\'-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/'],
+            'contact_phone'           => ['required', 'string', 'digits_between:10,15'],
             'shipping_address_line1'  => ['required', 'string', 'max:255', 'regex:/^[\pL\pN\s.,#\'\/-]+$/u'],
             'shipping_address_line2'  => ['required', 'string', 'max:255', 'regex:/^[\pL\pN\s.,#\'-]+$/u'], // Colonia
             'shipping_reference'      => ['nullable', 'string', 'max:255'], // Referencias de entrega (opcional)
@@ -227,8 +233,9 @@ class CheckoutController extends Controller
             'required_if'          => 'Este campo es obligatorio.',
             'max'                  => 'Este campo es demasiado largo.',
             'contact_email.email' => 'Escribe un correo electrónico válido.',
+            'contact_email.regex' => 'Escribe un correo electrónico válido.',
             'contact_name.regex'  => 'Solo se permiten letras, espacios y los caracteres . , & \' ( ) -.',
-            'contact_phone.regex' => 'Solo números y los símbolos + - ( ), entre 7 y 30 caracteres.',
+            'contact_phone.digits_between' => 'Escribe tu teléfono solo con números, de 10 a 15 dígitos.',
             'shipping_address_line1.regex' => 'Letras, números y los caracteres . , # \' / -.',
             'shipping_address_line2.regex' => 'Letras, números y los caracteres . , # \' -.',
             'shipping_city.regex'  => 'Solo se permiten letras, espacios y los caracteres . , \' -.',

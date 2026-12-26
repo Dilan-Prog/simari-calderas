@@ -245,7 +245,7 @@ function validateShippingForm(form) {
             if (isRequired && input.files.length === 0) message = 'Este campo es obligatorio.';
         } else if (isRequired && !value) {
             message = 'Este campo es obligatorio.';
-        } else if (value && input.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+        } else if (value && input.type === 'email' && !/^[A-Za-z0-9._%+'-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(value)) {
             message = 'Escribe un correo electrónico válido.';
         } else if (value && input.hasAttribute('pattern')) {
             // Un pattern mal escrito no debe tumbar la validación de TODO el
@@ -280,6 +280,80 @@ function validateShippingForm(form) {
     return !firstInvalid;
 }
 
+/**
+ * Campos que solo admiten ciertos caracteres (data-only en la vista): lo que
+ * no va, no se escribe; si llega pegado o autocompletado, se quita. El aviso
+ * sale en el mismo <span> de error del campo y se va al seguir escribiendo.
+ * El servidor vuelve a validar (CheckoutController::storeShipping()).
+ */
+const ONLY = {
+    digits: { strip: /[^0-9]/g, message: 'Solo se permiten números.' },
+    phone: { strip: /[^0-9]/g, max: 15, message: 'Solo se permiten números.' },
+    letters: { strip: /[^\p{L}\p{M}\s.]/gu, message: 'Solo se permiten letras.' },
+    email: { strip: /[^A-Za-z0-9._%+'@-]/g, message: 'Ese carácter no va en un correo electrónico.' },
+};
+
+function cleanValue(kind, value) {
+    const rule = ONLY[kind];
+    let clean = value.replace(rule.strip, '');
+    if (kind === 'email') {
+        const at = clean.indexOf('@');
+        if (at !== -1) clean = clean.slice(0, at + 1) + clean.slice(at + 1).replace(/@/g, '');
+    }
+    return rule.max ? clean.slice(0, rule.max) : clean;
+}
+
+function cleanField(input) {
+    if (!input || !input.dataset.only) return false;
+    const clean = cleanValue(input.dataset.only, input.value);
+    if (clean === input.value) return false;
+    input.value = clean;
+    return true;
+}
+
+function initCharacterLimits() {
+    const fieldOf = (e) => (e.target instanceof HTMLInputElement && ONLY[e.target.dataset.only] ? e.target : null);
+
+    function notice(input, show) {
+        const wrap = input.closest('.checkout-field');
+        const errorEl = wrap?.querySelector('.checkout-field-error');
+        if (!errorEl) return;
+        if (show) {
+            wrap.classList.add('has-error');
+            errorEl.textContent = ONLY[input.dataset.only].message;
+        } else if (errorEl.textContent === ONLY[input.dataset.only].message) {
+            wrap.classList.remove('has-error');
+            errorEl.textContent = '';
+        }
+    }
+
+    // Una tecla que no va: no se escribe y el cursor no se mueve. Si llegan
+    // varias letras juntas (teclado predictivo), las limpia el evento input.
+    document.addEventListener('beforeinput', (e) => {
+        const input = fieldOf(e);
+        if (!input || e.inputType !== 'insertText' || !e.data || e.data.length > 1 || e.isComposing) return;
+        const second = input.dataset.only === 'email' && e.data === '@' && input.value.includes('@');
+        if (second || e.data.replace(ONLY[input.dataset.only].strip, '') !== e.data) {
+            e.preventDefault();
+            notice(input, true);
+        }
+    }, true);
+
+    // Pegado, autocompletado y teclados de celular. En captura: el campo queda
+    // limpio antes de que lo lean el buscador de estados y el código postal.
+    // Mientras se compone un acento (´ + e) no se toca.
+    ['input', 'compositionend', 'change'].forEach((type) => document.addEventListener(type, (e) => {
+        const input = fieldOf(e);
+        if (!input || e.isComposing) return;
+        const cleaned = cleanField(input);
+        if (cleaned || type === 'input') notice(input, cleaned);
+    }, true));
+    document.addEventListener('focusout', (e) => { const input = fieldOf(e); if (input) notice(input, false); });
+
+    // Datos ya guardados con formato ("734 103 6410").
+    document.querySelectorAll('[data-only]').forEach(cleanField);
+}
+
 function initAddressPicker() {
     const addressCards = Array.prototype.slice.call(document.querySelectorAll('[data-address-card]'));
     if (!addressCards.length) return;
@@ -303,6 +377,7 @@ function initAddressPicker() {
         // El CP llega ya lleno vía dataset -- dispara 'input' para que
         // initPostalCodeGating() habilite el resto de los campos recién
         // rellenados (si el formulario había arrancado bloqueado).
+        cleanField(form.querySelector('[name="contact_phone"]'));
         const cpInput = form.querySelector('[name="shipping_postal_code"]');
         if (cpInput) cpInput.dispatchEvent(new Event('input', { bubbles: true }));
     }
@@ -743,6 +818,7 @@ function initCartItemLoading() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+    initCharacterLimits();
     initAccordion();
     initAddressPicker();
     initInvoiceToggle();

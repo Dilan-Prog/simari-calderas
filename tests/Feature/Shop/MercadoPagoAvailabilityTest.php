@@ -81,6 +81,23 @@ class MercadoPagoAvailabilityTest extends TestCase
         $this->get(route('checkout.index'))->assertOk()->assertDontSee(self::PRO, false)->assertSee('Transferencia SPEI');
     }
 
+    public function test_contacto_valida_telefono_correo_y_estado(): void
+    {
+        $this->cart();
+        $send = fn (array $d) => $this->postJson(route('checkout.shipping.store'), $d + self::SHIPPING);
+
+        foreach (['7341036410asdasd', '123456789', '1234567890123456'] as $phone) {
+            $send(['contact_phone' => $phone])->assertStatus(422)->assertJsonValidationErrors('contact_phone');
+        }
+        foreach (['ana garcia@example.com', 'ana#1@example.com', 'ana@example', 'ana@@example.com'] as $email) {
+            $send(['contact_email' => $email])->assertStatus(422)->assertJsonValidationErrors('contact_email');
+        }
+        $send(['shipping_state' => 'Morelos1'])->assertStatus(422)->assertJsonValidationErrors('shipping_state');
+
+        $send(['contact_phone' => '+52 (734) 103-6410', 'contact_email' => 'ana.garcia+web@example.com.mx', 'shipping_state' => 'Morelos'])->assertOk();
+        $this->assertSame('527341036410', session('checkout.shipping.contact_phone'));
+    }
+
     public function test_respeta_canales(): void
     {
         $this->cart();
