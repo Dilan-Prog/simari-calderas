@@ -73,6 +73,7 @@
     color: #6b7280;
     white-space: nowrap;
 }
+.checkout-accordion-section__status:empty { display: none; }
 .checkout-accordion-section.is-open .checkout-accordion-section__status { background: #fff2e9; color: var(--secondary-color); }
 .checkout-accordion-section.is-complete .checkout-accordion-section__status { background: #e6f6ee; color: #178a3c; }
 
@@ -1196,33 +1197,34 @@ button.checkout-confirmation__link:disabled { opacity: 0.6; cursor: default; }
 /* Acordeón inline de Mercado Pago: se abre justo debajo de esa opción en la
    lista de métodos de pago (index.blade.php, dentro del @foreach), sin
    ocultar las demás opciones -- el cliente cambia de método con solo elegir
-   otro radio. Colapsado por defecto vía max-height (no display:none, para
-   poder animar la transición). */
+   otro radio. Se anima la fila del grid (0fr -> 1fr), que sigue la altura
+   real del contenido: con max-height abría de golpe y cerraba con retraso. */
 .mp-accordion-panel {
-    max-height: 0;
-    overflow: hidden;
-    transition: max-height 0.25s ease;
+    display: grid;
+    grid-template-rows: 0fr;
+    visibility: hidden;
+    transition: grid-template-rows .26s ease, visibility 0s linear .26s;
 }
-.mp-accordion-panel.is-open { max-height: 2000px; }
-
-/* Cuando el panel está abierto, la tarjeta de la opción "Mercado Pago"
-   pierde el radio inferior para fundirse visualmente con el panel de abajo
-   (mismo borde naranja continuo, una sola "tarjeta"). Ambos viven dentro del
-   mismo .checkout-payment-method-group (ver index.blade.php) para que el
-   gap de .checkout-payment-methods no meta espacio extra entre ellos. */
-.checkout-payment-method-group:has(.mp-accordion-panel.is-open) .checkout-payment-method {
-    border-bottom-left-radius: 0;
-    border-bottom-right-radius: 0;
-    border-bottom-color: transparent;
+.mp-accordion-panel.is-open {
+    grid-template-rows: 1fr;
+    visibility: visible;
+    transition: grid-template-rows .26s ease, visibility 0s;
 }
+.mp-accordion-panel__inner { min-width: 0; min-height: 0; overflow: hidden; padding: 0 16px; }
+/* El aire de arriba y abajo va adentro para que también se pliegue. */
+.mp-accordion-panel__inner::before { content: ''; display: block; height: 4px; }
+.mp-accordion-panel__inner::after { content: ''; display: block; height: 16px; }
 
-.mp-accordion-panel__inner {
-    margin-top: -4px;
-    padding: 16px;
-    border: 1.5px solid var(--secondary-color);
-    border-top: none;
-    border-radius: 0 0 8px 8px;
-    background: #fff8f3;
+/* El borde y el fondo son del grupo (opción + panel): una sola tarjeta que
+   crece o se encoge, sin costuras a media animación. */
+.checkout-payment-method,
+.checkout-payment-method-group:has(> .mp-accordion-panel) { transition: border-color .2s ease, background-color .2s ease; }
+.checkout-payment-method-group:has(> .mp-accordion-panel) { border: 1.5px solid rgba(0, 0, 0, 0.12); border-radius: 8px; }
+.checkout-payment-method-group:has(> .mp-accordion-panel):has(> .checkout-payment-method input:checked) { border-color: var(--secondary-color); background: #fff8f3; }
+.checkout-payment-method-group:has(> .mp-accordion-panel) > .checkout-payment-method { border: 0; background: none; }
+
+@media (prefers-reduced-motion: reduce) {
+    .mp-accordion-panel, .mp-accordion-panel.is-open { transition: none; }
 }
 
 .mp-secure-badge {

@@ -648,7 +648,7 @@
                                                                         <div class="mp-checkoutpro-notice__title">Te llevaremos a Mercado Pago para completar tu pago</div>
                                                                         <div class="mp-checkoutpro-notice__text">Al confirmar el pedido te llevamos al entorno seguro de Mercado Pago, donde eliges tarjeta, saldo o efectivo{{ $msiMonths ? ' y, si tu tarjeta participa, tus meses sin intereses' : '' }}. Al terminar regresas automáticamente a Equiterm Industries con tu comprobante.</div>
                                                                         <div class="mp-checkoutpro-notice__footnote">
-                                                                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+                                                                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
                                                                             Equiterm Industries no recibe ni almacena los datos de tu tarjeta.
                                                                         </div>
                                                                     </div>
@@ -691,7 +691,7 @@
                                                                         </div>
                                                                         <button type="button" class="checkout-clabe-box__copy" data-copy-clabe>Copiar</button>
                                                                     </div>
-                                                                    @if ($method->bank_name || $method->beneficiary_name)
+                                                                    @if ($method->bank_name || $method->beneficiary_name || $method->account_number)
                                                                         <div class="checkout-clabe-box__meta">
                                                                             @if ($method->bank_name)
                                                                                 <div>
@@ -705,12 +705,18 @@
                                                                                     <div class="checkout-clabe-box__meta-value">{{ $method->beneficiary_name }}</div>
                                                                                 </div>
                                                                             @endif
+                                                                            @if ($method->account_number)
+                                                                                <div>
+                                                                                    <div class="checkout-clabe-box__label">Cuenta</div>
+                                                                                    <div class="checkout-clabe-box__meta-value">{{ $method->account_number }}</div>
+                                                                                </div>
+                                                                            @endif
                                                                         </div>
                                                                     @endif
                                                                 </div>
                                                             @endif
                                                             <div class="checkout-payment-method__details">
-                                                                @if ($method->account_number)
+                                                                @if ($method->account_number && ! $method->clabe)
                                                                     <div>Cuenta: {{ $method->account_number }}</div>
                                                                 @endif
                                                                 @if (!empty($method->details['moneda']) && $method->details['moneda'] !== 'MXN')
@@ -788,7 +794,7 @@
                                                     @endswitch
                                                 </div>
                                                 @if ($method->type === 'transferencia')
-                                                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" stroke-width="1.8" class="checkout-payment-method__bank-icon"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4v16" stroke-linecap="round"/></svg>
+                                                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#ff6213" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="checkout-payment-method__bank-icon" aria-hidden="true"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/></svg>
                                                 @endif
                                             </label>
                                             </div>
