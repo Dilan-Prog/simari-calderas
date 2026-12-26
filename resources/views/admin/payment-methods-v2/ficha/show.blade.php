@@ -215,6 +215,7 @@
         </div>
     </div>
 </x-sap.page>
+@include('admin.payment-methods-v2._tour')
 
 @unless ($isCreate)
     @include('admin.payment-methods-v2._delete')

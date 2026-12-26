@@ -209,4 +209,13 @@ class IntegrationsV2Test extends TestCase
         $this->put(route('admin.integrations.update-mercadopago'), ['mercadopago' => $this->mp()])->assertRedirect();
         $this->assertSame(1, SystemLog::where('entity_type', 'integration')->count());
     }
+
+    public function test_recorrido_a_la_izquierda_de_las_notificaciones(): void
+    {
+        $this->actingAs($this->makeAdmin());
+        foreach ([['admin.integrations-v2.index', []], ['admin.integrations-v2.show', ['mercadopago']], ['admin.integrations-v2.show', ['correo-smtp']], ['admin.integrations-v2.show', ['api']]] as [$name, $args]) {
+            $this->get(route($name, $args))->assertOk()->assertSeeInOrder(['data-sap-tour', 'id="eqNotifBtn"', 'id="sapTourData"', 'sap-tour.js'], false);
+        }
+        $this->get(route('admin.dashboard'))->assertDontSee('data-sap-tour', false);
+    }
 }

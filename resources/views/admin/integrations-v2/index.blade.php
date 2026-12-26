@@ -160,6 +160,7 @@
     </div>
 
 </x-sap.page>
+@include('admin.integrations-v2._tour')
 @endsection
 
 @push('scripts')
