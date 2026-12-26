@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Frontend\Shop;
 
-use App\Actions\AdvanceStoreOrderStatus;
+use App\Actions\ReturnStoreOrderToCart;
 use App\Http\Controllers\Controller;
 use App\Models\Cart;
 use App\Models\CartItem;
@@ -63,39 +63,13 @@ class CartController extends Controller
             return;
         }
 
-        $draftOrder = StoreOrder::where('id', $draftOrderId)
-            ->where('status', 'pendiente_pago')
-            ->first();
-
-        if (! $draftOrder || $draftOrder->payments()->where('status', 'approved')->exists()) {
-            return;
-        }
-
-        $draftOrder->loadMissing('items');
-
-        foreach ($draftOrder->items as $item) {
-            $existing = CartItem::where('cart_id', $cart->id)->where('product_id', $item->product_id)->first();
-
-            CartItem::updateOrCreate(
-                ['cart_id' => $cart->id, 'product_id' => $item->product_id],
-                ['quantity' => ($existing->quantity ?? 0) + $item->quantity, 'unit_price_snapshot' => $item->unit_price]
-            );
-        }
-
-        $cart->update(['converted_to_store_order_id' => null]);
-
-        // El cliente no canceló nada: sus artículos siguen en el carrito. Un
-        // "Cancelamos tu pedido" en su correo solo lo confundiría.
-        $draftOrder->skipStatusEmail = true;
-        (new AdvanceStoreOrderStatus())(
-            $draftOrder,
-            'cancelado',
-            'Cancelado en automático: el cliente agregó otro producto al carrito antes de pagar -- sus artículos se restauraron al carrito actual.'
-        );
+        $draftOrder = StoreOrder::find($draftOrderId);
 
         // Slots de Mercado Pago de un pedido que nunca se cobró -- no tiene
         // caso dejarlos huérfanos apuntando a un pedido ya cancelado.
-        $draftOrder->payments()->delete();
+        if ($draftOrder && (new ReturnStoreOrderToCart())($draftOrder, $cart, 'Cancelado en automático: el cliente agregó otro producto al carrito antes de pagar -- sus artículos se restauraron al carrito actual.')) {
+            $draftOrder->payments()->delete();
+        }
     }
 
     public function add(Request $request)

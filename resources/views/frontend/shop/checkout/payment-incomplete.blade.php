@@ -17,7 +17,7 @@
         <h1 class="checkout-confirmation__title">Tu pago no se completó</h1>
         <p class="checkout-confirmation__folio">Tu pedido <strong>{{ $storeOrder->order_number }}</strong> sigue guardado.</p>
         <p class="checkout-confirmation__text">
-            Puedes intentarlo de nuevo sin volver a llenar tus datos.
+            {{ $canChangeMethod ? 'Puedes intentarlo de nuevo o elegir otra forma de pago, sin volver a llenar tus datos.' : 'Puedes intentarlo de nuevo sin volver a llenar tus datos.' }}
         </p>
 
         @if (session('error'))
@@ -48,12 +48,21 @@
             </div>
         </div>
 
-        <form method="POST" action="{{ route('checkout.payment.mercadopago.checkout-pro', [$storeOrder->order_number, $payment->id]) }}"
-            onsubmit="this.querySelector('button').disabled = true">
-            @csrf
-            <button type="submit" class="checkout-confirmation__link">Pagar con Mercado Pago</button>
-        </form>
-        <a href="{{ route('catalog.index') }}" class="checkout-confirmation__link checkout-confirmation__link--secondary">Volver al catálogo</a>
+        <div class="checkout-confirmation__actions">
+            <form method="POST" action="{{ route('checkout.payment.mercadopago.checkout-pro', [$storeOrder->order_number, $payment->id]) }}"
+                onsubmit="this.querySelector('button').disabled = true">
+                @csrf
+                <button type="submit" class="checkout-confirmation__link">Intentar de nuevo</button>
+            </form>
+            @if ($canChangeMethod)
+                <form method="POST" action="{{ route('checkout.payment.mercadopago.change-method', $storeOrder->order_number) }}"
+                    onsubmit="this.querySelector('button').disabled = true">
+                    @csrf
+                    <button type="submit" class="checkout-confirmation__link checkout-confirmation__link--secondary">Cambiar método de pago</button>
+                </form>
+            @endif
+            <a href="{{ route('catalog.index') }}" class="checkout-confirmation__link checkout-confirmation__link--secondary">Volver al catálogo</a>
+        </div>
     </div>
 </div>
 <script>

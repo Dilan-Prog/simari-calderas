@@ -1150,7 +1150,8 @@
     text-decoration: none;
 }
 .checkout-confirmation__link:hover { background: #de4a00; color: #fff; }
-button.checkout-confirmation__link { border: 0; cursor: pointer; font-family: inherit; }
+button.checkout-confirmation__link { cursor: pointer; font-family: inherit; }
+button.checkout-confirmation__link:not(.checkout-confirmation__link--secondary) { border: 0; }
 button.checkout-confirmation__link:disabled { opacity: 0.6; cursor: default; }
 .checkout-confirmation__link--secondary {
     margin-top: 12px;
@@ -1159,6 +1160,11 @@ button.checkout-confirmation__link:disabled { opacity: 0.6; cursor: default; }
     border: 1px solid #d1d5db;
 }
 .checkout-confirmation__link--secondary:hover { background: #f9fafb; color: #141516; border-color: #141516; }
+
+/* Varias acciones apiladas, todas del mismo ancho (payment-incomplete.blade.php) */
+.checkout-confirmation__actions { display: grid; gap: 12px; max-width: 280px; margin: 0 auto; }
+.checkout-confirmation__actions form { margin: 0; }
+.checkout-confirmation__actions .checkout-confirmation__link { display: block; box-sizing: border-box; width: 100%; margin: 0; text-align: center; }
 
 /* Payment Brick (Mercado Pago) -- compartido entre pay-mercadopago.blade.php
    (página dedicada de reintento) y el render inline de payment.blade.php

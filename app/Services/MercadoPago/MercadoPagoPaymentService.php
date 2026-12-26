@@ -271,6 +271,22 @@ class MercadoPagoPaymentService
     }
 
     /**
+     * POST /v1/orders/{id}/cancel: cierra una orden sin pagar para que ya no se
+     * pueda cobrar. Mercado Pago solo lo permite en "created" y "action_required".
+     */
+    public function cancelOrder(string $mpOrderId): void
+    {
+        $response = SDK::post("/v1/orders/{$mpOrderId}/cancel", [
+            'json_data' => new \stdClass(),
+            'headers'   => ['X-Idempotency-Key' => hash('sha256', 'cancel_' . $mpOrderId)],
+        ]);
+
+        if (($response['code'] ?? 0) >= 300) {
+            throw new RuntimeException("Mercado Pago no canceló la orden {$mpOrderId}: " . json_encode($response['body'] ?? []));
+        }
+    }
+
+    /**
      * Traduce el vocabulario de estatus de la API de Orders
      * (created/processing/action_required/processed/canceled/expired/failed/
      * charged_back/refunded, cada uno con su status_detail) al vocabulario
