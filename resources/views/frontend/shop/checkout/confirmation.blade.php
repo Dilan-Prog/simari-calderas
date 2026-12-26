@@ -4,14 +4,17 @@
     $shopVite = ['resources/css/frontend/shop/checkout.css', 'resources/js/frontend/shop/base.js'];
 @endphp
 
-@section('title', 'Pedido confirmado — Equiterm Industries')
+@section('title', 'Tu pedido — Equiterm Industries')
 
 @section('content')
 @php
     // loadMissing() es idempotente -- seguro llamarlo aunque el controller ya
     // haya cargado alguna de estas relaciones (CheckoutController::confirm()
     // no se toca aquí, este eager-load vive en la propia vista).
-    $storeOrder->loadMissing(['items.product.images', 'paymentMethod']);
+    $storeOrder->loadMissing(['items.product.images', 'paymentMethod', 'payments']);
+    // Solo Mercado Pago tiene filas de cobro: aprobado, o en espera (OXXO, SPEI, en revisión).
+    $paidOnline = $storeOrder->payments->isNotEmpty() && $storeOrder->payments->every(fn ($p) => $p->status === 'approved');
+    $awaitingPayment = $storeOrder->payments->isNotEmpty() && ! $paidOnline;
 @endphp
 <div class="eq-checkout" data-clarity-mask="True">
     <div class="checkout-confirmation">
@@ -23,11 +26,17 @@
         <div class="checkout-confirmation__icon">
             <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 13l4 4L19 7" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </div>
-        <h1 class="checkout-confirmation__title">¡Pedido confirmado!</h1>
+        <h1 class="checkout-confirmation__title">{{ $awaitingPayment ? 'Pedido registrado, falta tu pago' : '¡Pedido confirmado!' }}</h1>
         <p class="checkout-confirmation__folio">Tu número de pedido es <strong>{{ $storeOrder->order_number }}</strong>.</p>
         <p class="checkout-confirmation__text">
             Hemos recibido tu pedido por un total de <strong>${{ number_format($storeOrder->total, 2) }} {{ $storeOrder->currency }}</strong>.
-            Te contactaremos a <strong>{{ $storeOrder->contact_email }}</strong> con los siguientes pasos para tu pago y envío.
+            @if ($awaitingPayment)
+                Mercado Pago todavía no confirma tu pago. En cuanto lo haga, te avisaremos a <strong>{{ $storeOrder->contact_email }}</strong>.
+            @elseif ($paidOnline)
+                Tu pago fue aprobado. Te contactaremos a <strong>{{ $storeOrder->contact_email }}</strong> con los siguientes pasos para tu envío.
+            @else
+                Te contactaremos a <strong>{{ $storeOrder->contact_email }}</strong> con los siguientes pasos para tu pago y envío.
+            @endif
         </p>
 
         <div class="checkout-confirmation__items">
