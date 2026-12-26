@@ -1166,6 +1166,10 @@ button.checkout-confirmation__link:disabled { opacity: 0.6; cursor: default; }
 .checkout-confirmation__actions form { margin: 0; }
 .checkout-confirmation__actions .checkout-confirmation__link { display: block; box-sizing: border-box; width: 100%; margin: 0; text-align: center; }
 
+/* Tercer nivel: salida discreta, para no competir con pagar. */
+.checkout-confirmation__quiet-link { justify-self: center; padding: 8px 12px; font-size: 13px; font-weight: 500; color: #6b7280; text-decoration: none; }
+.checkout-confirmation__quiet-link:hover { color: #141516; text-decoration: underline; text-underline-offset: 3px; }
+
 /* Payment Brick (Mercado Pago) -- compartido entre pay-mercadopago.blade.php
    (página dedicada de reintento) y el render inline de payment.blade.php
    (ver resources/js/frontend/shop/checkout-payment.js). */
