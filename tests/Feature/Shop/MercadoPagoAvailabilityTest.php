@@ -88,6 +88,14 @@ class MercadoPagoAvailabilityTest extends TestCase
 
         $this->keys(null, null, 'TEST-c');
         $this->get($url)->assertOk()->assertSee('Tarjeta de crédito o débito')->assertSee('product-price-box__method-logo--mp', false);
+
+        // A meses: el mismo cuadro del checkout, 3 sin intereses con monto y los demás con intereses y sin monto.
+        $this->mp->update(['details' => ['processor' => 'mercadopago', 'msi' => [3]]]);
+        $msi = $this->makeProduct(null, ['accepts_msi' => true]);
+        $this->get(route('product.show', $msi->slug))->assertOk()->assertSee('2 · Paga a meses con Mercado Pago')
+            ->assertSeeInOrder(['3 pagos de', '$' . number_format($msi->final_price / 3, 2), 'sin intereses', '6 meses', 'con intereses', '18 meses', 'con intereses'])
+            ->assertDontSee('6 pagos de');
+        $this->assertSame([3 => true, 6 => false, 9 => false, 12 => false, 18 => false], $this->mp->fresh()->installmentPlans());
     }
 
     public function test_meses_sin_intereses_salen_de_la_configuracion(): void

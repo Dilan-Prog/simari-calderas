@@ -547,10 +547,6 @@
                                                     // de elegibilidad real del BIN, que resuelve el <select>
                                                     // de cuotas del CardForm, no un cálculo estático).
                                                     $msiMonths = $cartAcceptsMsi ? $method->msiMonths() : [];
-                                                    $msiBreakdown = collect($msiMonths)->map(fn ($months) => [
-                                                        'months' => $months,
-                                                        'amount' => $summary['total'] / $months,
-                                                    ]);
                                                 @endphp
 
                                                 @if ($mpCardReady)
@@ -630,15 +626,7 @@
                                                                 <div class="checkout-payment-method__note">No disponible cuando tu carrito combina productos con y sin meses sin intereses — usa "Tarjeta de crédito o débito".</div>
                                                             @else
                                                                 @if ($msiMonths)
-                                                                <div class="mp-msi-breakdown">
-                                                                    @foreach ($msiBreakdown as $msi)
-                                                                        <div class="mp-msi-breakdown__item">
-                                                                            <div class="mp-msi-breakdown__months">{{ $msi['months'] }} pagos de</div>
-                                                                            <div class="mp-msi-breakdown__amount">${{ number_format($msi['amount'], 2) }}</div>
-                                                                            <div class="mp-msi-breakdown__label">sin intereses</div>
-                                                                        </div>
-                                                                    @endforeach
-                                                                </div>
+                                                                    @include('frontend.shop.partials.installment-plans', ['total' => $summary['total']])
                                                                 @endif
                                                                 <div class="mp-secure-badge mp-secure-badge--inline">
                                                                     @include('frontend.shop.partials.mercadopago-logo', ['class' => 'mp-secure-badge__logo', 'width' => 15, 'height' => 15])

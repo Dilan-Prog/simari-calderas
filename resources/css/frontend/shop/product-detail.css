@@ -1,5 +1,6 @@
 @import 'shared.css';
 @import 'home-sections.css';
+@import 'installment-plans.css';
 
 .eq-shop-product {
     font-family: var(--font-family);
@@ -244,20 +245,19 @@
 .eq-shop-product .product-price-box__method-logo--mp { display: flex; align-items: center; justify-content: center; }
 .eq-shop-product .product-price-box__method-name { font-size: 11px; color: #4b5563; text-align: center; }
 
-.eq-shop-product .product-price-box__msi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 4px; }
-.eq-shop-product .product-price-box__msi-plan { display: flex; justify-content: space-between; align-items: baseline; border: 1px solid rgba(0,0,0,0.08); border-radius: 6px; padding: 8px 10px; font-size: 12.5px; }
-.eq-shop-product .product-price-box__msi-plan-months { color: #4b5563; }
-.eq-shop-product .product-price-box__msi-plan-amount { font-weight: 800; color: #141516; }
+/* A meses: mismo cuadro que el checkout (installment-plans.css) */
+.eq-shop-product .product-price-box__msi-logo { flex-shrink: 0; width: 28px; height: 28px; object-fit: contain; }
+.eq-shop-product .product-price-box__msi-badge { display: inline-flex; align-items: center; gap: 5px; background: #0a0080; color: #fff; border-radius: 999px; padding: 4px 10px; font-size: 11px; font-weight: 700; }
+.eq-shop-product .mp-msi-breakdown { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 10px; }
+.eq-shop-product .mp-msi-breakdown__item { padding: 9px 10px; }
+.eq-shop-product .product-price-box__msi-foot { margin: 10px 0 0; }
+@media (max-width: 480px) { .eq-shop-product .mp-msi-breakdown { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
-.eq-shop-product .product-price-box__tier-logos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 11px; }
-.eq-shop-product .product-price-box__method-logo-sm { width: 84px; height: 48px; object-fit: contain; border: 1px solid rgba(0,0,0,0.08); border-radius: 6px; background: #fff; }
-.eq-shop-product .product-price-box__method-logo-sm--placeholder { display: flex; align-items: center; justify-content: center; background: #f5f6f7; color: #9ca3af; font-size: 11px; font-weight: 800; }
+
 
 @media (max-width: 560px) {
-    .eq-shop-product .product-price-box__msi-grid { grid-template-columns: 1fr; }
     .eq-shop-product .product-price-box__method { width: 84px; }
     .eq-shop-product .product-price-box__method--card { width: 150px; }
-    .eq-shop-product .product-price-box__method-logo-sm { width: 70px; height: 40px; }
 }
 
 /* Quantity stepper */

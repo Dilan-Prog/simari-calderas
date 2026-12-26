@@ -289,32 +289,26 @@
                     </div>
                 </div>
 
-                {{-- Tier 2: MSI --}}
-                @if ($tier2Methods->isNotEmpty())
+                {{-- Tier 2: a meses, con el mismo cuadro que el checkout --}}
+                @foreach ($tier2Methods as $method)
+                    @php($methodMsi = $method->msiMonths())
                     <div class="product-price-box__tier">
-                        <div class="product-price-box__tier-title">2 · Meses sin intereses</div>
-                        <div class="product-price-box__tier-note">Con Visa, Mastercard, American Express o Carnet participantes. Monto por mes calculado sobre el precio del producto (no incluye envío).</div>
-
-                        <div class="product-price-box__msi-grid">
-                            @foreach ($msiMonths as $months)
-                                <div class="product-price-box__msi-plan">
-                                    <span class="product-price-box__msi-plan-months">{{ $months }} meses</span>
-                                    <span class="product-price-box__msi-plan-amount">${{ number_format($product->final_price / $months, 2) }}</span>
-                                </div>
-                            @endforeach
+                        <div class="product-price-box__tier-header">
+                            <div class="product-price-box__tier-title">{{ $loop->iteration + 1 }} · Paga a meses con {{ $method->isMercadoPago() ? 'Mercado Pago' : $method->name }}</div>
+                            @if ($method->logo_url)
+                                <img class="product-price-box__msi-logo" src="{{ $method->logo_url }}" alt="">
+                            @elseif ($method->isMercadoPago())
+                                @include('frontend.shop.partials.mercadopago-logo', ['class' => 'product-price-box__msi-logo', 'width' => 28, 'height' => 28])
+                            @endif
                         </div>
-
-                        <div class="product-price-box__tier-logos">
-                            @foreach ($tier2Methods as $method)
-                                @if ($method->logo_url)
-                                    <img class="product-price-box__method-logo-sm" src="{{ $method->logo_url }}" alt="{{ $method->name }}" title="{{ $method->name }}">
-                                @else
-                                    <div class="product-price-box__method-logo-sm product-price-box__method-logo-sm--placeholder" title="{{ $method->name }}">{{ mb_strtoupper(mb_substr($method->name, 0, 2)) }}</div>
-                                @endif
-                            @endforeach
-                        </div>
+                        <span class="product-price-box__msi-badge">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#00bcff" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M8 3v4M16 3v4M3 10.5h18" stroke-linecap="round"/></svg>
+                            {{ count($methodMsi) > 1 ? 'Hasta ' : '' }}{{ max($methodMsi) }} meses sin intereses
+                        </span>
+                        @include('frontend.shop.partials.installment-plans', ['total' => $product->final_price])
+                        <div class="product-price-box__tier-note product-price-box__msi-foot">Con tarjetas de crédito participantes. Monto calculado sobre el precio del producto con IVA, sin envío.</div>
                     </div>
-                @endif
+                @endforeach
             </div>
         </div>
     @endif
