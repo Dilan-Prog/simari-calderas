@@ -219,13 +219,13 @@
                                             </div>
                                             <div class="checkout-form__field">
                                                 <label for="amPhone">Teléfono</label>
-                                                <input type="tel" id="amPhone" name="phone" maxlength="30" required placeholder="10 dígitos">
+                                                <input type="tel" id="amPhone" name="phone" maxlength="30" inputmode="numeric" data-only="phone" required placeholder="10 dígitos">
                                             </div>
                                         </div>
                                         <div class="checkout-form__grid checkout-form__grid--tight">
                                             <div class="checkout-form__span2 checkout-form__field">
                                                 <label for="amPostal">Código postal</label>
-                                                <input type="text" id="amPostal" name="postal_code" maxlength="20" required placeholder="Código postal">
+                                                <input type="text" id="amPostal" name="postal_code" maxlength="5" inputmode="numeric" data-only="digits" required placeholder="Código postal">
                                             </div>
                                             <div class="checkout-form__field">
                                                 <label for="amState">Estado</label>
@@ -318,13 +318,13 @@
                                         <span class="checkout-field-error" data-error-for="contact_name"></span>
                                     </div>
                                     <div class="checkout-field">
-                                        <input type="email" name="contact_email" maxlength="150" required placeholder="Correo electrónico"
+                                        <input type="email" name="contact_email" maxlength="150" data-only="email" required placeholder="Correo electrónico"
                                             value="{{ old('contact_email', $customer->email ?? '') }}">
                                         <span class="checkout-field-error" data-error-for="contact_email"></span>
                                     </div>
                                     <div class="checkout-field">
-                                        <input type="tel" name="contact_phone" maxlength="30" required placeholder="Teléfono"
-                                            pattern="[0-9\s\-\+\(\)]{7,30}" title="Solo números y los símbolos + - ( ), entre 7 y 30 caracteres."
+                                        <input type="tel" name="contact_phone" maxlength="30" inputmode="numeric" data-only="phone" required placeholder="Teléfono"
+                                            pattern="[0-9]{10,15}" title="Escribe tu teléfono solo con números, de 10 a 15 dígitos."
                                             value="{{ old('contact_phone', $prefill->phone ?? ($customer->phone ?? '')) }}">
                                         <span class="checkout-field-error" data-error-for="contact_phone"></span>
                                     </div>
@@ -344,7 +344,7 @@
                                 <div class="checkout-form__section-label">Dirección de entrega</div>
                                 <div class="checkout-form__grid checkout-form__grid--tight">
                                     <div class="checkout-field checkout-form__span2">
-                                        <input type="text" name="shipping_postal_code" autocomplete="postal-code" id="shippingPostalCode" maxlength="5" inputmode="numeric" required placeholder="Código postal"
+                                        <input type="text" name="shipping_postal_code" autocomplete="postal-code" id="shippingPostalCode" maxlength="5" data-only="digits" inputmode="numeric" required placeholder="Código postal"
                                             pattern="\d{5}" title="El código postal debe tener exactamente 5 dígitos."
                                             value="{{ old('shipping_postal_code', $prefill->postal_code ?? '') }}">
                                         <div class="checkout-form__hint" id="shippingCpHint">Escribe tu código postal para habilitar el resto de la dirección.</div>
@@ -352,7 +352,7 @@
                                     </div>
 
                                     <div class="checkout-field checkout-form__combo checkout-form__span2" data-combo="estado">
-                                        <input type="text" name="shipping_state" maxlength="100" required placeholder="Buscar estado..." autocomplete="off"
+                                        <input type="text" name="shipping_state" maxlength="100" data-only="letters" required placeholder="Buscar estado..." autocomplete="off"
                                             value="{{ old('shipping_state', $prefill->state ?? '') }}" data-combo-input data-cp-gated>
                                         <div class="checkout-form__combo-list" data-combo-list>
                                             @foreach ($estadosMexico as $estado)
@@ -449,7 +449,7 @@
                                     </div>
 
                                     <div class="checkout-field checkout-form__span2">
-                                        <input type="text" name="cp_fiscal" maxlength="5" inputmode="numeric" placeholder="Código postal fiscal"
+                                        <input type="text" name="cp_fiscal" maxlength="5" data-only="digits" inputmode="numeric" placeholder="Código postal fiscal"
                                             pattern="\d{5}" title="El código postal fiscal debe tener exactamente 5 dígitos."
                                             value="{{ old('cp_fiscal') }}">
                                         <span class="checkout-field-error" data-error-for="cp_fiscal"></span>
