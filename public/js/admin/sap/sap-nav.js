@@ -281,6 +281,7 @@
             var l = wrap.querySelector('.sapnav-modal__load'); if (l) l.remove();
             // El título del modal sigue a la pantalla abierta (p. ej. «Clientes · Vista general»), también si navegas dentro.
             try { var t = fr.contentDocument.title, h = dlg && dlg.el && dlg.el.querySelector('.sap-dialog__title'); if (t && h) h.textContent = t; } catch (e) {}
+            tourButton(fr, dlg);
         });
         wrap.appendChild(fr);
         // Con algo escrito sin guardar dentro de la ventana, cerrar pregunta primero.
@@ -300,6 +301,20 @@
                 { label: 'Cerrar', primary: true, onClick: mayClose }
             ]
         });
+    }
+    /* Recorrido de la pantalla abierta en la ventana: botón en el título, solo si esa pantalla tiene recorrido (sap-tour.js). */
+    function tourButton(fr, dlg) {
+        var hint = dlg && dlg.el && dlg.el.querySelector('.sap-dialog__hint'), tour = null;
+        if (!hint) return;
+        try { tour = fr.contentWindow.SAP && fr.contentWindow.SAP.tour; } catch (e) {}
+        var b = dlg.el.querySelector('.sapnav-modal__tour');
+        if (!tour) { if (b) b.remove(); return; }
+        if (b) return;
+        b = document.createElement('button');
+        b.type = 'button'; b.className = 'sapnav-modal__tour'; b.title = 'Recorrido: te explica esta pantalla paso a paso';
+        b.innerHTML = svg('M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM16.24 7.76l-2.12 6.36-6.36 2.12 2.12-6.36z', 16) + '<span>Recorrido</span>';
+        b.addEventListener('click', function () { try { fr.contentWindow.focus(); fr.contentWindow.SAP.tour.open(); } catch (e) {} });
+        hint.parentNode.insertBefore(b, hint);
     }
     function goRecent(r) {
         var n = S.nodes[r.key];

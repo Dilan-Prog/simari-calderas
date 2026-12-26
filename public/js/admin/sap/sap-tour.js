@@ -4,7 +4,7 @@
     var SAP = window.SAP = window.SAP || {};
     var btn = document.querySelector('[data-sap-tour]');
     var data = document.getElementById('sapTourData');
-    if (!btn || !data || SAP.tour) return;
+    if (!data || SAP.tour) return; // en ventana (embed) no hay header: el botón lo pone sap-nav.js en el título del modal
     var cfg = JSON.parse(data.textContent);
     var root = null, spot, card, steps = [], i = 0, homeTab = null, moved = false, raf = 0;
 
@@ -131,10 +131,10 @@
         root.remove(); root = null;
         if (moved && homeTab) SAP.tabs.show(homeTab, { silentUrl: true });
         window.scrollTo(0, 0);
-        btn.focus({ preventScroll: true });
+        if (btn) btn.focus({ preventScroll: true });
     }
 
-    btn.addEventListener('click', open);
+    if (btn) btn.addEventListener('click', open);
     SAP.tour = { open: open, close: close };
 
     /* Llegó desde el recorrido de otra pantalla: sigue aquí, cuando la hoja ya tiene sus filas. */
