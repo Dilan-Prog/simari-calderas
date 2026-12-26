@@ -46,10 +46,14 @@ return [
                 // 20 dic 2026: URLs viejas (cambio de slug) que mandan a la nueva. Solo existe la vista SAP.
                 ['key' => 'redirects', 'label' => 'Redirecciones', 'icon' => 'arrow-left-right', 'permission' => 'products', 'route' => 'admin.redirects-v2.index',
                     'summary' => 'URLs anteriores de productos y categorías que mandan a la nueva (301), para no perder visitas ni posicionamiento.',
+                    // Aprobado el 26 dic 2026: sin la etiqueta «Pendiente» en Directorios.
+                    'sap' => ['switch' => [\App\Support\SapNav::class, 'enabled'], 'route' => 'admin.redirects-v2.index'],
                     'actions' => [['key' => 'create', 'route' => 'admin.redirects-v2.create', 'permission' => ['products', 'create']]]],
                 // 21 dic 2026: opiniones con compra verificada (enlace del pedido o Mi cuenta); se aprueban antes de publicarse.
                 ['key' => 'product-reviews', 'label' => 'Reseñas de productos', 'icon' => 'star', 'permission' => 'products', 'route' => 'admin.product-reviews.index',
-                    'summary' => 'Opiniones de clientes con compra verificada: se aprueban, rechazan u ocultan y se responden en público antes de verse en la tienda.'],
+                    'summary' => 'Opiniones de clientes con compra verificada: se aprueban, rechazan u ocultan y se responden en público antes de verse en la tienda.',
+                    // Aprobado el 26 dic 2026: sin la etiqueta «Pendiente» en Directorios.
+                    'sap' => ['switch' => [\App\Support\SapNav::class, 'enabled'], 'route' => 'admin.product-reviews.index']],
                 ['key' => 'categories', 'label' => 'Categorías', 'icon' => 'folder-tree', 'permission' => 'categories', 'route' => 'admin.categories.index',
                     'summary' => 'Árbol de categorías de la tienda: define dónde aparece cada producto y qué filtros y especificaciones lleva.'],
                 ['key' => 'brands', 'label' => 'Marcas', 'icon' => 'badge-check', 'permission' => 'brands', 'route' => 'admin.brands.index',
