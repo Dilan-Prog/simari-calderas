@@ -72,7 +72,7 @@ class MercadoPagoReturnTest extends TestCase
     private function assertNotPaid(): void
     {
         $this->getJson($this->thanks())->assertOk()->assertJson(['failed' => true]);
-        $this->get($this->thanks())->assertRedirect(route('checkout.index'));
+        $this->get($this->thanks())->assertRedirect(route('checkout.payment.mercadopago.incomplete', $this->order->order_number));
         $this->assertSame('pendiente_pago', $this->order->fresh()->status);
     }
 
@@ -84,6 +84,48 @@ class MercadoPagoReturnTest extends TestCase
         $this->assertNotPaid();
         $this->mercadoPagoSays(['status' => 'action_required', 'status_detail' => 'waiting_retry']);
         $this->assertNotPaid();
+    }
+
+    public function test_el_pedido_sin_pagar_se_puede_reintentar(): void
+    {
+        $incomplete = route('checkout.payment.mercadopago.incomplete', $this->order->order_number);
+        $retry = route('checkout.payment.mercadopago.checkout-pro', [$this->order->order_number, $this->payment->id]);
+        $this->get($incomplete)->assertOk()->assertSee('Tu pago no se completó')->assertSee($retry, false);
+
+        // El botón es un formulario normal: lleva directo a Mercado Pago.
+        $this->mercadoPagoSays(['status' => 'created', 'checkout_url' => 'https://www.mercadopago.com.mx/checkout/v1/redirect?order_id=ORD01']);
+        $this->post($retry)->assertRedirect('https://www.mercadopago.com.mx/checkout/v1/redirect?order_id=ORD01');
+        $this->postJson($retry)->assertOk()->assertJsonStructure(['redirectUrl']);
+
+        // «Atrás» del navegador: el carrito ya está vacío, se le pregunta a Mercado Pago.
+        $this->get(route('checkout.index'))->assertRedirect($this->thanks(['order_id' => 'ORD01']));
+
+        // El primer intento falló; el segundo, aprobado, sí cuenta.
+        $this->payment->refresh()->forceFill(['status' => 'rejected'])->save();
+        $this->get($incomplete)->assertOk();
+        $this->mercadoPagoSays(['status' => 'processed', 'status_detail' => 'accredited']);
+        $this->get($this->thanks())->assertOk()->assertSee('Tu pago fue aprobado');
+        $this->assertSame('pagado', $this->order->fresh()->status);
+        $this->get($incomplete)->assertRedirect(route('checkout.index'));
+        $this->get(route('checkout.index'))->assertOk();
+    }
+
+    public function test_agregar_otro_producto_cancela_el_pedido_sin_pagar_sin_mandar_correo(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+        $this->postJson('/carrito/agregar', ['product_id' => $this->makeProduct()->id, 'quantity' => 1])->assertOk();
+        $this->assertSame('cancelado', $this->order->fresh()->status);
+        $this->assertSame(2, \App\Models\CartItem::count(), 'Los artículos del pedido vuelven al carrito');
+        $this->assertSame(0, \App\Models\StoreOrderEmail::count());
+    }
+
+    public function test_otra_persona_no_ve_el_pedido_sin_pagar(): void
+    {
+        session()->flush();
+        $this->withCookie(config('session.cookie'), str_repeat('b', 40)); // otra sesión
+        $this->get(route('checkout.payment.mercadopago.incomplete', $this->order->order_number))->assertNotFound();
+        $this->mercadoPagoSays(['status' => 'created']);
+        $this->get($this->thanks())->assertRedirect(route('checkout.index'));
     }
 
     public function test_pago_aprobado_confirma_y_marca_pagado(): void
@@ -100,6 +142,7 @@ class MercadoPagoReturnTest extends TestCase
         $this->getJson($this->thanks())->assertJson(['failed' => false]);
         $this->get($this->thanks())->assertOk()->assertSee('Pedido registrado, falta tu pago')->assertDontSee('¡Pedido confirmado!');
         $this->assertSame('pendiente_pago', $this->order->fresh()->status);
+        $this->assertFalse($this->order->fresh()->canRetryCheckoutPro(), 'No se le debe ofrecer pagar dos veces');
     }
 
     public function test_el_pago_de_otro_pedido_no_sirve(): void

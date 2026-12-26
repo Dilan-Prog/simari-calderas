@@ -21,7 +21,7 @@ class StoreOrderEmailObserver implements ShouldHandleEventsAfterCommit
 
     public function updated(StoreOrder $order): void
     {
-        if (! $order->wasChanged('status')) {
+        if (! $order->wasChanged('status') || $order->skipStatusEmail) {
             return;
         }
 

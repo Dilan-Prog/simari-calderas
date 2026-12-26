@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Traits\LogsActivity;
+use App\Services\MercadoPago\MercadoPagoPaymentService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -16,6 +17,9 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 class StoreOrder extends Model
 {
     use LogsActivity;
+
+    /** El siguiente cambio de estatus no avisa por correo (no se guarda). Ver CartController::restoreDraftOrderIfAny(). */
+    public bool $skipStatusEmail = false;
 
     protected $fillable = [
         'order_number',
@@ -96,6 +100,23 @@ class StoreOrder extends Model
     public function payments(): HasMany
     {
         return $this->hasMany(MercadoPagoPayment::class)->orderBy('charge_group');
+    }
+
+    /**
+     * ¿El cliente puede (volver a) pagar este pedido en Mercado Pago? No si ya
+     * inició un pago que se completa después (OXXO/SPEI, "action_required"):
+     * ofrecerle pagar otra vez lo cobraría dos veces.
+     */
+    public function canRetryCheckoutPro(): bool
+    {
+        $payment = $this->payments->first();
+        $last = $payment?->raw_last_response ?? [];
+
+        return $this->status === 'pendiente_pago'
+            && $this->payments->count() === 1
+            && in_array($payment->status, ['pending', 'rejected', 'cancelled'], true)
+            && (($last['status'] ?? null) !== 'action_required' || ($last['status_detail'] ?? null) === 'waiting_retry')
+            && MercadoPagoPaymentService::isReady('checkout_pro');
     }
 
     // Folio "PW-YYYY-XXXX" ("Pedido Web") — mismo patrón que

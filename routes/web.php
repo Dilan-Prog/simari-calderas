@@ -114,6 +114,7 @@ Route::post('/finalizar-pedido/pago/mercadopago/{order:order_number}/checkout-pr
 // navegación real -- límite más generoso, no procesa cobros, solo
 // reconcilia contra la API.
 Route::get('/finalizar-pedido/pago/mercadopago/{order:order_number}/gracias', [MercadoPagoCheckoutController::class, 'thanks'])->name('checkout.payment.mercadopago.thanks')->middleware(['throttle:30,1', 'deny.portal.member']);
+Route::get('/finalizar-pedido/pago/mercadopago/{order:order_number}/incompleto', [MercadoPagoCheckoutController::class, 'incomplete'])->name('checkout.payment.mercadopago.incomplete')->middleware('deny.portal.member');
 Route::get('/finalizar-pedido/pago/mercadopago/{order:order_number}/reintentar/{payment}', [MercadoPagoCheckoutController::class, 'retry'])->name('checkout.payment.mercadopago.retry')->middleware(['signed', 'deny.portal.member']);
 Route::get('/producto/{slug}', [ShopProductController::class, 'show'])->name('product.show');
 // Reseñas de productos (21 dic 2026): «Ver todas» de la ficha, enlace del pedido /r/{token} (sin iniciar sesión,

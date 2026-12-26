@@ -84,6 +84,9 @@ class CartController extends Controller
 
         $cart->update(['converted_to_store_order_id' => null]);
 
+        // El cliente no canceló nada: sus artículos siguen en el carrito. Un
+        // "Cancelamos tu pedido" en su correo solo lo confundiría.
+        $draftOrder->skipStatusEmail = true;
         (new AdvanceStoreOrderStatus())(
             $draftOrder,
             'cancelado',
