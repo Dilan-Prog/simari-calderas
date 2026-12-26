@@ -541,11 +541,13 @@
                                             @if ($mercadoPagoMethodId && $method->id === $mercadoPagoMethodId)
                                                 @php
                                                     // Desglose de MSI mostrado bajo la opción "Mercado Pago"
-                                                    // -- ahí sí es honesto porque es la propia simulación de
-                                                    // Checkout Pro; bajo "Tarjeta" no se replica (dependería
+                                                    // -- solo los meses marcados en Métodos de Pago y solo si
+                                                    // todo el carrito los acepta; sin ellos no se anuncia
+                                                    // nada. Bajo "Tarjeta" no se replica (dependería
                                                     // de elegibilidad real del BIN, que resuelve el <select>
                                                     // de cuotas del CardForm, no un cálculo estático).
-                                                    $msiBreakdown = collect([3, 6, 9, 12])->map(fn ($months) => [
+                                                    $msiMonths = $cartAcceptsMsi ? $method->msiMonths() : [];
+                                                    $msiBreakdown = collect($msiMonths)->map(fn ($months) => [
                                                         'months' => $months,
                                                         'amount' => $summary['total'] / $months,
                                                     ]);
@@ -613,10 +615,12 @@
                                                         <div class="checkout-payment-method__main">
                                                             <div class="checkout-payment-method__name-row">
                                                                 <div class="checkout-payment-method__name">Mercado Pago</div>
+                                                                @if ($msiMonths)
                                                                 <span class="checkout-form__badge checkout-payment-method__badge mp-msi-badge">
                                                                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M8 3v4M16 3v4M3 10.5h18" stroke-linecap="round"/></svg>
-                                                                    Hasta 12 meses sin intereses
+                                                                    {{ count($msiMonths) > 1 ? 'Hasta ' : '' }}{{ max($msiMonths) }} meses sin intereses
                                                                 </span>
+                                                                @endif
                                                                 @if ($method->allows_invoicing)
                                                                     <span class="checkout-payment-method__badge">Factura CFDI disponible</span>
                                                                 @endif
@@ -625,6 +629,7 @@
                                                             @if ($cartWouldSplitMsi)
                                                                 <div class="checkout-payment-method__note">No disponible cuando tu carrito combina productos con y sin meses sin intereses — usa "Tarjeta de crédito o débito".</div>
                                                             @else
+                                                                @if ($msiMonths)
                                                                 <div class="mp-msi-breakdown">
                                                                     @foreach ($msiBreakdown as $msi)
                                                                         <div class="mp-msi-breakdown__item">
@@ -634,6 +639,7 @@
                                                                         </div>
                                                                     @endforeach
                                                                 </div>
+                                                                @endif
                                                                 <div class="mp-secure-badge mp-secure-badge--inline">
                                                                     @include('frontend.shop.partials.mercadopago-logo', ['class' => 'mp-secure-badge__logo', 'width' => 15, 'height' => 15])
                                                                     Pago seguro con tecnología de <strong class="mp-secure-badge__brand">Mercado Pago</strong>
@@ -652,7 +658,7 @@
                                                                     </span>
                                                                     <div>
                                                                         <div class="mp-checkoutpro-notice__title">Se abrirá la ventana de Mercado Pago para procesar tu pago</div>
-                                                                        <div class="mp-checkoutpro-notice__text">Al confirmar el pedido te llevamos al entorno seguro de Mercado Pago, donde eliges tarjeta, saldo o efectivo y, si aplica, tus meses sin intereses. Al terminar regresas automáticamente a Equiterm Industries con tu comprobante.</div>
+                                                                        <div class="mp-checkoutpro-notice__text">Al confirmar el pedido te llevamos al entorno seguro de Mercado Pago, donde eliges tarjeta, saldo o efectivo{{ $msiMonths ? ' y, si tu tarjeta participa, tus meses sin intereses' : '' }}. Al terminar regresas automáticamente a Equiterm Industries con tu comprobante.</div>
                                                                         <div class="mp-checkoutpro-notice__footnote">
                                                                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
                                                                             Equiterm Industries no recibe ni almacena los datos de tu tarjeta.
@@ -740,7 +746,7 @@
                                                                     'clip' => 'Clip',
                                                                 ];
                                                                 $processor = $method->details['processor'] ?? null;
-                                                                $msi = $method->details['msi'] ?? [];
+                                                                $msi = $cartAcceptsMsi ? $method->msiMonths() : [];
                                                             @endphp
                                                             <div class="checkout-payment-method__details">
                                                                 @if ($processor)

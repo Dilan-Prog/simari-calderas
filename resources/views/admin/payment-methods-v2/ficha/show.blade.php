@@ -139,7 +139,7 @@
                                 </div>
                                 @include($field, ['k' => 'details.captura_manual', 'l' => 'Autorizar y cobrar después', 'type' => 'switch', 'full' => true, 'value' => $d['captura_manual'] ?? false])
                             </div>
-                            <div class="pvf-sec__note">La comisión se usa para calcular la utilidad del producto. Los meses y «cobrar después» no cambian el cobro: con Mercado Pago, los meses se definen en cada producto.</div>
+                            <div class="pvf-sec__note">La comisión se usa para calcular la utilidad del producto. Los meses que marques se anuncian en la tienda, solo en productos con «Acepta MSI»; marca los mismos que tengas activos en tu cuenta de Mercado Pago, porque es ahí donde se aplican. «Cobrar después» no cambia el cobro.</div>
                         </section>
                         <section class="pvf-sec is-side" data-for-type="pasarela digital" @if (! $online) hidden @endif>
                             <div class="pvf-sec__head"><span class="pvf-sec__t">Claves de cobro</span></div>

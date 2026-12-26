@@ -16,6 +16,10 @@
         ['key' => 'new', 'label' => 'Nuevo', 'on' => $product->is_new && ! $product->is_discontinued],
         // ['key' => 'recommended', 'label' => 'Recomendado', 'on' => $product->is_recommended],
     ])->where('on', true)->values();
+    // Meses sin intereses: los marcados en Métodos de Pago, y solo si el producto los acepta.
+    $msiMonths = $product->accepts_msi
+        ? $paymentMethods->flatMap(fn ($m) => $m->msiMonths())->unique()->sort()->values()
+        : collect();
 @endphp
 <div class="product-price-box">
     @php $showStockInEyebrow = $product->availability !== 'on_order' && ! $product->is_discontinued && (int) $product->stock > 0; @endphp
@@ -122,10 +126,10 @@
         </div>
     @endif
 
-    @if ($product->accepts_msi)
+    @if ($msiMonths->isNotEmpty())
         <div class="product-price-box__shipping-note">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
-            Hasta 12 meses sin intereses con tarjetas participantes
+            {{ $msiMonths->count() > 1 ? 'Hasta ' : '' }}{{ $msiMonths->max() }} meses sin intereses con tarjetas participantes
         </div>
     @endif
 
@@ -194,19 +198,8 @@
         // tier 1 con pasarela/digital que además tenga meses configurados
         // de verdad (details.msi, dato ya real desde el admin).
         $tier1Methods = $paymentMethods->where('type', '!=', 'credito')->values();
-        $tier2Methods = $tier1Methods
-            ->whereIn('type', ['pasarela', 'digital'])
-            ->filter(fn ($m) => !empty($m->details['msi'] ?? null))
-            ->values();
-        // Unión de todos los meses distintos entre los métodos elegibles --
-        // cada logo mostrado ya aclara qué procesador es, así que no hace
-        // falta que todos soporten exactamente los mismos meses.
-        $msiMonths = $tier2Methods
-            ->flatMap(fn ($m) => $m->details['msi'] ?? [])
-            ->map(fn ($m) => (int) $m)
-            ->unique()
-            ->sort()
-            ->values();
+        // $msiMonths (arriba) es la unión de los meses de esos métodos.
+        $tier2Methods = $msiMonths->isEmpty() ? collect() : $tier1Methods->filter(fn ($m) => $m->msiMonths())->values();
         $showsInvoicing = $tier1Methods->contains(fn ($m) => $m->allows_invoicing);
     @endphp
 

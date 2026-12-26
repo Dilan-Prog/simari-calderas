@@ -143,6 +143,10 @@ class CheckoutController extends Controller
         // confirmar aparecería el 422.
         $cartWouldSplitMsi = $this->cartHasMixedMsiProducts($cart);
 
+        // Los meses sin intereses solo se anuncian si TODO el carrito los acepta;
+        // cuáles son lo dice cada método (PaymentMethod::msiMonths()).
+        $cartAcceptsMsi = $cart->items->isNotEmpty() && $cart->items->every(fn ($item) => (bool) $item->product?->accepts_msi);
+
         // Cada opción de Mercado Pago se muestra solo si su aplicación tiene
         // credenciales. Checkout Pro no puede cobrar un carrito mezclado: sin
         // Tarjeta como alternativa no se muestra (en vez de deshabilitada).
@@ -169,7 +173,7 @@ class CheckoutController extends Controller
         return view('frontend.shop.checkout.index', compact(
             'cart', 'subtotal', 'taxTotal', 'shippingTotal', 'freeShippingProgress', 'summary',
             'customer', 'addresses', 'prefill', 'termsUrl', 'usoCfdiOptions', 'regimenFiscalOptions', 'estadosMexico',
-            'paymentMethods', 'shippingCompleted', 'cartWouldSplitMsi', 'mpCardReady', 'mpCheckoutProReady', 'deliveryEstimateLabel'
+            'paymentMethods', 'shippingCompleted', 'cartWouldSplitMsi', 'cartAcceptsMsi', 'mpCardReady', 'mpCheckoutProReady', 'deliveryEstimateLabel'
         ));
     }
 
