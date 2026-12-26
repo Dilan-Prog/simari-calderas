@@ -36,13 +36,14 @@
     @elseif ($type === 'area')
         <textarea id="fld-{{ $fid }}" name="{{ $fid }}" class="pyf-in pyf-in--area" rows="{{ $rows ?? 2 }}" @if (! empty($maxlength)) maxlength="{{ $maxlength }}" @endif>{{ $value }}</textarea>
     @else
-        <span class="pyf-ctl">
+        <span class="pyf-ctl {{ ! empty($gallery) ? 'lgx-gal' : '' }}">
             <input id="fld-{{ $fid }}" name="{{ $fid }}" class="pyf-in {{ ($mono ?? false) ? 'pyf-mono' : '' }}"
                    type="{{ $type === 'date' ? 'date' : 'text' }}" value="{{ $type === 'date' ? $iso : $value }}"
                    @if (! empty($maxlength)) maxlength="{{ $maxlength }}" @endif
                    @if (! empty($placeholder)) placeholder="{{ $placeholder }}" @endif
                    @if (! empty($inputmode)) inputmode="{{ $inputmode }}" @endif autocomplete="off"
                    @if ($type === 'date') data-sap-date data-title="{{ $label }}" @endif>
+            @if (! empty($gallery))<button type="button" class="lgx-btn" onclick="openImagePicker('fld-{{ $fid }}')">Galería</button>@endif
         </span>
     @endif
     @if ($hint !== '')<span class="pyf-fld__hint">{{ $hint }}</span>@endif

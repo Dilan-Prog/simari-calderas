@@ -27,7 +27,13 @@
 @endphp
 
 @section('content')
-<div class="container live-editor-page">
+{{-- Barra estándar (aprobada el 26 dic 2026). El editor no cambia: su «Guardar cambios» es el Guardar de la barra. --}}
+<div class="sap-page live-editor-stb">
+    <span class="sap-sr-only" data-sap-title>Editor en vivo · {{ $category->name }}</span>
+    <x-sap.standard-bar :title="'Editor en vivo · ' . $category->name" :back="route('admin.categories-v2.edit', $category->id)"
+        :up="route('admin.categories-v2.index')" :exit="\Illuminate\Support\Facades\Route::has('admin.nav.home') ? route('admin.nav.home') : route('admin.dashboard')" find-scope="editor de la categoría" />
+</div>
+<div class="container live-editor-page" data-sap-page data-stb-scope>
 
     <div class="live-editor-topbar">
         <p class="live-editor-breadcrumb">
@@ -178,8 +184,10 @@
 @endsection
 
 @push('styles')
+    <link rel="stylesheet" href="{{ asset('css/admin/sap/sap.css') }}?v={{ @filemtime(public_path('css/admin/sap/sap.css')) }}">
     @include('admin.service-pages.partials._live_editor_styles')
     <style>
+        body.sap-nav-on .live-editor-stb.sap-page, .live-editor-stb.sap-page { min-height: 0; height: auto; padding: 0; }
         /* Aviso de bloques heredados (solo editor de Categorías). */
         .live-editor-inherit-banner {
             border: 1px solid #fed7aa;
@@ -217,6 +225,9 @@
 @endpush
 
 @push('scripts')
+    <script src="{{ asset('js/admin/sap/sap-shell.js') }}?v={{ @filemtime(public_path('js/admin/sap/sap-shell.js')) }}"></script>
+    <script src="{{ asset('js/admin/sap/sap-stb.js') }}?v={{ @filemtime(public_path('js/admin/sap/sap-stb.js')) }}"></script>
+    <script src="{{ asset('js/admin/sap/live-editor-stb.js') }}?v={{ @filemtime(public_path('js/admin/sap/live-editor-stb.js')) }}"></script>
     <script>
         window.__LIVE_EDITOR__ = {!! \Illuminate\Support\Js::from([
             'kind' => 'category',

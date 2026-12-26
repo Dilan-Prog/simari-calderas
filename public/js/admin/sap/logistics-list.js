@@ -93,9 +93,12 @@
                     sp.innerHTML = '<span class="lgx-stars" role="img" aria-label="' + n + ' de 5 estrellas"><span class="lgx-stars__on">' + '★★★★★'.slice(0, n) + '</span>' + '★★★★★'.slice(0, 5 - n) + '</span>';
                 } else if (c.render === 'badge') {
                     sp.innerHTML = '<span class="lgx-badge" style="background:' + esc(row.bg_color || '#f0f1f3') + ';color:' + esc(row.text_color || '#374151') + '">' + esc(row.initials || '—') + '</span>';
+                } else if (c.render === 'thumb') {
+                    sp.innerHTML = row.thumb ? '<img class="lgx-thumb" src="' + esc(row.thumb) + '" alt="" loading="lazy">' : '<span class="lgx-badge" style="background:#f0f1f3;color:#4b5563">' + esc(row.initials || '—') + '</span>';
                 } else if (c.titleKey && row[c.titleKey]) {
                     td.title = row[c.titleKey];
                 }
+                if (c.tree) td.style.paddingLeft = (8 + 18 * (+row.indent || 0)) + 'px';
                 if (c.type === 'money' && row[c.key] !== null && row[c.key] !== undefined) sp.textContent = '$' + money.format(+row[c.key] || 0);
             });
         });
@@ -508,7 +511,7 @@
         var box = document.createElement('div');
         box.className = 'lgx-dlg';
         box.innerHTML = '<p class="sap-confirm__msg">' + esc(plural(ids.length, N.one + ' seleccionada', N.many + ' seleccionadas')) + '. ' + esc(def.title || '') + '</p>' +
-            '<label class="sap-label">Motivo</label>' + selectHtml('motivo', def.motivos, '', 'Elige un motivo…') +
+            '<label class="sap-label">' + esc(def.motivoLabel || 'Motivo') + '</label>' + selectHtml('motivo', def.motivos, '', def.motivoBlank || 'Elige un motivo…') +
             '<span class="lgx-dlg__err" role="alert" hidden></span>';
         var err = box.querySelector('.lgx-dlg__err');
         SAP.dialog.open({
@@ -518,7 +521,7 @@
                 { id: 'ok', label: def.label, primary: true, onClick: function () {
                     var el = box.querySelector('[name="motivo"]');
                     var m = el ? String(el.value || '').trim() : '';
-                    if (!m) { err.textContent = 'Elige el motivo.'; err.hidden = false; return false; }
+                    if (!m) { err.textContent = def.motivoError || 'Elige el motivo.'; err.hidden = false; return false; }
                     return postBulk({ action: def.action || def.id, ids: ids, motivo: m });
                 } }
             ]
