@@ -1,4 +1,5 @@
 import Alpine from './alpine-init.js';
+import { trackAddToCart } from './buy-now.js';
 
 // Botón "Agregar al carrito" de la ficha de producto (price-box.blade.php).
 // Plain JS (no Alpine.data) porque solo hay un botón por página y no
@@ -33,25 +34,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!response.ok) throw new Error('add-to-cart failed');
 
             await Alpine.store('shop').refreshCartCount();
-            window.AdTracking?.track('add_to_cart', { productId });
-
-            // GA4 e-commerce (vía GTM) -- independiente de AdTracking de arriba,
-            // que es nuestro propio sistema de atribución y no se toca.
-            window.dataLayer = window.dataLayer || [];
-            dataLayer.push({ ecommerce: null }); // limpia el ecommerce previo antes de cada push (recomendación de Google)
-            dataLayer.push({
-                event: 'add_to_cart',
-                ecommerce: {
-                    currency: 'MXN',
-                    value: parseFloat(addBtn.dataset.price) * quantity,
-                    items: [{
-                        item_id: addBtn.dataset.sku,
-                        item_name: addBtn.dataset.name,
-                        price: parseFloat(addBtn.dataset.price),
-                        quantity,
-                    }],
-                },
-            });
+            trackAddToCart(addBtn.dataset, quantity);
 
             addBtn.textContent = 'Agregado ✓';
             if (rightCol) Alpine.$data(rightCol).qty = 1;

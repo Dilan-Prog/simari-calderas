@@ -102,6 +102,8 @@ class CartRecoveryService
     {
         $source = Cart::where('customer_id', $customer->id)
             ->where('id', '!=', $target->id)
+            // Inició sesión a mitad de un «Comprar ahora»: esa compra sigue aparte.
+            ->when(session('checkout.direct_cart_id'), fn ($query, $id) => $query->where('id', '!=', $id))
             ->whereNull('converted_to_store_order_id')
             ->whereHas('items')
             ->latest('last_activity_at')

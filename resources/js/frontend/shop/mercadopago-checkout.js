@@ -216,7 +216,7 @@ function buildCardFormBlocksMarkup(payments, retryOnly, payerEmail, uid) {
                     <input type="hidden" id="form-checkout__cardholderEmail-${fid}" value="${payerEmail || ''}">
 
                     <div class="checkout-form__span2 mp-cardform-field" id="form-checkout__cardNumber-${fid}"></div>
-                    <input type="text" id="form-checkout__cardholderName-${fid}" class="checkout-form__span2" placeholder="Nombre en la tarjeta" data-mp-name-input>
+                    <input type="text" id="form-checkout__cardholderName-${fid}" class="checkout-form__span2 mp-cardform-field" placeholder="Nombre en la tarjeta" data-mp-name-input>
                     <div class="mp-cardform-field" id="form-checkout__expirationDate-${fid}"></div>
                     <div class="mp-cardform-field" id="form-checkout__securityCode-${fid}"></div>
 

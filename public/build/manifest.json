@@ -3,8 +3,8 @@
     "file": "assets/_commonjsHelpers-Cpj98o6Y.js",
     "name": "_commonjsHelpers"
   },
-  "_alpine-init-Do7It14V.js": {
-    "file": "assets/alpine-init-Do7It14V.js",
+  "_alpine-init-COb0rgWK.js": {
+    "file": "assets/alpine-init-COb0rgWK.js",
     "name": "alpine-init"
   },
   "_charts-BFPyHK5v.js": {
@@ -271,37 +271,37 @@
     "isEntry": true
   },
   "resources/css/frontend/shop/about.css": {
-    "file": "assets/about-cmcuuRsq.css",
+    "file": "assets/about-BOnuKrrz.css",
     "src": "resources/css/frontend/shop/about.css",
     "isEntry": true
   },
   "resources/css/frontend/shop/account.css": {
-    "file": "assets/account-Cj_dWt91.css",
+    "file": "assets/account-CyGpLHPQ.css",
     "src": "resources/css/frontend/shop/account.css",
     "isEntry": true
   },
   "resources/css/frontend/shop/catalog.css": {
-    "file": "assets/catalog-CHagyjB6.css",
+    "file": "assets/catalog-DgGK5Pdj.css",
     "src": "resources/css/frontend/shop/catalog.css",
     "isEntry": true
   },
   "resources/css/frontend/shop/checkout.css": {
-    "file": "assets/checkout-BPOR06tD.css",
+    "file": "assets/checkout-DpgqmsRL.css",
     "src": "resources/css/frontend/shop/checkout.css",
     "isEntry": true
   },
   "resources/css/frontend/shop/collection.css": {
-    "file": "assets/collection-DEdNYbJV.css",
+    "file": "assets/collection-DnSv9i7H.css",
     "src": "resources/css/frontend/shop/collection.css",
     "isEntry": true
   },
   "resources/css/frontend/shop/home.css": {
-    "file": "assets/home-CU2w_p1I.css",
+    "file": "assets/home-CppgXe5-.css",
     "src": "resources/css/frontend/shop/home.css",
     "isEntry": true
   },
   "resources/css/frontend/shop/legal.css": {
-    "file": "assets/legal-_WC0jmA4.css",
+    "file": "assets/legal-jWssO43N.css",
     "src": "resources/css/frontend/shop/legal.css",
     "isEntry": true
   },
@@ -311,12 +311,12 @@
     "isEntry": true
   },
   "resources/css/frontend/shop/product-detail.css": {
-    "file": "assets/product-detail-ERZotqQB.css",
+    "file": "assets/product-detail-BWIjY4v_.css",
     "src": "resources/css/frontend/shop/product-detail.css",
     "isEntry": true
   },
   "resources/css/frontend/shop/reviews-page.css": {
-    "file": "assets/reviews-page-Dxfmi5tE.css",
+    "file": "assets/reviews-page-D24xOtYN.css",
     "src": "resources/css/frontend/shop/reviews-page.css",
     "isEntry": true
   },
@@ -326,7 +326,7 @@
     "isEntry": true
   },
   "resources/css/frontend/shop/service-page.css": {
-    "file": "assets/service-page-BRR0G6Tx.css",
+    "file": "assets/service-page-BSyldysy.css",
     "src": "resources/css/frontend/shop/service-page.css",
     "isEntry": true
   },
@@ -667,12 +667,12 @@
     "isEntry": true
   },
   "resources/js/frontend/shop/account.js": {
-    "file": "assets/account-CCWsRLRF.js",
+    "file": "assets/account-SiSv3u4V.js",
     "name": "account",
     "src": "resources/js/frontend/shop/account.js",
     "isEntry": true,
     "imports": [
-      "_alpine-init-Do7It14V.js"
+      "_alpine-init-COb0rgWK.js"
     ]
   },
   "resources/js/frontend/shop/ad-tracking.js": {
@@ -682,25 +682,25 @@
     "isEntry": true
   },
   "resources/js/frontend/shop/base.js": {
-    "file": "assets/base-C_ZKH1Ih.js",
+    "file": "assets/base-DCNX0sL3.js",
     "name": "base",
     "src": "resources/js/frontend/shop/base.js",
     "isEntry": true,
     "imports": [
-      "_alpine-init-Do7It14V.js"
+      "_alpine-init-COb0rgWK.js"
     ]
   },
   "resources/js/frontend/shop/catalog.js": {
-    "file": "assets/catalog-D7U9v5Z3.js",
+    "file": "assets/catalog-62t8NH_o.js",
     "name": "catalog",
     "src": "resources/js/frontend/shop/catalog.js",
     "isEntry": true,
     "imports": [
-      "_alpine-init-Do7It14V.js"
+      "_alpine-init-COb0rgWK.js"
     ]
   },
   "resources/js/frontend/shop/checkout-accordion.js": {
-    "file": "assets/checkout-accordion-5KtbraWt.js",
+    "file": "assets/checkout-accordion-t3iUK0f0.js",
     "name": "checkout-accordion",
     "src": "resources/js/frontend/shop/checkout-accordion.js",
     "isEntry": true
@@ -712,48 +712,48 @@
     "isEntry": true
   },
   "resources/js/frontend/shop/collection.js": {
-    "file": "assets/collection-C_ZKH1Ih.js",
+    "file": "assets/collection-DCNX0sL3.js",
     "name": "collection",
     "src": "resources/js/frontend/shop/collection.js",
     "isEntry": true,
     "imports": [
-      "_alpine-init-Do7It14V.js"
+      "_alpine-init-COb0rgWK.js"
     ]
   },
   "resources/js/frontend/shop/home.js": {
-    "file": "assets/home-uIxKUXA-.js",
+    "file": "assets/home-DADquikH.js",
     "name": "home",
     "src": "resources/js/frontend/shop/home.js",
     "isEntry": true,
     "imports": [
-      "_alpine-init-Do7It14V.js"
+      "_alpine-init-COb0rgWK.js"
     ]
   },
   "resources/js/frontend/shop/mercadopago-checkout.js": {
-    "file": "assets/mercadopago-checkout-BR2l4WZ0.js",
+    "file": "assets/mercadopago-checkout-BQn3ZRXP.js",
     "name": "mercadopago-checkout",
     "src": "resources/js/frontend/shop/mercadopago-checkout.js",
     "isEntry": true,
     "imports": [
-      "_alpine-init-Do7It14V.js"
+      "_alpine-init-COb0rgWK.js"
     ]
   },
   "resources/js/frontend/shop/pool-calculator.js": {
-    "file": "assets/pool-calculator-DR5NZfZi.js",
+    "file": "assets/pool-calculator-DosKxfGs.js",
     "name": "pool-calculator",
     "src": "resources/js/frontend/shop/pool-calculator.js",
     "isEntry": true,
     "imports": [
-      "_alpine-init-Do7It14V.js"
+      "_alpine-init-COb0rgWK.js"
     ]
   },
   "resources/js/frontend/shop/product-detail.js": {
-    "file": "assets/product-detail-C4kgp0Oe.js",
+    "file": "assets/product-detail-D6tDv1R1.js",
     "name": "product-detail",
     "src": "resources/js/frontend/shop/product-detail.js",
     "isEntry": true,
     "imports": [
-      "_alpine-init-Do7It14V.js"
+      "_alpine-init-COb0rgWK.js"
     ]
   },
   "resources/js/frontend/shop/reviews.js": {
@@ -763,12 +763,12 @@
     "isEntry": true
   },
   "resources/js/frontend/shop/service-page.js": {
-    "file": "assets/service-page-C_ZKH1Ih.js",
+    "file": "assets/service-page-DCNX0sL3.js",
     "name": "service-page",
     "src": "resources/js/frontend/shop/service-page.js",
     "isEntry": true,
     "imports": [
-      "_alpine-init-Do7It14V.js"
+      "_alpine-init-COb0rgWK.js"
     ]
   }
 }

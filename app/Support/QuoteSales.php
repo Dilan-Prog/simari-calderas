@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
  * Una cotización enlaza productos del catálogo (quote_items.product_id) que se
  * van a usar en un servicio; al aceptarse, esas cantidades cuentan como
  * vendidas. Ej.: si en 10 servicios aceptados se usaron 5 controladores
- * DC1010 en total, ese producto muestra "+5 unidades vendidas". Las líneas de
+ * DC1010 en total, ese producto muestra "+5 vendidas". Las líneas de
  * servicio (sin product_id) y las cotizaciones en borrador/enviadas/rechazadas/
  * vencidas no cuentan.
  *
@@ -56,10 +56,10 @@ class QuoteSales
         return self::unitsByProduct()[$productId] ?? 0;
     }
 
-    /** Texto de la insignia: "+5 unidades vendidas" / "+1 unidad vendida". */
+    /** Texto de la insignia: "+5 vendidas" / "+1 vendida". */
     public static function label(int $units): string
     {
-        return '+' . number_format($units) . ($units === 1 ? ' unidad vendida' : ' unidades vendidas');
+        return '+' . number_format($units) . ($units === 1 ? ' vendida' : ' vendidas');
     }
 
     /** Olvida el total en caché (y el memo de este proceso). */

@@ -1,17 +1,10 @@
 @props(['title' => null, 'eyebrow' => null, 'products' => [], 'headingUrl' => null, 'headingNewTab' => false])
 
-@php
-    $quotePhone = \App\Models\Setting::get('footer.phone_link', '5214494577320');
-@endphp
-
 {{-- Versión compacta del carrusel de productos, para la zona "sidebar" de la
      página de producto (columna derecha, arriba de "Medios de pago"):
      etiqueta + título a la izquierda, flechas a la derecha, tarjetas chicas
-     (imagen, SKU, nombre, precio, "Agregar") e indicador de páginas abajo.
-     Los botones "Agregar al carrito" / "Solicitar cotización" reutilizan
-     .product-card__add-btn (+ data-*) y .product-card__quote-btn (+
-     data-ad-track) para que los tomen los mismos handlers de carrito y de
-     tracking que las tarjetas normales. --}}
+     (imagen, SKU, nombre, precio, botones) e indicador de páginas abajo.
+     Los botones son los mismos de las tarjetas normales (card-actions). --}}
 <section class="pc-compact" {{ $attributes->except('class') }} x-data="{
     page: 0, pages: 1,
     measure() {
@@ -49,8 +42,6 @@
         @foreach ($products as $item)
             @php
                 $itemName = $item->resolveVariables($item->name);
-                $quoteMessage = "Hola, me interesa cotizar este producto: {$itemName} (SKU: {$item->sku}) - " . route('product.show', $item->slug);
-                $quoteUrl = 'https://wa.me/' . $quotePhone . '?text=' . urlencode($quoteMessage);
                 $itemImage = $item->cover_image_url
                     ?? $item->images->pluck('url')->filter()->first()
                     ?? asset('images/logo/equiterm-logo-blanco-color-3x.png');
@@ -76,9 +67,7 @@
                 @if ($item->is_discontinued)
                     <a href="{{ $item->replacementWhatsappUrl() }}" target="_blank" rel="noopener nofollow" class="product-card__replace-btn" data-ad-track="quote_start" data-ad-element="tarjeta" data-product-id="{{ $item->id }}">Cotizar reemplazo<span class="product-card__sr"> (se abre en una pestaña nueva)</span></a>
                 @else
-                <button type="button" class="product-card__add-btn pc-compact__add" data-product-id="{{ $item->id }}"
-                    data-sku="{{ $item->sku }}" data-name="{{ $itemName }}" data-price="{{ $item->base_price }}">Agregar al carrito</button>
-                <a href="{{ $quoteUrl }}" target="_blank" rel="noopener nofollow" class="product-card__quote-btn pc-compact__quote" data-ad-track="quote_start" data-ad-element="tarjeta" data-product-id="{{ $item->id }}">Solicitar cotización<span class="product-card__sr"> (se abre en una pestaña nueva)</span></a>
+                <x-frontend.shop.card-actions :product="$item" :name="$itemName" />
                 @endif
             </article>
         @endforeach

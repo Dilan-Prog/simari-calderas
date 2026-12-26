@@ -186,7 +186,7 @@ a.card-carousel__card:hover { box-shadow: 0 8px 18px rgba(0,0,0,0.1); transform:
 .pc-compact__iva { font-size: 10.5px; font-weight: 600; color: #9ca3af; white-space: nowrap; }
 /* Botones: mismos estilos base que la tarjeta normal (shared.css), solo
    ajustados de tamaño para la tarjeta chica. */
-.pc-compact__add, .pc-compact__quote { width: 100%; box-sizing: border-box; padding: 8px 6px; font-size: 12.5px; text-align: center; }
+.pc-compact .product-card__buy-btn, .pc-compact .product-card__add-btn { width: 100%; box-sizing: border-box; padding: 8px 6px; font-size: 12.5px; text-align: center; }
 .pc-compact__card { gap: 6px; }
 .pc-compact__dots { display: flex; justify-content: center; gap: 6px; margin-top: 12px; }
 .pc-compact__dot { width: 16px; height: 5px; border-radius: 3px; background: #d9dcdf; transition: background .2s; }

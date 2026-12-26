@@ -135,13 +135,29 @@
     </div>
 
     <div class="product-price-box__actions">
+        @if ($product->is_purchasable)
+            <form method="POST" action="{{ route('cart.buy-now') }}" class="product-price-box__buy-form" data-buy-now>
+                @csrf
+                <input type="hidden" name="product_id" value="{{ $product->id }}">
+                <input type="hidden" name="quantity" value="1" :value="qty">
+                <input type="hidden" name="visitor_uuid">
+                <button type="submit" class="product-price-box__buy-btn" data-product-id="{{ $product->id }}"
+                    data-sku="{{ $product->sku }}" data-name="{{ $resolvedName }}" data-price="{{ $product->base_price }}">Comprar ahora</button>
+            </form>
+        @endif
         <button type="button" class="product-price-box__add-btn" data-product-id="{{ $product->id }}"
             data-sku="{{ $product->sku }}" data-name="{{ $resolvedName }}" data-price="{{ $product->base_price }}"
             @if(!$product->is_purchasable) disabled @endif>
             {{ $product->is_purchasable ? 'Agregar al carrito' : 'No disponible' }}
         </button>
-        <a href="{{ $quoteWhatsappUrl }}" target="_blank" rel="noopener nofollow" class="product-price-box__quote-btn" data-ad-track="quote_start" data-ad-element="producto" data-product-id="{{ $product->id }}">Solicitar cotización</a>
+        {{-- Sin compra posible, cotizar es la única salida: se queda como botón. --}}
+        @unless ($product->is_purchasable)
+            <a href="{{ $quoteWhatsappUrl }}" target="_blank" rel="noopener nofollow" class="product-price-box__quote-btn" data-ad-track="quote_start" data-ad-element="producto" data-product-id="{{ $product->id }}">Solicitar cotización</a>
+        @endunless
     </div>
+    @if ($product->is_purchasable)
+        <a href="{{ $quoteWhatsappUrl }}" target="_blank" rel="noopener nofollow" class="product-price-box__quote-link" data-ad-track="quote_start" data-ad-element="producto" data-product-id="{{ $product->id }}">Solicitar cotización</a>
+    @endif
     @endif
 
     @if ($product->short_description)

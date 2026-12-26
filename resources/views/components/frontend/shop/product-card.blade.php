@@ -21,8 +21,6 @@
     $galleryAlts = $product->images->filter(fn ($i) => $i->url)->values()
         ->map(fn ($img, $i) => $product->imageAlt($img, $i === 0));
     $coverAlt = $product->imageAlt($product->images->first(), true);
-    $quoteMessage = "Hola, me interesa cotizar este producto: {$resolvedName} (SKU: {$product->sku}) - " . route('product.show', $product->slug);
-    $quoteWhatsappUrl = 'https://wa.me/' . \App\Models\Setting::get('footer.phone_link', '5214494577320') . '?text=' . urlencode($quoteMessage);
 @endphp
 <div class="product-card {{ $compact ? 'product-card--compact' : '' }}">
     @if (count($badges))
@@ -70,11 +68,6 @@
     @if ($product->is_discontinued)
         <a href="{{ $product->replacementWhatsappUrl() }}" target="_blank" rel="noopener nofollow" class="product-card__replace-btn" data-ad-track="quote_start" data-ad-element="tarjeta" data-product-id="{{ $product->id }}">Cotizar reemplazo<span class="product-card__sr"> (se abre en una pestaña nueva)</span></a>
     @else
-    <button type="button" class="product-card__add-btn" data-product-id="{{ $product->id }}"
-        data-sku="{{ $product->sku }}" data-name="{{ $resolvedName }}" data-price="{{ $product->base_price }}">Agregar al carrito</button>
-    {{-- Acción secundaria: enlace de texto discreto (conserva la clase
-         .product-card__quote-btn, data-ad-track y wa.me que usan el tracking
-         y el carrusel compacto). --}}
-    <a href="{{ $quoteWhatsappUrl }}" target="_blank" rel="noopener nofollow" class="product-card__quote-btn" data-ad-track="quote_start" data-ad-element="tarjeta" data-product-id="{{ $product->id }}">Solicitar cotización<span class="product-card__sr"> (se abre en una pestaña nueva)</span></a>
+    <x-frontend.shop.card-actions :product="$product" :name="$resolvedName" />
     @endif
 </div>

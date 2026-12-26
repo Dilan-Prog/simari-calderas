@@ -119,6 +119,17 @@ class StoreOrder extends Model
             && MercadoPagoPaymentService::isReady('checkout_pro');
     }
 
+    /** El cliente ya inició un pago que se completa después: ficha de OXXO/SPEI o cobro en revisión. */
+    public function isAwaitingPayment(): bool
+    {
+        return $this->payments->contains(function ($payment) {
+            $last = $payment->raw_last_response ?? [];
+
+            return in_array($payment->status, ['authorized', 'in_process'], true)
+                || (($last['status'] ?? null) === 'action_required' && ($last['status_detail'] ?? null) !== 'waiting_retry');
+        });
+    }
+
     /** Datos de envío y factura del pedido, como los guarda el checkout en session('checkout.shipping'). */
     public function checkoutShipping(): array
     {
