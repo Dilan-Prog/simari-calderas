@@ -2,9 +2,10 @@
     Meses para pagar con $method un $total: los marcados en Métodos de Pago
     salen sin intereses y con su monto; los demás de Mercado Pago, con
     intereses y sin monto (lo fija el banco de cada tarjeta y solo se conoce
-    al pagar). Usado en el checkout y en la ficha del producto.
+    al pagar). $acceptsMsi = false: ninguno sale sin intereses. Usado en el
+    checkout y en la ficha del producto.
 --}}
-@php($plans = $method->installmentPlans())
+@php($plans = $method->installmentPlans($acceptsMsi ?? true))
 <div class="mp-msi-breakdown">
     @foreach ($plans as $months => $interestFree)
         @if ($interestFree)

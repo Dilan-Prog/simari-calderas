@@ -98,10 +98,11 @@ class PaymentMethod extends Model
     /**
      * Meses que se muestran en la tienda: [meses => sin intereses?], de menor a mayor.
      * Los de MSI son los marcados; con Mercado Pago los demás también se pueden pagar, con intereses.
+     * $acceptsMsi = false (el producto no los acepta): todos salen con intereses.
      */
-    public function installmentPlans(): array
+    public function installmentPlans(bool $acceptsMsi = true): array
     {
-        $msi = $this->msiMonths();
+        $msi = $acceptsMsi ? $this->msiMonths() : [];
         $months = $this->isMercadoPago() ? array_unique([...$msi, ...self::MONTHS]) : $msi;
         sort($months);
 

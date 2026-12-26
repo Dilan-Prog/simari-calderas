@@ -210,12 +210,14 @@
             : $product->base_price;
 
         // Tier 1 (contado) = todo método activo excepto crédito (línea de
-        // crédito no es "pago de contado"). Tier 2 (MSI) = subconjunto de
-        // tier 1 con pasarela/digital que además tenga meses configurados
-        // de verdad (details.msi, dato ya real desde el admin).
+        // crédito no es "pago de contado"). Tier 2 (a meses) = los que tienen
+        // meses sin intereses marcados, si el producto los acepta, y Mercado
+        // Pago en cualquier producto: su página ofrece los plazos con
+        // intereses (el cobro con tarjeta en el sitio, sin MSI, es a 1 pago).
         $tier1Methods = $paymentMethods->where('type', '!=', 'credito')->values();
-        // $msiMonths (arriba) es la unión de los meses de esos métodos.
-        $tier2Methods = $msiMonths->isEmpty() ? collect() : $tier1Methods->filter(fn ($m) => $m->msiMonths())->values();
+        $acceptsMsi = (bool) $product->accepts_msi;
+        $mpInstallments = \App\Services\MercadoPago\MercadoPagoPaymentService::isReady('checkout_pro');
+        $tier2Methods = $tier1Methods->filter(fn ($m) => ($acceptsMsi && $m->msiMonths()) || ($mpInstallments && $m->isMercadoPago()))->values();
         $showsInvoicing = $tier1Methods->contains(fn ($m) => $m->allows_invoicing);
     @endphp
 
@@ -307,7 +309,7 @@
 
                 {{-- Tier 2: a meses, con el mismo cuadro que el checkout --}}
                 @foreach ($tier2Methods as $method)
-                    @php($methodMsi = $method->msiMonths())
+                    @php($methodMsi = $acceptsMsi ? $method->msiMonths() : [])
                     <div class="product-price-box__tier">
                         <div class="product-price-box__tier-header">
                             <div class="product-price-box__tier-title">{{ $loop->iteration + 1 }} · Paga a meses con {{ $method->isMercadoPago() ? 'Mercado Pago' : $method->name }}</div>
@@ -317,12 +319,19 @@
                                 @include('frontend.shop.partials.mercadopago-logo', ['class' => 'product-price-box__msi-logo', 'width' => 28, 'height' => 28])
                             @endif
                         </div>
+                        @if ($method->isMercadoPago())
+                            <div class="product-price-box__tier-note">Paga con tarjeta, saldo en Mercado Pago o efectivo en tiendas.</div>
+                        @endif
+                        @if ($methodMsi)
                         <span class="product-price-box__msi-badge">
                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#00bcff" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M8 3v4M16 3v4M3 10.5h18" stroke-linecap="round"/></svg>
                             {{ count($methodMsi) > 1 ? 'Hasta ' : '' }}{{ max($methodMsi) }} meses sin intereses
                         </span>
+                        @endif
                         @include('frontend.shop.partials.installment-plans', ['total' => $product->final_price])
-                        <div class="product-price-box__tier-note product-price-box__msi-foot">Con tarjetas de crédito participantes. Monto calculado sobre el precio del producto con IVA, sin envío.</div>
+                        @if ($methodMsi)
+                            <div class="product-price-box__tier-note product-price-box__msi-foot">Con tarjetas de crédito participantes. Monto calculado sobre el precio del producto con IVA, sin envío.</div>
+                        @endif
                     </div>
                 @endforeach
             </div>
