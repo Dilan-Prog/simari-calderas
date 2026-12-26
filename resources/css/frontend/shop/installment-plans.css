@@ -1,0 +1,24 @@
+/* Cuadro de meses con y sin intereses (partials/installment-plans.blade.php): checkout y ficha del producto. */
+.mp-msi-breakdown {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+    gap: 9px;
+    margin-top: 12px;
+    padding: 12px;
+    border: 1px solid rgba(10, 0, 128, 0.16);
+    border-radius: 9px;
+    background: #f8fbff;
+}
+.mp-msi-breakdown__item {
+    min-width: 0;
+    background: #fff;
+    border: 1px solid rgba(10, 0, 128, 0.14);
+    border-radius: 8px;
+    padding: 10px 12px;
+}
+.mp-msi-breakdown__months { font-size: 11px; font-weight: 700; color: #9ca3af; }
+.mp-msi-breakdown__amount { font-size: 15px; font-weight: 800; color: #0a0080; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.mp-msi-breakdown__label { font-size: 10.5px; font-weight: 700; color: #0f7a4f; margin-top: 2px; }
+.mp-msi-breakdown__item--interest .mp-msi-breakdown__amount { color: #4b5563; }
+.mp-msi-breakdown__item--interest .mp-msi-breakdown__label { color: #6b7280; }
+.mp-msi-breakdown__note { grid-column: 1 / -1; font-size: 11.5px; line-height: 1.5; color: #6b7280; }

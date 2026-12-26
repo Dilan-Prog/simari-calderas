@@ -48,6 +48,9 @@ class PaymentMethod extends Model
         return 'payment_method';
     }
 
+    /** Plazos a meses que se manejan con tarjeta. */
+    public const MONTHS = [3, 6, 9, 12, 18];
+
     public function isMercadoPago(): bool
     {
         return in_array($this->type, ['pasarela', 'digital'], true)
@@ -90,6 +93,19 @@ class PaymentMethod extends Model
         }
 
         return collect($this->details['msi'] ?? [])->map(fn ($m) => (int) $m)->filter(fn (int $m) => $m > 1)->unique()->sort()->values()->all();
+    }
+
+    /**
+     * Meses que se muestran en la tienda: [meses => sin intereses?], de menor a mayor.
+     * Los de MSI son los marcados; con Mercado Pago los demás también se pueden pagar, con intereses.
+     */
+    public function installmentPlans(): array
+    {
+        $msi = $this->msiMonths();
+        $months = $this->isMercadoPago() ? array_unique([...$msi, ...self::MONTHS]) : $msi;
+        sort($months);
+
+        return array_combine($months, array_map(fn (int $m) => in_array($m, $msi, true), $months));
     }
 
     public function getLogoUrlAttribute(?string $value): ?string

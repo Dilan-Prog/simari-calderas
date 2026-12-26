@@ -32,7 +32,7 @@ class PaymentMethodsData
 
     public const TERMS = ['15' => '15 días', '30' => '30 días', '45' => '45 días', '60' => '60 días'];
 
-    public const MSI = [3, 6, 9, 12, 18];
+    public const MSI = PaymentMethod::MONTHS;
 
     public const TONES = [
         'ok' => ['#15803d', '#e6f4ea', '#16a34a'], 'bad' => ['#b91c1c', '#fde8e8', '#dc2626'],
