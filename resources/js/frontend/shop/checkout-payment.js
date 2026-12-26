@@ -83,6 +83,8 @@ function init() {
         }
     }
 
+    let stopFollowing = () => {};
+
     function showError(message) {
         if (!errorBox) return;
         errorBox.textContent = message;
@@ -234,17 +236,23 @@ function init() {
             syncPanels();
             if (currentFlow() === 'card') startCardFlow();
 
-            // 2 pasadas: el clear de innerHTML es instantáneo (rAF ya lo
-            // captura), pero el max-height de .mp-accordion-panel anima 0.25s
-            // (ver checkout.css) -- una 2ª corrección tras la transición
-            // atrapa el remanente que el primer frame todavía no reflejaba.
+            // El panel anima su altura .26s (ver checkout.css): se corrige en
+            // cada cuadro para que no se note ningún brinco. Si el cliente
+            // hace scroll mientras tanto, manda él.
+            const stopAt = performance.now() + 320;
+            let cancelled = false;
+            const cancel = () => { cancelled = true; };
+            stopFollowing(); // un cambio rápido no debe pelear con el anterior
+            stopFollowing = cancel;
+            const events = ['wheel', 'touchmove'];
+            events.forEach((n) => window.addEventListener(n, cancel, { passive: true, once: true }));
             const correct = () => {
-                const afterTop = anchor.getBoundingClientRect().top;
-                const delta = afterTop - beforeTop;
-                if (delta !== 0) window.scrollBy(0, delta);
+                const delta = anchor.getBoundingClientRect().top - beforeTop;
+                if (!cancelled && Math.abs(delta) >= 1) window.scrollBy({ top: delta, behavior: 'instant' });
+                if (!cancelled && performance.now() < stopAt) requestAnimationFrame(correct);
+                else events.forEach((n) => window.removeEventListener(n, cancel));
             };
             requestAnimationFrame(correct);
-            setTimeout(correct, 300);
         });
     });
     syncFlowInput();

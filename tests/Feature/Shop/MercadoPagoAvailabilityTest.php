@@ -98,6 +98,18 @@ class MercadoPagoAvailabilityTest extends TestCase
         $this->assertSame([3 => true, 6 => false, 9 => false, 12 => false, 18 => false], $this->mp->fresh()->installmentPlans());
     }
 
+    public function test_la_cuenta_de_la_transferencia_va_junto_al_banco(): void
+    {
+        $this->cart();
+        $spei = PaymentMethod::where('type', 'transferencia')->first();
+        $spei->update(['clabe' => '000000000000000001', 'bank_name' => 'Banco X', 'beneficiary_name' => 'Ana', 'account_number' => '55-001']);
+        $this->get(route('checkout.index'))->assertOk()->assertSeeInOrder(['Beneficiario', 'Cuenta</div>', '55-001'], false)->assertDontSee('Cuenta: 55-001');
+
+        // Sin CLABE no hay cuadro: la cuenta sale como texto.
+        $spei->update(['clabe' => null]);
+        $this->get(route('checkout.index'))->assertOk()->assertSee('Cuenta: 55-001');
+    }
+
     public function test_meses_sin_intereses_salen_de_la_configuracion(): void
     {
         $this->keys(null, null, 'TEST-c');
