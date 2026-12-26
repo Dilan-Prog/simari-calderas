@@ -81,6 +81,15 @@ class MercadoPagoAvailabilityTest extends TestCase
         $this->get(route('checkout.index'))->assertOk()->assertDontSee(self::PRO, false)->assertSee('Transferencia SPEI');
     }
 
+    public function test_la_ficha_dice_que_acepta_tarjeta_solo_si_mercado_pago_esta_configurado(): void
+    {
+        $url = route('product.show', $this->makeProduct()->slug);
+        $this->get($url)->assertOk()->assertDontSee('Tarjeta de crédito o débito');
+
+        $this->keys(null, null, 'TEST-c');
+        $this->get($url)->assertOk()->assertSee('Tarjeta de crédito o débito')->assertSee('product-price-box__method-logo--mp', false);
+    }
+
     public function test_meses_sin_intereses_salen_de_la_configuracion(): void
     {
         $this->keys(null, null, 'TEST-c');
