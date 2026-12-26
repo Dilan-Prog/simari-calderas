@@ -87,7 +87,9 @@ class MercadoPagoPaymentStatus
         return match ($current) {
             'pending', 'in_process', 'authorized' => ['in_process', 'authorized', 'approved', 'rejected', 'cancelled', 'in_mediation'],
             'approved' => ['refunded', 'charged_back', 'in_mediation'],
-            'rejected', 'cancelled' => ['pending'],
+            // Un reintento puede llegar ya aprobado (o en revisión) sin pasar por
+            // pending; ignorarlo dejaría cobrado un pedido "pendiente de pago".
+            'rejected', 'cancelled' => ['pending', 'in_process', 'authorized', 'approved'],
             'in_mediation' => ['approved', 'refunded', 'charged_back'],
             default => [],
         };

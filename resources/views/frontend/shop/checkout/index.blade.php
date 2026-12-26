@@ -625,7 +625,7 @@
                                                                     <span class="checkout-payment-method__badge">Factura CFDI disponible</span>
                                                                 @endif
                                                             </div>
-                                                            <div class="checkout-payment-method__description">Paga con tarjeta, saldo en Mercado Pago o efectivo en tiendas. El pago se completa en la ventana segura de Mercado Pago.</div>
+                                                            <div class="checkout-payment-method__description">Paga con tarjeta, saldo en Mercado Pago o efectivo en tiendas. El pago se completa en la página segura de Mercado Pago.</div>
                                                             @if ($cartWouldSplitMsi)
                                                                 <div class="checkout-payment-method__note">No disponible cuando tu carrito combina productos con y sin meses sin intereses — usa "Tarjeta de crédito o débito".</div>
                                                             @else
@@ -657,7 +657,7 @@
                                                                         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#00bcff" stroke-width="2.2"><path d="M14 4h6v6M20 4l-9 9" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 14v5a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 19V8.6A1.8 1.8 0 0 1 5.8 6.8h5" stroke-linecap="round"/></svg>
                                                                     </span>
                                                                     <div>
-                                                                        <div class="mp-checkoutpro-notice__title">Se abrirá la ventana de Mercado Pago para procesar tu pago</div>
+                                                                        <div class="mp-checkoutpro-notice__title">Te llevaremos a Mercado Pago para completar tu pago</div>
                                                                         <div class="mp-checkoutpro-notice__text">Al confirmar el pedido te llevamos al entorno seguro de Mercado Pago, donde eliges tarjeta, saldo o efectivo{{ $msiMonths ? ' y, si tu tarjeta participa, tus meses sin intereses' : '' }}. Al terminar regresas automáticamente a Equiterm Industries con tu comprobante.</div>
                                                                         <div class="mp-checkoutpro-notice__footnote">
                                                                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>

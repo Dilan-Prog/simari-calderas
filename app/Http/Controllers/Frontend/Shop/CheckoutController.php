@@ -106,12 +106,25 @@ class CheckoutController extends Controller
         // permanente -- existe para reutilizar el pedido ya creado tanto si
         // el cliente cambia de radio Tarjeta<->Mercado Pago sin recargar esta
         // página, como si un cobro de Checkout Pro se rechaza y necesita
-        // reintentar el MISMO pedido (ver openCheckoutProPopup() en
-        // checkout-payment.js). Limpiarla aquí en cada GET rompía ese
+        // reintentar el MISMO pedido (ver
+        // MercadoPagoCheckoutController::incomplete()). Limpiarla aquí en cada GET rompía ese
         // segundo caso -- la única defensa real contra reutilizar un pedido
         // viejo de una sesión de checkout ya abandonada es la ventana de 30
         // minutos en confirm(), no esto.
         $cart = $this->currentCart()->load('items.product.images');
+
+        // El carrito se vacía al crear el pedido: quien regresa de Mercado Pago
+        // con «Atrás» vería "Tu carrito está vacío". thanks() le pregunta a
+        // Mercado Pago si pagó y decide qué mostrar.
+        if ($cart->items->isEmpty() && ! session()->has('error') && ($pending = StoreOrder::find(session('checkout.mp_order_id')))
+            && $pending->created_at->gt(now()->subDay()) && $pending->canRetryCheckoutPro()) {
+            $mpOrderId = $pending->payments->first()->mp_preference_id;
+
+            return redirect()->route(
+                'checkout.payment.mercadopago.' . ($mpOrderId ? 'thanks' : 'incomplete'),
+                array_filter([$pending->order_number, 'order_id' => $mpOrderId])
+            );
+        }
 
         $subtotal = $cart->subtotal();
         $taxTotal = $cart->taxTotal();
@@ -170,11 +183,13 @@ class CheckoutController extends Controller
         // real de verdad de si los datos ya están guardados.
         $shippingCompleted = session()->has('checkout.shipping');
 
-        return view('frontend.shop.checkout.index', compact(
+        // no-store: sin esto, «Atrás» puede mostrar la copia guardada de esta
+        // página con un carrito que ya se convirtió en pedido.
+        return response()->view('frontend.shop.checkout.index', compact(
             'cart', 'subtotal', 'taxTotal', 'shippingTotal', 'freeShippingProgress', 'summary',
             'customer', 'addresses', 'prefill', 'termsUrl', 'usoCfdiOptions', 'regimenFiscalOptions', 'estadosMexico',
             'paymentMethods', 'shippingCompleted', 'cartWouldSplitMsi', 'cartAcceptsMsi', 'mpCardReady', 'mpCheckoutProReady', 'deliveryEstimateLabel'
-        ));
+        ))->header('Cache-Control', 'no-store, private');
     }
 
     // Mismo agrupamiento por accepts_msi que createMercadoPagoPaymentSlots(),
@@ -503,14 +518,9 @@ class CheckoutController extends Controller
                 // Tarjeta que ya usa el flujo "card" (JS deshabilitado es un
                 // caso ya degradado en el resto de este checkout).
                 $checkoutProUrl = route('checkout.payment.mercadopago.checkout-pro', [$storeOrder->order_number, $onlyPayment->id]);
-                // thanksUrl: a dónde navega la pestaña principal cuando el
-                // popup de Mercado Pago se cierra (ver goToCheckoutPro() en
-                // checkout-payment.js) -- misma ruta a la que MP redirige de
-                // vuelta dentro del popup al terminar el pago.
-                $thanksUrl = route('checkout.payment.mercadopago.thanks', $storeOrder->order_number);
 
                 if ($request->wantsJson()) {
-                    return response()->json(['flow' => 'checkout_pro', 'checkoutProUrl' => $checkoutProUrl, 'thanksUrl' => $thanksUrl]);
+                    return response()->json(['flow' => 'checkout_pro', 'checkoutProUrl' => $checkoutProUrl]);
                 }
 
                 return redirect()->route('checkout.payment.mercadopago', $storeOrder->order_number);

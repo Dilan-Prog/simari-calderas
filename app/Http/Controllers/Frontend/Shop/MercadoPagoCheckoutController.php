@@ -201,20 +201,12 @@ class MercadoPagoCheckoutController extends Controller
      *     mostrar nada (nunca confiar en el query string ni en el ?status=
      *     que manda Mercado Pago, mismo criterio que el webhook).
      *
-     * Nunca se le dice "confirmado" a un pedido cuyo pago realmente falló --
-     * antes se mostraba "¡Pedido confirmado!" con una alerta de error
-     * encima, contradictorio y confuso. Ahora un fallo real (rechazado/
-     * cancelado, o si ni siquiera se pudo confirmar el estatus) nunca
-     * renderiza esta vista: se responde JSON con `failed:true` cuando el
-     * popup de Checkout Pro pregunta en segundo plano (ver
-     * openCheckoutProPopup() en checkout-payment.js, que entonces NUNCA
-     * navega y solo muestra un modal de reintento sobre la misma página de
-     * checkout), o se redirige de vuelta a esa misma página (respaldo para
-     * cuando el navegador bloqueó el popup y hubo que navegar la pestaña
-     * completa). in_process/authorized/pending SÍ cuentan como
-     * "confirmado" -- son el resultado normal de métodos asíncronos de
-     * Checkout Pro (OXXO, SPEI, Mercado Crédito), mismo criterio que ya se
-     * usa para Transferencia SPEI clásica.
+     * Nunca se le dice "confirmado" a un pedido cuyo pago falló o no se
+     * intentó: se manda a incomplete(), donde puede reintentar el mismo
+     * pedido. in_process/authorized/action_required SÍ llegan a la vista de
+     * confirmación -- son el resultado normal de métodos asíncronos (OXXO,
+     * SPEI), que ahí sale como "falta tu pago". La rama JSON la usan las
+     * páginas de checkout abiertas antes de quitar la ventana emergente.
      */
     public function thanks(Request $request, StoreOrder $order)
     {
@@ -344,14 +336,13 @@ class MercadoPagoCheckoutController extends Controller
         }
 
         if ($failed) {
-            // Respaldo para cuando el navegador bloqueó el popup de Checkout
-            // Pro y hubo que navegar la pestaña completa (ver el fallback en
-            // openCheckoutProPopup() en checkout-payment.js) -- el caso común
-            // (popup normal) nunca llega aquí, se resuelve en JS sin navegar
-            // nada (ver el mismo archivo). El carrito de este pedido ya se
-            // vació al crearlo, así que no hay a dónde "regresar" con los
-            // mismos datos -- se usa el mismo banner de error que ya
-            // renderiza esta página para cualquier otro fallo.
+            // El carrito ya se vació al crear el pedido: se ofrece reintentar
+            // el MISMO pedido. Sin la sesión del checkout (otro navegador, link
+            // compartido) no se muestran sus datos.
+            if (session('checkout.mp_order_id') === $order->id && $order->fresh()->canRetryCheckoutPro()) {
+                return redirect()->route('checkout.payment.mercadopago.incomplete', $order->order_number);
+            }
+
             return redirect()->route('checkout.index')
                 ->with('error', 'Tu pago con Mercado Pago no se completó. Contáctanos para continuar con tu pedido ' . $order->order_number . '.');
         }
@@ -361,6 +352,24 @@ class MercadoPagoCheckoutController extends Controller
         return view('frontend.shop.checkout.confirmation', [
             'storeOrder' => $order->fresh(),
         ]);
+    }
+
+    /**
+     * Pedido sin pagar tras volver de Mercado Pago: sigue guardado y se puede
+     * reintentar. Mismo guard de sesión que show().
+     */
+    public function incomplete(StoreOrder $order)
+    {
+        abort_unless(session('checkout.mp_order_id') === $order->id, 404);
+
+        if (! $order->canRetryCheckoutPro()) {
+            return redirect()->route('checkout.index');
+        }
+
+        return response()->view('frontend.shop.checkout.payment-incomplete', [
+            'storeOrder' => $order->load('items.product.images'),
+            'payment'    => $order->payments->first(),
+        ])->header('Cache-Control', 'no-store, private');
     }
 
     /**
@@ -386,21 +395,29 @@ class MercadoPagoCheckoutController extends Controller
      * aplica cuando el pedido tiene un único cobro (sin split MSI, que de
      * cualquier forma es un concepto exclusivo de tarjeta).
      */
-    public function checkoutPro(StoreOrder $order, MercadoPagoPayment $payment)
+    public function checkoutPro(Request $request, StoreOrder $order, MercadoPagoPayment $payment)
     {
+        // El checkout lo llama con fetch(); el botón «Intentar de nuevo» de
+        // incomplete() es un formulario normal.
+        $fail = fn (string $message, int $status = 422) => $request->wantsJson()
+            ? response()->json(['message' => $message], $status)
+            : redirect()->route('checkout.payment.mercadopago.incomplete', $order->order_number)->with('error', $message);
+
         abort_unless($payment->store_order_id === $order->id, 404);
         abort_unless(session('checkout.mp_order_id') === $order->id, 404);
 
         if ($payment->status === 'approved') {
-            return response()->json(['message' => 'Este cobro ya fue aprobado.'], 422);
+            return $request->wantsJson()
+                ? response()->json(['message' => 'Este cobro ya fue aprobado.'], 422)
+                : redirect()->route('checkout.payment.mercadopago.thanks', $order->order_number);
         }
 
         if ($notice = Products::discontinuedNotice($order->load('items.product')->items)) {
-            return response()->json(['message' => $notice], 422);
+            return $fail($notice);
         }
 
         if ($order->payments()->count() > 1) {
-            return response()->json(['message' => 'Esta opción no está disponible para pedidos con más de un cobro.'], 422);
+            return $fail('Esta opción no está disponible para pedidos con más de un cobro.');
         }
 
         // Antes era Str::uuid() (nueva en cada llamada) -- si este endpoint
@@ -436,12 +453,14 @@ class MercadoPagoCheckoutController extends Controller
         } catch (Throwable $e) {
             report($e);
 
-            return response()->json(['message' => 'No se pudo iniciar el pago con Mercado Pago. Intenta de nuevo.'], 502);
+            return $fail('No se pudo iniciar el pago con Mercado Pago. Intenta de nuevo.', 502);
         }
 
         $payment->update(['mp_preference_id' => $result['id']]);
 
-        return response()->json(['redirectUrl' => $result['checkout_url']]);
+        return $request->wantsJson()
+            ? response()->json(['redirectUrl' => $result['checkout_url']])
+            : redirect()->away($result['checkout_url']);
     }
 
     /**
