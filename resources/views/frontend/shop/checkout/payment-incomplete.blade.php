@@ -61,7 +61,7 @@
                     <button type="submit" class="checkout-confirmation__link checkout-confirmation__link--secondary">Cambiar método de pago</button>
                 </form>
             @endif
-            <a href="{{ route('catalog.index') }}" class="checkout-confirmation__link checkout-confirmation__link--secondary">Volver al catálogo</a>
+            <a href="{{ route('catalog.index') }}" class="checkout-confirmation__quiet-link">Volver al catálogo</a>
         </div>
     </div>
 </div>
