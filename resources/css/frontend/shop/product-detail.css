@@ -236,8 +236,12 @@
 .eq-shop-product .product-price-box__tier-methods { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
 
 .eq-shop-product .product-price-box__method { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100px; }
-.eq-shop-product .product-price-box__method-logo { width: 100px; height: 58px; object-fit: contain; border: 1px solid rgba(0,0,0,0.08); border-radius: 6px; background: #fff; }
+.eq-shop-product .product-price-box__method-logo { width: 100px; max-width: 100%; height: 58px; object-fit: contain; border: 1px solid rgba(0,0,0,0.08); border-radius: 6px; background: #fff; }
 .eq-shop-product .product-price-box__method-logo--placeholder { display: flex; align-items: center; justify-content: center; background: #f5f6f7; color: #9ca3af; font-size: 13px; font-weight: 800; }
+.eq-shop-product .product-price-box__method--card { width: 150px; }
+.eq-shop-product .product-price-box__method-logo--cards { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; }
+.eq-shop-product .product-price-box__method-logo--cards img { width: 40px; height: 28px; object-fit: contain; }
+.eq-shop-product .product-price-box__method-logo--mp { display: flex; align-items: center; justify-content: center; }
 .eq-shop-product .product-price-box__method-name { font-size: 11px; color: #4b5563; text-align: center; }
 
 .eq-shop-product .product-price-box__msi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 4px; }
@@ -252,6 +256,7 @@
 @media (max-width: 560px) {
     .eq-shop-product .product-price-box__msi-grid { grid-template-columns: 1fr; }
     .eq-shop-product .product-price-box__method { width: 84px; }
+    .eq-shop-product .product-price-box__method--card { width: 150px; }
     .eq-shop-product .product-price-box__method-logo-sm { width: 70px; height: 40px; }
 }
 

@@ -251,10 +251,25 @@
                     </div>
 
                     <div class="product-price-box__tier-methods">
+                        {{-- La tarjeta se cobra con Mercado Pago; sin decirlo, el cliente solo ve el nombre del método. --}}
+                        @if ($tier1Methods->contains(fn ($m) => $m->isMercadoPago()))
+                            <div class="product-price-box__method product-price-box__method--card">
+                                <div class="product-price-box__method-logo product-price-box__method-logo--cards">
+                                    <img src="{{ asset('images/payment-logos/visa.jpg') }}" alt="Visa">
+                                    <img src="{{ asset('images/payment-logos/mastercard.jpg') }}" alt="Mastercard">
+                                    <img src="{{ asset('images/payment-logos/amex.webp') }}" alt="American Express">
+                                </div>
+                                <span class="product-price-box__method-name">Tarjeta de crédito o débito</span>
+                            </div>
+                        @endif
                         @foreach ($tier1Methods as $method)
                             <div class="product-price-box__method">
                                 @if ($method->logo_url)
                                     <img class="product-price-box__method-logo" src="{{ $method->logo_url }}" alt="{{ $method->name }}">
+                                @elseif ($method->isMercadoPago())
+                                    <div class="product-price-box__method-logo product-price-box__method-logo--mp">
+                                        @include('frontend.shop.partials.mercadopago-logo', ['width' => 40, 'height' => 40])
+                                    </div>
                                 @else
                                     <div class="product-price-box__method-logo product-price-box__method-logo--placeholder">{{ mb_strtoupper(mb_substr($method->name, 0, 2)) }}</div>
                                 @endif

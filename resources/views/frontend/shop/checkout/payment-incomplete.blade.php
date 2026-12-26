@@ -53,7 +53,7 @@
             @csrf
             <button type="submit" class="checkout-confirmation__link">Pagar con Mercado Pago</button>
         </form>
-        <p class="checkout-confirmation__alt"><a href="{{ route('catalog.index') }}">Volver al catálogo</a></p>
+        <a href="{{ route('catalog.index') }}" class="checkout-confirmation__link checkout-confirmation__link--secondary">Volver al catálogo</a>
     </div>
 </div>
 <script>

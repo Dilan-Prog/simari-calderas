@@ -1150,8 +1150,13 @@
 .checkout-confirmation__link:hover { background: #de4a00; color: #fff; }
 button.checkout-confirmation__link { border: 0; cursor: pointer; font-family: inherit; }
 button.checkout-confirmation__link:disabled { opacity: 0.6; cursor: default; }
-.checkout-confirmation__alt { margin: 16px 0 0; font-size: 14px; }
-.checkout-confirmation__alt a { color: #4b5563; }
+.checkout-confirmation__link--secondary {
+    margin-top: 12px;
+    background: #fff;
+    color: #141516;
+    border: 1px solid #d1d5db;
+}
+.checkout-confirmation__link--secondary:hover { background: #f9fafb; color: #141516; border-color: #141516; }
 
 /* Payment Brick (Mercado Pago) -- compartido entre pay-mercadopago.blade.php
    (página dedicada de reintento) y el render inline de payment.blade.php
