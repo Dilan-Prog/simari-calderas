@@ -6,14 +6,21 @@
     var data = document.getElementById('sapTourData');
     if (!data || SAP.tour) return; // en ventana (embed) no hay header: el botón lo pone sap-nav.js en el título del modal
     var cfg = JSON.parse(data.textContent);
-    var root = null, spot, card, steps = [], i = 0, homeTab = null, moved = false, raf = 0;
+    var root = null, spot, card, steps = [], i = 0, homeTab = null, homeBtn = null, moved = false, raf = 0;
+
+    /* Botón de una pestaña propia de la pantalla (p. ej. la cotización), cuyo panel no usa SAP.tabs. */
+    function tabButton(panel) {
+        return panel.getAttribute('role') === 'tabpanel' && !panel.hasAttribute('data-sap-tab-panel')
+            ? document.getElementById(panel.getAttribute('aria-labelledby')) : null;
+    }
 
     /* El elemento sirve si nada lo oculta, salvo la pestaña en la que vive. */
     function usable(el) {
         var inTab = false;
         for (var n = el; n && n !== document.body; n = n.parentElement) {
             if (!n.hidden) continue;
-            if (!n.hasAttribute('data-sap-tab-panel')) return false;
+            var tb = tabButton(n);
+            if (tb ? !tb.getClientRects().length : !n.hasAttribute('data-sap-tab-panel')) return false;
             inTab = true;
         }
         return inTab || el.getClientRects().length > 0;
@@ -23,6 +30,11 @@
             ? Array.prototype.filter.call(document.querySelectorAll('[data-grid] thead th[data-ci]'), function (th) { return th.textContent.trim().indexOf(step.col) === 0; })
             : Array.prototype.slice.call(document.querySelectorAll(step.sel));
         return list.filter(usable)[0] || null;
+    }
+    /* Lo que se ilumina: «show», si ya está a la vista (aparece al abrir la pestaña de «sel»), o el elemento del paso. */
+    function target(step) {
+        var s = step.show && document.querySelector(step.show);
+        return s && s.getClientRects().length ? s : find(step);
     }
     function free(step) { return !step.sel && !step.col; }
 
@@ -50,7 +62,7 @@
 
     function place() {
         if (!root) return;
-        var step = steps[i], el = free(step) ? null : find(step);
+        var step = steps[i], el = free(step) ? null : target(step);
         var W = document.documentElement.clientWidth, H = window.innerHeight, m = 12, gap = 14;
         var cw = card.offsetWidth, ch = card.offsetHeight;
         spot.classList.toggle('is-none', !el);
@@ -85,7 +97,12 @@
         if (el) {
             var panel = el.closest('[data-sap-tab-panel]');
             if (panel && panel.hidden && SAP.tabs) { SAP.tabs.show(panel.getAttribute('data-sap-tab-panel'), { silentUrl: true }); moved = true; }
-            el.scrollIntoView({ block: 'center', inline: 'nearest' });
+            var own = el.closest('[role="tabpanel"][hidden]'), tb = own && tabButton(own);
+            if (tb) {
+                if (!homeBtn) homeBtn = tb.parentElement.querySelector('[role="tab"][aria-selected="true"]');
+                tb.click();
+            }
+            target(step).scrollIntoView({ block: 'center', inline: 'nearest' });
         }
         card.querySelector('.sap-tour__n').textContent = 'Paso ' + (i + 1) + ' de ' + steps.length;
         card.querySelector('.sap-tour__t').textContent = step.title;
@@ -117,6 +134,7 @@
         if (!steps.length) return;
         homeTab = SAP.tabs ? SAP.tabs.current() : null;
         moved = false;
+        homeBtn = null;
         build();
         document.addEventListener('keydown', onKey, true);
         window.addEventListener('resize', later);
@@ -130,6 +148,7 @@
         window.removeEventListener('scroll', later, true);
         root.remove(); root = null;
         if (moved && homeTab) SAP.tabs.show(homeTab, { silentUrl: true });
+        if (homeBtn) homeBtn.click();
         window.scrollTo(0, 0);
         if (btn) btn.focus({ preventScroll: true });
     }
@@ -137,7 +156,7 @@
     if (btn) btn.addEventListener('click', open);
     SAP.tour = { open: open, close: close };
 
-    /* Llegó desde el recorrido de otra pantalla: sigue aquí, cuando la hoja ya tiene sus filas. */
+    /* Llegó desde el recorrido de otra pantalla: sigue aquí, cuando la página terminó de cargar y la hoja ya tiene sus filas. */
     var url = new URL(window.location.href);
     if (url.searchParams.get('recorrido') === '1') {
         url.searchParams.delete('recorrido');
@@ -145,7 +164,7 @@
         var tries = 0;
         (function wait() {
             var grid = document.querySelector('[data-grid]');
-            if (grid && !grid.querySelector('tbody a') && tries++ < 30) { setTimeout(wait, 100); return; }
+            if ((document.readyState !== 'complete' || (grid && !grid.querySelector('tbody a'))) && tries++ < 30) { setTimeout(wait, 100); return; }
             open();
         })();
     }

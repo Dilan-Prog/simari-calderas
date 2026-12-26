@@ -173,6 +173,7 @@
         </div>
     </div>
 </x-sap.page>
+@include('admin.quotes-v2._tour')
 
 <script>window.SAP_TODAY = @json($doc['today']); window.QV2_DOC = @json($doc);</script>
 @endsection
