@@ -1,5 +1,5 @@
 /*
- * Fichas de Ecommerce › Categorías y Marcas: lo propio encima de logistics-ficha.js.
+ * Fichas de Ecommerce › Categorías, Marcas y Colecciones: lo propio encima de logistics-ficha.js.
  *  - Slug automático desde el nombre al crear, URL y vista previa de Google al escribir, contadores 60 / 160.
  *  - Categorías: padres según el nivel, orden de subcategorías, FAQ, tabla de filtros técnicos (se refresca al guardar el
  *    editor de filtros, evento «category-filters:saved») y «Ir a editor en vivo» al crear (guarda inactiva y lo abre).
@@ -10,7 +10,7 @@
     var SAP = window.SAP, form = document.getElementById('lgxForm'), cfgEl = document.getElementById('lgxConfig');
     if (!SAP || !form || !cfgEl) return;
     var C = JSON.parse(cfgEl.textContent);
-    var EDITING = C.mode !== 'ver';
+    var EDITING = C.mode !== 'ver', BASE = C.urlBase || 'catalogo', MAX = C.seoMax || [60, 160];
     function $(s, r) { return (r || document).querySelector(s); }
     function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -48,15 +48,15 @@
     }
     function paint() {
         var slug = parentSlug() + (slugify(val('slug').split('/').pop()) || '…');
-        var brand = !lvl;
-        if (!brand) hint('slug', window.location.hostname + '/catalogo/' + slug);
+        var brand = !lvl && !C.urlBase;
+        if (!brand) hint('slug', window.location.hostname + '/' + BASE + '/' + slug);
         var t = val('seo_title'), d = val('seo_description');
-        hint('seo_title', t.length + ' / 60'); hint('seo_description', d.length + ' / 160');
-        if (fld('seo_title')) fld('seo_title').closest('.pyf-fld').classList.toggle('is-long', t.length > 60);
-        if (fld('seo_description')) fld('seo_description').closest('.pyf-fld').classList.toggle('is-long', d.length > 160);
+        hint('seo_title', t.length + ' / ' + MAX[0]); hint('seo_description', d.length + ' / ' + MAX[1]);
+        if (fld('seo_title')) fld('seo_title').closest('.pyf-fld').classList.toggle('is-long', t.length > MAX[0]);
+        if (fld('seo_description')) fld('seo_description').closest('.pyf-fld').classList.toggle('is-long', d.length > MAX[1]);
         var g = $('[data-goo]');
         if (g) {
-            $('[data-goo-u]', g).textContent = window.location.hostname + ' › catalogo › ' + slug;
+            $('[data-goo-u]', g).textContent = window.location.hostname + ' › ' + BASE + ' › ' + slug;
             $('[data-goo-t]', g).textContent = t || val('name') || C.label;
             var dd = d || val('description');
             $('[data-goo-d]', g).textContent = dd ? (dd.length > 160 ? dd.slice(0, 157) + '…' : dd) : 'Sin descripción: Google elegirá un texto de la página.';

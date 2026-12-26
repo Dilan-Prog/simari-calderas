@@ -9,7 +9,13 @@
 @endsection
 
 @section('content')
-<div class="container live-editor-page">
+{{-- Barra estándar (aprobada el 26 dic 2026). El editor no cambia: su «Guardar cambios» es el Guardar de la barra. --}}
+<div class="sap-page live-editor-stb">
+    <span class="sap-sr-only" data-sap-title>Editor en vivo · {{ $collection->name }}</span>
+    <x-sap.standard-bar :title="'Editor en vivo · ' . $collection->name" :back="route('admin.collections-v2.edit', $collection->id)"
+        :up="route('admin.collections-v2.index')" :exit="\Illuminate\Support\Facades\Route::has('admin.nav.home') ? route('admin.nav.home') : route('admin.dashboard')" find-scope="editor de la colección" />
+</div>
+<div class="container live-editor-page" data-sap-page data-stb-scope>
 
     <div class="live-editor-topbar">
         <p class="live-editor-breadcrumb">
@@ -169,11 +175,14 @@
     @include('admin.service-pages.partials._live_editor_styles')
     {{-- Lupa F4 en las condiciones (campo, operador y valor) --}}
     <link rel="stylesheet" href="{{ asset('css/admin/sap/sap.css') }}?v={{ @filemtime(public_path('css/admin/sap/sap.css')) }}">
+    <style>body.sap-nav-on .live-editor-stb.sap-page, .live-editor-stb.sap-page { min-height: 0; height: auto; padding: 0; }</style>
 @endpush
 
 @push('scripts')
     <script src="{{ asset('js/admin/sap/sap-shell.js') }}?v={{ @filemtime(public_path('js/admin/sap/sap-shell.js')) }}"></script>
     <script src="{{ asset('js/admin/sap/sap-f4.js') }}?v={{ @filemtime(public_path('js/admin/sap/sap-f4.js')) }}"></script>
+    <script src="{{ asset('js/admin/sap/sap-stb.js') }}?v={{ @filemtime(public_path('js/admin/sap/sap-stb.js')) }}"></script>
+    <script src="{{ asset('js/admin/sap/live-editor-stb.js') }}?v={{ @filemtime(public_path('js/admin/sap/live-editor-stb.js')) }}"></script>
     <script>
         window.__LIVE_EDITOR__ = {!! \Illuminate\Support\Js::from([
             'kind' => 'collection',

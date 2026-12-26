@@ -246,7 +246,7 @@ class FichaController extends Controller
             'indexUrl' => $index,
             'classic' => route('admin.categories.index'),
             'actions' => $actions,
-            'pageKey' => 'categories-v2-ficha',
+            'pageKey' => $create ? null : 'categories-v2-ficha',
             'tabs' => $tabs,
             'head' => [
                 'tint' => '#fff4ec', 'tileColor' => '#c2410c',

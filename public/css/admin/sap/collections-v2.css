@@ -1,0 +1,37 @@
+/* Colecciones v2 — condiciones por grupos y selector de productos de la ficha (Ecommerce-collections*.dc.html). Prefijo cox-. */
+.pyf-fld.cox-box { display: block; padding: 8px 12px; }
+.cox-between { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 12.5px; font-weight: 600; color: #374151; }
+.cox-between[hidden] { display: none; }
+.cox-between .sap-f4s { width: 240px; }
+.cox-group { border: 1px solid #e6e8eb; border-radius: 8px; background: #fff; }
+.pyf-sec > .cox-group { margin: 8px 12px; }
+.cox-group__h { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 6px 10px; background: #f8f9fa; border-bottom: 1px solid #e6e8eb; border-radius: 8px 8px 0 0; font-size: 12.5px; }
+.cox-group__h .sap-f4s { width: 270px; }
+.cox-group__h .lgx-ib { margin-left: auto; }
+.cox-group__f { padding: 6px 10px 8px; }
+.cox-join { margin: 4px 0; text-align: center; font-size: 12px; font-weight: 700; color: #c2410c; }
+.cox-rule { display: grid; grid-template-columns: 20px minmax(110px, 1fr) minmax(110px, 1fr) minmax(160px, 2fr) auto; gap: 8px; align-items: center; padding: 6px 10px; border-bottom: 1px solid #eef0f2; }
+.cox-rule__n { font-size: 12px; color: #6b7280; text-align: right; }
+.cox-rule .sap-f4s, .cox-tag { display: flex; width: 100%; }
+.cox-tag { gap: 4px; }
+.cox-tag .pyf-in { flex: 1 1 auto; min-width: 0; }
+.cox-read { margin: 0; padding: 8px 12px 8px 30px; font-size: 13px; line-height: 1.7; }
+.cox-search { position: relative; padding: 8px 12px; }
+.cox-results { position: absolute; z-index: 20; left: 12px; right: 12px; top: 40px; max-height: 280px; overflow: auto; background: #fff; border: 1px solid #d4d7dc; border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, .14); }
+.cox-results button { display: flex; gap: 10px; width: 100%; padding: 7px 12px; border: 0; border-bottom: 1px solid #eef0f2; background: none; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.cox-results button:hover, .cox-results button:focus-visible { background: #fff4ec; }
+.cox-results button b { flex: 1 1 auto; min-width: 0; font-weight: 600; }
+.cox-results small, .cox-results p { color: #6b7280; }
+.cox-results p { margin: 0; padding: 10px 12px; font-size: 13px; }
+@media (max-width: 760px) {
+    .cox-rule { grid-template-columns: 20px 1fr auto; }
+    .cox-rule > :nth-child(3), .cox-rule > :nth-child(4) { grid-column: 2; }
+    .cox-rule > :nth-child(5) { grid-column: 3; grid-row: 1; }
+}
+.cox-group__h .sap-f4s.is-block { width: 280px; }
+.cox-rule__n { min-width: 16px; }
+/* La lista de resultados sale de la tarjeta. */
+.pyf-sec[data-manual] { overflow: visible; }
+/* Error: solo se marca el valor que falta, no todas las condiciones. */
+.cox-box.is-err .pyf-in, .cox-box.is-err .sap-f4s__disp { border: 1px solid #d4d7dc; }
+.cox-box.is-err .cox-rule .pyf-in:placeholder-shown, .cox-box.is-err .cox-rule .sap-f4s__disp:has(.is-ph) { border: 2px solid #b91c1c; }

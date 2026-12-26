@@ -340,7 +340,7 @@
 .sap-dialog--confirm { width: 440px; }
 .sap-dialog--confirm .sap-dialog__x { display: none; }
 .sap-confirm__msg { margin: 0; }
-.sap-confirm__input { margin-top: 10px; width: 100%; }
+.sap-confirm__input { margin-top: 10px; width: 100%; box-sizing: border-box; }
 
 /* «¿Desea guardar los cambios?» (barra estándar) */
 .sap-dialog--ask { width: 420px; border: 1px solid #e6e8eb; border-radius: 10px; box-shadow: 0 30px 80px rgba(20, 21, 22, 0.30); }
