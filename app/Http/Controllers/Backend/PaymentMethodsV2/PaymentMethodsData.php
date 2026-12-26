@@ -77,6 +77,9 @@ class PaymentMethodsData
         if (! $m->is_active) {
             return ['no', 'No se muestra', 'Está inactivo'];
         }
+        if (! $m->sellsOnline()) {
+            return ['no', 'No se muestra', 'No tiene marcado el canal «Tienda en línea»'];
+        }
         if ($m->isMercadoPago()) {
             return ($mpReady ?? self::mercadoPagoReady())
                 ? ['si', 'Se muestra', 'Cobra en línea con Mercado Pago']
@@ -87,6 +90,19 @@ class PaymentMethodsData
         }
 
         return ['si', 'Se muestra', 'El pedido queda pendiente hasta confirmar el pago'];
+    }
+
+    /** «Solo en pedidos de $500.00 a $10,000.00»; null si no tiene límites. */
+    public static function amountRule(PaymentMethod $m): ?string
+    {
+        $money = fn ($n) => '$' . number_format((float) $n, 2);
+
+        return match (true) {
+            $m->min_amount !== null && $m->max_amount !== null => 'Solo en pedidos de ' . $money($m->min_amount) . ' a ' . $money($m->max_amount),
+            $m->min_amount !== null => 'Solo en pedidos desde ' . $money($m->min_amount),
+            $m->max_amount !== null => 'Solo en pedidos de hasta ' . $money($m->max_amount),
+            default => null,
+        };
     }
 
     /** Resumen de una línea; las cuentas solo con sus últimos 4 dígitos. */
@@ -143,7 +159,7 @@ class PaymentMethodsData
                 'type' => $m->type, 'type_label' => self::TYPES[$m->type] ?? ucfirst((string) $m->type),
                 'detail' => self::detail($m),
                 'channels' => implode(' · ', array_intersect_key(self::CHANNELS, array_flip($m->channels ?? []))) ?: 'Sin definir',
-                'shop' => $shop, 'shop_label' => $shopLabel, 'shop_why' => $why,
+                'shop' => $shop, 'shop_label' => $shopLabel, 'shop_why' => implode('. ', array_filter([$why, $shop !== 'no' ? self::amountRule($m) : null])),
                 'uses' => array_sum(array_map(fn ($t) => $t[$m->id] ?? 0, $usage)),
                 'is_active' => $m->is_active ? '1' : '0', 'status_label' => $m->is_active ? 'Activo' : 'Inactivo',
                 'url' => self::showUrl($m->id),

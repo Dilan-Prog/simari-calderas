@@ -54,15 +54,30 @@ class PaymentMethod extends Model
             && ($this->details['processor'] ?? null) === 'mercadopago';
     }
 
+    /** ¿Se ofrece en la tienda en línea? Sin canales definidos (métodos anteriores) cuenta como disponible en todos. */
+    public function sellsOnline(): bool
+    {
+        return empty($this->channels) || in_array('online', $this->channels, true);
+    }
+
+    /** ¿El total del pedido (con IVA y envío) está entre el monto mínimo y el máximo? Vacío = sin límite. */
+    public function allowsAmount(float $total): bool
+    {
+        return ($this->min_amount === null || round($total, 2) >= (float) $this->min_amount)
+            && ($this->max_amount === null || round($total, 2) <= (float) $this->max_amount);
+    }
+
     /**
-     * Métodos que la tienda puede ofrecer: los activos, sin Mercado Pago
-     * mientras ninguna de sus dos aplicaciones tenga credenciales.
+     * Métodos que la tienda puede ofrecer: los activos del canal en línea, sin
+     * Mercado Pago mientras ninguna de sus dos aplicaciones tenga credenciales.
+     * Con $total (checkout) también se respetan los montos mínimo y máximo.
      */
-    public static function availableInShop(): Collection
+    public static function availableInShop(?float $total = null): Collection
     {
         $mercadoPagoReady = MercadoPagoPaymentService::isReady('api') || MercadoPagoPaymentService::isReady('checkout_pro');
 
         return static::where('is_active', true)->orderBy('sort_order')->orderBy('name')->get()
+            ->filter(fn (self $method) => $method->sellsOnline() && ($total === null || $method->allowsAmount($total)))
             ->reject(fn (self $method) => $method->isMercadoPago() && ! $mercadoPagoReady)
             ->values();
     }

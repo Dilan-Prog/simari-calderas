@@ -40,7 +40,7 @@ class PaymentMethodsV2Test extends TestCase
 
     private function make(array $a = []): PaymentMethod
     {
-        return PaymentMethod::create($a + ['type' => 'otro', 'name' => 'Efectivo', 'is_active' => true, 'sort_order' => 1, 'channels' => ['mostrador']]);
+        return PaymentMethod::create($a + ['type' => 'otro', 'name' => 'Efectivo', 'is_active' => true, 'sort_order' => 1, 'channels' => ['online']]);
     }
 
     private function mp(array $a = []): PaymentMethod
@@ -137,6 +137,12 @@ class PaymentMethodsV2Test extends TestCase
         $check('claves');
         config(['services.mercadopago.checkout_pro.access_token' => 'TEST-x']);
         $check('si');
+
+        PaymentMethod::where('name', 'Efectivo')->first()->forceFill(['channels' => ['mostrador']])->save();
+        PaymentMethod::where('name', 'Stripe')->first()->forceFill(['max_amount' => 10000])->save();
+        $rows = collect($this->getJson(route('admin.payment-methods-v2.data'))->json('rows'))->keyBy('name');
+        $this->assertSame('no', $rows['Efectivo']['shop']);
+        $this->assertStringContainsString('hasta $10,000.00', $rows['Stripe']['shop_why']);
 
         $names = fn (array $q) => array_column($this->getJson(route('admin.payment-methods-v2.data', $q))->json('rows'), 'name');
         $this->assertSame(['Mercado Pago', 'Stripe'], $names(['type' => 'pasarela']));

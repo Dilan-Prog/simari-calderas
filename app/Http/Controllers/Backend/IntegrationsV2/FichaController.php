@@ -97,7 +97,7 @@ class FichaController extends Controller
             }
         }
         if (! $method) {
-            $pending[] = ['Falta activar Mercado Pago en Métodos de Pago', 'Sin un método activo la tienda no lo muestra', 'warn'];
+            $pending[] = ['Falta activar Mercado Pago en Métodos de Pago', 'Sin un método activo para la tienda en línea no se muestra', 'warn'];
         }
 
         // De las secretas solo sale la pista; el valor no llega a la vista.

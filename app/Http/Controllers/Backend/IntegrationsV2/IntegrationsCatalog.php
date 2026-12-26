@@ -138,7 +138,7 @@ class IntegrationsCatalog
     /** ¿Hay un método de pago activo de Mercado Pago? Sin él la tienda no lo ofrece aunque las claves estén bien. */
     public static function mpMethodActive(): bool
     {
-        return PaymentMethod::where('is_active', true)->get()->contains(fn (PaymentMethod $m) => $m->isMercadoPago());
+        return PaymentMethod::where('is_active', true)->get()->contains(fn (PaymentMethod $m) => $m->isMercadoPago() && $m->sellsOnline());
     }
 
     /**
