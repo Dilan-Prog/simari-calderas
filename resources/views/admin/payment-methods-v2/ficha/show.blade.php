@@ -103,7 +103,7 @@
                                 <div class="lg-kv iv2-kv">
                                     <div class="lg-kv__row"><span class="lg-kv__k">En la tienda</span><span class="lg-kv__v" @if (in_array($shop[0], ['claves', 'sin-cobro'], true)) style="color: {{ $warnTone }}" @endif>{{ $shop[1] }}</span></div>
                                 </div>
-                                <div class="pvf-sec__note">{{ $shop[2] }}.</div>
+                                <div class="pvf-sec__note">{{ $shop[2] }}.@if ($shop[0] !== 'no' && ($rule = Data::amountRule($method))) {{ $rule }}.@endif</div>
                             @endif
                         </section>
                     </div>
@@ -187,7 +187,7 @@
                                 @include($field, ['k' => 'max_amount', 'l' => 'Monto máximo (MXN)', 'num' => true, 'hint' => 'Vacío = sin máximo', 'value' => $method->max_amount])
                                 @include($field, ['k' => 'allows_invoicing', 'l' => 'Permite facturación CFDI', 'type' => 'switch', 'hint' => 'El cliente lo ve al pagar', 'value' => $method->allows_invoicing])
                             </div>
-                            <div class="pvf-sec__note">Por ahora los canales y los montos son de referencia: la tienda muestra todo método activo.</div>
+                            <div class="pvf-sec__note">La tienda solo muestra los métodos con «Tienda en línea», y al pagar compara los montos con el total del pedido (con IVA y envío).</div>
                         </section>
                     </div>
                 </div>

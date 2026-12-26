@@ -133,7 +133,7 @@ class CheckoutController extends Controller
         // Precarga: dirección default del cliente si existe, si no la primera.
         $prefill = $addresses->firstWhere('is_default', true) ?? $addresses->first();
 
-        $paymentMethods = PaymentMethod::availableInShop();
+        $paymentMethods = PaymentMethod::availableInShop($summary['total']);
 
         // La opción "Mercado Pago" (Checkout Pro) se deshabilita de antemano
         // cuando el carrito ya mezcla productos con/sin MSI -- ese caso
@@ -428,6 +428,17 @@ class CheckoutController extends Controller
             // Pudo pasar a descontinuado cuando ya estaba en el carrito.
             if ($notice = Products::discontinuedNotice($cart->items)) {
                 return $this->rejectDiscontinued($request, $notice);
+            }
+
+            // El método pudo desactivarse, o el total cambiar en otra pestaña,
+            // después de abrir el checkout.
+            $total = $cart->subtotal() + $cart->taxTotal() + $cart->shippingTotal();
+            if (! PaymentMethod::availableInShop($total)->contains('id', $paymentMethod->id)) {
+                $notice = 'Esta forma de pago no está disponible para tu pedido. Recarga la página y elige otra.';
+
+                return $request->wantsJson()
+                    ? response()->json(['message' => $notice], 422)
+                    : redirect()->route('checkout.index')->with('error', $notice);
             }
 
             $shipping = session('checkout.shipping');

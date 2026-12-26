@@ -81,6 +81,43 @@ class MercadoPagoAvailabilityTest extends TestCase
         $this->get(route('checkout.index'))->assertOk()->assertDontSee(self::PRO, false)->assertSee('Transferencia SPEI');
     }
 
+    public function test_respeta_canales(): void
+    {
+        $this->cart();
+        foreach ([[null, true], [[], true], [['online', 'mostrador'], true], [['mostrador'], false], [['cotizaciones'], false]] as [$channels, $shown]) {
+            PaymentMethod::where('type', 'transferencia')->first()->update(['channels' => $channels]);
+            $this->assertSame($shown, PaymentMethod::availableInShop()->contains('type', 'transferencia'));
+            $res = $this->get(route('checkout.index'))->assertOk();
+            $shown ? $res->assertSee('Transferencia SPEI') : $res->assertDontSee('Transferencia SPEI')->assertSee('No hay métodos de pago disponibles');
+        }
+    }
+
+    public function test_respeta_montos_y_los_revisa_al_confirmar(): void
+    {
+        $this->cart();
+        $cart = \App\Models\Cart::first()->load('items.product');
+        $total = round($cart->subtotal() + $cart->taxTotal() + $cart->shippingTotal(), 2);
+        $spei = PaymentMethod::where('type', 'transferencia')->first();
+        $confirm = fn () => $this->withSession(['checkout.shipping' => self::SHIPPING])->postJson(route('checkout.confirm'), ['payment_method_id' => $spei->id]);
+
+        foreach ([[$total + 0.01, null], [null, $total - 0.01]] as [$min, $max]) {
+            $spei->forceFill(['min_amount' => $min, 'max_amount' => $max])->save();
+            $this->get(route('checkout.index'))->assertDontSee('Transferencia SPEI');
+            $this->assertTrue(PaymentMethod::availableInShop()->contains('id', $spei->id), 'La ficha del producto no conoce el total');
+            $confirm()->assertStatus(422)->assertJsonPath('message', fn ($m) => str_contains($m, 'no está disponible para tu pedido'));
+        }
+        $spei->forceFill(['min_amount' => null, 'max_amount' => null, 'is_active' => false])->save();
+        $confirm()->assertStatus(422);
+        $this->assertSame(0, StoreOrder::count());
+        $this->assertSame(1, CartItem::count());
+
+        // En el límite exacto sí se puede pagar.
+        $spei->forceFill(['min_amount' => $total, 'max_amount' => $total, 'is_active' => true])->save();
+        $this->get(route('checkout.index'))->assertSee('Transferencia SPEI');
+        $confirm()->assertOk();
+        $this->assertSame(1, StoreOrder::count());
+    }
+
     public function test_sin_claves_confirmar_no_crea_el_pedido_ni_vacia_el_carrito(): void
     {
         $this->cart();
