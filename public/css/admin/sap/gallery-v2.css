@@ -1,0 +1,80 @@
+/* Galería v2 (Ecommerce-gallery.dc.html): vista previa a la derecha de la hoja, ficha de la imagen y Subir. */
+.gv-wrap { display: flex; min-width: 0; height: 520px; }
+.gv-list { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+.gv-list > .pl-grid { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+.gv-list > .pl-grid > .sap-grid__scroll { flex: 1 1 0; max-height: none; min-height: 0; }
+.gv-div { flex: 0 0 8px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; background: #eef0f2; border: solid #d4d7dc; border-width: 0 1px; cursor: col-resize; touch-action: none; }
+.gv-div > span { width: 2px; height: 34px; border-radius: 2px; background: #9aa3ad; }
+.gv-div:hover > span, .gv-div:focus-visible > span { background: #f97316; }
+.gv-div:focus-visible, .gv-view:focus-visible { outline: 2px solid #c2410c; outline-offset: -2px; }
+.gv-pane { flex: 0 0 auto; width: 42%; min-width: 280px; max-width: calc(100% - 308px); box-sizing: border-box; display: flex; flex-direction: column; background: #fff; }
+.gv-wrap.is-off .gv-div, .gv-wrap.is-off .gv-pane { display: none; }
+.gv-bar { flex: 0 0 auto; height: 36px; box-sizing: border-box; padding: 0 10px; display: flex; align-items: center; gap: 6px; border-bottom: 1px solid #e6e8eb; }
+.gv-pos { margin-right: auto; font-size: 12.5px; font-weight: 700; color: #17191c; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gv-sep { width: 1px; height: 18px; background: #d4d7dc; }
+.gv-nb { width: 28px; height: 26px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding: 0; border: 1px solid #c4c9cf; border-radius: 5px; background: #fff; color: #374151; cursor: pointer; }
+.gv-nb:hover { background: #f3f4f6; }
+.gv-nb:disabled { opacity: .45; cursor: not-allowed; }
+.gv-nb[aria-pressed="true"], .gv-toggle[aria-pressed="true"] { background: #ffe8d6; border-color: #f9b98a; color: #9a3412; }
+.gv-nb:focus-visible, .gv-toggle:focus-visible { outline: 2px solid #c2410c; outline-offset: 1px; }
+.gv-view { flex: 1 1 0; min-height: 120px; box-sizing: border-box; padding: 12px; background: #f4f5f7; overflow: hidden; display: flex; }
+.gv-view img { display: block; width: 100%; height: 100%; margin: auto; object-fit: scale-down; }
+.gv-pane.is-real .gv-view { overflow: auto; }
+.gv-pane.is-real .gv-view img { flex: 0 0 auto; width: auto; height: auto; max-width: none; max-height: none; }
+.gv-view img[hidden], .gv-msg[hidden] { display: none; }
+.gv-msg { margin: auto; text-align: center; font-size: 13px; color: #4b5563; }
+.gv-data { flex: 0 0 auto; padding: 10px 14px 12px; border-top: 1px solid #e6e8eb; display: flex; flex-direction: column; gap: 8px; }
+.gv-data[hidden] { display: none; }
+.gv-name { display: flex; align-items: flex-start; gap: 8px; }
+.gv-name b { flex: 1 1 auto; min-width: 0; font: 700 13px ui-monospace, SFMono-Regular, Menlo, monospace; color: #17191c; overflow-wrap: anywhere; }
+.gv-name .pv-pill { flex-shrink: 0; }
+.gv-alt { font-size: 12.5px; line-height: 1.45; color: #374151; }
+.gv-kv { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px 14px; }
+.gv-kv div { display: flex; flex-direction: column; min-width: 0; }
+.gv-kv span { font-size: 11px; color: #6b7280; }
+.gv-kv b { font-size: 12.5px; font-weight: 600; color: #17191c; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.gv-toggle { height: 26px; display: flex; align-items: center; gap: 6px; padding: 0 10px 0 8px; border: 1px solid #c4c9cf; border-radius: 5px; background: #fff; color: #374151; font: 700 11.5px Inter, sans-serif; cursor: pointer; white-space: nowrap; }
+
+@media screen and (min-width: 900px) and (min-height: 560px) {
+    .sap-content:has(> .pl .gv-wrap) { display: flex; flex-direction: column; }
+    .sap-content > .pl:has(.gv-wrap) { flex: 1 0 auto; display: flex; flex-direction: column; }
+    .pl-card:has(> .gv-wrap) { flex: 1 0 auto; display: flex; flex-direction: column; }
+    .pl-card > .gv-wrap { flex: 1 1 0; height: auto; min-height: 420px; }
+}
+@media (max-width: 860px) {
+    .gv-wrap { flex-direction: column; height: auto; }
+    .gv-list { flex: 0 0 300px; }
+    .gv-wrap.is-off .gv-list { flex-basis: 480px; }
+    .gv-div { display: none; }
+    .gv-pane { width: 100% !important; max-width: none; border-top: 1px solid #d4d7dc; }
+    .gv-view { flex: 0 0 320px; }
+}
+@media print { .gv-div, .gv-pane { display: none; } .gv-wrap { display: block; height: auto; } }
+
+/* Ficha */
+.gv-full { padding: 12px; background: #f4f5f7; display: flex; justify-content: center; border-radius: 0 0 10px 10px; }
+.gv-full img { max-width: 100%; max-height: 460px; object-fit: contain; }
+.gv-full img[hidden], .gv-broken[hidden] { display: none; }
+.gv-broken { margin: 40px 0; font-size: 13px; color: #4b5563; }
+.gv-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; padding: 12px; }
+.gv-tile { display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px solid #e6e8eb; border-radius: 8px; color: #17191c; text-decoration: none; font-size: 12px; min-width: 0; }
+.gv-tile:hover, .gv-tile.is-me { border-color: #f9b98a; }
+.gv-tile img { width: 100%; height: 120px; object-fit: contain; background: #f4f5f7; border-radius: 6px; }
+.gv-tile b { overflow-wrap: anywhere; }
+.gv-tile span { color: #6b7280; }
+
+/* Subir */
+.gv-up { padding: 12px; }
+.gv-drop { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 130px; border: 2px dashed #c4c9cf; border-radius: 10px; background: #fbfbfc; cursor: pointer; text-align: center; font-size: 13px; color: #17191c; }
+.gv-drop span { font-size: 12px; color: #6b7280; }
+.gv-drop:hover, .gv-drop.is-over, .gv-drop:focus-within { border-color: #c2410c; background: #fff4ec; }
+.gv-drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.gv-files { list-style: none; margin: 8px 0 0; padding: 0; }
+.gv-files li { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid #eef0f2; font-size: 12.5px; }
+.gv-files img { width: 44px; height: 44px; object-fit: contain; background: #f4f5f7; border-radius: 6px; }
+.gv-files b { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.gv-files span { color: #6b7280; }
+
+/* Los nombres de archivo pueden ser muy largos y sin espacios: que no se salgan del diálogo de eliminar. */
+.sap-dialog, .sap-dialog h2, .sap-confirm__msg, .sap-label { overflow-wrap: anywhere; }
+.sap-dialog input { max-width: 100%; box-sizing: border-box; }

@@ -65,14 +65,20 @@ return [
                     'sap' => ['switch' => [\App\Support\SapNav::class, 'enabled'], 'route' => 'admin.brands-v2.index'],
                     'actions' => [['key' => 'create', 'route' => 'admin.brands-v2.create', 'permission' => ['brands', 'create']]]],
                 ['key' => 'collections', 'label' => 'Colecciones', 'icon' => 'layers', 'permission' => 'collections', 'route' => 'admin.collections.index',
-                    'summary' => 'Grupos de productos armados a mano para promociones y páginas especiales.'],
+                    'summary' => 'Grupos de productos, a mano o por condiciones, para promociones y páginas especiales.',
+                    // Aprobado el 26 dic 2026: vista SAP (sin la etiqueta «Pendiente» en Directorios).
+                    'sap' => ['switch' => [\App\Support\SapNav::class, 'enabled'], 'route' => 'admin.collections-v2.index'],
+                    'actions' => [['key' => 'create', 'route' => 'admin.collections-v2.create', 'permission' => ['collections', 'create']]]],
                 ['key' => 'service-pages', 'label' => 'Páginas de Servicio', 'icon' => 'file-text', 'permission' => 'service-pages', 'route' => 'admin.service-pages.index',
                     'summary' => 'Páginas públicas de cada servicio (mantenimiento, instalación, análisis) con sus reseñas.',
                     'children' => [
                         ['key' => 'service-ratings', 'label' => 'Opiniones de servicio', 'icon' => 'star', 'permission' => 'service-pages', 'route' => 'admin.service-ratings.index'],
                     ]],
                 ['key' => 'gallery', 'label' => 'Galería', 'icon' => 'image', 'permission' => 'gallery', 'route' => 'admin.gallery.index',
-                    'summary' => 'Fotos de proyectos y equipos instalados que se muestran en el sitio.'],
+                    'summary' => 'Biblioteca de imágenes del sitio: dónde se usa cada una, vista previa y subida.',
+                    // Aprobado el 26 dic 2026: vista SAP (sin la etiqueta «Pendiente» en Directorios).
+                    'sap' => ['switch' => [\App\Support\SapNav::class, 'enabled'], 'route' => 'admin.gallery-v2.index'],
+                    'actions' => [['key' => 'create', 'route' => 'admin.gallery-v2.create', 'permission' => ['gallery', 'create']]]],
                 ['key' => 'home-sections', 'label' => 'Inicio - Secciones', 'icon' => 'layout-template', 'permission' => 'home-sections', 'route' => 'admin.home-sections.index',
                     'summary' => 'Bloques de la página de inicio del sitio: slider, banners y destacados.'],
                 ['key' => 'orders', 'label' => 'Órdenes', 'icon' => 'receipt', 'permission' => 'orders', 'route' => 'admin.orders.index',
