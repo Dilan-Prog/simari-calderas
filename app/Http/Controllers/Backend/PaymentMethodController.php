@@ -40,7 +40,7 @@ class PaymentMethodController extends Controller
      * array devuelto bajo la clave 'details', reemplazando siempre por
      * completo cualquier `details` previo cuando el tipo cambia.
      */
-    private function validatePaymentMethod(Request $request, ?int $ignoreId = null): array
+    public function validatePaymentMethod(Request $request): array
     {
         $data = $request->validate([
             'type' => 'required|string|in:' . implode(',', self::TYPES),
@@ -162,11 +162,9 @@ class PaymentMethodController extends Controller
         ];
     }
 
-    public function store(Request $request)
+    /** Pasa lo validado al modelo; lo usa también la vista SAP (PaymentMethodsV2\FichaController). */
+    public function fillPaymentMethod(PaymentMethod $paymentMethod, array $data, Request $request): PaymentMethod
     {
-        $data = $this->validatePaymentMethod($request);
-
-        $paymentMethod = new PaymentMethod();
         $paymentMethod->type = $data['type'];
         $paymentMethod->name = $data['name'];
         $paymentMethod->description = $data['description'] ?? null;
@@ -182,6 +180,16 @@ class PaymentMethodController extends Controller
         $paymentMethod->max_amount = $data['max_amount'] ?? null;
         $paymentMethod->allows_invoicing = $request->boolean('allows_invoicing');
         $paymentMethod->sort_order = $data['sort_order'] ?? 0;
+
+        return $paymentMethod;
+    }
+
+    public function store(Request $request)
+    {
+        $data = $this->validatePaymentMethod($request);
+
+        $paymentMethod = new PaymentMethod();
+        $this->fillPaymentMethod($paymentMethod, $data, $request);
         $paymentMethod->save();
 
         return response()->json([
@@ -201,23 +209,9 @@ class PaymentMethodController extends Controller
     {
         $paymentMethod = PaymentMethod::findOrFail($id);
 
-        $data = $this->validatePaymentMethod($request, (int) $id);
+        $data = $this->validatePaymentMethod($request);
 
-        $paymentMethod->type = $data['type'];
-        $paymentMethod->name = $data['name'];
-        $paymentMethod->description = $data['description'] ?? null;
-        $paymentMethod->logo_url = $data['logo_url'] ?? null;
-        $paymentMethod->is_active = $request->boolean('is_active', true);
-        $paymentMethod->bank_name = $data['bank_name'] ?? null;
-        $paymentMethod->clabe = $data['clabe'] ?? null;
-        $paymentMethod->account_number = $data['account_number'] ?? null;
-        $paymentMethod->beneficiary_name = $data['beneficiary_name'] ?? null;
-        $paymentMethod->details = $data['details'];
-        $paymentMethod->channels = $data['channels'] ?? null;
-        $paymentMethod->min_amount = $data['min_amount'] ?? null;
-        $paymentMethod->max_amount = $data['max_amount'] ?? null;
-        $paymentMethod->allows_invoicing = $request->boolean('allows_invoicing');
-        $paymentMethod->sort_order = $data['sort_order'] ?? 0;
+        $this->fillPaymentMethod($paymentMethod, $data, $request);
         $paymentMethod->save();
 
         return response()->json([
