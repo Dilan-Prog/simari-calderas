@@ -86,7 +86,8 @@ return [
                         ['key' => 'create', 'route' => 'admin.menus.create'],
                     ]],
                 ['key' => 'integrations', 'label' => 'Integraciones', 'icon' => 'plug', 'permission' => 'settings', 'route' => 'admin.integrations.index',
-                    'summary' => 'Conexiones con servicios externos: WhatsApp, Google, pasarelas y paqueterías.'],
+                    'summary' => 'Conexiones con servicios externos: Mercado Pago, correo, WhatsApp, webhooks y API.',
+                    'sap' => ['switch' => [\App\Support\SapNav::class, 'enabled'], 'route' => 'admin.integrations-v2.index']],
             ],
         ],
 
