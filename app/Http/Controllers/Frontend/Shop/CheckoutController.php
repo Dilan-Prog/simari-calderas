@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Frontend\Shop;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Frontend\Shop\Concerns\ResolvesShopCart;
 use App\Models\Cart;
 use App\Models\CustomerAddress;
 use App\Models\MercadoPagoPayment;
@@ -18,6 +19,8 @@ use Illuminate\Validation\Rule;
 
 class CheckoutController extends Controller
 {
+    use ResolvesShopCart;
+
     // Catálogos reales del SAT (mismos códigos/etiquetas del mockup de
     // referencia) — estáticos, sin dependencia externa. Si el SAT publica
     // nuevos códigos, se actualizan aquí a mano.
@@ -70,15 +73,6 @@ class CheckoutController extends Controller
         ['value' => '626', 'label' => '626 - Régimen Simplificado de Confianza (RESICO)'],
     ];
 
-    // Mismo criterio de resolución de carrito que CartController::currentCart().
-    private function currentCart(): Cart
-    {
-        return Cart::firstOrCreate(
-            ['session_id' => session()->getId()],
-            ['customer_id' => Auth::guard('customer')->id()]
-        );
-    }
-
     // Mismo catálogo estático ya usado en el selector "Estado" (checkbox de
     // dirección de envío y modal de la libreta de direcciones).
     public const ESTADOS_MEXICO = [
@@ -124,6 +118,13 @@ class CheckoutController extends Controller
                 'checkout.payment.mercadopago.' . ($mpOrderId ? 'thanks' : 'incomplete'),
                 array_filter([$pending->order_number, 'order_id' => $mpOrderId])
             );
+        }
+
+        // Quitó el producto de «Comprar ahora», o la sesión ya no lo tiene.
+        if ($this->isDirectPurchase() && $cart->items->isEmpty()) {
+            session()->reflash();
+
+            return redirect()->route('checkout.index');
         }
 
         $subtotal = $cart->subtotal();
@@ -182,13 +183,15 @@ class CheckoutController extends Controller
         // el estado inicial, storeShipping() sigue siendo la única fuente
         // real de verdad de si los datos ya están guardados.
         $shippingCompleted = session()->has('checkout.shipping');
+        $directPurchase = $this->isDirectPurchase();
+        $checkoutParams = $this->checkoutParams();
 
         // no-store: sin esto, «Atrás» puede mostrar la copia guardada de esta
         // página con un carrito que ya se convirtió en pedido.
         return response()->view('frontend.shop.checkout.index', compact(
             'cart', 'subtotal', 'taxTotal', 'shippingTotal', 'freeShippingProgress', 'summary',
             'customer', 'addresses', 'prefill', 'termsUrl', 'usoCfdiOptions', 'regimenFiscalOptions', 'estadosMexico',
-            'paymentMethods', 'shippingCompleted', 'cartWouldSplitMsi', 'cartAcceptsMsi', 'mpCardReady', 'mpCheckoutProReady', 'deliveryEstimateLabel'
+            'paymentMethods', 'shippingCompleted', 'directPurchase', 'checkoutParams', 'cartWouldSplitMsi', 'cartAcceptsMsi', 'mpCardReady', 'mpCheckoutProReady', 'deliveryEstimateLabel'
         ))->header('Cache-Control', 'no-store, private');
     }
 
@@ -212,7 +215,7 @@ class CheckoutController extends Controller
                 return response()->json(['message' => 'Tu carrito está vacío.'], 422);
             }
 
-            return redirect()->route('checkout.index')->with('error', 'Tu carrito está vacío.');
+            return redirect()->route('checkout.index', $this->checkoutParams())->with('error', 'Tu carrito está vacío.');
         }
 
         // Teléfonos guardados o autocompletados con formato ("+52 734 103-6410"):
@@ -339,7 +342,7 @@ class CheckoutController extends Controller
             return response()->json(['ok' => true]);
         }
 
-        return redirect()->route('checkout.index');
+        return redirect()->route('checkout.index', $this->checkoutParams());
     }
 
     /**
@@ -405,7 +408,7 @@ class CheckoutController extends Controller
 
             return $request->wantsJson()
                 ? response()->json(['message' => $notice], 503)
-                : redirect()->route('checkout.index')->with('error', $notice);
+                : redirect()->route('checkout.index', $this->checkoutParams())->with('error', $notice);
         }
 
         // Tarjeta (auto-arranca al abrir la sección de Pago, ver
@@ -425,7 +428,10 @@ class CheckoutController extends Controller
             // nunca en horas -- una ventana generosa sigue permitiendo ese
             // caso real sin arriesgar reutilizar un pedido de un intento de
             // checkout completamente distinto y ya viejo.
+            // Y solo si salió de ESTE carrito: con «Comprar ahora» en otra
+            // pestaña se cobraría un pedido distinto al que el cliente ve.
             if ($existing
+                && $this->currentCart()->converted_to_store_order_id === $existing->id
                 && $existing->status === 'pendiente_pago'
                 && $existing->created_at->gt(now()->subMinutes(30))
                 && $existing->payments()->where('status', 'approved')->doesntExist()) {
@@ -442,13 +448,13 @@ class CheckoutController extends Controller
                     return response()->json(['message' => 'Primero completa los datos de envío.'], 422);
                 }
 
-                return redirect()->route('checkout.index');
+                return redirect()->route('checkout.index', $this->checkoutParams());
             }
 
             $cart = $this->currentCart()->load('items.product');
 
             if ($cart->items->isEmpty()) {
-                return redirect()->route('checkout.index')->with('error', 'Tu carrito está vacío.');
+                return redirect()->route('checkout.index', $this->checkoutParams())->with('error', 'Tu carrito está vacío.');
             }
 
             // Pudo pasar a descontinuado cuando ya estaba en el carrito.
@@ -464,7 +470,7 @@ class CheckoutController extends Controller
 
                 return $request->wantsJson()
                     ? response()->json(['message' => $notice], 422)
-                    : redirect()->route('checkout.index')->with('error', $notice);
+                    : redirect()->route('checkout.index', $this->checkoutParams())->with('error', $notice);
             }
 
             $shipping = session('checkout.shipping');
@@ -506,7 +512,7 @@ class CheckoutController extends Controller
                         ], 422);
                     }
 
-                    return redirect()->route('checkout.index')->with('error', 'Esta opción no está disponible cuando tu pedido combina productos con y sin meses sin intereses.');
+                    return redirect()->route('checkout.index', $this->checkoutParams())->with('error', 'Esta opción no está disponible cuando tu pedido combina productos con y sin meses sin intereses.');
                 }
 
                 $onlyPayment = $storeOrder->payments()->first();
@@ -566,7 +572,7 @@ class CheckoutController extends Controller
     {
         return $request->wantsJson()
             ? response()->json(['message' => $notice], 422)
-            : redirect()->route('checkout.index')->with('error', $notice);
+            : redirect()->route('checkout.index', $this->checkoutParams())->with('error', $notice);
     }
 
     /**

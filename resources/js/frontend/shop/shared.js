@@ -1,4 +1,5 @@
 import Alpine from 'alpinejs';
+import { trackAddToCart } from './buy-now.js';
 
 Alpine.store('shop', {
     cartCount: 0,
@@ -301,7 +302,7 @@ document.addEventListener('click', async (e) => {
     const productId = addBtn.dataset.productId;
     if (!productId || addBtn.disabled) return;
 
-    const originalLabel = addBtn.textContent;
+    const originalLabel = addBtn.innerHTML;
     addBtn.disabled = true;
 
     try {
@@ -318,37 +319,18 @@ document.addEventListener('click', async (e) => {
         if (!response.ok) throw new Error('add-to-cart failed');
 
         await Alpine.store('shop').refreshCartCount();
-        window.AdTracking?.track('add_to_cart', { productId });
-
-        // GA4 e-commerce (vía GTM) -- independiente de AdTracking de arriba,
-        // que es nuestro propio sistema de atribución y no se toca. Cantidad
-        // siempre 1 aquí: las tarjetas de catálogo/carrusel no tienen selector
-        // de cantidad (solo la ficha de producto lo tiene).
-        window.dataLayer = window.dataLayer || [];
-        dataLayer.push({ ecommerce: null }); // limpia el ecommerce previo antes de cada push (recomendación de Google)
-        dataLayer.push({
-            event: 'add_to_cart',
-            ecommerce: {
-                currency: 'MXN',
-                value: parseFloat(addBtn.dataset.price),
-                items: [{
-                    item_id: addBtn.dataset.sku,
-                    item_name: addBtn.dataset.name,
-                    price: parseFloat(addBtn.dataset.price),
-                    quantity: 1,
-                }],
-            },
-        });
+        // Cantidad siempre 1: solo la ficha de producto tiene selector.
+        trackAddToCart(addBtn.dataset, 1);
 
         addBtn.textContent = 'Agregado ✓';
         setTimeout(() => {
-            addBtn.textContent = originalLabel;
+            addBtn.innerHTML = originalLabel;
             addBtn.disabled = false;
         }, 1500);
     } catch (err) {
         addBtn.textContent = 'Error, intenta de nuevo';
         setTimeout(() => {
-            addBtn.textContent = originalLabel;
+            addBtn.innerHTML = originalLabel;
             addBtn.disabled = false;
         }, 1500);
     }

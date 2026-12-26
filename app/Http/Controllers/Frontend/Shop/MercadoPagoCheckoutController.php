@@ -6,14 +6,13 @@ use App\Actions\AdvanceMercadoPagoPaymentStatus;
 use App\Actions\ReconcileStoreOrderPaymentStatus;
 use App\Actions\ReturnStoreOrderToCart;
 use App\Http\Controllers\Controller;
-use App\Models\Cart;
+use App\Http\Controllers\Frontend\Shop\Concerns\ResolvesShopCart;
 use App\Models\MercadoPagoPayment;
 use App\Models\PaymentMethod;
 use App\Models\Products;
 use App\Models\StoreOrder;
 use App\Services\MercadoPago\MercadoPagoPaymentService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Throwable;
@@ -28,6 +27,8 @@ use Throwable;
  */
 class MercadoPagoCheckoutController extends Controller
 {
+    use ResolvesShopCart;
+
     /**
      * Muestra el/los Payment Brick(s) pendientes de un pedido. Guardado por
      * sesión (checkout.mp_order_id, fijado en CheckoutController::confirm()
@@ -423,7 +424,8 @@ class MercadoPagoCheckoutController extends Controller
             }
         }
 
-        $cart = Cart::firstOrCreate(['session_id' => session()->getId()], ['customer_id' => Auth::guard('customer')->id()]);
+        $direct = $this->isDirectOrder($order);
+        $cart = $direct ? $this->directCart() : $this->mainCart();
 
         if (! (new ReturnStoreOrderToCart())($order, $cart, 'Cancelado en automático: el cliente eligió cambiar la forma de pago -- sus artículos volvieron al carrito.')) {
             return redirect()->route('checkout.payment.mercadopago.thanks', $order->order_number);
@@ -433,7 +435,7 @@ class MercadoPagoCheckoutController extends Controller
         session()->forget('checkout.mp_order_id');
         session(['checkout.shipping' => $order->checkoutShipping()]);
 
-        return redirect()->route('checkout.index');
+        return redirect()->route('checkout.index', $direct ? ['directo' => 1] : []);
     }
 
     /**

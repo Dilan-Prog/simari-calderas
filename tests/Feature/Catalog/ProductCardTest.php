@@ -10,7 +10,7 @@ use Tests\TestCase;
 
 /**
  * Renderiza <x-frontend.shop.product-card> y verifica el contrato del rediseño:
- * un solo botón de agregar, cotización como enlace con tracking, badges (máx. 2)
+ * comprar y agregar al carrito (la cotización vive en la ficha), badges (máx. 2)
  * y precio anterior tachado sin "% OFF" duplicado.
  */
 class ProductCardTest extends TestCase
@@ -49,6 +49,28 @@ class ProductCardTest extends TestCase
         return $xp->query("//{$tag}[contains(concat(' ', normalize-space(@class), ' '), ' {$class} ')]");
     }
 
+    public function test_comprar_ahora_va_primero_y_no_hay_cotizacion(): void
+    {
+        $product = $this->makeProduct();
+        $xp = $this->xpath($html = $this->render($product));
+
+        $buttons = $xp->query('//button');
+        $this->assertSame(['Comprar ahora', 'Agregar al carrito'], [trim($buttons->item(0)->textContent), trim($buttons->item(1)->textContent)]);
+        $form = $xp->query('//form')->item(0);
+        $this->assertSame(route('cart.buy-now'), $form->getAttribute('action'));
+        $this->assertSame((string) $product->id, $xp->query('//form/input[@name="product_id"]')->item(0)->getAttribute('value'));
+        $this->assertStringNotContainsString('Solicitar cotización', $html);
+        $this->assertStringNotContainsString('wa.me', $html);
+    }
+
+    public function test_sin_existencia_no_se_puede_comprar(): void
+    {
+        $xp = $this->xpath($this->render($this->makeProduct(['stock' => 0])));
+
+        $this->assertSame(0, $xp->query('//form')->length);
+        $this->assertSame('No disponible', trim($xp->query('//button[@disabled]')->item(0)->textContent));
+    }
+
     public function test_tiene_un_solo_boton_agregar_con_sus_data_attributes(): void
     {
         $product = $this->makeProduct(['name' => 'Caldera Test', 'sku' => 'CAL-1', 'price' => 100]);
@@ -56,7 +78,6 @@ class ProductCardTest extends TestCase
 
         $buttons = $this->byClass($xp, 'product-card__add-btn');
         $this->assertSame(1, $buttons->length);
-        $this->assertSame(1, $xp->query('//button')->length, 'ningún otro botón (sin galería)');
 
         $btn = $buttons->item(0);
         $this->assertSame('button', $btn->nodeName);
@@ -65,24 +86,6 @@ class ProductCardTest extends TestCase
         $this->assertSame('Caldera Test', $btn->getAttribute('data-name'));
         $this->assertEquals(100, (float) $btn->getAttribute('data-price'));
         $this->assertSame('Agregar al carrito', trim($btn->textContent));
-    }
-
-    public function test_cotizacion_es_enlace_con_tracking_y_whatsapp(): void
-    {
-        $product = $this->makeProduct();
-        $xp = $this->xpath($this->render($product));
-
-        $links = $this->byClass($xp, 'product-card__quote-btn', 'a');
-        $this->assertSame(1, $links->length);
-
-        $a = $links->item(0);
-        $this->assertStringStartsWith('https://wa.me/', $a->getAttribute('href'));
-        $this->assertStringContainsString('text=', $a->getAttribute('href'));
-        $this->assertSame('quote_start', $a->getAttribute('data-ad-track'));
-        $this->assertSame((string) $product->id, $a->getAttribute('data-product-id'));
-        $this->assertSame('_blank', $a->getAttribute('target'));
-        $this->assertStringContainsString('noopener', $a->getAttribute('rel'));
-        $this->assertStringContainsString('Solicitar cotización', $a->textContent);
     }
 
     public function test_muestra_maximo_dos_badges_con_colores_en_variables_css(): void

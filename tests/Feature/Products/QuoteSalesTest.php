@@ -13,9 +13,9 @@ use Tests\Concerns\CreatesProductBlockFixtures;
 use Tests\TestCase;
 
 /**
- * "+N unidades vendidas": suma de las cantidades de un producto en las líneas de
+ * "+N vendidas": suma de las cantidades de un producto en las líneas de
  * cotizaciones ACEPTADAS. Ej.: 10 servicios con 5 controladores DC1010 en total
- * => "+5 unidades vendidas".
+ * => "+5 vendidas".
  */
 class QuoteSalesTest extends TestCase
 {
@@ -143,9 +143,9 @@ class QuoteSalesTest extends TestCase
 
     public function test_el_texto_va_en_singular_y_plural_con_separador_de_miles(): void
     {
-        $this->assertSame('+1 unidad vendida', QuoteSales::label(1));
-        $this->assertSame('+5 unidades vendidas', QuoteSales::label(5));
-        $this->assertSame('+1,250 unidades vendidas', QuoteSales::label(1250));
+        $this->assertSame('+1 vendida', QuoteSales::label(1));
+        $this->assertSame('+5 vendidas', QuoteSales::label(5));
+        $this->assertSame('+1,250 vendidas', QuoteSales::label(1250));
     }
 
     private function eyebrow(Quote|null $unused = null, ?string $slug = null): string
@@ -165,7 +165,7 @@ class QuoteSalesTest extends TestCase
         $bar = $this->eyebrow(null, $p->slug);
 
         $this->assertStringContainsString('product-price-box__sold', $bar);
-        $this->assertStringContainsString('+5 unidades vendidas', $bar);
+        $this->assertStringContainsString('+5 vendidas', $bar);
     }
 
     public function test_la_ficha_no_muestra_la_insignia_sin_ventas(): void
@@ -184,6 +184,6 @@ class QuoteSalesTest extends TestCase
         $p = $this->makeProduct();
         $this->line($this->quote('accepted'), $p->id, 1);
 
-        $this->assertStringContainsString('+1 unidad vendida', $this->eyebrow(null, $p->slug));
+        $this->assertStringContainsString('+1 vendida', $this->eyebrow(null, $p->slug));
     }
 }

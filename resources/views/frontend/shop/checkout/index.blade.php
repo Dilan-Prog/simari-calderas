@@ -51,14 +51,15 @@
     @else
         <div class="checkout-layout">
             <div id="checkoutAccordion"
+                data-direct-purchase="{{ $directPurchase ? '1' : '0' }}"
                 data-shipping-completed="{{ $shippingCompleted ? '1' : '0' }}"
-                data-capture-contact-url="{{ route('checkout.capture-contact') }}">
+                data-capture-contact-url="{{ route('checkout.capture-contact', $checkoutParams) }}">
 
                 {{-- ============ SECCIÓN 1: CARRITO ============ --}}
                 <div class="checkout-accordion-section" data-accordion-section="cart">
                     <button type="button" class="checkout-accordion-section__header" data-accordion-header>
                         <span class="checkout-accordion-section__num">1</span>
-                        <span class="checkout-accordion-section__title">Carrito</span>
+                        <span class="checkout-accordion-section__title">{{ $directPurchase ? 'Tu producto' : 'Carrito' }}</span>
                         <span class="checkout-accordion-section__status" data-accordion-status></span>
                     </button>
 
@@ -82,7 +83,7 @@
                                         @else
                                             <span class="checkout-cart-item__name">Producto no disponible</span>
                                         @endif
-                                        <form method="POST" action="{{ route('cart.remove') }}" class="checkout-cart-item__remove-form">
+                                        <form method="POST" action="{{ route('cart.remove', $checkoutParams) }}" class="checkout-cart-item__remove-form">
                                             @csrf
                                             @method('DELETE')
                                             <input type="hidden" name="product_id" value="{{ $item->product_id }}">
@@ -94,7 +95,7 @@
                                         </form>
                                     </div>
                                     <div class="checkout-cart-item__actions">
-                                        <form method="POST" action="{{ route('cart.update') }}" class="checkout-cart-item__qty">
+                                        <form method="POST" action="{{ route('cart.update', $checkoutParams) }}" class="checkout-cart-item__qty">
                                             @csrf
                                             @method('PATCH')
                                             <input type="hidden" name="product_id" value="{{ $item->product_id }}">
@@ -298,7 +299,7 @@
                             servidor -- una sola fuente visual de "qué campo falla", en vivo y
                             acorde al diseño del sitio, no al del sistema operativo.
                         --}}
-                        <form method="POST" action="{{ route('checkout.shipping.store') }}" id="shippingForm" enctype="multipart/form-data" data-accordion-form novalidate>
+                        <form method="POST" action="{{ route('checkout.shipping.store', $checkoutParams) }}" id="shippingForm" enctype="multipart/form-data" data-accordion-form novalidate>
                             @csrf
                             <div class="checkout-form">
                                 <div class="checkout-form__head">
@@ -337,7 +338,7 @@
                                             <div class="checkout-login-callout__title">¿Ya tienes cuenta?</div>
                                             <div class="checkout-login-callout__subtitle">Inicia sesión para que este pedido quede registrado en tu cuenta y puedas darle seguimiento.</div>
                                         </div>
-                                        <a href="{{ route('shop.login', ['redirect' => url()->current()]) }}" class="checkout-login-callout__btn">Iniciar sesión</a>
+                                        <a href="{{ route('shop.login', ['redirect' => route('checkout.index', $checkoutParams)]) }}" class="checkout-login-callout__btn">Iniciar sesión</a>
                                     </div>
                                 @endunless
 
@@ -530,7 +531,7 @@
                                      navegadores lo descartan en silencio (confirmado en vivo:
                                      "Could not find HTML element for provided id"). Sacar los
                                      radios de aquí evita ese anidamiento por completo. --}}
-                                <form method="POST" action="{{ route('checkout.confirm') }}" id="paymentForm" data-mp-method-id="{{ $mercadoPagoMethodId }}">
+                                <form method="POST" action="{{ route('checkout.confirm', $checkoutParams) }}" id="paymentForm" data-mp-method-id="{{ $mercadoPagoMethodId }}">
                                     @csrf
                                     <input type="hidden" name="mp_payment_flow" id="mpPaymentFlow" value="{{ $mpCardReady ? 'card' : 'checkout_pro' }}">
                                 </form>

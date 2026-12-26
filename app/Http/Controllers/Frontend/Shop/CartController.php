@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Frontend\Shop;
 
 use App\Actions\ReturnStoreOrderToCart;
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Frontend\Shop\Concerns\ResolvesShopCart;
 use App\Models\Cart;
 use App\Models\CartItem;
 use App\Models\Products;
@@ -11,21 +12,15 @@ use App\Models\StoreOrder;
 use App\Services\CartRecoveryService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 
+/**
+ * Sin middleware auth en ninguna ruta: agregar/editar el carrito debe funcionar
+ * sin haber iniciado sesión.
+ */
 class CartController extends Controller
 {
-    /**
-     * Carrito ligado a la sesión (invitado o cliente logueado). Sin
-     * middleware auth en ninguna ruta de este controller: agregar/editar
-     * el carrito debe funcionar sin haber iniciado sesión.
-     */
-    private function currentCart(): Cart
-    {
-        return Cart::firstOrCreate(
-            ['session_id' => session()->getId()],
-            ['customer_id' => Auth::guard('customer')->id()]
-        );
-    }
+    use ResolvesShopCart;
 
     /**
      * Cualquier cambio al carrito (agregar, quitar, cambiar cantidad)
@@ -55,7 +50,7 @@ class CartController extends Controller
      * vez de dejarlo "pendiente_pago" para siempre sin que nadie vaya a
      * completarlo.
      */
-    private function restoreDraftOrderIfAny(Cart $cart): void
+    private function restoreDraftOrderIfAny(): void
     {
         $draftOrderId = session('checkout.mp_order_id');
 
@@ -65,10 +60,38 @@ class CartController extends Controller
 
         $draftOrder = StoreOrder::find($draftOrderId);
 
+        // Con ficha de OXXO/SPEI o un cobro en revisión el cliente todavía va a
+        // pagar ese pedido: se deja como está.
+        if (! $draftOrder || $draftOrder->isAwaitingPayment()) {
+            return;
+        }
+
+        // Los artículos regresan al carrito del que salieron.
+        $cart = $this->isDirectOrder($draftOrder) ? $this->directCart() : $this->mainCart();
+
         // Slots de Mercado Pago de un pedido que nunca se cobró -- no tiene
         // caso dejarlos huérfanos apuntando a un pedido ya cancelado.
-        if ($draftOrder && (new ReturnStoreOrderToCart())($draftOrder, $cart, 'Cancelado en automático: el cliente agregó otro producto al carrito antes de pagar -- sus artículos se restauraron al carrito actual.')) {
+        if ((new ReturnStoreOrderToCart())($draftOrder, $cart, 'Cancelado en automático: el cliente agregó otro producto al carrito antes de pagar -- sus artículos se restauraron al carrito actual.')) {
             $draftOrder->payments()->delete();
+        }
+    }
+
+    /**
+     * Primer punto de captura de atribución publicitaria (no el checkout): así
+     * los carritos que nunca llegan a pagar -- la definición misma de
+     * "abandonado" -- también quedan con visitor_uuid. Nunca sobreescribe uno ya
+     * guardado; uno huérfano (aún sin fila en ad_visits) no rompe nada.
+     */
+    private function rememberVisitor(Cart $cart, ?string $visitorUuid): void
+    {
+        if (! $visitorUuid || $cart->visitor_uuid !== null) {
+            return;
+        }
+
+        try {
+            $cart->update(['visitor_uuid' => $visitorUuid]);
+        } catch (\Throwable $e) {
+            // silencioso a propósito
         }
     }
 
@@ -91,7 +114,7 @@ class CartController extends Controller
         }
 
         $cart = $this->currentCart();
-        $this->restoreDraftOrderIfAny($cart);
+        $this->restoreDraftOrderIfAny();
 
         $existing = CartItem::where('cart_id', $cart->id)->where('product_id', $product->id)->first();
         $newQuantity = ($existing->quantity ?? 0) + $data['quantity'];
@@ -109,25 +132,53 @@ class CartController extends Controller
         $cart->update(['last_activity_at' => now()]);
         $this->invalidateCheckoutSession();
 
-        // Primer punto de captura de atribución publicitaria (no el
-        // checkout): así los carritos que nunca llegan a pagar -- la
-        // definición misma de "abandonado" -- también quedan con
-        // visitor_uuid. Nunca sobreescribe uno ya guardado; la FK a
-        // ad_visits es nullOnDelete, así que un visitor_uuid huérfano
-        // (aún sin fila en ad_visits) no rompe nada.
-        if (!empty($data['visitor_uuid']) && $cart->visitor_uuid === null) {
-            try {
-                $cart->update(['visitor_uuid' => $data['visitor_uuid']]);
-            } catch (\Throwable $e) {
-                // silencioso a propósito
-            }
-        }
+        $this->rememberVisitor($cart, $data['visitor_uuid'] ?? null);
 
         $cart->load('items');
 
         return response()->json([
             'cartCount' => (int) $cart->items->sum('quantity'),
         ]);
+    }
+
+    /**
+     * «Comprar ahora» de la ficha: checkout solo con este producto, sin tocar el
+     * carrito normal. Cada clic reemplaza la compra directa anterior.
+     */
+    public function buyNow(Request $request)
+    {
+        $data = $request->validate([
+            'product_id'   => ['required', 'integer', 'exists:products,id'],
+            'quantity'     => ['required', 'integer', 'min:1'],
+            'visitor_uuid' => ['nullable', 'uuid'],
+        ]);
+
+        $product = Products::where('id', $data['product_id'])->where('is_active', true)->first();
+
+        // La ficha se recarga y ya muestra «No disponible».
+        if (! $product?->is_purchasable) {
+            return back();
+        }
+
+        $this->restoreDraftOrderIfAny();
+        session()->forget('checkout.mp_order_id');
+
+        // Uno ya convertido se conserva: es el registro de su pedido.
+        $cart = $this->directCart();
+        if (! $cart || $cart->converted_to_store_order_id) {
+            $cart = Cart::create(['session_id' => 'directo-' . Str::random(40), 'customer_id' => Auth::guard('customer')->id()]);
+            session(['checkout.direct_cart_id' => $cart->id]);
+        }
+
+        $cart->items()->where('product_id', '!=', $product->id)->delete();
+        CartItem::updateOrCreate(
+            ['cart_id' => $cart->id, 'product_id' => $product->id],
+            ['quantity' => $data['quantity'], 'unit_price_snapshot' => $product->base_price]
+        );
+        $cart->update(['last_activity_at' => now()]);
+        $this->rememberVisitor($cart, $data['visitor_uuid'] ?? null);
+
+        return redirect()->route('checkout.index', ['directo' => 1]);
     }
 
     public function update(Request $request)

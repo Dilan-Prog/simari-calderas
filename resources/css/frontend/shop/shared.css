@@ -568,16 +568,23 @@ img { max-width: 100%; height: auto; display: block; }
 .product-card__shipping svg { color: var(--secondary-color); }
 .product-card__shipping--paid { font-size: 11px; font-weight: 600; color: #6b7280; align-items: flex-start; line-height: 1.35; }
 .product-card__shipping--paid svg { color: #6b7280; flex-shrink: 0; margin-top: 1px; }
-/* Acción principal única: botón grande naranja de marca. */
-.product-card__add-btn {
-    margin-top: 6px; width: 100%; min-height: 44px; box-sizing: border-box;
-    background: var(--button-primary-color); color: #fff; border: none; border-radius: 8px;
-    padding: 11px 10px; font-size: 14px; font-weight: 800; line-height: 1.2; cursor: pointer;
-    box-shadow: 0 2px 6px rgba(255,98,19,0.28); transition: background-color .15s ease, box-shadow .15s ease;
+/* Acciones: comprar (naranja) y agregar al carrito (borde). */
+.product-card__buy-form { margin: 6px 0 0; }
+.product-card__buy-btn, .product-card__add-btn {
+    width: 100%; min-height: 44px; box-sizing: border-box; border: 1.5px solid transparent; border-radius: 8px;
+    padding: 10px; font-family: inherit; font-size: 14px; font-weight: 700; line-height: 1.2; cursor: pointer;
+    transition: background-color .15s ease, opacity .15s ease;
 }
-.product-card__add-btn:hover { background: #e5530c; box-shadow: 0 3px 10px rgba(255,98,19,0.38); }
-.product-card__add-btn:focus-visible { outline: 3px solid #141516; outline-offset: 2px; }
-.product-card__add-btn:disabled { cursor: not-allowed; opacity: .6; box-shadow: none; }
+.product-card__buy-btn { background: var(--button-primary-color); color: #fff; }
+.product-card__buy-btn:hover { background: #e5530c; }
+.product-card__buy-btn:disabled { cursor: progress; opacity: .7; }
+.product-card__add-btn { background: #fff; color: #141516; border-color: rgba(0,0,0,0.15); }
+.product-card__add-btn:hover:not(:disabled) { background: #f7f7f8; }
+.product-card__buy-btn:focus-visible, .product-card__add-btn:focus-visible { outline: 3px solid #141516; outline-offset: 2px; }
+.product-card__add-btn:disabled { cursor: not-allowed; opacity: .6; }
+/* Menú de categorías: tarjetas muy angostas, el texto corto evita dos renglones. */
+.eq-mega .product-card__buy-btn, .eq-mega .product-card__add-btn { min-height: 38px; padding: 8px 2px; font-size: 12px; white-space: nowrap; }
+.eq-mega .product-card__btn-rest { display: none; }
 /* Descontinuado: sin precio ni carrito; la única acción es pedir el reemplazo. */
 .product-card__discontinued {
     align-self: flex-start; margin-top: auto; padding: 4px 10px; border-radius: 4px;
@@ -591,17 +598,6 @@ img { max-width: 100%; height: auto; display: block; }
 }
 .product-card__replace-btn:hover { background: #2f3134; color: #fff; }
 .product-card__replace-btn:focus-visible { outline: 3px solid var(--secondary-color); outline-offset: 2px; }
-/* Acción secundaria: enlace de texto pequeño (gris #374151 sobre blanco = 10:1,
-   AA) con subrayado, área táctil >= 36px de alto y foco visible. */
-.product-card__quote-btn {
-    align-self: center; margin-top: 0; min-height: 36px; box-sizing: border-box; padding: 6px 8px;
-    display: inline-flex; align-items: center; justify-content: center; text-align: center;
-    background: transparent; border: 0; border-radius: 4px; color: #374151;
-    font-size: 12px; font-weight: 600; line-height: 1.2; cursor: pointer;
-    text-decoration: underline; text-underline-offset: 2px; transition: color .15s ease;
-}
-.product-card__quote-btn:hover { color: #141516; text-decoration-thickness: 2px; }
-.product-card__quote-btn:focus-visible { outline: 2px solid #141516; outline-offset: 2px; }
 
 /* Tarjeta en cuadrículas de 2 columnas móvil (~160 px): menos relleno y tipografía
    ajustada para que nombre, precio y botón no se desborden. */
@@ -611,7 +607,7 @@ img { max-width: 100%; height: auto; display: block; }
     .product-card__badge { font-size: 10.5px; padding: 2.1px 6.3px; }
     .product-card__name { font-size: 13px; }
     .product-card__price { font-size: 17px; }
-    .product-card__add-btn { font-size: 13px; padding: 10px 6px; }
+    .product-card__buy-btn, .product-card__add-btn { font-size: 13px; padding: 10px 4px; }
 }
 
 /* ===== Product carousel ===== */
@@ -1023,7 +1019,7 @@ body.eq-no-scroll .wa-float-btn { display: none; }
     .product-carousel .product-card__img-dots { display: none; }
     .product-carousel .product-card__name { min-height: 34px; -webkit-line-clamp: 2; font-size: 13px; }
     .product-carousel .product-card__price { font-size: 16px; }
-    .product-carousel .product-card__add-btn { font-size: 13px; padding: 10px 6px; }
+    .product-carousel .product-card__buy-btn, .product-carousel .product-card__add-btn { font-size: 13px; padding: 10px 4px; }
 }
 
 /* Resultados de la búsqueda en vivo en teléfono: cuadrícula de 2 tarjetas. */
@@ -1037,7 +1033,7 @@ body.eq-no-scroll .wa-float-btn { display: none; }
     .eq-search-overlay__grid .product-card__img-dots { display: none; }
     .eq-search-overlay__grid .product-card__name { min-height: 32px; -webkit-line-clamp: 2; font-size: 12.5px; }
     .eq-search-overlay__grid .product-card__price { font-size: 15px; }
-    .eq-search-overlay__grid .product-card__add-btn { font-size: 12.5px; padding: 9px 4px; }
+    .eq-search-overlay__grid .product-card__buy-btn, .eq-search-overlay__grid .product-card__add-btn { font-size: 12.5px; padding: 9px 4px; }
 }
 @media (max-width: 720px) {
     .eq-search-overlay__sidebar { padding: 16px 48px 12px 16px; scrollbar-width: none; }

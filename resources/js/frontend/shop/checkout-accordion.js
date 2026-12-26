@@ -86,6 +86,11 @@ function initAccordion() {
         completed.shipping = true;
         unlocked.payment = true;
         openSection = 'payment';
+    } else if (root.dataset.directPurchase === '1') {
+        // «Comprar ahora»: el producto ya se eligió en su ficha.
+        completed.cart = true;
+        unlocked.shipping = true;
+        openSection = 'shipping';
     }
     render();
     maybeAutoStartMercadoPago();

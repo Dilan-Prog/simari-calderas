@@ -87,6 +87,7 @@ Route::controller(CatalogController::class)->group(function () {
 });
 Route::controller(CartController::class)->prefix('carrito')->name('cart.')->middleware('deny.portal.member')->group(function () {
     Route::post('/agregar', 'add')->name('add');
+    Route::post('/comprar-ahora', 'buyNow')->name('buy-now');
     Route::patch('/actualizar', 'update')->name('update');
     Route::delete('/eliminar', 'remove')->name('remove');
     Route::get('/mini', 'mini')->name('mini');
