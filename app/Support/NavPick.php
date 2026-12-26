@@ -66,6 +66,13 @@ class NavPick
                 'row' => fn ($m) => ['id' => $m->id, 'label' => $m->order_number, 'number' => $m->order_number, 'client' => $who($m->customer) ?: '—', 'date' => $date($m->created_at), 'status' => $ucf($m->status)],
                 'edit' => ['admin.orders-v2.edit', 'order'], 'show' => ['admin.orders-v2.show', 'order'],
             ],
+            'payment-methods' => [
+                'model' => \App\Models\PaymentMethod::class, 'perm' => 'payment-methods', 'noun' => ['método de pago', 'métodos de pago'],
+                'search' => ['name', 'bank_name'], 'order' => ['sort_order', 'asc'],
+                'cols' => [['name', 'Método'], ['type', 'Tipo', '190px'], ['status', 'Estatus', '100px']],
+                'row' => fn ($m) => ['id' => $m->id, 'label' => $m->name, 'name' => $m->name, 'type' => \App\Http\Controllers\Backend\PaymentMethodsV2\PaymentMethodsData::TYPES[$m->type] ?? $ucf($m->type), 'status' => $yes($m->is_active), 'inactive' => ! $m->is_active],
+                'edit' => ['admin.payment-methods-v2.edit', 'method'], 'show' => ['admin.payment-methods-v2.show', 'method'],
+            ],
             'pipelines' => [
                 'model' => \App\Models\Pipeline::class, 'perm' => 'pipeline', 'noun' => ['pipeline', 'pipelines'],
                 'search' => ['name', 'channel'], 'order' => ['name', 'asc'],
