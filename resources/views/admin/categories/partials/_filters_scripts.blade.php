@@ -458,6 +458,8 @@
                         state.savedAt = new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
                         applyServerData(r.data);
                         showWarnings(r.data.warnings);
+                        // La ficha v2 de la categoría refresca su tabla de filtros.
+                        document.dispatchEvent(new CustomEvent('category-filters:saved', { detail: r.data }));
                     }
                 } catch (err) {
                     showAlert('<strong>Error de red al guardar. Revisa tu conexión e intenta de nuevo.</strong>');

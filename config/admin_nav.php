@@ -55,9 +55,15 @@ return [
                     // Aprobado el 26 dic 2026: sin la etiqueta «Pendiente» en Directorios.
                     'sap' => ['switch' => [\App\Support\SapNav::class, 'enabled'], 'route' => 'admin.product-reviews.index']],
                 ['key' => 'categories', 'label' => 'Categorías', 'icon' => 'folder-tree', 'permission' => 'categories', 'route' => 'admin.categories.index',
-                    'summary' => 'Árbol de categorías de la tienda: define dónde aparece cada producto y qué filtros y especificaciones lleva.'],
+                    'summary' => 'Árbol de categorías de la tienda: define dónde aparece cada producto y qué filtros y especificaciones lleva.',
+                    // Aprobado el 26 dic 2026: vista SAP (sin la etiqueta «Pendiente» en Directorios).
+                    'sap' => ['switch' => [\App\Support\SapNav::class, 'enabled'], 'route' => 'admin.categories-v2.index'],
+                    'actions' => [['key' => 'create', 'route' => 'admin.categories-v2.create', 'permission' => ['categories', 'create']]]],
                 ['key' => 'brands', 'label' => 'Marcas', 'icon' => 'badge-check', 'permission' => 'brands', 'route' => 'admin.brands.index',
-                    'summary' => 'Marcas que se venden en la tienda, con su logo y su página.'],
+                    'summary' => 'Marcas que se venden en la tienda, con su logo y su página.',
+                    // Aprobado el 26 dic 2026: vista SAP (sin la etiqueta «Pendiente» en Directorios).
+                    'sap' => ['switch' => [\App\Support\SapNav::class, 'enabled'], 'route' => 'admin.brands-v2.index'],
+                    'actions' => [['key' => 'create', 'route' => 'admin.brands-v2.create', 'permission' => ['brands', 'create']]]],
                 ['key' => 'collections', 'label' => 'Colecciones', 'icon' => 'layers', 'permission' => 'collections', 'route' => 'admin.collections.index',
                     'summary' => 'Grupos de productos armados a mano para promociones y páginas especiales.'],
                 ['key' => 'service-pages', 'label' => 'Páginas de Servicio', 'icon' => 'file-text', 'permission' => 'service-pages', 'route' => 'admin.service-pages.index',
