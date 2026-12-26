@@ -1,0 +1,20 @@
+/* Integraciones v2: lo propio de su ficha; lo demás (pvf-, lg-) sale de warehouses.css. */
+.iv2-btn { height: 26px; margin-left: 8px; padding: 0 10px; display: inline-flex; align-items: center; border: 1px solid #d4d7dc; border-radius: 7px; background: #ffffff;
+    color: #374151; font: 600 12.5px Inter, sans-serif; cursor: pointer; white-space: nowrap; text-decoration: none; }
+.iv2-btn:hover { background: #f4f5f7; color: #374151; text-decoration: none; }
+.iv2-btn:focus-visible { outline: 2px solid #c2410c; outline-offset: 2px; }
+.iv2-btn:disabled { opacity: .6; cursor: default; }
+.iv2-btn.is-danger { color: #b91c1c; border-color: #f5c2c2; }
+.pvf-sec__t + .iv2-btn { margin-left: auto; }
+.iv2-kv { padding: 2px 12px; }
+.iv2-kv .lg-kv__v { overflow-wrap: anywhere; }
+.iv2-pend { padding: 8px 12px; border-bottom: 1px solid #eef0f2; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.iv2-pend:last-child { border-bottom: 0; }
+.iv2-pend span { font-size: 12.5px; color: #4b5563; }
+.iv2-url { padding: 10px 12px; font: 400 13px ui-monospace, SFMono-Regular, Menlo, monospace; color: #17191c; overflow-wrap: anywhere; user-select: all; }
+.iv2-inline { grid-column: 1 / -1; margin-bottom: 6px; }
+.iv2-inline .iv2-btn { margin-left: 0; }
+.iv2-send { padding: 10px 12px; display: flex; gap: 8px; }
+.iv2-send .iv2-btn { height: 30px; margin-left: 0; }
+.iv2-area { height: auto !important; min-height: 72px; padding: 6px 10px !important; resize: vertical; }
+.iv2-set { flex-basis: 100% !important; }

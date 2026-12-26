@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Models\Setting;
 use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
@@ -46,7 +47,19 @@ class MercadoPagoSettingsServiceProvider extends ServiceProvider
         $mode = Setting::get("mercadopago.{$role}.mode", 'sandbox');
         $mode = in_array($mode, ['sandbox', 'live'], true) ? $mode : 'sandbox';
 
-        config(["services.mercadopago.{$role}.mode" => $mode]);
+        // Se parte SIEMPRE del respaldo original del .env, guardado aparte:
+        // con `config:cache` este provider ya corrió y las claves de la BD
+        // quedaron dentro de la caché, así que sin esto una clave quitada en
+        // Integraciones se seguiría usando.
+        $env = config("services.mercadopago.{$role}.env")
+            ?? Arr::only((array) config("services.mercadopago.{$role}"), ['access_token', 'public_key', 'webhook_secret']);
+        config([
+            "services.mercadopago.{$role}.env" => $env,
+            "services.mercadopago.{$role}.access_token" => $env['access_token'] ?? null,
+            "services.mercadopago.{$role}.public_key" => $env['public_key'] ?? null,
+            "services.mercadopago.{$role}.webhook_secret" => $env['webhook_secret'] ?? null,
+            "services.mercadopago.{$role}.mode" => $mode,
+        ]);
 
         $accessToken = Setting::get("mercadopago.{$role}.{$mode}_access_token");
         if ($accessToken) {
