@@ -2,10 +2,10 @@
 .sapnav .sapnav__right { flex-shrink: 0; flex-basis: auto; }
 .sapnav__tour {
     height: 38px; flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 10px;
-    border: 1px solid #343a44; background: #22262c; color: #eceef1; font: 600 13.5px Inter, sans-serif; cursor: pointer;
+    border: 1px solid #ff6213; background: #ff6213; color: #fff; font: 600 13.5px Inter, sans-serif; cursor: pointer;
 }
-.sapnav__tour:hover { border-color: #ff6213; }
-.sapnav__tour:focus-visible { outline: 2px solid #fb923c; outline-offset: 2px; }
+.sapnav__tour:hover { background: #de4a00; border-color: #de4a00; }
+.sapnav__tour:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 @media (max-width: 1000px) {
     .sapnav__tour { width: 40px; height: 40px; padding: 0; justify-content: center; }
     .sapnav__tour-l { display: none; }
@@ -28,8 +28,8 @@
 .sap-tour__foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 .sap-tour__b { min-height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #d4d7dc; background: #fff; color: #374151; font: 600 13.5px Inter, sans-serif; cursor: pointer; display: inline-flex; align-items: center; text-decoration: none; }
 .sap-tour__b:hover { background: #f4f5f7; color: #17191c; }
-.sap-tour__b.is-main { background: #c2410c; border-color: #c2410c; color: #fff; }
-.sap-tour__b.is-main:hover { background: #9a3412; }
+.sap-tour__b.is-main { background: #ff6213; border-color: #ff6213; color: #fff; }
+.sap-tour__b.is-main:hover { background: #de4a00; border-color: #de4a00; color: #fff; }
 .sap-tour__b:focus-visible, .sap-tour__x:focus-visible { outline: 2px solid #c2410c; outline-offset: 2px; }
 .sap-tour [hidden] { display: none; }
 @media (max-width: 767px) { .sap-tour__b { min-height: 44px; } .sap-tour__x { width: 44px; height: 44px; } }
