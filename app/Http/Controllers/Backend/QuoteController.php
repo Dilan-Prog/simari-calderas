@@ -932,31 +932,9 @@ class QuoteController extends Controller
 
     public function sendEmail(Quote $quote)
     {
-        $quote->load('items', 'createdBy', 'customer', 'servicePage');
-
         $recipient = $quote->customer?->email ?: $quote->guest_email;
 
-        $rendered = $this->renderQuoteManualEmail($quote);
-
-        $pdf = Pdf::loadView('admin.quotes.pdf', ['quote' => $quote])->setPaper('a4', 'portrait');
-
-        app(EmailTrackingService::class)->sendTracked($recipient, $rendered, [
-            'customer_id' => $quote->customer_id,
-            'guest_email' => $quote->customer ? null : $quote->guest_email,
-            'guest_name'  => $quote->customer ? null : $quote->guest_name,
-        ], [
-            'content'  => $pdf->output(),
-            'filename' => "{$quote->quote_number}.pdf",
-            'mime'     => 'application/pdf',
-        ]);
-
-        // sent_at SIEMPRE se actualiza a "ahora" (no solo la primera vez):
-        // un reenvío manual reinicia el reloj de 24h del recordatorio
-        // automático de seguimiento (Workflow tipo 'quote', trigger stale),
-        // igual que si la cotización se acabara de enviar por primera vez.
-        $quote->update(['status' => 'sent', 'sent_at' => now()]);
-
-        app(\App\Services\WorkflowEngineService::class)->resetCompletedFollowUps($quote, 'quote');
+        app(\App\Services\Quotes\QuoteMailer::class)->send($quote, $this->renderQuoteManualEmail($quote), (string) $recipient);
 
         if (request()->expectsJson()) {
             return response()->json(['ok' => true, 'status' => 'sent', 'recipient' => $recipient, 'message' => "Cotización {$quote->quote_number} enviada a {$recipient}."]);

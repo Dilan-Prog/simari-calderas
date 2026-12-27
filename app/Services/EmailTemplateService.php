@@ -7,6 +7,7 @@ use App\Models\Customer;
 use App\Models\Deal;
 use App\Models\EmailTemplate;
 use App\Models\Quote;
+use App\Support\EmailTemplates\Renderer;
 use Illuminate\Support\Facades\View;
 
 class EmailTemplateService
@@ -36,47 +37,39 @@ class EmailTemplateService
         ?string $guestEmail = null,
         ?Cart $cart = null
     ): array {
-        $replacements = [
-            '{{contact.name}}'    => $recipient !== null ? trim("{$recipient->first_name} {$recipient->last_name}") : (string) $guestName,
-            '{{contact.email}}'   => $recipient?->email ?? (string) $guestEmail,
-            '{{contact.company}}' => (string) ($recipient?->company ?? ''),
-        ];
+        $vars = [];
+        $data = [];
 
-        // {{deal.amount}} y {{deal.name}} solo se resuelven si hay un deal;
-        // si no, se dejan sin reemplazar (tal cual) en el resultado.
-        if ($deal !== null) {
-            $replacements['{{deal.amount}}'] = number_format((float) $deal->amount, 2);
-            $replacements['{{deal.name}}']   = (string) $deal->name;
-        }
-
-        // {{quote.*}} solo se resuelven si hay una quote.
+        // {{quote.*}} y los bloques de la cotización solo se resuelven si hay una quote.
         if ($quote !== null) {
-            $replacements['{{quote.quote_number}}'] = (string) $quote->quote_number;
-            $replacements['{{quote.total}}']        = number_format((float) $quote->total, 2);
-            $replacements['{{quote.currency}}']     = (string) $quote->currency;
-            $replacements['{{quote.valid_until}}']  = $quote->valid_until ? $quote->valid_until->format('d/m/Y') : '';
-            $replacements['{{quote.notes}}']        = (string) ($quote->notes ?? '');
+            $vars = Renderer::quoteVars($quote);
+        }
+        $vars['contact.name'] = $recipient !== null ? trim("{$recipient->first_name} {$recipient->last_name}") : (string) $guestName;
+        $vars['contact.email'] = $recipient?->email ?? (string) $guestEmail;
+        $vars['contact.company'] = (string) ($recipient?->company ?? ($vars['contact.company'] ?? ''));
+        if ($quote !== null && str_contains((string) $template->html_body, '{{block.')) {
+            $data = Renderer::quoteData($quote, $vars);
         }
 
-        // {{cart.*}} solo se resuelven si hay un carrito (recordatorio de
-        // carrito abandonado). {{cart.items_table}} es HTML ya renderizado
-        // (tabla con imagen/nombre/precio unitario/importe por línea + total
-        // final), no un escalar -- se inyecta tal cual en el html_body.
+        // {{deal.amount}} y {{deal.name}} solo se resuelven si hay un deal; si no, se quedan tal cual.
+        if ($deal !== null) {
+            $vars['deal.amount'] = number_format((float) $deal->amount, 2);
+            $vars['deal.name']   = (string) $deal->name;
+        }
+
+        // {{cart.*}} solo se resuelven si hay un carrito (recordatorio de carrito abandonado).
+        // {{cart.items_table}} es HTML ya armado, no un texto.
         if ($cart !== null) {
-            $replacements['{{cart.total}}']         = '$' . number_format($cart->total(), 2);
-            $replacements['{{cart.items_table}}']   = $this->renderCartItemsTable($cart);
-            // Link real de recuperación (App\Services\CartRecoveryService):
-            // quien lo abra hereda estos productos en su carrito actual, sin
-            // necesitar cuenta ni la sesión original en la que se abandonó.
-            $replacements['{{cart.recovery_url}}']  = route('cart.recover', $cart->recovery_token);
+            $vars['cart.total'] = '$' . number_format($cart->total(), 2);
+            // Link real de recuperación (App\Services\CartRecoveryService): quien lo abra hereda estos productos en su
+            // carrito actual, sin necesitar cuenta ni la sesión original en la que se abandonó.
+            $vars['cart.recovery_url'] = route('cart.recover', $cart->recovery_token);
+            $data['cart.items_table'] = $this->renderCartItemsTable($cart);
         }
-
-        $subject = str_replace(array_keys($replacements), array_values($replacements), (string) $template->subject);
-        $html    = str_replace(array_keys($replacements), array_values($replacements), (string) $template->html_body);
 
         return [
-            'subject' => $subject,
-            'html'    => $html,
+            'subject' => Renderer::text((string) $template->subject, $vars),
+            'html'    => Renderer::fill((string) $template->html_body, $vars, $data),
         ];
     }
 

@@ -126,7 +126,8 @@ class EmailTrackingService
         string $recipientEmail,
         array $rendered,
         array $emailSendAttributes,
-        ?array $pdfAttachment = null
+        ?array $pdfAttachment = null,
+        array $cc = []
     ): EmailSend {
         $emailSend = EmailSend::create(array_merge($emailSendAttributes, [
             'sent_at' => now(),
@@ -138,7 +139,7 @@ class EmailTrackingService
         $trackingPixel   = '<img src="' . $openTrackingUrl . '" width="1" height="1" style="display:none;" alt="" />';
         $trackedHtml    .= $trackingPixel;
 
-        Mail::to($recipientEmail)->send(new MarketingEmailMailable([
+        Mail::to($recipientEmail)->cc($cc)->send(new MarketingEmailMailable([
             'subject' => $rendered['subject'],
             'html'    => $trackedHtml,
         ], $pdfAttachment));

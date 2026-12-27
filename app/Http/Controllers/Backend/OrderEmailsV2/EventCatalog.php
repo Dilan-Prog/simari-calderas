@@ -44,7 +44,7 @@ class EventCatalog
         $s = $this->mail->eventSettings($event);
 
         return ['id' => $id, 'key' => $event, 'staff' => false, 'label' => (string) config("order_emails.events.$event.label"),
-            'when' => (string) config("order_emails.events.$event.when"), 'template_name' => $this->mail->templates()[$s['template']]['name'] ?? $s['template']] + $s;
+            'when' => (string) config("order_emails.events.$event.when"), 'template_name' => $this->mail->templateOptions()[$s['template']] ?? $s['template']] + $s;
     }
 
     /** Sale de verdad: el evento encendido y, para los del cliente, también el interruptor general. */

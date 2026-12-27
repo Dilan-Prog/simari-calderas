@@ -986,7 +986,7 @@ class LeadInboxController extends Controller
             'from'        => $fromName !== '' ? $fromName . ' <' . $fromAddress . '>' : $fromAddress,
             'sender_address'     => $fromAddress,
             'uses_default_sender' => $sender['uses_default'],
-            'templates'  => EmailTemplate::orderBy('name')->get(['id', 'name'])->map(fn ($t) => ['id' => $t->id, 'name' => $t->name])->all(),
+            'templates'  => EmailTemplate::general()->orderBy('name')->get(['id', 'name'])->map(fn ($t) => ['id' => $t->id, 'name' => $t->name])->all(),
             'quotes'      => $quotes,
             'open_task'   => $task ? ['id' => $task->id, 'title' => $task->title] : null,
             'in_reply_to' => $inbound?->message_id,

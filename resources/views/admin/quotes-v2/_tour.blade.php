@@ -48,9 +48,9 @@
             ['sel' => $tab('historial'), 'title' => 'Historial', 'text' => 'Lo que ha pasado con la cotización y los documentos que salieron de ella.'],
             ['sel' => '[data-sap-action="pdf"]', 'title' => 'Vista previa PDF', 'text' => 'Revisa cómo la va a ver el cliente antes de mandarla.'],
             ['sel' => '[data-sap-action="save-draft"]', 'title' => 'Guardar borrador', 'text' => 'La guarda sin mandarla al cliente. Puedes terminarla después.'],
-            ['sel' => '[data-sap-action="save-send"]', 'title' => 'Guardar y enviar', 'text' => 'La guarda y le manda el PDF por correo al cliente. Antes te pide confirmar.'],
+            ['sel' => '[data-sap-action="save-send"]', 'title' => 'Guardar y enviar', 'text' => 'La guarda y abre «Enviar por correo»: ahí eliges la plantilla, ajustas los datos y ves el correo antes de mandarlo.'],
             ['sel' => '[data-sap-action="save"]', 'title' => 'Guardar', 'text' => 'Se activa cuando cambias algo. Si falta un dato, te lleva al campo que hay que corregir.'],
-            ['sel' => '[data-sap-action="send"]', 'title' => 'Enviar al cliente', 'text' => 'Le manda el PDF por correo. Solo se puede con cotizaciones abiertas o enviadas.'],
+            ['sel' => '[data-sap-action="send"]', 'title' => 'Enviar al cliente', 'text' => 'Abre «Enviar por correo» para elegir la plantilla y mandar el PDF. Solo se puede con cotizaciones abiertas o enviadas.'],
             ['sel' => '[data-sap-action="status"]', 'title' => 'Cambiar estado', 'text' => 'Cuando el cliente acepta, elige «Tratada completamente»: ahí se genera la requisición.'],
             ['sel' => '#qdFlow', 'title' => 'Flujo', 'text' => 'Lo que sigue después de aceptar: requisición, entrega y factura. Haz clic en un paso para ver su pestaña.'],
         ];

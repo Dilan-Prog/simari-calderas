@@ -2,32 +2,59 @@
 @php $P = 'admin.logistics-v2.partials.'; $F = $P . '_field'; @endphp
 
 {{-- ===== Contenido ===== --}}
-<div class="pyf-secs" data-sap-tab-panel="contenido">
-    <section class="pyf-sec pyf-sec--main" aria-label="Contenido del correo">
-        <div class="pyf-sec__h"><span class="pyf-sec__t">Contenido del correo</span></div>
-        <div class="pyf-grid">
-            @include($F, ['fid' => 'event_enabled', 'label' => 'Este correo', 'type' => 'switch', 'full' => true, 'tab' => 'contenido', 'value' => $e['enabled'], 'onT' => 'Encendido', 'offT' => 'Apagado'])
-            @unless ($e['staff'])
-                @include($F, ['fid' => 'subject', 'label' => 'Asunto', 'req' => true, 'full' => true, 'tab' => 'contenido', 'maxlength' => 200, 'value' => $e['subject']])
-                @include($F, ['fid' => 'heading', 'label' => 'Título', 'req' => true, 'tab' => 'contenido', 'maxlength' => 150, 'value' => $e['heading']])
-                @include($F, ['fid' => 'template', 'label' => 'Plantilla', 'type' => 'select', 'req' => true, 'tab' => 'contenido', 'options' => $templates, 'value' => $e['template']])
-                @include($F, ['fid' => 'intro', 'label' => 'Mensaje', 'type' => 'area', 'req' => true, 'full' => true, 'rows' => 7, 'tab' => 'contenido', 'maxlength' => 3000, 'value' => $e['intro']])
-            @endunless
-        </div>
-        @if ($e['staff'])
-            <p class="pyf-note">El texto de este aviso es fijo: lleva el folio, el cliente, las partidas y el total. Lo que sí eliges es a quién llega, en «Ajustes generales».</p>
-        @elseif (! $ro)
-            <p class="pyf-note">Datos que se llenan solos. Clic para insertarlos donde está el cursor:</p>
-            <div class="sto-tokens">@foreach ($tokens as $t => $d)<button type="button" data-oe-token="{{ $t }}" title="{{ $d }}">{{ $t }}</button>@endforeach</div>
-        @endif
-    </section>
-    <section class="pyf-sec pyf-sec--side" aria-label="Cuándo sale">
-        <div class="pyf-sec__h"><span class="pyf-sec__t">Cuándo sale</span></div>
-        <p class="pyf-note">{{ $e['when'] }}</p>
-        @include($P . '_kv', ['rows' => [
-            ['Para', $e['staff'] ? $staffTo : 'El correo del cliente'], ['Sale de', $sender['address'] ?? '—'], ['Veces por orden', 'Una; reenviar es a mano'],
-        ]])
-    </section>
+<div class="{{ $e['staff'] ? 'pyf-secs' : 'etl-cols' }}" data-sap-tab-panel="contenido">
+    <div class="etl-col {{ $e['staff'] ? 'pyf-sec--main' : '' }}">
+        <section class="pyf-sec" aria-label="Cuándo sale">
+            <div class="pyf-sec__h"><span class="pyf-sec__t">Cuándo sale</span></div>
+            <div class="pyf-grid">
+                @include($F, ['fid' => 'event_enabled', 'label' => 'Este correo', 'type' => 'switch', 'full' => true, 'tab' => 'contenido', 'value' => $e['enabled'], 'onT' => 'Encendido', 'offT' => 'Apagado'])
+            </div>
+            <p class="pyf-note">{{ $e['when'] }}</p>
+            @include($P . '_kv', ['rows' => [
+                ['Para', $e['staff'] ? $staffTo : 'El correo del cliente'], ['Sale de', $sender['address'] ?? '—'], ['Veces por orden', 'Una; reenviar es a mano'],
+            ]])
+            @if ($e['staff'])
+                <p class="pyf-note">El texto de este aviso es fijo: lleva el folio, el cliente, las partidas y el total. Lo que sí eliges es a quién llega, en «Ajustes generales».</p>
+            @endif
+        </section>
+        @unless ($e['staff'])
+            <section class="pyf-sec" aria-label="Elige la plantilla">
+                <div class="pyf-sec__h"><span class="pyf-sec__t">1. Elige la plantilla</span>@if ($manage)<a class="pyf-lnk pyf-sec__meta" href="{{ route('admin.email-templates-v2.index', ['use' => 'pedido']) }}">Abrir Plantillas de correo</a>@endif</div>
+                <div class="pyf-grid">
+                    @include($F, ['fid' => 'template', 'label' => 'Plantilla', 'type' => 'select', 'req' => true, 'full' => true, 'tab' => 'contenido', 'options' => $templates, 'value' => $e['template']])
+                </div>
+                @unless ($ro)
+                    <div class="etl" role="radiogroup" aria-label="Plantillas de pedido" data-etl="template">
+                        <div class="etl__h"><span>DISEÑOS DE LA TIENDA Y PLANTILLAS</span><span>ESTADO</span></div>
+                        @foreach ($templates as $k => $n)
+                            <button type="button" role="radio" aria-checked="{{ $k === $e['template'] ? 'true' : 'false' }}" data-value="{{ $k }}"><b>{{ $n }}</b><small class="{{ $k === $e['template'] ? 'is-ok' : '' }}">{{ $k === $e['template'] ? 'En uso' : (str_starts_with($k, 'tpl:') ? 'Disponible' : 'Diseño de la tienda') }}</small></button>
+                        @endforeach
+                    </div>
+                @endunless
+            </section>
+            <section class="pyf-sec" aria-label="Ajusta los textos">
+                <div class="pyf-sec__h"><span class="pyf-sec__t">2. Ajusta los textos</span></div>
+                <p class="pyf-note">Cambian solo en este correo automático. Las variables las llena el sistema con cada pedido.</p>
+                <div class="pyf-grid">
+                    @include($F, ['fid' => 'subject', 'label' => 'Asunto', 'req' => true, 'full' => true, 'tab' => 'contenido', 'maxlength' => 200, 'value' => $e['subject']])
+                    @include($F, ['fid' => 'heading', 'label' => 'Título', 'req' => true, 'full' => true, 'tab' => 'contenido', 'maxlength' => 150, 'value' => $e['heading']])
+                    @include($F, ['fid' => 'intro', 'label' => 'Mensaje', 'type' => 'area', 'req' => true, 'full' => true, 'rows' => 5, 'tab' => 'contenido', 'maxlength' => 3000, 'value' => $e['intro']])
+                </div>
+                @unless ($ro)
+                    <p class="pyf-note">Variables: clic para agregarla donde está el cursor</p>
+                    <div class="sto-tokens">@foreach ($tokens as $t => $d)<button type="button" data-oe-token="{{ $t }}" title="{{ $d }}">{{ $t }}</button>@endforeach</div>
+                @endunless
+                <p class="pyf-note" data-oe-footnote hidden>Esta plantilla lleva su propio pie: el de «Ajustes generales» solo sale en los diseños de la tienda.</p>
+            </section>
+        @endunless
+    </div>
+    @unless ($e['staff'])
+        <section class="pyf-sec etl-prev" aria-label="Vista previa">
+            <div class="pyf-sec__h"><span class="pyf-sec__t">Vista previa</span><span class="pyf-sec__meta">Con un pedido de ejemplo</span></div>
+            <div class="etl-meta"><b>Asunto:</b> <span data-oe-subject></span></div>
+            <iframe class="etl-view" title="Vista previa del correo" sandbox="" data-oe-view></iframe>
+        </section>
+    @endunless
 </div>
 
 {{-- ===== Ajustes generales ===== --}}
@@ -72,8 +99,10 @@
 @endif
 
 @push('styles')
+    <link rel="stylesheet" href="{{ asset('css/admin/sap/email-templates.css') }}?v={{ @filemtime(public_path('css/admin/sap/email-templates.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/admin/sap/store-orders.css') }}?v={{ @filemtime(public_path('css/admin/sap/store-orders.css')) }}">
 @endpush
 @push('scripts')
+    <script defer src="{{ asset('js/admin/sap/email-picker.js') }}?v={{ @filemtime(public_path('js/admin/sap/email-picker.js')) }}"></script>
     <script defer src="{{ asset('js/admin/sap/order-emails.js') }}?v={{ @filemtime(public_path('js/admin/sap/order-emails.js')) }}"></script>
 @endpush

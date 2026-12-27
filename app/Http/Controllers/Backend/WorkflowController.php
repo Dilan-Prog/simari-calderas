@@ -228,7 +228,7 @@ class WorkflowController extends Controller
                         ->get(['id', 'name'])
                         ->map(fn ($w) => ['value' => $w->id, 'hint' => $w->name])
                         ->values(),
-                    'email_templates' => EmailTemplate::orderBy('name')
+                    'email_templates' => EmailTemplate::general()->orderBy('name')
                         ->get(['id', 'name'])
                         ->map(fn ($t) => ['value' => $t->id, 'hint' => $t->name])
                         ->values(),

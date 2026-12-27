@@ -85,7 +85,7 @@ class MailComposeController extends Controller
             'c'         => $c,
             'from'      => ($account->from_name ?: $account->name) . ' <' . $account->email . '>',
             'signature' => $account->signature_html ? MailBodyRenderer::sanitize((string) $account->signature_html, true) : '',
-            'templates' => Schema::hasTable('email_templates') ? EmailTemplate::query()->orderBy('name')->get(['id', 'name']) : collect(),
+            'templates' => Schema::hasTable('email_templates') ? EmailTemplate::general()->orderBy('name')->get(['id', 'name']) : collect(),
             'backUrl'   => $this->backUrl($request),
             'maxBytes'  => self::MAX_TOTAL_BYTES,
         ]);
