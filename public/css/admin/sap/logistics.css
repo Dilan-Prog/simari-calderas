@@ -6,6 +6,7 @@
 .pv-pill { display: inline-flex; align-items: center; gap: 4px; height: 17px; padding: 0 7px; border-radius: 999px; font-size: 11px; font-weight: 700; line-height: 1; }
 .pv-pill--ok { color: #15803d; background: #e6f4ea; }
 .pv-pill--warn { color: #a16207; background: #fef3c7; }
+.pv-pill--bad { color: #b91c1c; background: #fde8e8; }
 .pv-pill--neu { color: #4b5563; background: #f0f1f3; }
 .pv-pill--info { color: #1d4ed8; background: #e8effd; }
 .pv-pill--brand { color: #6d28d9; background: #f1ebfd; }

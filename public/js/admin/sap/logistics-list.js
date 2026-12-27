@@ -185,14 +185,14 @@
             b.querySelector('[data-kpi-v]').textContent = k.value;
             b.querySelector('[data-kpi-d]').textContent = k.desc;
             b.title = k.label + ': ' + k.value + ' · ' + k.desc;
-            b.setAttribute('aria-pressed', sameFilter(q, k.filter || {}) && !Object.keys(grid.filters || {}).length ? 'true' : 'false');
+            b.setAttribute('aria-pressed', k.filter !== false && sameFilter(q, k.filter || {}) && !Object.keys(grid.filters || {}).length ? 'true' : 'false');
         });
     }
     root.addEventListener('click', function (e) {
         var b = e.target.closest('[data-kpi]');
         if (!b) return;
         var k = KPIS.filter(function (x) { return x.key === b.getAttribute('data-kpi'); })[0];
-        if (!k) return;
+        if (!k || k.filter === false) return; // filter:false = indicador solo informativo
         var on = b.getAttribute('aria-pressed') === 'true' && Object.keys(k.filter || {}).length;
         var patch = {};
         FKEYS.forEach(function (key) { patch[key] = on ? null : ((k.filter || {})[key] || null); });
@@ -305,7 +305,7 @@
         syncAlvPressed();
         document.removeEventListener('mousedown', outsidePop, true);
     }
-    function outsidePop(e) { if (e.target.closest && e.target.closest('.sap-backdrop--f4, .sap-vh')) return; if (filterPop && !filterPop.contains(e.target) && !alvBtn('filter').contains(e.target)) closeFilterPop(); }
+    function outsidePop(e) { if (e.target.closest && e.target.closest('.sap-backdrop--f4, .sap-vh, .sap-dp-back')) return; if (filterPop && !filterPop.contains(e.target) && !alvBtn('filter').contains(e.target)) closeFilterPop(); }
     function toggleFilterPop(k0) {
         if (filterPop && !k0) { closeFilterPop(); return; }
         closeFilterPop();
@@ -333,7 +333,8 @@
             var cur, opts = null, hint, ph;
             if (d.f) {
                 cur = grid.query[d.f.key] || '';
-                if (d.f.type === 'search') { hint = d.f.label; ph = d.f.placeholder; }
+                if (d.f.type === 'date') { hint = d.f.label + ' (DD/MM/AAAA)'; }
+                else if (d.f.type === 'search') { hint = d.f.label; ph = d.f.placeholder; }
                 else { hint = 'Es igual a'; opts = [{ value: '', label: d.f.all }].concat(d.f.options || []); }
             } else {
                 cur = grid.filters[d.c.key] || '';
@@ -346,7 +347,7 @@
                     return '<option value="' + esc(o.value) + '"' + (String(cur) === String(o.value) ? ' selected' : '') + '>' + esc(o.label) + '</option>';
                 }).join('') + '</select>';
             } else {
-                box.innerHTML = esc(hint) + '<input type="text" data-f-input value="' + esc(cur) + '" placeholder="' + esc(ph || '') + '" autocomplete="off">';
+                box.innerHTML = d.f && d.f.type === 'date' ? esc(hint) + '<input type="date" data-sap-date data-f-input value="' + esc(cur) + '" autocomplete="off">' : esc(hint) + '<input type="text" data-f-input value="' + esc(cur) + '" placeholder="' + esc(ph || '') + '" autocomplete="off">';
             }
             setTimeout(function () { var i = box.querySelector('[data-f-input]'); if (i) { i.focus(); if (i.select) i.select(); } }, 0);
         };
@@ -390,7 +391,7 @@
         if (c && c.type === 'enum') return (c.title || c.label) + ': ' + String(val).split(',').map(function (v) { var o = grid.option(c, v); return o ? o.label : v; }).join(', ');
         return (c ? (c.title || c.label) : k) + ' contiene «' + val + '»';
     }
-    function fieldFilterText(f) { var v = grid.query[f.key]; return f.type === 'search' ? f.label + ' contiene «' + v + '»' : f.label + ': ' + optLabel(f, v); }
+    function fieldFilterText(f) { var v = grid.query[f.key]; if (f.type === 'date') return f.label + ' ' + String(v).split('-').reverse().join('/'); return f.type === 'search' ? f.label + ' contiene «' + v + '»' : f.label + ': ' + optLabel(f, v); }
     var XS = svg(I.x, 11, 2.4);
     function renderChips() {
         var box = $('[data-chips]');
@@ -540,9 +541,19 @@
             return '<option value="' + esc(o.value) + '"' + (String(o.value) === String(cur || '') ? ' selected' : '') + '>' + esc(o.label) + '</option>';
         }).join('') + '</select>';
     }
-    function statusDialog(ids) {
+    function statusDialog(ids, to) {
         var S = cfg.status;
         if (!S) return;
+        // Diálogo propio de la pantalla (cfg.status.dialog, p. ej. Órdenes: SAP.storeOrderStatus en store-orders.js).
+        if (S.dialog && SAP[S.dialog]) {
+            ids = (ids || []).filter(Boolean);
+            if (!ids.length) { status('Cambiar estatus: selecciona una o más filas', 'warn'); return; }
+            SAP[S.dialog].open({ config: S, ids: ids, row: ids.length === 1 ? grid.rowById(ids[0]) : null, to: to || '', onDone: function (d) {
+                status(d.message || 'Estatus actualizado', d.skipped && d.skipped.length ? 'warn' : 'ok', { timeout: 9000 });
+                grid.setChecked([]); grid.reload();
+            } });
+            return;
+        }
         var one = ids.length === 1 ? grid.rowById(ids[0]) : null;
         var opts = one ? (one.next || []) : S.options;
         if (!opts.length) { status((one ? one.name : 'La fila') + ': ya no cambia de estatus.', 'warn'); return; }
@@ -633,7 +644,7 @@
             if (it.url && it.blank) { closeRowMenu(); return; }
             e.preventDefault(); closeRowMenu();
             if (it.action === 'delete') { askDelete([row.id]); return; }
-            if (it.action === 'status') { statusDialog([row.id]); return; }
+            if (it.action === 'status') { statusDialog([row.id], it.to); return; }
             if (it.action === 'post') { postRow(it, row); return; }
             if (it.action === 'bulk') { runBulk(BULK[it.bulk], [row.id]); return; }
             if (it.url) go(it.url);
@@ -859,6 +870,8 @@
             case 'edit': if (one) go(tpl(U.edit, one.id)); else status('Editar: selecciona una sola fila', 'warn'); break;
             case 'copy': if (one && U.copy) go(tpl(U.copy, one.id)); else status('Copiar: selecciona una sola fila', 'warn'); break;
             case 'delete': askDelete(targetIds()); break;
+            case 'order-status': statusDialog(targetIds()); break;
+            case 'order-cancel': statusDialog(targetIds(), 'cancelado'); break;
             case 'search': toggleFilterPop('f:q'); status('Escribe para buscar · Enter aplica', 'info'); break;
             case 'refresh': grid.reload(); status('Datos actualizados', 'ok'); break;
             case 'export': openExport(); break;
