@@ -93,6 +93,9 @@ class OrderEmailController extends Controller
         foreach ($events as $event) {
             $e = $data['events'][$event];
             $this->put("order_emails.$event.enabled", (bool) ($e['enabled'] ?? false), 'boolean');
+            if (empty($e['template']) && $this->orderMail->customTemplate($event)) {
+                continue; // sale con una plantilla de «Plantillas de correo»: se cambia en la vista nueva
+            }
             $this->put("order_emails.$event.template", (string) ($e['template'] ?? config('order_emails.default_template', 'clasica')), 'string');
             $this->put("order_emails.$event.subject", trim($e['subject']), 'string');
             $this->put("order_emails.$event.heading", trim($e['heading']), 'string');
@@ -110,7 +113,7 @@ class OrderEmailController extends Controller
         // ?template=clave deja ver una plantilla sin guardarla; si no existe se usa la guardada.
         $data = $this->orderMail->viewData($this->orderMail->sampleOrder($event), $event, $request->query('template'));
 
-        return response(view('emails.store-order', $data)->render());
+        return response($this->orderMail->html($data));
     }
 
     public function sendTest(Request $request): RedirectResponse

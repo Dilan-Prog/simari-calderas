@@ -53,7 +53,7 @@ class ListController extends Controller
                 'copy' => route('admin.quotes-v2.copy', ['quote' => '__ID__']),
                 'pdf' => route('admin.quotes.pdf', ['quote' => '__ID__']),
                 'pdfPreview' => route('admin.quotes.pdf-preview', ['quote' => '__ID__']),
-                'sendEmail' => route('admin.quotes.send-email', ['quote' => '__ID__']),
+                'email' => route('admin.quotes-v2.email.show', ['quote' => '__ID__']),
                 'status' => route('admin.quotes.update-status', ['quote' => '__ID__']),
                 'followUp' => \Illuminate\Support\Facades\Route::has('admin.quotes.follow-up') ? route('admin.quotes.follow-up', ['quote' => '__ID__']) : null,
                 'deleteCheck' => route('admin.quotes-v2.delete.check'),

@@ -3,6 +3,7 @@
 use App\Http\Controllers\Backend\ProductsV2\GridLayoutController;
 use App\Http\Controllers\Backend\QuotesV2\DeleteController;
 use App\Http\Controllers\Backend\QuotesV2\DocumentController;
+use App\Http\Controllers\Backend\QuotesV2\EmailController;
 use App\Http\Controllers\Backend\QuotesV2\ListController;
 use App\Http\Controllers\Backend\QuotesV2\PaymentTermController;
 use App\Http\Controllers\Backend\QuotesV2\QuoteAddressController;
@@ -65,5 +66,12 @@ Route::prefix('cotizaciones-v2')->name('quotes-v2.')->middleware(['permission:qu
     Route::get('/crear', [DocumentController::class, 'create'])->name('create')->middleware('permission:quotes,create');
     Route::post('/{quote}/copiar', [DocumentController::class, 'copy'])->name('copy')->middleware('permission:quotes,create')->whereNumber('quote');
     Route::get('/{quote}/editar', [DocumentController::class, 'edit'])->name('edit')->middleware('permission:quotes,edit')->whereNumber('quote');
+    // Enviar por correo: plantilla, variables de ese envío y vista previa (27 dic 2026).
+    Route::middleware('permission:quotes,edit')->prefix('{quote}/correo')->name('email.')->whereNumber('quote')->group(function () {
+        Route::get('/', [EmailController::class, 'show'])->name('show');
+        Route::post('/vista-previa', [EmailController::class, 'preview'])->name('preview');
+        Route::post('/', [EmailController::class, 'send'])->name('send')->middleware('throttle:20,1');
+        Route::post('/prueba', [EmailController::class, 'test'])->name('test')->middleware('throttle:10,1');
+    });
     Route::get('/{quote}', [DocumentController::class, 'show'])->name('show')->whereNumber('quote');
 });

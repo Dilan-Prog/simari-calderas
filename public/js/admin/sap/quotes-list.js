@@ -680,22 +680,7 @@
                 });
             });
     }
-    function sendEmail(row) {
-        if (!perms.edit) return;
-        if (!row.has_email) { status('«' + row.quote_number + '» no tiene correo del cliente: agrégalo en la cotización para enviarla.', 'warn'); return; }
-        SAP.confirm({
-            title: 'Enviar por correo',
-            message: 'Se enviará «' + row.quote_number + '» con su PDF al correo de ' + (row.guest_name || 'el cliente') + '. La cotización queda como Enviada.',
-            confirmLabel: 'Enviar'
-        }).then(function (ok) {
-            if (!ok) return;
-            status('Enviando «' + row.quote_number + '»…', 'info');
-            fetchJson(idUrl(urls.sendEmail, row.id), { method: 'POST' }).then(function (res) {
-                status((res.data && res.data.message) || (res.ok ? 'Cotización enviada.' : 'No se pudo enviar el correo.'), res.ok ? 'ok' : 'bad');
-                if (res.ok) grid.reload();
-            });
-        });
-    }
+    function sendEmail(row) { if (perms.edit) window.location.href = idUrl(urls.email, row.id); }
     function pdf(row) { window.open(row.urls && row.urls.pdf ? row.urls.pdf : idUrl(urls.pdf, row.id), '_blank', 'noopener'); }
 
     // ── Menú de la fila (clic derecho o «Acciones de la fila») ─────────────

@@ -5,7 +5,7 @@
  * aquí sobre [data-qv2-items]; sin él la pantalla sigue funcionando con las partidas guardadas.
  *
  * Datos: window.QV2_DOC (QuoteV2Presenter::document + urls). Guardado: POST urls.store / PUT urls.update en JSON
- * (201/200 ok · 422 errores · 409 conflicto · 403 no editable). Estado: PATCH urls.status. Correo: POST sendEmail.
+ * (201/200 ok · 422 errores · 409 conflicto · 403 no editable). Estado: PATCH urls.status. Correo: página emailTpl (quotes-mail.js).
  * ES5, sin build. Depende de la capa SAP (sap-shell, sap-f4) y de sap-datepicker.js.
  */
 (function () {
@@ -830,11 +830,8 @@
         if (r.status === 200 || r.status === 201) {
             expected = d.updated_at || expected;
             if (kind === 'send') {
-                return sendEmail(d.id, d.quote_number, true).then(function (sent) {
-                    if (!sent) flash(d.message + ' No se envió el correo: revisa el correo del cliente y usa «Enviar al cliente».', 'warn');
-                    leave(d.redirect || d.edit_url);
-                    return true;
-                });
+                openMail(d.id);
+                return true;
             }
             if (isCreate) {
                 if (opts.stay) return true; // «¿Desea guardar los cambios?» → Sí: la barra navega a su destino
@@ -907,37 +904,8 @@
     }
 
     // ---------- correo, estado, copia, PDF, seguimiento ----------
-    function recipient() { return get('guest_email') || (ctx && ctx.customer && ctx.customer.email) || ((f4Row('customer_id') || {}).email) || ''; }
-    function sendEmail(id, folio, silent) {
-        var tpl = U.sendEmailTpl || U.sendEmail;
-        if (!tpl || !id) return Promise.resolve(false);
-        status('Enviando ' + (folio || 'la cotización') + ' al cliente…', 'info');
-        return SAP.fetchJson(tpl.replace('__ID__', id), { method: 'POST' }).then(function (r) {
-            if (r.ok) {
-                var m = (r.data && r.data.message) || ('Cotización ' + folio + ' enviada.');
-                flash(m);
-                if (!silent) leave(window.location.href);
-                return true;
-            }
-            var msg = (r.data && r.data.message) || 'No se pudo enviar el correo.';
-            status(msg, 'bad');
-            banner('bad', '<b>No se envió:</b> ' + esc(msg));
-            return false;
-        }, function () { status('No se pudo enviar: sin conexión', 'bad'); return false; });
-    }
-    function askSend(after) {
-        var to = recipient();
-        if (!to) {
-            status('El cliente no tiene correo: elige un contacto con correo o captúralo en la ficha del cliente.', 'bad');
-            unfoldHead(); showTab('interlocutor');
-            return Promise.resolve(false);
-        }
-        return SAP.confirm({
-            title: '¿Enviar la cotización al cliente?',
-            message: 'Se enviará ' + (Q.quote_number || 'la cotización') + ' con el PDF a ' + to + '. Queda como Enviada y empieza el seguimiento automático.',
-            confirmLabel: after ? 'Guardar y enviar' : 'Enviar'
-        });
-    }
+    /** Página «Enviar por correo»: ahí se elige la plantilla, se ajustan sus datos y se confirma el envío. */
+    function openMail(id) { leave(U.emailTpl.replace('__ID__', id)); }
     function changeStatus(st) {
         if (!U.status) return;
         // Con cambios sin guardar el aviso iba solo a la barra de estado y parecía que el botón no hacía nada:
@@ -1181,10 +1149,10 @@
         document.addEventListener('sap:action', function (e) {
             var id = e.detail.id, menu = e.detail.menuId;
             if (id === 'save' || id === 'save-draft') save('draft');
-            else if (id === 'save-send') askSend(true).then(function (ok) { if (ok) save('send'); });
+            else if (id === 'save-send') save('send');
             else if (id === 'send') {
                 if (isDirty()) { status('Guarda los cambios antes de reenviar: el PDF saldría con la versión anterior', 'warn'); return; }
-                askSend(false).then(function (ok) { if (ok) sendEmail(Q.id, Q.quote_number, false); });
+                openMail(Q.id);
             } else if (id === 'pdf') pdf();
             else if (id === 'print') { if (U.pdf) window.open(U.pdf, '_blank'); }
             else if (id === 'discard') discard();

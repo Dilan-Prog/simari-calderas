@@ -5,12 +5,15 @@ namespace App\Services;
 use App\Mail\StaffNewOrderMail;
 use App\Mail\StoreOrderMail;
 use App\Models\Delivery;
+use App\Models\EmailTemplate;
 use App\Models\PaymentMethod;
 use App\Models\Setting;
 use App\Models\Shipment;
 use App\Models\StoreOrder;
 use App\Models\StoreOrderEmail;
 use App\Models\StoreOrderItem;
+use App\Support\EmailTemplates\Blocks;
+use App\Support\EmailTemplates\Renderer;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -106,10 +109,53 @@ class StoreOrderMailService
         return isset($templates[$default]) ? $default : (string) array_key_first($templates);
     }
 
+    /**
+     * Plantilla de «Plantillas de correo» elegida para este correo («tpl:ID»), o null si sale con uno de los diseños de
+     * siempre. Si la borraron o la desactivaron, el correo vuelve solo a su diseño: ninguno deja de enviarse.
+     */
+    public function customTemplate(string $event, ?string $override = null): ?EmailTemplate
+    {
+        $key = $override ?? (string) Setting::get("order_emails.$event.template");
+
+        return preg_match('/^tpl:(\d+)$/', $key, $m) ? EmailTemplate::available('pedido')->find((int) $m[1]) : null;
+    }
+
+    /** Diseños de siempre más las plantillas activas para pedidos: clave => nombre. */
+    public function templateOptions(): array
+    {
+        return array_map(fn ($t) => $t['name'], $this->templates())
+            + EmailTemplate::available('pedido')->get(['id', 'name'])->mapWithKeys(fn ($t) => ['tpl:' . $t->id => $t->name])->all();
+    }
+
+    /** Asunto, título y mensaje tal como vienen en la plantilla; null = la plantilla no tiene ese bloque. */
+    public function templateTexts(EmailTemplate $t): array
+    {
+        $blocks = (array) $t->blocks_json;
+
+        return ['subject' => (string) $t->subject, 'heading' => Blocks::firstText($blocks, 'titulo'), 'intro' => Blocks::firstText($blocks, 'texto')];
+    }
+
+    /** Textos con los que sale un correo que usa plantilla: los de la plantilla y, encima, lo que se cambió solo aquí. */
+    public function customTexts(string $event, EmailTemplate $t): array
+    {
+        $out = $this->templateTexts($t);
+        foreach ($out as $k => $v) {
+            $own = (string) Setting::get("order_emails.$event.tpl_$k");
+            $out[$k] = $v !== null && $own !== '' ? $own : $v;
+        }
+
+        return $out;
+    }
+
     /** @return array{enabled:bool,template:string,subject:string,heading:string,intro:string} */
     public function eventSettings(string $event): array
     {
         $defaults = (array) config("order_emails.events.$event", []);
+
+        if ($custom = $this->customTemplate($event)) {
+            return ['enabled' => (bool) Setting::get("order_emails.$event.enabled", true), 'template' => 'tpl:' . $custom->id]
+                + array_map('strval', $this->customTexts($event, $custom));
+        }
 
         return [
             'enabled' => (bool) Setting::get("order_emails.$event.enabled", true),
@@ -413,7 +459,14 @@ class StoreOrderMailService
             $order->loadMissing(['items', 'paymentMethod', 'shipment.carrier']);
         }
 
-        $settings = $draft + $this->eventSettings($event); // $draft = textos sin guardar (vista previa)
+        $custom = $this->customTemplate($event, $template);
+        if ($template !== null && ! $custom) {
+            $settings = $draft + $this->designTexts($event);
+        } elseif ($template !== null) {
+            $settings = $draft + array_map('strval', $this->templateTexts($custom));
+        } else {
+            $settings = $draft + $this->eventSettings($event); // $draft = textos sin guardar (vista previa)
+        }
         $shipment = $order->shipment;
         $tracking = $event === 'shipped' ? $this->tracking($shipment) : null;
 
@@ -426,7 +479,20 @@ class StoreOrderMailService
             '{{tracking_number}}' => (string) ($shipment?->guia ?? ''),
         ];
 
-        $introText = strtr($settings['intro'], $tokens);
+        $raw = $settings;
+
+        // Los mismos datos con los códigos de «Plantillas de correo»: sirven en cualquier texto.
+        $url = $this->tracking($shipment)['url'] ?? '';
+        $vars = [
+            'contact.name' => $tokens['{{customer_name}}'], 'contact.email' => (string) $order->contact_email,
+            'contact.company' => (string) ($order->exists ? $order->customer?->company : ''),
+            'order.number' => $tokens['{{order_number}}'], 'order.total' => $tokens['{{total}}'], 'order.payment_method' => $tokens['{{payment_method}}'],
+            'order.carrier' => $tokens['{{carrier}}'], 'order.tracking' => $tokens['{{tracking_number}}'], 'order.url' => $url,
+        ];
+        $settings = array_map(fn ($t) => is_string($t) ? strtr($t, $tokens) : $t, array_intersect_key($settings, ['subject' => 1, 'heading' => 1, 'intro' => 1]));
+        $settings = array_map(fn ($t) => Renderer::text($t, $vars), $settings) + ['intro' => ''];
+
+        $introText = $settings['intro'];
         [$paymentTitle, $paymentRows, $paymentNote] = $event === 'created_offline'
             ? $this->paymentInstructions($order)
             : [null, [], null];
@@ -434,11 +500,11 @@ class StoreOrderMailService
         $currency = $order->currency ?: 'MXN';
         $templateKey = $this->templateKey($event, $template);
 
-        return [
+        $data = [
             'template'       => $templateKey,
             'theme'          => $this->templates()[$templateKey] ?? [],
-            'subject'        => strtr($settings['subject'], $tokens),
-            'heading'        => strtr($settings['heading'], $tokens),
+            'subject'        => $settings['subject'],
+            'heading'        => $settings['heading'],
             'intro_text'     => $introText,
             'intro_html'     => nl2br(e($introText), false),
             'company'        => 'Equiterm Industries',
@@ -468,6 +534,66 @@ class StoreOrderMailService
             ],
             'footer'         => $this->footer(),
         ];
+
+        if ($custom) {
+            $data['custom_html'] = $this->customHtml($custom, $data, $vars, $order, $raw);
+        }
+
+        return $data;
+    }
+
+    /** HTML del correo a partir de viewData(): el de la plantilla elegida o el del diseño de siempre. */
+    public function html(array $data): string
+    {
+        return $data['custom_html'] ?? view('emails.store-order', $data)->render();
+    }
+
+    /** Textos guardados para los diseños de siempre, aunque hoy el correo salga con una plantilla. */
+    public function designTexts(string $event): array
+    {
+        $out = [];
+        foreach (['subject', 'heading', 'intro'] as $k) {
+            $out[$k] = (string) (Setting::get("order_emails.$event.$k") ?: config("order_emails.events.$event.$k", ''));
+        }
+
+        return $out;
+    }
+
+    /** HTML de una plantilla con los datos del pedido; $raw = textos antes de llenarlos, para saber cuáles se cambiaron aquí. */
+    private function customHtml(EmailTemplate $t, array $data, array $vars, StoreOrder $order, array $raw): string
+    {
+        $html = (string) $t->html_body;
+        if ($blocks = (array) $t->blocks_json) {
+            foreach (['heading' => 'titulo', 'intro' => 'texto'] as $k => $tipo) {
+                if ((string) ($raw[$k] ?? '') !== (string) Blocks::firstText($blocks, $tipo)) {
+                    $blocks = Blocks::withText($blocks, $tipo, '{{own.' . $k . '}}');
+                }
+            }
+            $html = Blocks::html($blocks, 'pedido');
+        }
+        $pay = [];
+        foreach ($data['payment_rows'] as $l => $v) {
+            $pay[] = [$l, (string) $v];
+        }
+        if ($data['payment_note']) {
+            $pay[] = ['Nota', (string) $data['payment_note']];
+        }
+        $track = $this->tracking($order->shipment) ?? [];
+        $lines = array_values(array_filter($data['ship_to_lines']));
+        $items = array_map(fn ($i) => [$i['quantity'] . ' × ' . $i['name'], $i['total']], $data['items']);
+
+        return Renderer::fill($html, $vars, [
+            'own.heading' => nl2br(e($data['heading']), false),
+            'own.intro' => $data['intro_html'],
+            'block.order_payment' => Blocks::rows($pay),
+            'block.order_items' => Blocks::rows([...$items, ['Subtotal', $data['subtotal']], ['IVA', $data['tax']], ['Envío', $data['shipping']], ['Total', $data['total'], true]]),
+            'block.order_tracking' => Blocks::rows(array_values(array_filter([
+                empty($track['carrier']) ? null : ['Paquetería', $track['carrier']],
+                empty($track['guia']) ? null : ['Guía', $track['guia'], true],
+                empty($track['eta']) ? null : ['Entrega estimada', $track['eta']],
+            ]))),
+            'block.order_address' => $lines ? Blocks::rows([[$data['ship_to_name'], implode("\n", $lines)]]) : '',
+        ]);
     }
 
     /** @return array{0:?string,1:array<string,string>,2:?string} título, filas y nota del bloque de pago */

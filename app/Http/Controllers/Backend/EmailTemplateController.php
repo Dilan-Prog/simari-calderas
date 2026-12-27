@@ -29,6 +29,9 @@ class EmailTemplateController extends Controller
         ]);
 
         $data['created_by'] = auth()->id();
+        if (EmailTemplate::ready()) {
+            $data['purpose'] = \App\Support\EmailTemplates\Catalog::guess($data['subject'] . ' ' . $data['html_body']);
+        }
 
         $emailTemplate = EmailTemplate::create($data);
 
@@ -57,6 +60,10 @@ class EmailTemplateController extends Controller
             return response()->json([
                 'message' => 'Esta plantilla la usa el sistema (envío de cotizaciones) y no se puede eliminar. Sí puedes editar su contenido.',
             ], 422);
+        }
+
+        if (app(\App\Support\EmailTemplates\Usage::class)->of($emailTemplate)) {
+            return response()->json(['message' => 'Hay envíos que salen con esta plantilla: elige otra en ellos antes de eliminarla.'], 422);
         }
 
         $emailTemplate->delete();
@@ -88,7 +95,7 @@ class EmailTemplateController extends Controller
      */
     public function options()
     {
-        return response()->json(EmailTemplate::orderBy('name')->get(['id', 'name']));
+        return response()->json(EmailTemplate::general()->orderBy('name')->get(['id', 'name']));
     }
 
     /**

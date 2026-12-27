@@ -36,6 +36,10 @@ class StoreOrderMail extends Mailable
 
     public function content(): Content
     {
+        if (isset($this->data['custom_html'])) {
+            return new Content(htmlString: $this->data['custom_html']); // elegida en «Plantillas de correo»
+        }
+
         return new Content(view: 'emails.store-order', with: $this->data);
     }
 

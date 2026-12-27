@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Backend\OrderEmailsV2;
 
 use App\Http\Controllers\Controller;
+use App\Models\EmailTemplate;
 use App\Models\StoreOrderEmail;
 use App\Services\LeadMailService;
 use App\Services\StoreOrderMailService;
@@ -40,15 +41,18 @@ class FichaController extends Controller
     {
         $key = EventCatalog::key($event);
         $staff = EventCatalog::isStaff($key);
+        $custom = $staff ? null : $this->mail->customTemplate($key, (string) $request->input('template'));
+        // Una plantilla sin título o sin texto no pide ese dato.
+        $has = $custom ? $this->mail->templateTexts($custom) : ['heading' => '', 'intro' => ''];
         $v = Validator::make($request->all(), [
             'copy_to' => ['nullable', 'string', 'max:500'],
             'footer' => ['nullable', 'string', 'max:2000'],
             'staff_to' => ['nullable', 'string', 'max:500'],
         ] + ($staff ? [] : [
             'subject' => ['required', 'string', 'max:200'],
-            'heading' => ['required', 'string', 'max:150'],
-            'intro' => ['required', 'string', 'max:3000'],
-            'template' => ['required', Rule::in(array_keys($this->mail->templates()))],
+            'heading' => [$has['heading'] === null ? 'nullable' : 'required', 'string', 'max:150'],
+            'intro' => [$has['intro'] === null ? 'nullable' : 'required', 'string', 'max:3000'],
+            'template' => ['required', Rule::in(array_keys($this->mail->templateOptions()))],
         ]), [
             'subject.required' => 'El asunto es obligatorio.',
             'subject.max' => 'El asunto admite máximo 200 caracteres.',
@@ -76,7 +80,7 @@ class FichaController extends Controller
         });
         $data = $v->validate();
 
-        DB::transaction(function () use ($request, $data, $key, $staff) {
+        DB::transaction(function () use ($request, $data, $key, $staff, $custom) {
             $uid = auth()->id();
             // Vacío en «Destinos» = vuelve al correo por defecto de config/order_emails.php.
             foreach (['copy_to', 'footer', 'staff_to'] as $k) {
@@ -84,9 +88,17 @@ class FichaController extends Controller
             }
             $this->mail->saveSetting('enabled', $request->boolean('all_enabled'), 'boolean', $uid);
             $this->mail->saveSetting($staff ? 'staff_enabled' : "$key.enabled", $request->boolean('event_enabled'), 'boolean', $uid);
-            if (! $staff) {
-                foreach (['subject', 'heading', 'intro', 'template'] as $k) {
-                    $this->mail->saveSetting("$key.$k", trim($data[$k]), 'string', $uid);
+            if ($staff) {
+                return;
+            }
+            $this->mail->saveSetting("$key.template", $data['template'], 'string', $uid);
+            // Con plantilla se guarda solo lo que se cambió aquí: si la plantilla se edita, lo demás la sigue.
+            foreach ($custom ? $this->mail->templateTexts($custom) : ['subject' => '', 'heading' => '', 'intro' => ''] as $k => $own) {
+                $text = trim(str_replace("\r\n", "\n", (string) ($data[$k] ?? '')));
+                if ($custom) {
+                    $this->mail->saveSetting("$key.tpl_$k", $text === trim((string) $own) ? '' : $text, 'string', $uid);
+                } else {
+                    $this->mail->saveSetting("$key.$k", $text, 'string', $uid);
                 }
             }
         });
@@ -95,7 +107,7 @@ class FichaController extends Controller
     }
 
     /** HTML con un pedido de ejemplo. GET = lo guardado; POST = los textos que se están editando. */
-    public function preview(Request $request, int $event): Response
+    public function preview(Request $request, int $event): Response|JsonResponse
     {
         $key = EventCatalog::key($event);
         if (EventCatalog::isStaff($key)) {
@@ -104,7 +116,10 @@ class FichaController extends Controller
         $draft = $request->isMethod('post') ? array_filter($request->only(['subject', 'heading', 'intro']), 'is_string') : [];
         $template = $request->input('template');
 
-        return response(view('emails.store-order', $this->mail->viewData($this->mail->sampleOrder($key), $key, is_string($template) ? $template : null, $draft))->render());
+        $data = $this->mail->viewData($this->mail->sampleOrder($key), $key, is_string($template) ? $template : null, $draft);
+        $html = $this->mail->html($data);
+
+        return $request->expectsJson() ? response()->json(['subject' => $data['subject'], 'html' => $html]) : response($html);
     }
 
     /** Correo de prueba con lo guardado y un pedido de ejemplo; no queda en el registro. */
@@ -136,6 +151,13 @@ class FichaController extends Controller
         }
 
         return response()->json(['ok' => true, 'message' => 'Correo reenviado a ' . $log->to_email . '.']);
+    }
+
+    /** Textos de cada opción de «Plantilla», para llenarlos al elegirla. «base» = los guardados de los diseños de siempre. */
+    private function texts(string $key): array
+    {
+        return ['base' => $this->mail->designTexts($key)]
+            + EmailTemplate::available('pedido')->get()->mapWithKeys(fn ($t) => ['tpl:' . $t->id => $this->mail->templateTexts($t)])->all();
     }
 
     private function render(string $key, string $mode)
@@ -188,12 +210,14 @@ class FichaController extends Controller
             'data' => [
                 'e' => $e, 'ro' => $ro, 'canEdit' => $canEdit, 'logs' => $logs, 'sender' => $sender,
                 'allEnabled' => $this->mail->enabled(), 'copyTo' => $this->mail->copyTo(), 'footer' => $this->mail->footer(), 'staffTo' => $this->mail->staffTo(),
-                'templates' => array_map(fn ($t) => $t['name'], $this->mail->templates()), 'tokens' => (array) config('order_emails.tokens'),
+                'templates' => $e['staff'] ? [] : $this->mail->templateOptions(), 'tokens' => (array) config('order_emails.tokens'),
+                'manage' => EmailTemplate::ready() && Grid::can('email-marketing', 'view'),
             ],
             'config' => [
                 'mode' => $mode, 'id' => $e['id'], 'label' => $e['label'], 'noun' => ['one' => 'correo', 'many' => 'correos'],
                 'saveUrl' => route('admin.order-emails-v2.update', $e['id']), 'method' => 'PUT', 'indexUrl' => $index, 'showUrl' => $base, 'editUrl' => $base . '/editar',
                 'previewUrl' => route('admin.order-emails-v2.preview', $e['id']), 'testUrl' => route('admin.order-emails-v2.test', $e['id']),
+                'staff' => $e['staff'], 'texts' => $e['staff'] ? [] : $this->texts($key),
                 'tabLabels' => ['contenido' => 'Contenido', 'ajustes' => 'Ajustes generales'],
             ],
         ]]);

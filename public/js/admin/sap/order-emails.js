@@ -25,6 +25,46 @@
         if (e.detail && e.detail.id === 'mail-preview') { e.preventDefault(); preview(); }
     });
 
+    // ── Plantilla, textos y vista previa en vivo ──────────────────────────
+    var P = window.EmailPicker, T = C.texts || {}, KEYS = ['subject', 'heading', 'intro'], view = form.querySelector('[data-oe-view]'), RO = C.mode === 'ver', ticket = 0, timer = null;
+    function val(n) { return form.querySelector('[name="' + n + '"]'); }
+    function fld(n) { return form.querySelector('.pyf-fld[data-fid="' + n + '"]'); }
+    function lf(s) { return String(s || '').replace(/\r\n/g, '\n').trim(); }
+    function live(wait) {
+        if (!view) return;
+        clearTimeout(timer);
+        timer = setTimeout(function () {
+            var mine = ++ticket, body = {};
+            if (!RO) KEYS.concat('template').forEach(function (n) { body[n] = val(n).value; });
+            SAP.fetchJson(C.previewUrl, RO ? {} : { method: 'POST', body: body }).then(function (r) {
+                if (mine !== ticket) return;
+                if (!r.ok) { status('No se pudo armar la vista previa.', 'bad'); return; }
+                form.querySelector('[data-oe-subject]').textContent = r.data.subject; view.srcdoc = r.data.html;
+            }, function () {});
+        }, wait);
+    }
+    function paint() {
+        var t = T[val('template').value];
+        KEYS.forEach(function (k) {
+            fld(k).hidden = !!t && t[k] === null; // la plantilla no tiene ese bloque
+            if (t && t[k] === null) { fld(k).removeAttribute('data-req'); val(k).value = ''; } else fld(k).setAttribute('data-req', '1');
+            P.tag(fld(k), !t ? '' : (lf(val(k).value) === lf(t[k]) ? 'De la plantilla' : true), function () { val(k).value = t[k]; val(k).dispatchEvent(new Event('input', { bubbles: true })); });
+        });
+        form.querySelector('[data-oe-footnote]').hidden = !t;
+    }
+    if (view && !RO && P) {
+        P.link(form);
+        var before = val('template').value;
+        val('template').addEventListener('change', function () {
+            var now = this.value, set = T[now] || (T[before] ? T.base : null); // entre diseños de la tienda los textos se quedan
+            if (set) KEYS.forEach(function (k) { val(k).value = set[k] || ''; });
+            before = now; paint(); live(0);
+        });
+        form.addEventListener('input', function (e) { if (KEYS.indexOf(e.target.name) >= 0) { paint(); live(400); } });
+        paint();
+    }
+    live(0);
+
     var last = null;
     form.addEventListener('focusin', function (e) { if (/^(subject|heading|intro)$/.test(e.target.name || '')) last = e.target; });
     form.addEventListener('click', function (e) {
