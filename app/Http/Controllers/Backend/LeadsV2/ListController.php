@@ -3,12 +3,14 @@
 namespace App\Http\Controllers\Backend\LeadsV2;
 
 use App\Http\Controllers\Controller;
+use App\Models\AdVisit;
 use App\Models\Lead;
 use App\Models\Tag;
 use App\Models\User;
 use App\Services\LeadService;
 use App\Support\ContactTags;
 use App\Support\LeadsV2\LeadRow;
+use App\Support\TrafficChannel;
 use App\Support\SapLeadsUi;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -29,7 +31,7 @@ class ListController extends Controller
     public const GRID_KEY = 'leads-v2';
     public const PER_PAGE_OPTIONS = [10, 20, 25, 50, 100];
     public const PER_PAGE_DEFAULT = 20;
-    public const QKEYS = ['q', 'box', 'src', 'tag', 'closed', 'unatt'];
+    public const QKEYS = ['q', 'box', 'src', 'channel', 'tag', 'closed', 'unatt'];
 
     public function __construct(private LeadService $leads)
     {
@@ -147,6 +149,10 @@ class ListController extends Controller
         if (isset(Lead::SOURCES[$src])) {
             $q->where('source', $src);
         }
+        $channel = (string) $request->input('channel', '');
+        if (isset(TrafficChannel::all()[$channel]) && AdVisit::supportsChannel()) {
+            $q->where('channel', $channel);
+        }
         $tag = (int) $request->input('tag', 0);
         if ($tag > 0) {
             $q->whereHas('tags', fn ($t) => $t->where('tags.id', $tag));
@@ -169,8 +175,8 @@ class ListController extends Controller
             }
             if (isset($map[$key])) {
                 $q->where($map[$key], 'like', '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $expr) . '%');
-            } elseif (in_array($key, ['src', 'status', 'owner_id'], true)) {
-                $col = ['src' => 'source', 'status' => 'status', 'owner_id' => 'assigned_to'][$key];
+            } elseif (in_array($key, ['src', 'status', 'owner_id'], true) || ($key === 'channel' && AdVisit::supportsChannel())) {
+                $col = ['src' => 'source', 'status' => 'status', 'owner_id' => 'assigned_to', 'channel' => 'channel'][$key];
                 $vals = explode(',', $expr);
                 $null = in_array('__null__', $vals, true);
                 $vals = array_values(array_filter($vals, fn ($v) => $v !== '__null__' && $v !== ''));
@@ -197,7 +203,7 @@ class ListController extends Controller
     private function sort(Builder $q, Request $request): void
     {
         $map = ['name' => 'contact_name', 'company' => 'contact_company', 'src' => 'source', 'status' => 'status', 'owner_id' => 'assigned_to',
-            'pend' => 'status', 'last' => 'last_activity_at', 'camp' => 'utm_campaign'];
+            'pend' => 'status', 'last' => 'last_activity_at', 'camp' => 'utm_campaign'] + (AdVisit::supportsChannel() ? ['channel' => 'channel'] : []);
         $col = (string) $request->input('sort_col', '');
         $dir = $request->input('sort_dir') === 'desc' ? 'desc' : 'asc';
         if (isset($map[$col])) {
@@ -210,7 +216,7 @@ class ListController extends Controller
     }
 
     /**
-     * Guardar de la hoja: {changes:[{id, field, value}]} con field ∈ status|owner_id.
+     * Guardar de la hoja: {changes:[{id, field, value}]} con field ∈ status|owner_id|channel.
      * Responde 200 con {results:[{id, field, ok, error?}]} como Productos y Clientes.
      */
     public function saveCells(Request $request): JsonResponse
@@ -244,6 +250,14 @@ class ListController extends Controller
                     $error = 'Ese responsable ya no existe.';
                 } else {
                     $this->leads->assign($lead, $uid);
+                }
+            } elseif ($field === 'channel' && AdVisit::supportsChannel()) {
+                $value = is_scalar($value) ? (string) $value : '';
+                if ($value !== '' && ! isset(TrafficChannel::all()[$value])) {
+                    $error = 'Elige una opción de «Llegó por».';
+                } else {
+                    TrafficChannel::correct($lead, $value);
+                    $lead->save();
                 }
             } else {
                 $error = 'Esta columna no se edita en la hoja: abre la ficha.';
@@ -374,6 +388,7 @@ class ListController extends Controller
             ['key' => 'name', 'label' => 'Contacto', 'type' => 'text', 'frozen' => true, 'link' => true, 'width' => 220],
             ['key' => 'company', 'label' => 'Empresa', 'type' => 'text', 'width' => 200],
             ['key' => 'src', 'label' => 'Origen', 'type' => 'enum', 'width' => 116, 'labelKey' => 'src_label', 'options' => $src],
+            ['key' => 'channel', 'label' => 'Llegó por', 'type' => 'enum', 'editable' => AdVisit::supportsChannel(), 'width' => 140, 'labelKey' => 'channel_label', 'options' => TrafficChannel::options()],
             ['key' => 'status', 'label' => 'Estado', 'type' => 'enum', 'editable' => true, 'required' => true, 'width' => 120, 'labelKey' => 'status_label', 'options' => $status],
             ['key' => 'owner_id', 'label' => 'Responsable', 'type' => 'enum', 'editable' => true, 'width' => 140, 'labelKey' => 'owner', 'options' => $owners],
             ['key' => 'pend', 'label' => 'Atención', 'type' => 'text', 'width' => 116],
@@ -398,6 +413,7 @@ class ListController extends Controller
             ['key' => 'q', 'label' => 'Buscar', 'type' => 'search', 'placeholder' => 'Buscar nombre, teléfono o correo'],
             ['key' => 'box', 'label' => 'Bandeja', 'all' => 'Entrada y correo', 'options' => [['value' => 'entrada', 'label' => 'Entrada'], ['value' => 'correo', 'label' => 'Correo']]],
             ['key' => 'src', 'label' => 'Origen', 'all' => 'Todos los orígenes', 'options' => $src, 'prop' => true],
+            ['key' => 'channel', 'label' => 'Llegó por', 'all' => 'Llegó por: todos', 'options' => TrafficChannel::options()],
             ['key' => 'tag', 'label' => 'Etiqueta', 'all' => 'Etiqueta: todas', 'options' => $tags],
             ['key' => 'closed', 'label' => 'Conversación', 'all' => 'Abiertas y cerradas', 'options' => [['value' => '0', 'label' => 'Abiertas'], ['value' => '1', 'label' => 'Cerradas']]],
             ['key' => 'unatt', 'label' => 'Atención', 'all' => 'Todas', 'options' => [['value' => '1', 'label' => 'Sin atender']]],

@@ -157,7 +157,7 @@ class AudienceBuilder
             'lead_sources'      => $list(Lead::SOURCES),
             'lead_statuses'     => $list(Lead::STATUSES),
             'lead_states'       => $list(['open' => 'Abierto', 'closed' => 'Cerrado']),
-            'customer_sources'  => $list(self::CUSTOMER_SOURCES),
+            'customer_sources'  => $list(\App\Support\ClientCatalogs::sources(self::CUSTOMER_SOURCES)),
             'customer_statuses' => $list(self::CUSTOMER_STATUSES),
         ];
     }

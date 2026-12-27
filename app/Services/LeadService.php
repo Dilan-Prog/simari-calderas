@@ -161,7 +161,7 @@ class LeadService
             'utm_content'  => $visit->first_utm_content,
             'utm_term'     => $visit->first_utm_term,
             'landing_url'  => $visit->first_landing_url,
-            'seen_at'      => $visit->first_seen_at,
+            'seen_at'      => $visit->first_ad_click_at ?? $visit->first_seen_at,
         ]);
 
         $last = $this->clickSnapshot([
@@ -174,7 +174,7 @@ class LeadService
             'utm_content'  => $visit->utm_content,
             'utm_term'     => $visit->utm_term,
             'landing_url'  => $visit->landing_url,
-            'seen_at'      => $visit->last_seen_at,
+            'seen_at'      => $visit->ad_click_at ?? $visit->last_seen_at,
         ]);
 
         return ['first' => $first, 'last' => $last];
@@ -218,6 +218,28 @@ class LeadService
                 }
                 $lead->click_at = isset($last['seen_at']) ? Carbon::parse($last['seen_at']) : now();
             }
+        }
+    }
+
+    /** «Llegó por»: el primer canal no se pisa; el último se actualiza con cada visita, salvo que se haya corregido a mano. */
+    private function applyChannel(Lead $lead, ?string $visitorUuid): void
+    {
+        if (! $visitorUuid || ! AdVisit::supportsChannel()) {
+            return;
+        }
+        $visit = AdVisit::where('visitor_uuid', $visitorUuid)->first();
+        if (! $visit?->channel) {
+            return;
+        }
+
+        $lead->first_channel ??= $visit->first_channel ?: $visit->channel;
+        if (! $lead->channel_manual) {
+            $lead->channel = $visit->channel;
+        }
+        $lead->channel_referrer = $visit->referrer;
+        $lead->channel_page = $visit->page_url;
+        if ($visit->click_ids) {
+            $lead->click_ids = array_merge($lead->click_ids ?? [], $visit->click_ids);
         }
     }
 
@@ -280,6 +302,7 @@ class LeadService
             }
 
             $this->applyAttribution($lead, $attr);
+            $this->applyChannel($lead, $visitor);
             $lead->last_activity_at = $at;
             $lead->save();
 
@@ -646,6 +669,11 @@ class LeadService
                     $data['pool_calculator_lead_id'] = $pool->id;
                 }
             }
+        }
+
+        // Los demás botones de WhatsApp del sitio agregan «Ref: WEB-XXXXXX» con el folio de la visita.
+        if (empty($data['visitor_uuid']) && $message && ($visit = AdVisit::findByRefIn($message->content))) {
+            $data['visitor_uuid'] = $visit->visitor_uuid;
         }
 
         $maxBefore = (int) Lead::max('id');

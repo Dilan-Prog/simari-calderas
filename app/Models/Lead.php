@@ -85,6 +85,7 @@ class Lead extends Model
         'visitor_uuid', 'gclid', 'gbraid', 'wbraid',
         'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term',
         'click_at', 'first_click', 'last_click',
+        'first_channel', 'channel', 'channel_referrer', 'channel_page', 'click_ids', 'channel_manual',
         'first_contact_at', 'last_activity_at', 'notes',
     ];
 
@@ -97,6 +98,8 @@ class Lead extends Model
         'merged_at'        => 'datetime',
         'first_click'      => 'array',
         'last_click'       => 'array',
+        'click_ids'        => 'array',
+        'channel_manual'   => 'boolean',
     ];
 
     public function customer(): BelongsTo
@@ -378,6 +381,22 @@ class Lead extends Model
             'descartado' => 'bad',
             default      => 'neutral',
         };
+    }
+
+    protected static function booted(): void
+    {
+        // El origen sigue al cliente, se ligue desde donde se ligue.
+        static::saved(function (Lead $lead) {
+            if ($lead->customer_id && $lead->channel && ($lead->wasRecentlyCreated || $lead->wasChanged(['customer_id', 'channel']))) {
+                Customer::find($lead->customer_id)?->inheritChannel($lead);
+            }
+        });
+    }
+
+    /** «Llegó por»: canal de la visita ligada o corregido a mano; null si no se sabe. */
+    public function getChannelLabelAttribute(): ?string
+    {
+        return \App\Support\TrafficChannel::label($this->channel);
     }
 
     /** Identificador de clic vigente (GCLID gana sobre GBRAID/WBRAID). */

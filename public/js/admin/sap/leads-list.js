@@ -17,7 +17,7 @@
     var SAP = window.SAP = window.SAP || {};
     var cfg = JSON.parse(root.getAttribute('data-config'));
     var GRID = cfg.gridKey || 'leads-v2';
-    var QKEYS = ['q', 'box', 'src', 'tag', 'closed', 'unatt'];
+    var QKEYS = ['q', 'box', 'src', 'channel', 'tag', 'closed', 'unatt'];
     var DEF_VARIANT = 'v:' + ((cfg.variants || [])[0] || { slug: 'entrada' }).slug;
     var $ = function (sel, ctx) { return (ctx || root).querySelector(sel); };
     var $$ = function (sel, ctx) { return Array.prototype.slice.call((ctx || root).querySelectorAll(sel)); };
@@ -553,6 +553,7 @@
             case 'assign': openPick('assign', ids); break;
             case 'close': bulk('close', ids); break;
             case 'tag': openPick('tag', ids); break;
+            case 'channel': openPick('channel', ids); break;
             case 'delete': askDelete(ids); break;
             case 'clear': grid.setChecked([]); status('Selección quitada', 'info'); break;
         }
@@ -572,10 +573,18 @@
             return res.data;
         });
     }
+    /** «Llegó por» en lote: usa el mismo guardado que la edición en celda. */
+    function setChannel(ids, v, label) {
+        fetchJson(cfg.urls.save, { method: 'POST', body: { changes: ids.map(function (id) { return { id: id, field: 'channel', value: v }; }) } }).then(function (res) {
+            if (!res.ok || !res.data.ok) { status((res.data && res.data.message) || 'No se pudo cambiar «Llegó por» en todas las filas.', 'bad'); if (res.ok) grid.reload(); return; }
+            status('Llegó por: «' + label + '» en ' + plural(ids.length, 'lead', 'leads'), 'ok');
+            grid.reload();
+        });
+    }
     // Menú bajo el botón para elegir responsable (Sin asignar + usuarios activos) o etiqueta (existente o nueva).
     var pick = null;
     function closePick() { if (pick) { pick.remove(); pick = null; document.removeEventListener('mousedown', outsidePick, true); } }
-    function outsidePick(e) { if (pick && !pick.contains(e.target) && !e.target.closest('[data-batch-act="assign"],[data-batch-act="tag"]')) closePick(); }
+    function outsidePick(e) { if (pick && !pick.contains(e.target) && !e.target.closest('[data-batch-act="assign"],[data-batch-act="tag"],[data-batch-act="channel"]')) closePick(); }
     function openPick(kind, ids) {
         var again = pick && pick.getAttribute('data-kind') === kind;
         closePick();
@@ -583,13 +592,14 @@
         if (!ids.length) { status('Selecciona una o más filas', 'warn'); return; }
         var opts = kind === 'assign'
             ? [{ value: '', label: 'Sin asignar' }].concat(cfg.owners || [])
+            : kind === 'channel' ? [{ value: '', label: 'Sin dato' }].concat((field('channel') || {}).options || [])
             : ((field('tag') || {}).options || []);
         pick = document.createElement('div');
         pick.className = 'lv2-pick';
         pick.setAttribute('role', 'menu');
         pick.setAttribute('data-kind', kind);
-        pick.setAttribute('aria-label', kind === 'assign' ? 'Elegir responsable' : 'Elegir etiqueta');
-        pick.innerHTML = '<input type="text" data-pick-q autocomplete="off" placeholder="' + (kind === 'assign' ? 'Buscar responsable' : 'Buscar o escribir una etiqueta nueva') + '" aria-label="Buscar">' +
+        pick.setAttribute('aria-label', { assign: 'Elegir responsable', channel: 'Elegir por dónde llegó' }[kind] || 'Elegir etiqueta');
+        pick.innerHTML = '<input type="text" data-pick-q autocomplete="off" placeholder="' + ({ assign: 'Buscar responsable', channel: 'Buscar canal' }[kind] || 'Buscar o escribir una etiqueta nueva') + '" aria-label="Buscar">' +
             '<div data-pick-list></div>';
         $('[data-pick-wrap="' + kind + '"]').appendChild(pick);
         var q = pick.querySelector('[data-pick-q]');
@@ -614,6 +624,7 @@
             var name = q.value.trim();
             closePick();
             if (kind === 'assign') bulk('assign', ids, { user_id: val ? +val : null });
+            else if (kind === 'channel') setChannel(ids, val, it.textContent);
             else if (it.hasAttribute('data-pick-new')) bulk('tag', ids, { name: name });
             else bulk('tag', ids, { tag_id: +val });
         });
@@ -947,6 +958,7 @@
             var rows = res.data.rows.map(function (r) {
                 return cols.map(function (c) {
                     if (c.key === 'src') return r.src_label;
+                    if (c.key === 'channel') return r.channel_label;
                     if (c.key === 'status') return r.status_label;
                     if (c.key === 'owner_id') return r.owner;
                     return grid.display(r, c, r[c.key]);

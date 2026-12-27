@@ -158,11 +158,13 @@ class LeadLog
 
         $campaign = $visit->first_utm_campaign ?: $visit->utm_campaign;
         $source = $visit->first_utm_source ?: $visit->utm_source;
+        $channel = $visit->first_channel ? TrafficChannel::label($visit->first_channel) : null;
         $parts = array_filter([
+            $channel ? 'llego por ' . $channel : null,
             $campaign ? 'campana ' . $campaign : null,
             $source ? 'origen ' . $source : null,
-            ($visit->first_gclid ?: $visit->gclid) ? 'anuncio de Google' : null,
-            $visit->first_landing_url ?: $visit->landing_url,
+            ! $channel && ($visit->first_gclid ?: $visit->gclid) ? 'anuncio de Google' : null,
+            $visit->first_page_url ?: ($visit->first_landing_url ?: $visit->landing_url),
         ]);
         $e->push($this->entry($visit->first_seen_at, 'sitio', 'Primera visita al sitio', implode(' · ', $parts)));
 

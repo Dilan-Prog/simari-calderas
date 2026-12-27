@@ -117,6 +117,9 @@
                 <span class="pl-batch__n">{!! $svg('check', 16, 'currentColor', '2.4') !!} <span data-batch-n></span></span>
                 @if ($canEdit)
                     <button type="button" class="cl-bbtn" data-batch-act="tags">Asignar etiqueta</button>
+                    @if (\App\Models\AdVisit::supportsChannel())
+                        <button type="button" class="cl-bbtn" data-batch-act="channel">Llegó por</button>
+                    @endif
                     <div class="pl-rel">
                         <button type="button" class="cl-bbtn" data-batch-act="status" aria-haspopup="menu" aria-expanded="false">Cambiar estado</button>
                         <div class="pl-menu pl-menu--status" role="menu" data-status-menu hidden>

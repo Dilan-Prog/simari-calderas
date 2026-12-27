@@ -32,7 +32,23 @@
 @endphp
 <section class="clf-head" aria-label="Encabezado del registro" id="clfHead">
     <div class="clf-head__row">
-        <div class="clf-head__icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{ $IC['tag'] }}"></path></svg></div>
+        @php $logoUrl = $customer->logo_url; $logoEdit = $isEdit && \App\Models\Customer::supportsLogo(); @endphp
+        <div class="clf-logo {{ $logoUrl ? 'has-logo' : '' }}" id="clfLogo">
+            @if ($logoEdit)
+                <button type="button" class="clf-head__icon" id="clfLogoPick" title="Subir el logo del cliente (JPG, PNG o WEBP, hasta 4 MB)" aria-label="Subir o cambiar el logo del cliente">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{ $IC['tag'] }}"></path></svg>
+                    <img id="clfLogoImg" alt="Logo del cliente" @if ($logoUrl) src="{{ $logoUrl }}" @endif>
+                    <span class="clf-logo__tip" aria-hidden="true">Logo</span>
+                </button>
+                <button type="button" class="clf-logo__x" id="clfLogoDel" title="Quitar el logo" aria-label="Quitar el logo del cliente">×</button>
+                <input type="file" id="clfLogoFile" accept="image/jpeg,image/png,image/webp" data-url="{{ route('admin.clients-v2.logo.store', $customer->id) }}" hidden>
+            @else
+                <div class="clf-head__icon" @if (! $logoUrl) aria-hidden="true" @endif>
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{ $IC['tag'] }}"></path></svg>
+                    @if ($logoUrl)<img src="{{ $logoUrl }}" alt="Logo del cliente">@endif
+                </div>
+            @endif
+        </div>
         <div class="clf-head__main">
             <span class="clf-head__eyebrow" id="clfHeadEyebrow">{{ ClientCatalogs::eyebrow($values['tipo'] ?: null) }}</span>
             <div class="clf-head__titlebar">

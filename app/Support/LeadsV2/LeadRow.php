@@ -36,6 +36,7 @@ use Illuminate\Support\Facades\Route;
  *   last          string   «hace 6 min», «ayer 17:40», «05 dic 2026» o ''
  *   last_at       ?string  ISO-8601 de last_activity_at (o created_at)
  *   camp          string   utm_campaign o ''
+ *   channel       string   «Llegó por» (clave de TrafficChannel::LABELS) o ''; channel_label su nombre
  *   tags          list<{id:int,name:string,color:?string}>
  *   deal_id       ?int
  *   customer_id   ?int
@@ -91,6 +92,8 @@ class LeadRow
             'last' => self::relative($at),
             'last_at' => $at?->toIso8601String(),
             'camp' => (string) ($lead->utm_campaign ?? ''),
+            'channel' => (string) ($lead->channel ?? ''),
+            'channel_label' => (string) $lead->channel_label,
             'tags' => $lead->relationLoaded('tags') ? $lead->tags->map(fn ($t) => ['id' => $t->id, 'name' => $t->name, 'color' => $t->color ?? null])->values()->all() : [],
             'deal_id' => $lead->deal_id ? (int) $lead->deal_id : null,
             'customer_id' => $lead->customer_id ? (int) $lead->customer_id : null,

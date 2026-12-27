@@ -228,6 +228,8 @@ class InboxDataController extends Controller
 
             // Origen
             'origin' => [
+                'canal'  => $sel->channel_label,
+                'pagina' => $sel->channel_page,
                 'fuente' => $sel->source_label . ($sel->utm_source ? ' · ' . $sel->utm_source : ''),
                 'camp'   => $sel->utm_campaign ?: null,
                 'kw'     => $sel->utm_term ?: null,

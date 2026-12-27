@@ -59,6 +59,19 @@
                     @endif
                 </div>
 
+                @if ($adVisit->click_ids)
+                    <div class="ad-tracking-kind" style="overflow-wrap:anywhere">{{ \App\Support\TrafficChannel::clickIdsText($adVisit->click_ids) }}</div>
+                @endif
+
+                @if ($adVisit->channel)
+                    <div class="ad-tracking-utm-chips">
+                        <span class="ad-tracking-utm-chip"><span class="ad-tracking-utm-key">llegó por</span>{{ $adVisit->channel_label }}</span>
+                        @if ($adVisit->referrer)<span class="ad-tracking-utm-chip"><span class="ad-tracking-utm-key">desde</span>{{ $adVisit->referrer }}</span>@endif
+                        @if ($adVisit->first_channel && $adVisit->first_channel !== $adVisit->channel)<span class="ad-tracking-utm-chip"><span class="ad-tracking-utm-key">primera visita por</span>{{ \App\Support\TrafficChannel::label($adVisit->first_channel) }}</span>@endif
+                        @if ($adVisit->ref)<span class="ad-tracking-utm-chip"><span class="ad-tracking-utm-key">folio</span>{{ $adVisit->ref }}</span>@endif
+                    </div>
+                @endif
+
                 @if ($adVisit->utm_source || $adVisit->utm_medium || $adVisit->utm_campaign)
                     <div class="ad-tracking-utm-chips">
                         @if ($adVisit->utm_source)

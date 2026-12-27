@@ -37,6 +37,10 @@ class LeadMergeService
         ['pool_calculator_lead_id'],
         ['visitor_uuid'],
         ['first_click'],
+        // «Llegó por»: canal con su sitio y página; si estaba corregido a mano se conserva esa marca (ver merge()).
+        ['channel', 'channel_referrer', 'channel_page'],
+        ['first_channel'],
+        ['click_ids'],
         // Atribución del último clic: va completa (identificador + UTM + fecha) para no mezclar dos clics.
         ['last_click', 'gclid', 'gbraid', 'wbraid', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'click_at'],
     ];
@@ -211,6 +215,9 @@ class LeadMergeService
                     $keep->setAttribute($col, $drop->getAttribute($col));
                 }
                 $filled[] = $group[0];
+                if ($group[0] === 'channel' && $has('channel_manual')) {
+                    $keep->channel_manual = $drop->channel_manual;
+                }
             }
             if (filled($drop->getAttribute('notes'))) {
                 $dropNotes = trim((string) $drop->getAttribute('notes'));

@@ -2,8 +2,10 @@
 
 namespace App\Services\Customers;
 
+use App\Models\AdVisit;
 use App\Models\Customer;
 use App\Support\ClientCatalogs;
+use App\Support\TrafficChannel;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +26,7 @@ class ClientListQuery
         'tags' => 'text',
         'tipo' => 'enum',
         'city' => 'text',
+        'channel' => 'enum',
         'status' => 'enum',
     ];
 
@@ -46,13 +49,18 @@ class ClientListQuery
                 ->whereIn('customer_tag.tag_id', $tags));
         }
 
-        $src = array_values(array_intersect($this->listOf($request->input('src')), array_keys(ClientCatalogs::SOURCE)));
+        $src = array_values(array_intersect($this->listOf($request->input('src')), array_keys(ClientCatalogs::sources())));
         if ($src) {
             $query->whereIn('customers.source', $src);
         }
 
+        $channel = array_values(array_intersect($this->listOf($request->input('channel')), array_keys(TrafficChannel::all())));
+        if ($channel && AdVisit::supportsChannel()) {
+            $query->whereIn('customers.channel', $channel);
+        }
+
         foreach ((array) $request->input('cf', []) as $key => $expr) {
-            if (!is_string($key) || !isset(self::COLUMNS[$key]) || !is_scalar($expr) || trim((string) $expr) === '') {
+            if (!is_string($key) || !$this->hasColumn($key) || !is_scalar($expr) || trim((string) $expr) === '') {
                 continue;
             }
             $this->applyColumnFilter($query, $key, trim((string) $expr));
@@ -66,12 +74,18 @@ class ClientListQuery
         $key = (string) $request->input('sort_col', '');
         $dir = strtolower((string) $request->input('sort_dir', 'asc')) === 'desc' ? 'desc' : 'asc';
 
-        if (isset(self::COLUMNS[$key])) {
+        if ($this->hasColumn($key)) {
             $query->orderByRaw($this->sortExpression($key) . ' ' . $dir);
         } else {
             $query->orderBy('customers.company')->orderBy('customers.first_name');
         }
         $query->orderBy('customers.id');
+    }
+
+    /** «Llegó por» solo existe después de su migración. */
+    private function hasColumn(string $key): bool
+    {
+        return isset(self::COLUMNS[$key]) && ($key !== 'channel' || AdVisit::supportsChannel());
     }
 
     /** Cada palabra debe aparecer en empresa, nombre, correo, teléfono o RFC (la intercalación de la BD ignora acentos y mayúsculas). */
@@ -95,7 +109,7 @@ class ClientListQuery
     {
         if (self::COLUMNS[$key] === 'enum') {
             $values = array_values(array_filter(array_map('trim', explode(',', $expr)), fn ($v) => $v !== ''));
-            $column = $key === 'tipo' ? 'customers.tipo_persona' : 'customers.status';
+            $column = ['tipo' => 'customers.tipo_persona', 'channel' => 'customers.channel'][$key] ?? 'customers.status';
             if (in_array('__null__', $values, true)) {
                 $values = array_values(array_diff($values, ['__null__']));
                 $query->where(function ($q) use ($column, $values) {
@@ -144,6 +158,7 @@ class ClientListQuery
         return match ($key) {
             'tags' => '(SELECT MIN(tags.name) FROM customer_tag JOIN tags ON tags.id = customer_tag.tag_id WHERE customer_tag.customer_id = customers.id)',
             'tipo' => 'customers.tipo_persona',
+            'channel' => 'customers.channel',
             'status' => 'customers.status',
             default => $this->textExpression($key),
         };

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Backend\ClientsV2\ContactController;
 use App\Http\Controllers\Backend\ClientsV2\FichaController;
+use App\Http\Controllers\Backend\ClientsV2\LogoController;
 use App\Http\Controllers\Backend\ClientsV2\PortalUserController;
 use Illuminate\Support\Facades\Route;
 
@@ -19,6 +20,10 @@ Route::prefix('clientes-v2')->name('clients-v2.')->middleware(['permission:clien
         Route::put('/{customer}/contactos/{contact}', [ContactController::class, 'update'])->name('contacts.update')->whereNumber(['customer', 'contact']);
         Route::delete('/{customer}/contactos/{contact}', [ContactController::class, 'destroy'])->name('contacts.destroy')->whereNumber(['customer', 'contact']);
         Route::post('/{customer}/contactos/{contact}/principal', [ContactController::class, 'setPrimary'])->name('contacts.primary')->whereNumber(['customer', 'contact']);
+
+        // Logo del cliente (cuadro del encabezado, modo Editar).
+        Route::post('/{customer}/logo', [LogoController::class, 'store'])->name('logo.store')->whereNumber('customer');
+        Route::delete('/{customer}/logo', [LogoController::class, 'destroy'])->name('logo.destroy')->whereNumber('customer');
 
         // Portal: «+ Nuevo usuario» (activar, contraseña y eliminar usan las rutas existentes admin.clients.portal-users.*).
         Route::post('/{customer}/usuarios-portal', [PortalUserController::class, 'store'])->name('portal-users.store')->whereNumber('customer');

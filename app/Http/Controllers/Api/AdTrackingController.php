@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\AdEvent;
 use App\Models\AdVisit;
+use App\Support\TrafficChannel;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -12,6 +13,8 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\Rule;
 
 /**
+ * Registra toda visita al sitio, con anuncio o sin él, y el canal por el que llegó.
+ *
  * Endpoints públicos (sin auth) llamados por el JS de tracking del
  * frontend para persistir la identidad del visitante (visitor_uuid) y sus
  * eventos de interés relacionados con anuncios de Google Ads. Nunca deben
@@ -25,6 +28,14 @@ class AdTrackingController extends Controller
         'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'utm_matchtype',
         'landing_url',
     ];
+
+    private const AD_FIELDS = [
+        'gclid', 'wbraid', 'gbraid',
+        'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'utm_matchtype',
+    ];
+
+    /** Robots: ejecutan el JS del sitio, pero no son posibles clientes. */
+    private const BOTS = '/bot\b|bot\/|crawl|spider|slurp|lighthouse|headless|pagespeed|gtmetrix|pingdom|uptime|facebookexternalhit/i';
 
     public function storeVisit(Request $request): JsonResponse
     {
@@ -40,12 +51,27 @@ class AdTrackingController extends Controller
             'utm_term'       => ['nullable', 'string', 'max:255'],
             'utm_matchtype'  => ['nullable', 'string', 'max:255'],
             'landing_url'    => ['nullable', 'string', 'max:2048'],
-        ]);
+            'referrer'       => ['nullable', 'string', 'max:2048'],
+            'srsltid'        => ['nullable', 'string', 'max:255'],
+        ] + array_fill_keys(array_keys(TrafficChannel::CLICK_IDS), ['nullable', 'string', 'max:1000']));
+
+        if (preg_match(self::BOTS, (string) $request->userAgent())) {
+            return response()->json(['ok' => true]);
+        }
+
+        $hasAd = collect($validated)->only(self::AD_FIELDS)->filter()->isNotEmpty();
+        $withChannel = AdVisit::supportsChannel();
+        if (! $hasAd && ! $withChannel) {
+            return response()->json(['ok' => true]); // falta la migración: solo anuncios, como antes
+        }
+
+        $origin = $withChannel ? $this->origin($validated, $request) : [];
 
         // last-touch: solo se pisan los campos si la request trae al menos
         // uno no vacío -- una visita de retorno sin parámetros de ad no debe
         // borrar el last-touch ya guardado.
-        $lastTouch = collect($validated)
+        // La página de llegada de una visita sin anuncio va en page_url, no pisa la del anuncio.
+        $lastTouch = ! $hasAd ? [] : collect($validated)
             ->only(self::LAST_TOUCH_FIELDS)
             ->filter(fn ($value) => $value !== null && $value !== '')
             ->all();
@@ -54,7 +80,7 @@ class AdTrackingController extends Controller
         $extendedExpiry = $now->copy()->addDays(90);
 
         try {
-            $this->upsertVisit($validated['visitor_uuid'], $validated, $lastTouch, $now, $extendedExpiry);
+            $this->upsertVisit($validated['visitor_uuid'], $hasAd ? $validated : [], $lastTouch, $now, $extendedExpiry, $origin);
         } catch (QueryException $e) {
             // Condición de carrera: dos requests casi simultáneas (dos
             // pestañas abriendo la misma landing) intentaron crear la misma
@@ -64,18 +90,32 @@ class AdTrackingController extends Controller
             $visit = AdVisit::where('visitor_uuid', $validated['visitor_uuid'])->first();
 
             if ($visit) {
-                $updates = ['last_seen_at' => $now, 'expires_at' => $extendedExpiry];
-                if (! empty($lastTouch)) {
-                    $updates = array_merge($updates, $lastTouch);
-                }
-                $visit->update($updates);
+                $this->touchVisit($visit, $lastTouch, $now, $extendedExpiry, $origin);
             }
         }
 
-        return response()->json(['ok' => true]);
+        // El folio lo guarda el navegador y lo agrega al mensaje de los botones de WhatsApp.
+        $ref = $withChannel ? AdVisit::where('visitor_uuid', $validated['visitor_uuid'])->value('ref') : null;
+
+        return response()->json(['ok' => true, 'ref' => $ref]);
     }
 
-    private function upsertVisit(string $visitorUuid, array $validated, array $lastTouch, $now, $extendedExpiry): void
+    /** @return array{channel:string,referrer:?string,page_url:?string,click_ids:array} */
+    private function origin(array $data, Request $request): array
+    {
+        $clickIds = TrafficChannel::clickIds($data);
+        $channel = TrafficChannel::classify($data, $data['referrer'] ?? null, $request->getHost());
+
+        return [
+            'channel'  => $channel,
+            'referrer' => $channel === TrafficChannel::DIRECT ? null
+                : (TrafficChannel::host($data['referrer'] ?? null) ?? (TrafficChannel::CLICK_IDS[array_key_first($clickIds)] ?? null)),
+            'page_url' => TrafficChannel::cleanUrl($data['landing_url'] ?? null),
+            'click_ids' => $clickIds,
+        ];
+    }
+
+    private function upsertVisit(string $visitorUuid, array $validated, array $lastTouch, $now, $extendedExpiry, array $origin): void
     {
         $visit = AdVisit::where('visitor_uuid', $visitorUuid)->first();
 
@@ -108,14 +148,60 @@ class AdTrackingController extends Controller
                 'last_seen_at'  => $now,
 
                 'expires_at' => $extendedExpiry,
-            ]);
+            ] + ($origin ? [
+                'ref'               => AdVisit::generateRef(),
+                'first_channel'     => $origin['channel'],
+                'first_referrer'    => $origin['referrer'],
+                'first_page_url'    => $origin['page_url'],
+                'channel'           => $origin['channel'],
+                'referrer'          => $origin['referrer'],
+                'page_url'          => $origin['page_url'],
+                'click_ids'         => $this->mergeClickIds(null, $origin['click_ids'], $now),
+                'first_ad_click_at' => $lastTouch ? $now : null,
+                'ad_click_at'       => $lastTouch ? $now : null,
+            ] : []));
 
             return;
         }
 
-        $updates = ['last_seen_at' => $now, 'expires_at' => $extendedExpiry];
-        if (! empty($lastTouch)) {
-            $updates = array_merge($updates, $lastTouch);
+        $this->touchVisit($visit, $lastTouch, $now, $extendedExpiry, $origin);
+    }
+
+    /** Guarda el último clic de cada red con su fecha; recargar la página no cambia la fecha del clic. */
+    private function mergeClickIds(?array $current, array $new, $now): ?array
+    {
+        foreach ($new as $key => $value) {
+            if (($current[$key]['value'] ?? null) !== $value) {
+                $current[$key] = ['value' => $value, 'at' => $now->toIso8601String()];
+            }
+        }
+
+        return $current ?: null;
+    }
+
+    private function touchVisit(AdVisit $visit, array $lastTouch, $now, $extendedExpiry, array $origin): void
+    {
+        $updates = array_merge(['last_seen_at' => $now, 'expires_at' => $extendedExpiry], $lastTouch);
+
+        if ($origin) {
+            $visit->ref ??= AdVisit::generateRef();
+            $updates['click_ids'] = $this->mergeClickIds($visit->click_ids, $origin['click_ids'], $now);
+
+            // Volver directo no borra cómo llegó (último canal conocido, igual que Google Analytics).
+            if ($origin['channel'] !== TrafficChannel::DIRECT || ! $visit->channel) {
+                $updates += $origin;
+            }
+
+            if ($lastTouch) {
+                $updates['ad_click_at'] = $now;
+                // Llegó primero sin anuncio: este es su primer clic de anuncio.
+                if (! $visit->first_ad_click_at) {
+                    $updates['first_ad_click_at'] = $now;
+                    foreach ($lastTouch as $field => $value) {
+                        $updates['first_' . $field] = $value;
+                    }
+                }
+            }
         }
 
         $visit->update($updates);

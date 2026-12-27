@@ -495,4 +495,17 @@ class LeadMergeTest extends TestCase
         $this->actingAs($editor)->post(route('admin.leads-inbox.merge.store', [$a->id, $b->id]), ['keep_id' => $a->id])->assertRedirect()->assertSessionHas('success');
         $this->assertSame($a->id, (int) $b->fresh()->merged_into_id);
     }
+
+    public function test_unificar_conserva_por_donde_llego(): void
+    {
+        $clicks = ['fbclid' => ['at' => '2026-12-01T00:00:00-06:00', 'value' => 'x']];
+        $drop = ['channel' => 'whatsapp', 'channel_manual' => true, 'first_channel' => 'redes', 'channel_page' => 'https://e.test/x', 'click_ids' => $clicks];
+        $merge = app(\App\Services\LeadMergeService::class);
+
+        $kept = $merge->merge($this->lead(), $this->lead($drop))->fresh();
+        $this->assertSame(['whatsapp', true, 'redes', 'https://e.test/x', $clicks], [$kept->channel, $kept->channel_manual, $kept->first_channel, $kept->channel_page, $kept->click_ids]);
+
+        $kept = $merge->merge($this->lead(['channel' => 'google_ads']), $this->lead($drop))->fresh();
+        $this->assertSame(['google_ads', false], [$kept->channel, $kept->channel_manual]);
+    }
 }

@@ -188,7 +188,7 @@
     function syncUrl() {
         if (!window.history || !history.replaceState) return;
         var p = new URLSearchParams();
-        ['q', 'status', 'tag', 'src'].forEach(function (k) { var v = grid.query[k]; if (v !== undefined && v !== null && v !== '') p.set(k, v); });
+        ['q', 'status', 'tag', 'src', 'channel'].forEach(function (k) { var v = grid.query[k]; if (v !== undefined && v !== null && v !== '') p.set(k, v); });
         var v = curVariantDef();
         if (v && v.builtin && v.slug !== 'estandar') p.set('variante', v.slug);
         var qs = p.toString();
@@ -435,7 +435,7 @@
     });
     function clearAll() {
         grid.filters = {};
-        grid.setQuery({ q: null, status: null, tag: null, src: null });
+        grid.setQuery({ q: null, status: null, tag: null, src: null, channel: null });
         renderChips();
         status('Se quitaron todos los filtros', 'info');
     }
@@ -525,6 +525,7 @@
         if (!b) return;
         switch (b.getAttribute('data-batch-act')) {
             case 'tags': assignTags(); break;
+            case 'channel': pickChannel(); break;
             case 'status':
                 stMenu.hidden = !stMenu.hidden;
                 b.setAttribute('aria-expanded', stMenu.hidden ? 'false' : 'true');
@@ -542,6 +543,26 @@
             if (!res.ok) { status((res.data && res.data.message) || 'No se pudo cambiar el estado.', 'bad'); return; }
             status('Cambiar estado: «' + res.data.label + '» en ' + plural(res.data.updated, 'cliente', 'clientes'), 'ok');
             grid.reload();
+        });
+    }
+    /** «Llegó por» en lote: usa el mismo guardado que la edición en celda. */
+    function setChannel(ids, v, label) {
+        fetchJson(cfg.urls.save, { method: 'POST', body: { changes: ids.map(function (id) { return { id: id, field: 'channel', value: v }; }) } }).then(function (res) {
+            if (!res.ok || !res.data.ok) { status((res.data && res.data.message) || 'No se pudo cambiar «Llegó por» en todas las filas.', 'bad'); if (res.ok) grid.reload(); return; }
+            status('Llegó por: «' + label + '» en ' + plural(ids.length, 'cliente', 'clientes'), 'ok');
+            grid.reload();
+        });
+    }
+    function pickChannel() {
+        var ids = grid.checkedIds();
+        if (!ids.length || !SAP.f4) return;
+        SAP.f4.open({
+            title: 'Llegó por · ' + plural(ids.length, 'cliente', 'clientes'),
+            url: cfg.urls.f4.replace('__ENTITY__', 'channel'),
+            onSelect: function (rows) {
+                var r = Array.isArray(rows) ? rows[0] : rows;
+                if (r) setChannel(ids, r.id, r.label);
+            }
         });
     }
     function assignTags() {

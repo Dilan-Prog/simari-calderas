@@ -14,6 +14,8 @@ use App\Models\User;
 use App\Services\LeadService;
 use App\Services\QuoteFollowUpService;
 use App\Support\LeadsV2\LeadRow;
+use App\Support\TrafficChannel;
+use App\Models\AdVisit;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -161,12 +163,14 @@ class FichaController extends Controller
             'status' => 'nullable|in:' . implode(',', array_keys(Lead::STATUSES)),
             'owner' => 'nullable|integer|exists:users,id',
             'src' => 'nullable|in:' . implode(',', array_keys(Lead::SOURCES)),
+            'channel' => 'nullable|in:' . implode(',', array_keys(TrafficChannel::all())),
             'note' => 'nullable|string|max:2000',
             'closed' => 'nullable|boolean',
         ], [
             'status.in' => 'Elige un estado de la lista.',
             'owner.exists' => 'Ese responsable ya no existe.',
             'src.in' => 'Elige un origen de la lista.',
+            'channel.in' => 'Elige una opción de «Llegó por».',
         ]);
         $s = fn ($k) => trim((string) ($data[$k] ?? ''));
         $errors = [];
@@ -218,6 +222,10 @@ class FichaController extends Controller
         $lead->forceFill(['contact_position' => $s('position') ?: null]);
         if (array_key_exists('src', $data) && $data['src']) {
             $lead->source = $data['src'];
+        }
+        // La ficha solo lo manda si se cambió, para no marcar como corregido lo que detectó el sitio.
+        if (array_key_exists('channel', $data) && AdVisit::supportsChannel()) {
+            TrafficChannel::correct($lead, $data['channel']);
         }
         $lead->save();
 
@@ -322,6 +330,7 @@ class FichaController extends Controller
             'status' => (string) ($lead->status ?: 'nuevo'),
             'owner' => $lead->assigned_to ? (string) $lead->assigned_to : '',
             'src' => (string) ($lead->source ?: 'manual'),
+            'channel' => (string) ($lead->channel ?? ''),
             'note' => '',
             'closed' => $lead->exists && $lead->isInboxClosed(),
         ];
@@ -334,6 +343,10 @@ class FichaController extends Controller
         $click = $lead->click_identifier;
 
         return [
+            'channelManual' => (bool) $lead->channel_manual,
+            'channelFirst' => (string) TrafficChannel::label($lead->first_channel),
+            'channelFrom' => implode(' → ', array_filter([$lead->channel_referrer, $lead->channel_page])),
+            'clickIds' => TrafficChannel::clickIdsText($lead->click_ids),
             'utmSrc' => $srcMed,
             'camp' => (string) ($lead->utm_campaign ?? ''),
             'term' => (string) ($lead->utm_term ?? ''),
