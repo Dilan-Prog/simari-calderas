@@ -9,11 +9,17 @@
 @endsection
 
 @section('content')
-<div class="container live-editor-page">
+{{-- Barra estándar. El editor no cambia: su «Guardar cambios» es el Guardar de la barra. --}}
+<div class="sap-page live-editor-stb">
+    <span class="sap-sr-only" data-sap-title>Editor en vivo · {{ $servicePage->name }}</span>
+    <x-sap.standard-bar :title="'Editor en vivo · ' . $servicePage->name" :back="route('admin.service-pages-v2.edit', $servicePage->id)"
+        :up="route('admin.service-pages-v2.index')" :exit="\Illuminate\Support\Facades\Route::has('admin.nav.home') ? route('admin.nav.home') : route('admin.dashboard')" find-scope="editor de la página de servicio" />
+</div>
+<div class="container live-editor-page" data-sap-page data-stb-scope>
 
     <div class="live-editor-topbar">
         <p class="live-editor-breadcrumb">
-            <a href="{{ route('admin.service-pages.index') }}">Servicios</a>
+            <a href="{{ route('admin.service-pages-v2.index') }}">Servicios</a>
             <span>&rsaquo;</span> Editor en vivo
         </p>
 
@@ -178,9 +184,14 @@
 
 @push('styles')
     @include('admin.service-pages.partials._live_editor_styles')
+    <link rel="stylesheet" href="{{ asset('css/admin/sap/sap.css') }}?v={{ @filemtime(public_path('css/admin/sap/sap.css')) }}">
+    <style>body.sap-nav-on .live-editor-stb.sap-page, .live-editor-stb.sap-page { min-height: 0; height: auto; padding: 0; }</style>
 @endpush
 
 @push('scripts')
+    <script src="{{ asset('js/admin/sap/sap-shell.js') }}?v={{ @filemtime(public_path('js/admin/sap/sap-shell.js')) }}"></script>
+    <script src="{{ asset('js/admin/sap/sap-stb.js') }}?v={{ @filemtime(public_path('js/admin/sap/sap-stb.js')) }}"></script>
+    <script src="{{ asset('js/admin/sap/live-editor-stb.js') }}?v={{ @filemtime(public_path('js/admin/sap/live-editor-stb.js')) }}"></script>
     <script>
         window.__LIVE_EDITOR__ = {!! \Illuminate\Support\Js::from([
             'previewUrl' => route('admin.service-pages.live-editor.preview', $servicePage),

@@ -124,8 +124,15 @@ class ShopMegaMenuComposer
             ->orderBy('name')
             ->get();
 
-        $serviceCategories->each(function (ServicePage $category) {
-            $category->activeChildren->each(function (ServicePage $child) use ($category) {
+        // Calificación automática de todos los servicios del menú en una sola consulta.
+        $autoRatings = ServicePage::surveyRatings($serviceCategories->flatMap->activeChildren
+            ->filter(fn (ServicePage $s) => $s->isAutoRating())->pluck('id')->all());
+
+        $serviceCategories->each(function (ServicePage $category) use ($autoRatings) {
+            $category->activeChildren->each(function (ServicePage $child) use ($category, $autoRatings) {
+                $auto = $child->isAutoRating();
+                $child->setAttribute('promoAverage', $auto ? ($autoRatings[$child->id]['average'] ?? null) : $child->rating_average_displayed);
+                $child->setAttribute('promoTotal', $auto ? ($autoRatings[$child->id]['total'] ?? null) : $child->rating_total_rated);
                 $child->setRelation('parent', $category);
                 $this->attachMegaMenuPromoData($child);
             });
@@ -158,7 +165,7 @@ class ShopMegaMenuComposer
         $child->setAttribute('promoThumbs', $child->images->skip(1)->take(2)->values());
 
         $child->setAttribute('promoStars', collect(range(1, 5))->map(
-            fn ($i) => $child->rating_average_displayed && $i <= round($child->rating_average_displayed)
+            fn ($i) => $child->promoAverage && $i <= round($child->promoAverage)
         ));
 
         $child->setAttribute('promoChips', collect([

@@ -34,6 +34,8 @@ class ServicePage extends Model
         'rating_average_displayed', 'rating_total_rated', 'rating_distribution',
         'rating_recommend_percent', 'rating_punctuality_average',
         'rating_recurring_clients', 'rating_since_year',
+        // 'auto' = promedio y total salen de las reseñas de encuesta visibles; 'manual' = los escritos arriba.
+        'rating_source',
     ];
 
     protected $casts = [
@@ -125,6 +127,48 @@ class ServicePage extends Model
         return $this->reviews()->where('is_visible', true);
     }
 
+    public function isAutoRating(): bool
+    {
+        // Sin la columna (código nuevo antes de correr la migración) se muestra lo escrito a mano, como siempre.
+        return $this->rating_source === 'auto';
+    }
+
+    /**
+     * Calificación que muestra el sitio. En automático sale de las reseñas visibles que vienen de una encuesta (las
+     * capturadas a mano se muestran, pero no cuentan); a mano, lo escrito por el equipo. Nunca alimenta el JSON-LD.
+     *
+     * @return array{average: ?float, total: ?int, distribution: array}
+     */
+    public function displayedRating(): array
+    {
+        if ($this->isAutoRating()) {
+            return static::surveyRatings([$this->id])[$this->id] ?? ['average' => null, 'total' => null, 'distribution' => []];
+        }
+
+        return [
+            'average' => $this->rating_average_displayed === null ? null : (float) $this->rating_average_displayed,
+            'total' => $this->rating_total_rated,
+            'distribution' => $this->rating_distribution ?? [],
+        ];
+    }
+
+    /** Calificación automática de varias páginas en una sola consulta: [id => {average, total, distribution}]. */
+    public static function surveyRatings(array $ids): array
+    {
+        $rows = $ids ? ServicePageReview::fromSurvey()->where('is_visible', true)->whereIn('service_page_id', $ids)
+            ->toBase()->selectRaw('service_page_id, rating, count(*) as n')->groupBy('service_page_id', 'rating')->get() : collect();
+
+        return $rows->groupBy('service_page_id')->map(function ($g) {
+            $n = (int) $g->sum('n');
+
+            return [
+                'average' => round($g->sum(fn ($r) => $r->rating * $r->n) / $n, 2),
+                'total' => $n,
+                'distribution' => $g->mapWithKeys(fn ($r) => [(string) $r->rating => (int) $r->n])->all(),
+            ];
+        })->all();
+    }
+
     public function getCoverImageUrlAttribute(?string $value): ?string
     {
         return UploadPath::url($value);
@@ -140,6 +184,14 @@ class ServicePage extends Model
      */
     protected static function booted(): void
     {
+        // Quien escribe un promedio (editor en vivo, app móvil) quiere que se vea: la página pasa a «A mano».
+        static::saving(function (ServicePage $service) {
+            if ($service->isDirty('rating_average_displayed') && $service->rating_average_displayed !== null && ! $service->isDirty('rating_source')
+                && (! $service->exists || array_key_exists('rating_source', $service->getAttributes()))) {
+                $service->rating_source = 'manual';
+            }
+        });
+
         static::updated(function (ServicePage $service) {
             $relevant = ['slug', 'parent_id', 'page_type'];
             if (!collect($relevant)->contains(fn ($attr) => $service->wasChanged($attr))) {
@@ -176,6 +228,9 @@ class ServicePage extends Model
         });
 
         static::deleting(function (ServicePage $service) {
+            // Las reseñas no se borran con la página: quedan sin servicio y ocultas, listas para asociarse a otra.
+            ServicePageReview::where('service_page_id', $service->id)->get()->each->update(['service_page_id' => null, 'is_visible' => false]);
+
             // parent_id tiene nullOnDelete() a nivel de BD: al borrar una
             // categoría, sus hijos sobreviven pero quedan sin padre en el
             // mismo UPDATE de la FK, sin disparar ningún evento Eloquent en

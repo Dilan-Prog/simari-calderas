@@ -71,7 +71,12 @@ return [
                     'actions' => [['key' => 'create', 'route' => 'admin.collections-v2.create', 'permission' => ['collections', 'create']]]],
                 ['key' => 'service-pages', 'label' => 'Páginas de Servicio', 'icon' => 'file-text', 'permission' => 'service-pages', 'route' => 'admin.service-pages.index',
                     'summary' => 'Páginas públicas de cada servicio (mantenimiento, instalación, análisis) con sus reseñas.',
+                    // Aprobado el 27 dic 2026: vista SAP (Páginas de Servicio, sus reseñas y SEO Global).
+                    'sap' => ['switch' => [\App\Support\SapNav::class, 'enabled'], 'route' => 'admin.service-pages-v2.index', 'actions' => [['key' => 'create', 'route' => 'admin.service-pages-v2.create', 'permission' => ['service-pages', 'create']]]],
                     'children' => [
+                        ['key' => 'service-reviews', 'label' => 'Reseñas de servicio', 'icon' => 'message-square', 'permission' => 'service-pages', 'route' => 'admin.service-reviews-v2.index',
+                            'summary' => 'Reseñas que se ven en las páginas de servicio, de encuesta o capturadas a mano.',
+                            'sap' => ['switch' => [\App\Support\SapNav::class, 'enabled'], 'route' => 'admin.service-reviews-v2.index']],
                         ['key' => 'service-ratings', 'label' => 'Opiniones de servicio', 'icon' => 'star', 'permission' => 'service-pages', 'route' => 'admin.service-ratings.index'],
                     ]],
                 ['key' => 'gallery', 'label' => 'Galería', 'icon' => 'image', 'permission' => 'gallery', 'route' => 'admin.gallery.index',
@@ -110,6 +115,9 @@ return [
                 ['key' => 'blog', 'label' => 'Blog', 'icon' => 'newspaper', 'permission' => 'blog', 'route' => 'admin.blog-v2.index',
                     'summary' => 'Artículos del blog público, con productos relacionados y SEO.',
                     'sap' => ['switch' => [\App\Support\SapNav::class, 'enabled'], 'route' => 'admin.blog-v2.index', 'actions' => [['key' => 'create', 'route' => 'admin.blog-v2.create', 'permission' => ['blog', 'create']]]]],
+                ['key' => 'seo', 'label' => 'SEO Global', 'icon' => 'globe', 'permission' => 'settings', 'route' => 'admin.seo-v2.index',
+                    'summary' => 'Título y descripción por defecto, robots.txt, redirecciones, datos para Google y verificación del sitio.',
+                    'sap' => ['switch' => [\App\Support\SapNav::class, 'enabled'], 'route' => 'admin.seo-v2.index']],
                 ['key' => 'integrations', 'label' => 'Integraciones', 'icon' => 'plug', 'permission' => 'settings', 'route' => 'admin.integrations.index',
                     'summary' => 'Conexiones con servicios externos: Mercado Pago, correo, WhatsApp, webhooks y API.',
                     'sap' => ['switch' => [\App\Support\SapNav::class, 'enabled'], 'route' => 'admin.integrations-v2.index']],
