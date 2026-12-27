@@ -1,0 +1,54 @@
+/* Páginas de Servicio v2 — rating, galería y reseñas de la ficha (Ecommerce-service-pages.dc.html). Prefijo spx-. */
+.spx-rate { display: grid; grid-template-columns: 150px minmax(180px, 1fr) minmax(200px, 1fr); gap: 16px; align-items: center; padding: 12px; }
+.spx-rate__avg { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
+.spx-rate__avg b { font: 800 36px/1 Inter, sans-serif; color: #17191c; }
+.spx-rate__avg .lgx-stars { font-size: 17px; }
+.spx-rate__avg small { font-size: 12px; color: #4b5563; }
+.spx-rate__bars { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: #4b5563; }
+.spx-rate__bars li { display: grid; grid-template-columns: 28px 1fr 28px; gap: 8px; align-items: center; }
+.spx-rate__bars b { text-align: right; color: #17191c; font-variant-numeric: tabular-nums; }
+.spx-bar { height: 7px; border-radius: 999px; background: #eef0f2; overflow: hidden; }
+.spx-bar i { display: block; height: 100%; background: #f59e0b; border-radius: inherit; }
+.spx-rate .pyf-kv { padding: 0; }
+.pyf-grid.spx-2col { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.spx-manual { display: contents; }
+.spx-manual[hidden] { display: none; }
+
+.pyf-fld.spx-box { display: block; padding: 10px 12px; }
+.spx-tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+.spx-tile { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 6px; border: 1px solid #e6e8eb; border-radius: 8px; background: #fff; }
+.spx-tile[draggable] { cursor: grab; }
+.spx-tile.is-drag { opacity: .45; }
+.spx-tile img { width: 100%; height: 110px; object-fit: contain; border-radius: 5px; background: #f8f9fa; }
+.spx-tile__badge { display: none; position: absolute; top: 10px; left: 10px; }
+.spx-tile:first-child .spx-tile__badge { display: inline-flex; }
+.spx-tile__alt { font-size: 12px; color: #4b5563; overflow-wrap: anywhere; }
+.spx-tile__b { display: flex; gap: 6px; }
+.spx-tile__b .lgx-ib--bad { margin-left: auto; }
+
+.spx-sheet .sap-grid__scroll { max-height: 420px; }
+.spx-sheet.is-sortable th[data-rh] { cursor: grab; }
+.spx-sheet tr.is-drop-up > * { box-shadow: inset 0 2px 0 #c2410c; }
+.spx-sheet tr.is-drop-down > * { box-shadow: inset 0 -2px 0 #c2410c; }
+.spx-sheet .pl-alv__btn[disabled] { opacity: .4; cursor: not-allowed; }
+
+/* Ventana «Asociar reseñas» */
+.spx-dlg { display: flex; flex-direction: column; gap: 8px; }
+.spx-dlg__top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.spx-dlg__top input { flex: 1 1 240px; }
+.spx-dlg__tabs { display: inline-flex; border: 1px solid #d4d7dc; border-radius: 7px; overflow: hidden; }
+.spx-dlg__tabs button { height: 28px; padding: 0 10px; border: 0; border-right: 1px solid #d4d7dc; background: #fff; font: 600 12px Inter, sans-serif; color: #374151; cursor: pointer; }
+.spx-dlg__tabs button:last-child { border-right: 0; }
+.spx-dlg__tabs button[aria-pressed="true"] { background: #ffe8d6; color: #9a3412; }
+.spx-dlg__tabs button:focus-visible { outline: 2px solid #c2410c; outline-offset: -2px; }
+.spx-dlg__list { max-height: 46vh; min-height: 160px; overflow: auto; border: 1px solid #e6e8eb; border-radius: 8px; }
+.spx-dlg__list thead th { position: sticky; top: 0; z-index: 1; background: #f3f4f6; }
+.spx-dlg__list tbody tr { cursor: pointer; }
+.spx-dlg__list tbody tr.is-on td { background: #fff7d6; }
+.spx-dlg__list td.is-txt { min-width: 220px; white-space: normal; }
+.spx-dlg__list input[type=checkbox] { width: 16px; height: 16px; accent-color: #c2410c; }
+.spx-dlg__note { margin: 0; font-size: 12px; color: #4b5563; }
+.spx-dlg__warn { margin: 0; padding: 6px 10px; border-radius: 7px; background: #fef3c7; color: #a16207; font-size: 12.5px; font-weight: 600; }
+.spx-dlg__warn[hidden] { display: none; }
+@media (max-width: 900px) { .spx-rate { grid-template-columns: 1fr; } }
+@media print { .spx-tile__b { display: none; } }

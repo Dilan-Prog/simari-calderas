@@ -339,16 +339,16 @@
                       <p class="eq-mega__svc-promo-desc">{{ $child->short_description }}</p>
                     @endif
 
-                    @if ($child->rating_average_displayed)
+                    @if ($child->promoAverage)
                       <div class="eq-mega__svc-promo-rating">
                         <span class="eq-mega__svc-promo-stars">
                           @foreach ($child->promoStars as $filled)
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="{{ $filled ? '#ff6213' : '#e5e1de' }}"><path d="M12 2.6l2.9 5.9 6.5.95-4.7 4.6 1.1 6.45L12 17.45 6.2 20.5l1.1-6.45-4.7-4.6 6.5-.95L12 2.6z"/></svg>
                           @endforeach
                         </span>
-                        <strong>{{ number_format($child->rating_average_displayed, 1) }}</strong>
-                        @if ($child->rating_total_rated)
-                          <span class="eq-mega__svc-promo-reviews">({{ $child->rating_total_rated }} opiniones)</span>
+                        <strong>{{ number_format($child->promoAverage, 1) }}</strong>
+                        @if ($child->promoTotal)
+                          <span class="eq-mega__svc-promo-reviews">({{ $child->promoTotal }} opiniones)</span>
                         @endif
                       </div>
                     @endif

@@ -8,6 +8,7 @@ use App\Models\Category;
 use App\Models\Collection;
 use App\Models\Products;
 use App\Models\ServicePage;
+use App\Support\Seo\GlobalSeo;
 use Carbon\Carbon;
 use Spatie\Sitemap\Sitemap;
 use Spatie\Sitemap\Tags\Url;
@@ -15,6 +16,12 @@ use Spatie\Sitemap\Tags\Url;
 class SitemapController extends Controller
 {
     public function index()
+    {
+        return self::build()->toResponse(request());
+    }
+
+    /** El sitemap completo; SEO Global lo usa para contar las URLs reales. */
+    public static function build(): Sitemap
     {
         $sitemap = Sitemap::create();
 
@@ -96,6 +103,13 @@ class SitemapController extends Controller
             $sitemap->add(Url::create(route('blog.show', $post->slug))->setPriority(0.6)->setChangeFrequency('monthly')->setLastModificationDate($modified($post)));
         }
 
-        return $sitemap->toResponse(request());
+        // Dominio canónico de SEO Global (sin configurar, las URLs quedan como están).
+        if (GlobalSeo::get('canonical_domain') !== '') {
+            foreach ($sitemap->getTags() as $tag) {
+                $tag->setUrl(GlobalSeo::canonicalUrl(url($tag->url)));
+            }
+        }
+
+        return $sitemap;
     }
 }

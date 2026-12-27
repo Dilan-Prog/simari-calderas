@@ -152,7 +152,17 @@ class ServiceRatingController extends Controller
     public function assignService(Request $request, ServiceRating $rating)
     {
         $data = $request->validate(['service_page_id' => 'nullable|integer|exists:service_pages,id']);
-        $rating->update(['service_page_id' => $data['service_page_id'] ?? null]);
+        $page = empty($data['service_page_id']) ? null : \App\Models\ServicePage::find($data['service_page_id']);
+        $linker = app(\App\Services\ServiceReviewLinker::class);
+        $review = \App\Models\ServicePageReview::where('service_rating_id', $rating->id)->first();
+        if (! $page) {
+            $linker->detachRating($rating);
+        } elseif ($review && $review->is_visible) {
+            $linker->attach($page, [$review->id]); // la reseña ya publicada se va con su encuesta
+        } else {
+            $rating->update(['service_page_id' => $page->id]);
+            $review?->update(['service_page_id' => $page->id]);
+        }
 
         return back()->with('success', 'Servicio web de la calificación actualizado.');
     }

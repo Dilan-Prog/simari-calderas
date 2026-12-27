@@ -12,6 +12,7 @@ use App\Models\ServicePageImage;
 use App\Models\ServicePageReview;
 use App\Models\ServiceRating;
 use App\Models\ServiceSection;
+use App\Services\ServiceReviewLinker;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -553,43 +554,8 @@ class ServicePageController extends Controller
     {
         $rating = $this->resolveClientRating($servicePage, $rating);
 
-        $review = $rating->review
-            ?? ServicePageReview::where('service_rating_id', $rating->id)->first();
-
-        $comment = trim((string) $rating->comment);
-        if (mb_strlen($comment) > 240) {
-            $comment = mb_substr($comment, 0, 239) . '…';
-        }
-
-        if ($review) {
-            // Reactiva la misma reseña (no duplica); refresca el snapshot.
-            $review->update([
-                'service_page_id' => $servicePage->id,
-                'customer_name'   => $rating->customer_name,
-                'rating'          => $rating->rating,
-                'comment'         => $comment,
-                'review_date'     => ($rating->submitted_at ?? $rating->created_at)?->toDateString(),
-                'is_verified'     => true,
-                'is_visible'      => true,
-            ]);
-        } else {
-            $review = ServicePageReview::create([
-                'service_page_id'   => $servicePage->id,
-                'service_rating_id' => $rating->id,
-                'source'            => 'client',
-                'customer_name'     => $rating->customer_name,
-                'rating'            => $rating->rating,
-                'comment'           => $comment,
-                'review_date'       => ($rating->submitted_at ?? $rating->created_at)?->toDateString(),
-                'is_verified'       => true,
-                'is_visible'        => true,
-                'sort_order'        => (int) $servicePage->reviews()->max('sort_order') + 1,
-            ]);
-        }
-
-        if ((int) $rating->service_page_review_id !== (int) $review->id) {
-            $rating->update(['service_page_review_id' => $review->id]);
-        }
+        // Reactiva la misma reseña si ya existía (no duplica); refresca el snapshot.
+        $review = app(ServiceReviewLinker::class)->publishRating($servicePage, $rating);
 
         return $this->clientRatingResponse($rating, $review);
     }

@@ -67,14 +67,16 @@ class CatalogQuery
         ];
 
         $activeCount = $params->activeCount();
-        $noindex = $activeCount > 0 || $params->order !== 'relevancia' || $outOfRange;
+        // SEO Global puede permitir indexar los filtros; las búsquedas (q) y las páginas fuera de rango, nunca.
+        $variant = $activeCount > 0 || $params->order !== 'relevancia' || $outOfRange;
+        $noindex = $variant && ($outOfRange || trim((string) $params->q) !== '' || \App\Support\Seo\GlobalSeo::noindexFilters());
 
         $meta = [
             'page'         => $page,
             'pages'        => $pages,
             'activeCount'  => $activeCount,
             'noindex'      => $noindex,
-            'canonicalUrl' => (!$noindex && $page > 1) ? $baseUrl . '?page=' . $page : $baseUrl,
+            'canonicalUrl' => (!$variant && $page > 1) ? $baseUrl . '?page=' . $page : $baseUrl,
             'stateUrl'     => $params->url($baseUrl, true),
             'liveMessage'  => match (true) {
                 $total === 0 => 'Sin resultados',

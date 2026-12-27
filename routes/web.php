@@ -34,6 +34,8 @@ use Illuminate\Support\Facades\Route;
 |
 */
 Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('sitemap');
+// robots.txt editable en SEO Global; sin nada guardado entrega public/robots.txt tal cual (public/.htaccess lo manda aquí).
+Route::get('/robots.txt', fn () => response(\App\Support\Seo\RobotsTxt::current(), 200, ['Content-Type' => 'text/plain; charset=UTF-8']))->withoutMiddleware('web')->name('robots');
 Route::get('/feed/google-merchant.xml', [GoogleMerchantFeedController::class, 'index'])->name('feed.google-merchant');
 
 // Tracking público de correos (sin auth): pixel de apertura, click-through y baja.

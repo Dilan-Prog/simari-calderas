@@ -123,7 +123,7 @@ class CatalogController extends Controller
                 'ok'             => true,
                 'total'          => $result->total,
                 'liveMessage'    => $result->meta['liveMessage'],
-                'title'          => ($category->name ?? 'Catálogo') . ' — Equiterm Industries',
+                'title'          => \App\Support\Seo\GlobalSeo::title(($category->name ?? 'Catálogo') . ' — Equiterm Industries'),
                 'url'            => $result->meta['stateUrl'],
                 'page'           => $result->meta['page'],
                 'pages'          => $result->meta['pages'],

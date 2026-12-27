@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Traits\LogsActivity;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ServicePageReview extends Model
 {
+    use LogsActivity;
+
     // Catálogo fijo de categorías de reseña (chips en el admin y filtros en
     // la vista pública) — mismo criterio de "lista blanca en código, no en
     // BD" ya usado para $sectionTypes en ServicePageController.
@@ -38,6 +41,23 @@ class ServicePageReview extends Model
     public function servicePage(): BelongsTo
     {
         return $this->belongsTo(ServicePage::class);
+    }
+
+    /** Respuesta de encuesta de la que salió (null en las capturadas a mano). */
+    public function serviceRating(): BelongsTo
+    {
+        return $this->belongsTo(ServiceRating::class, 'service_rating_id');
+    }
+
+    /** Vienen de una encuesta de servicio: las únicas que cuentan para el promedio automático. */
+    public function scopeFromSurvey($q)
+    {
+        return $q->where(fn ($w) => $w->whereNotNull('service_rating_id')->orWhere('source', 'client'));
+    }
+
+    public function isFromSurvey(): bool
+    {
+        return $this->service_rating_id !== null || $this->source === 'client';
     }
 
     /**

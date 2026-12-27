@@ -5,7 +5,11 @@
         ? \App\Models\ServicePageReview::breakdownFor($reviews)
         : collect();
 
-    $hasStats = !is_null($servicePage->rating_average_displayed);
+    // Automática (reseñas de encuesta visibles) o a mano, según la página.
+    $shownRating = $servicePage->displayedRating();
+    $ratedTotal = $shownRating['total'];
+    $ratedLabel = $servicePage->isAutoRating() && $ratedTotal === 1 ? 'servicio calificado' : 'servicios calificados';
+    $hasStats = !is_null($shownRating['average']);
     $hasReviews = $reviews->isNotEmpty();
 @endphp
 
@@ -14,9 +18,9 @@
 
     @if ($hasStats)
         @php
-            $avg = (float) $servicePage->rating_average_displayed;
+            $avg = $shownRating['average'];
             $roundedAvg = (int) round($avg);
-            $distribution = $servicePage->rating_distribution ?? [];
+            $distribution = $shownRating['distribution'];
             $distTotal = collect($distribution)->sum();
         @endphp
         <div class="svc-rating__panel">
@@ -28,8 +32,8 @@
                         {{ $i <= $roundedAvg ? '★' : '☆' }}
                     @endfor
                 </div>
-                @if (!is_null($servicePage->rating_total_rated))
-                    <div class="svc-rating__count">{{ $servicePage->rating_total_rated }} servicios calificados</div>
+                @if (!is_null($ratedTotal))
+                    <div class="svc-rating__count">{{ $ratedTotal }} {{ $ratedLabel }}</div>
                 @endif
                 <div class="svc-rating__verified-badge">✓ Solo clientes con orden de servicio cerrada</div>
             </div>
@@ -41,7 +45,7 @@
                     @endphp
                     <div class="svc-rating__dist-row">
                         <span>{{ $star }} ★</span>
-                        <span class="svc-rating__dist-bar"><span class="svc-rating__dist-bar-fill" style="width: {{ $pct }}%"></span></span>
+                        <span class="svc-rating__dist-bar"><span class="svc-rating__dist-bar-fill" style="display: block; width: {{ $pct }}%"></span></span>
                         <span>{{ $starCount }}</span>
                     </div>
                 @endfor
@@ -57,10 +61,10 @@
         if (!is_null($servicePage->rating_punctuality_average)) {
             $kpis[] = ['value' => number_format($servicePage->rating_punctuality_average, 1), 'label' => 'en puntualidad de cuadrilla'];
         }
-        if (!is_null($servicePage->rating_total_rated)) {
+        if (!is_null($ratedTotal)) {
             $kpis[] = [
-                'value' => $servicePage->rating_total_rated,
-                'label' => $servicePage->rating_since_year ? 'servicios calificados desde ' . $servicePage->rating_since_year : 'servicios calificados',
+                'value' => $ratedTotal,
+                'label' => $servicePage->rating_since_year ? $ratedLabel . ' desde ' . $servicePage->rating_since_year : $ratedLabel,
             ];
         }
         if (!is_null($servicePage->rating_recurring_clients)) {
@@ -87,7 +91,7 @@
                 @foreach ($breakdown as $row)
                     <div class="svc-rating__dist-row">
                         <span>{{ $row['label'] }}</span>
-                        <span class="svc-rating__dist-bar" role="img" aria-label="{{ $row['label'] }}: {{ number_format($row['average'], 1) }} de 5"><span class="svc-rating__dist-bar-fill" style="width: {{ round(($row['average'] / 5) * 100) }}%"></span></span>
+                        <span class="svc-rating__dist-bar" role="img" aria-label="{{ $row['label'] }}: {{ number_format($row['average'], 1) }} de 5"><span class="svc-rating__dist-bar-fill" style="display: block; width: {{ round(($row['average'] / 5) * 100) }}%"></span></span>
                         <span>{{ number_format($row['average'], 1) }}</span>
                     </div>
                 @endforeach
