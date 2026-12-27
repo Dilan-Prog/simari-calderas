@@ -857,22 +857,21 @@ class LeadService
             return $c;
         }
 
-        if (! $lead->phone_normalized && ! $lead->contact_email) {
-            throw ValidationException::withMessages(['lead' => 'El lead no tiene teléfono ni correo para crear el cliente.']);
+        if (! $lead->phone_normalized && ! $lead->contact_email && trim((string) $lead->contact_name) === '') {
+            throw ValidationException::withMessages(['lead' => 'El lead no tiene nombre, teléfono ni correo para crear el cliente.']);
         }
 
         $parts = preg_split('/\s+/', trim((string) $lead->contact_name), 2) ?: [];
-        // Un correo que ya es de un usuario del equipo del portal no puede ser el de un cliente: se usa el marcador.
+        // Un correo que ya es de un usuario del equipo del portal no puede ser el de un cliente: se deja sin correo.
         $leadEmail = $lead->contact_email && ! \App\Rules\EmailNotPortalMember::taken($lead->contact_email) ? $lead->contact_email : null;
         $customer = Customer::create([
-            'first_name' => $parts[0] ?? ($lead->phone_normalized ?? 'Sin nombre'),
+            'first_name' => ($parts[0] ?? '') ?: ($lead->phone_normalized ?: ($lead->contact_email ?: 'Sin nombre')),
             'last_name'  => $parts[1] ?? '',
-            // customers.email es NOT NULL y único: sin correo se usa un marcador (.invalid) editable después.
-            'email'      => $leadEmail ?: 'sin-correo-lead' . $lead->id . '@lead.invalid',
+            'email'      => $leadEmail,
             'company'    => '',
             'phone'      => $lead->phone_normalized ?: '',
             'document_type' => '',
-            'source'     => 'lead:' . $lead->source,
+            'source'     => \App\Support\ClientCatalogs::sourceKey('lead:' . $lead->source),
             'status'     => 'active',
             'visitor_uuid' => $lead->visitor_uuid,
         ]);

@@ -419,18 +419,17 @@ class MailboxController extends Controller
             return $this->done($request, false, 'No tienes permiso para crear clientes.', 403);
         }
         $data = $request->validate([
-            'email'   => 'required|email|max:150',
+            'email'   => 'nullable|email|max:150',
             'name'    => 'required|string|max:200',
             'company' => 'nullable|string|max:150',
             'phone'   => 'nullable|string|max:30',
         ], [
-            'email.required' => 'Falta el correo del cliente.',
             'email.email'    => 'El correo del cliente no es válido.',
             'name.required'  => 'Escribe el nombre del cliente.',
         ]);
 
-        $email = strtolower(trim($data['email']));
-        $customer = Customer::query()->whereRaw('LOWER(email) = ?', [$email])->first();
+        $email = strtolower(trim((string) ($data['email'] ?? ''))) ?: null;
+        $customer = $email ? Customer::query()->whereRaw('LOWER(email) = ?', [$email])->first() : null;
         $created = false;
         if (! $customer) {
             [$first, $last] = array_pad(explode(' ', trim($data['name']), 2), 2, '');

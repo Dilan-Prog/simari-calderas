@@ -62,7 +62,7 @@ class ClientV2Form
             'rfc' => (string) $c->rfc,
             'tipo' => (string) $c->tipo_persona,
             'doc' => (string) $c->document_type,
-            'src' => (string) $c->source,
+            'src' => ClientCatalogs::sourceKey($c->source),
             'notes' => (string) $c->notes,
             'status' => (string) $c->status,
             'tags' => $tags->map(fn ($t) => ['id' => (string) $t->id, 'label' => $t->name])->values()->all(),
@@ -86,7 +86,7 @@ class ClientV2Form
     public static function copyValues(Customer $from): array
     {
         $v = self::values($from);
-        $v['company'] = trim($v['company'] . ' (copia)');
+        $v['company'] = $v['company'] !== '' ? trim($v['company'] . ' (copia)') : '';
         $v['rfc'] = '';
         $v['email'] = '';
 
@@ -103,11 +103,13 @@ class ClientV2Form
 
         $v = Validator::make($data, [
             'name' => ['required', 'string', 'max:200'],
-            'company' => ['required', 'string', 'max:150'],
+            'company' => ['nullable', 'string', 'max:150'],
             'email' => $emailRules,
-            'phone' => ['required', 'string', 'max:30', function ($a, $value, $fail) {
+            // Regla única de alta (Clientes, Cotizaciones y bandejas): solo el nombre es indispensable.
+            // Teléfono, correo y empresa son opcionales; si se escriben, deben ser válidos.
+            'phone' => ['nullable', 'string', 'max:30', function ($a, $value, $fail) {
                 if (strlen(preg_replace('/\D/', '', (string) $value)) < 10) {
-                    $fail('El teléfono es obligatorio y debe tener 10 dígitos.');
+                    $fail('El teléfono debe tener 10 dígitos.');
                 }
             }],
             'wa' => ['nullable', 'string', 'max:30'],
@@ -131,10 +133,8 @@ class ClientV2Form
             'sRef' => ['nullable', 'string', 'max:255'],
         ], [
             'name.required' => 'El nombre completo es obligatorio.',
-            'company.required' => 'La empresa es obligatoria.',
             'email.regex' => 'El correo no es válido: falta el dominio completo (ej. @empresa.com.mx).',
             'email.unique' => 'Este correo ya pertenece a otro cliente. Usa otro correo.',
-            'phone.required' => 'El teléfono es obligatorio y debe tener 10 dígitos.',
             'rfc.regex' => 'El RFC debe tener 12 (moral) o 13 (física) caracteres.',
             'src.required' => 'Indica cómo nos conoció el cliente.',
             'src.in' => 'Indica cómo nos conoció el cliente.',
@@ -237,9 +237,9 @@ class ClientV2Form
         $parts = explode(' ', $d['name'], 2);
         $c->first_name = $parts[0];
         $c->last_name = $parts[1] ?? '';
-        $c->company = $d['company'];
+        $c->company = $d['company'] ?? '';
         $c->email = $d['email'] !== '' ? $d['email'] : null;
-        $c->phone = $d['phone'];
+        $c->phone = $d['phone'] ?? ''; // NOT NULL
         $c->whatsapp = $d['wa'] !== '' ? $d['wa'] : null;
         $c->rfc = $d['rfc'] !== '' ? $d['rfc'] : null;
         $c->tipo_persona = $d['tipo'] !== '' ? $d['tipo'] : null;

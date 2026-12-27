@@ -59,9 +59,25 @@ class ClientCatalogs
         return self::STATUS[$s] ?? [($s ?: '—'), 'neu'];
     }
 
+    /** Clave del catálogo: los clientes convertidos desde un lead se guardaron como «lead:correo», «lead:formulario»… */
+    public static function sourceKey(?string $s): string
+    {
+        $s = (string) $s;
+        if (! str_starts_with($s, 'lead:')) {
+            return $s;
+        }
+
+        return match (substr($s, 5)) {
+            'whatsapp' => 'whatsapp',
+            'formulario' => 'web',
+            'correo' => 'correo',
+            default => 'admin',
+        };
+    }
+
     public static function sourceLabel(?string $s): string
     {
-        return self::SOURCE[$s] ?? ($s ?: '—');
+        return self::SOURCE[self::sourceKey($s)] ?? ($s ?: '—');
     }
 
     /** «CLIENTE · PERSONA MORAL» del encabezado de objeto. */

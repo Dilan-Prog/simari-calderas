@@ -36,7 +36,7 @@
         <div class="clf-head__main">
             <span class="clf-head__eyebrow" id="clfHeadEyebrow">{{ ClientCatalogs::eyebrow($values['tipo'] ?: null) }}</span>
             <div class="clf-head__titlebar">
-                <h1 class="clf-head__title" id="clfHeadTitle">{{ $values['company'] !== '' ? $values['company'] : 'Nuevo cliente' }}</h1>
+                <h1 class="clf-head__title" id="clfHeadTitle">{{ $values['company'] ?: ($values['name'] ?: 'Nuevo cliente') }}</h1>
                 <span class="clf-pill" id="clfHeadStatus" style="color: {{ $tone[0] }}; background: {{ $tone[1] }};"><span class="clf-pill__dot" style="background: {{ $tone[2] }};"></span><span data-text>{{ $st[0] }}</span></span>
                 <span class="clf-pill clf-pill--mode {{ $isView ? 'is-view' : 'is-edit' }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ $modeIcon }}"></path></svg>{{ $modeLabel }}</span>
             </div>

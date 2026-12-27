@@ -72,8 +72,8 @@ class CustomerController extends Controller
         $customer->first_name = $data['first_name'];
         $customer->last_name = $data['last_name'] ?? '';
         $customer->email = isset($data['email']) ? strtolower($data['email']) : null;
-        $customer->phone = $data['phone'];
-        $customer->company = $data['company'];
+        $customer->phone = $data['phone'] ?? '';
+        $customer->company = $data['company'] ?? '';
         $customer->rfc = $data['rfc'] ?? null;
         $customer->tipo_persona = $data['tipo_persona'] ?? null;
         $customer->notes = $data['notes'] ?? null;
@@ -96,8 +96,8 @@ class CustomerController extends Controller
         $customer->first_name = $data['first_name'];
         $customer->last_name = $data['last_name'] ?? '';
         $customer->email = isset($data['email']) ? strtolower($data['email']) : null;
-        $customer->phone = $data['phone'];
-        $customer->company = $data['company'];
+        $customer->phone = $data['phone'] ?? '';
+        $customer->company = $data['company'] ?? '';
         $customer->rfc = $data['rfc'] ?? null;
         $customer->tipo_persona = $data['tipo_persona'] ?? null;
         $customer->notes = $data['notes'] ?? null;
@@ -125,9 +125,9 @@ class CustomerController extends Controller
             // panel siempre los manda), aquí se marcan required para que un
             // caller de la API reciba un 422 claro en vez de un 500 por
             // violar la constraint de la BD.
-            'company'       => ['required', 'string', 'max:150', 'regex:/^[a-zA-ZÀ-ÿ0-9\s]+$/'],
+            'company'       => ['nullable', 'string', 'max:150', 'regex:/^[a-zA-ZÀ-ÿ0-9\s]+$/'],
             'email'         => ['nullable', 'email', 'max:150', $uniqueEmail, new \App\Rules\EmailNotPortalMember],
-            'phone'         => ['required', 'string', 'max:30'],
+            'phone'         => ['nullable', 'string', 'max:30'],
             'rfc'           => ['nullable', 'string', 'max:20'],
             'tipo_persona'  => ['nullable', 'in:fisica,moral'],
             'document_type' => ['nullable', 'in:ine,pasaporte,curp,cfdi'],

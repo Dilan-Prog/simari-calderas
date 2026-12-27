@@ -44,8 +44,9 @@ class FichaTest extends TestCase
         $r = $this->actingAs($this->makeAdmin())->postJson(route('admin.clients-v2.store'), ['status' => ''])->assertStatus(422);
         $e = $r->json('errors');
         $this->assertSame('El nombre completo es obligatorio.', $e['name'][0]);
-        $this->assertSame('La empresa es obligatoria.', $e['company'][0]);
-        $this->assertSame('El teléfono es obligatorio y debe tener 10 dígitos.', $e['phone'][0]);
+        $this->assertArrayNotHasKey('company', $e);
+        $this->assertArrayNotHasKey('phone', $e);
+        $this->assertArrayNotHasKey('email', $e);
         $this->assertSame('Indica cómo nos conoció el cliente.', $e['src'][0]);
         $this->assertSame('Estado del cliente es obligatorio.', $e['status'][0]);
     }
@@ -59,7 +60,7 @@ class FichaTest extends TestCase
         $this->assertSame('El correo no es válido: falta el dominio completo (ej. @empresa.com.mx).', $e['email'][0]);
         $this->assertSame('El RFC debe tener 12 (moral) o 13 (física) caracteres.', $e['rfc'][0]);
         $this->assertSame('El código postal fiscal debe tener 5 dígitos.', $e['fZip'][0]);
-        $this->assertSame('El teléfono es obligatorio y debe tener 10 dígitos.', $e['phone'][0]);
+        $this->assertSame('El teléfono debe tener 10 dígitos.', $e['phone'][0]);
     }
 
     public function test_correo_repetido_o_de_usuario_del_portal_se_rechaza(): void
