@@ -253,7 +253,9 @@ class AdminNavTest extends TestCase
         $this->assertNull($byKey['ecommerce.gallery']['status']);
         $this->assertNull($byKey['ecommerce.orders']['status']);
         $this->assertNull($byKey['ecommerce.abandoned-carts']['status']);
-        $this->assertSame('pendiente', $byKey['ecommerce.home-sections']['status']);
+        $this->assertNull($byKey['ecommerce.home-sections']['status']);
+        $this->assertNull($byKey['ecommerce.menus']['status']);
+        $this->assertNull($byKey['ecommerce.blog']['status']);
         $this->assertSame('pendiente', $byKey['ventas.clients']['status']);
         $flat = array_column(app(AdminNav::class)->flat($admin), 'key');
         $this->assertContains('ventas.quotes.create', $flat);
