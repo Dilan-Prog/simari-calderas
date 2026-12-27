@@ -678,7 +678,10 @@
         this.focusEl.focus({ preventScroll: true });
         if (this.editor && this.editor.cell.r === cell.r && this.editor.cell.c === cell.c) return;
         if (!this.commitEditor()) return;
-        this.setActive(cell, e.shiftKey);
+        // Segundo clic de un doble clic: la celda ya está activa. Si se vuelve a dibujar aquí, el navegador
+        // pierde el elemento presionado y nunca manda el «dblclick» (abrir la ficha o editar la celda).
+        var second = e.detail > 1 && !e.shiftKey && [this.active, this.anchor].every(function (p) { return p && p.r === cell.r && p.c === cell.c; });
+        if (!second) this.setActive(cell, e.shiftKey);
         this.dragging = true;
     };
 
