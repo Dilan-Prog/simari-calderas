@@ -2,26 +2,27 @@
 
 namespace App\Http\Controllers\Backend\QuotesV2;
 
-use App\Http\Controllers\Backend\ClientManageController;
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use App\Models\Products;
 use App\Models\ServicePage;
 use App\Models\ServiceType;
 use App\Models\User;
+use App\Services\Customers\ClientV2Form;
 use App\Services\Quotes\QuoteV2Presenter;
 use App\Support\QuoteCatalogs;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Ayuda de valores F4 («lupa») de Cotizaciones v2, mismo formato que ProductsV2\ValueHelpController para
  * que la abra SAP.f4 (sap-f4.js): GET {entity} → {columns, rows, meta, createFields?, editUrl?, toggleUrl?, deleteUrl?}.
  * Las listas fijas llevan columna «Clave». La búsqueda y el orden se hacen en el navegador, salvo
  * `materials` y `customers`, que filtran en el servidor con ?q= (catálogos grandes).
- * POST customers → «Crear cliente» (reusa ClientManageController::store, mismas reglas).
+ * POST customers → «Crear cliente» (ClientV2Form, mismas reglas que la ficha de Clientes).
  */
 class ValueHelpController extends Controller
 {
@@ -601,36 +602,23 @@ class ValueHelpController extends Controller
         ];
     }
 
-    /** «Crear cliente» desde la ayuda: mismas reglas que el alta clásica (ClientManageController::store). */
+    /** «Crear cliente» desde la ayuda: mismas reglas que la ficha de Clientes (ClientV2Form); solo el nombre es indispensable. */
     public function store(Request $request, string $entity): JsonResponse
     {
         abort_unless($entity === 'customers', 405, 'Esta lista no permite altas desde la ayuda.');
         abort_unless($request->user()?->hasPermission('clients', 'create'), 403);
 
-        $maxId = (int) Customer::max('id');
-        $sub = Request::create('/', 'POST', array_merge(
-            $request->only(['full_name', 'company', 'email', 'phone', 'rfc', 'tipo_persona', 'city', 'state', 'postal_code']),
-            ['source' => 'admin', 'status' => 'active', 'sin_correo' => $request->filled('email') ? 0 : 1, 'document_type' => '']
-        ));
-        $sub->setUserResolver(fn () => $request->user());
-        $sub->setLaravelSession($request->session());
-        app()->instance('request', $sub);
         try {
-            app(ClientManageController::class)->store($sub);
-        } finally {
-            app()->instance('request', $request);
-        }
-
-        $customer = Customer::where('id', '>', $maxId)->orderByDesc('id')->firstOrFail();
-        if ($request->filled('city') || $request->filled('postal_code') || $request->filled('state')) {
-            if (! $customer->customer_addresses()->exists()) {
-                $customer->customer_addresses()->create([
-                    'label' => 'fiscal', 'recipient_name' => trim($customer->first_name . ' ' . $customer->last_name),
-                    'phone' => $customer->phone, 'address_line1' => '', 'city' => $request->input('city'),
-                    'state' => $request->input('state'), 'postal_code' => $request->input('postal_code'),
-                    'country' => 'México', 'is_default' => true,
-                ]);
-            }
+            $customer = app(ClientV2Form::class)->create([
+                'name' => $request->input('full_name'), 'company' => $request->input('company'), 'email' => $request->input('email'),
+                'phone' => $request->input('phone'), 'rfc' => $request->input('rfc'), 'tipo' => $request->input('tipo_persona'),
+                'fCity' => $request->input('city'), 'fState' => $request->input('state'), 'fZip' => $request->input('postal_code'),
+                'src' => 'admin', 'status' => 'active',
+            ]);
+        } catch (ValidationException $e) {
+            // La ventana de la ayuda usa los nombres de campo del alta clásica.
+            $names = ['name' => 'full_name', 'tipo' => 'tipo_persona', 'fCity' => 'city', 'fState' => 'state', 'fZip' => 'postal_code'];
+            throw ValidationException::withMessages(collect($e->errors())->mapWithKeys(fn ($m, $k) => [$names[$k] ?? $k => $m])->all());
         }
 
         return response()->json(['row' => array_merge(DocumentController::customerChip($customer), ['status' => 'Activo'])], 201);

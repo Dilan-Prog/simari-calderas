@@ -9,9 +9,9 @@
             <div class="clf-sec__head"><span class="clf-sec__t">Información personal</span></div>
             <div class="clf-form">
                 @include('admin.clients-v2.ficha._field', ['k' => 'name', 'l' => 'Nombre completo', 'req' => true])
-                @include('admin.clients-v2.ficha._field', ['k' => 'company', 'l' => 'Empresa', 'req' => true])
+                @include('admin.clients-v2.ficha._field', ['k' => 'company', 'l' => 'Empresa'])
                 @include('admin.clients-v2.ficha._field', ['k' => 'email', 'l' => 'Email'])
-                @include('admin.clients-v2.ficha._field', ['k' => 'phone', 'l' => 'Teléfono', 'req' => true])
+                @include('admin.clients-v2.ficha._field', ['k' => 'phone', 'l' => 'Teléfono'])
                 @include('admin.clients-v2.ficha._field', ['k' => 'wa', 'l' => 'WhatsApp', 'hint' => 'Vacío = el mismo que el teléfono'])
                 @include('admin.clients-v2.ficha._field', ['k' => 'rfc', 'l' => 'RFC', 'mono' => true])
                 @include('admin.clients-v2.ficha._field', ['k' => 'tipo', 'l' => 'Tipo de persona', 'type' => 'f4', 'opts' => ClientCatalogs::TIPO_PERSONA, 'placeholder' => 'Seleccionar…'])

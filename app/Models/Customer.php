@@ -175,6 +175,13 @@ class Customer extends Authenticatable
      */
     protected static function booted(): void
     {
+        // Solo el nombre es indispensable para dar de alta un cliente. Estas columnas son NOT NULL: sin dato se guarda ''.
+        static::saving(function (Customer $customer) {
+            foreach (['last_name', 'phone', 'company', 'document_type'] as $k) {
+                $customer->{$k} ??= '';
+            }
+        });
+
         static::saved(function (Customer $customer) {
             if (!$customer->wasRecentlyCreated && !$customer->wasChanged(['first_name', 'last_name', 'email', 'phone'])) {
                 return;

@@ -142,7 +142,7 @@ class CustomerEmailVsPortalMemberTest extends TestCase
         $customer = app(LeadService::class)->convertToCustomer($lead);
 
         $this->assertNotSame(self::TAKEN, $customer->email);
-        $this->assertStringEndsWith('@lead.invalid', $customer->email);
+        $this->assertNull($customer->email);
     }
 
     public function test_el_registro_desde_un_negocio_no_asigna_el_correo_de_un_usuario_del_portal(): void

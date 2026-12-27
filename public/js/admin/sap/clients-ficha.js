@@ -21,7 +21,7 @@
     var TAB_ORDER = Object.keys(C.tabNames || {});
     var FIELDS = Object.keys(C.tabOf || {});
     var F4 = ['tipo', 'doc', 'src', 'status', 'tags'];
-    var REQ = { name: 1, company: 1, phone: 1, src: 1, status: 1 };
+    var REQ = { name: 1, src: 1, status: 1 };
 
     function f4w(k) { return form && form.querySelector('[data-sap-f4][data-name="' + k + '"]'); }
     function fieldBox(k) { return form && form.querySelector('.clf-f[data-field="' + k + '"]'); }
@@ -84,9 +84,8 @@
         var e = [];
         var add = function (k, msg) { e.push({ k: k, tab: C.tabOf[k], msg: msg }); };
         if (!v.name.trim()) add('name', 'El nombre completo es obligatorio.');
-        if (!v.company.trim()) add('company', 'La empresa es obligatoria.');
         if (v.email.trim() && !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(v.email.trim())) add('email', 'El correo no es válido: falta el dominio completo (ej. @empresa.com.mx).');
-        if (v.phone.replace(/\D/g, '').length < 10) add('phone', 'El teléfono es obligatorio y debe tener 10 dígitos.');
+        if (v.phone.trim() && v.phone.replace(/\D/g, '').length < 10) add('phone', 'El teléfono debe tener 10 dígitos.');
         if (v.rfc.trim() && !/^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/i.test(v.rfc.trim())) add('rfc', 'El RFC debe tener 12 (moral) o 13 (física) caracteres.');
         if (!v.src) add('src', 'Indica cómo nos conoció el cliente.');
         if (!v.status) add('status', 'Estado del cliente es obligatorio.');
@@ -168,7 +167,7 @@
 
     function paintHeader(v) {
         var set = function (id, t) { var el = $(id); if (el) el.textContent = t; };
-        set('clfHeadTitle', v.company.trim() || 'Nuevo cliente');
+        set('clfHeadTitle', v.company.trim() || v.name.trim() || 'Nuevo cliente');
         set('clfHeadRfc', v.rfc.trim().toUpperCase() || '—');
         set('clfHeadName', v.name.trim() || '—');
         set('clfHeadPhone', v.phone.trim() || '—');
