@@ -4,20 +4,19 @@ namespace App\Http\Controllers\Backend;
 
 use App\Exports\ReportExport;
 use App\Http\Controllers\Controller;
-use App\Models\Cart;
 use App\Models\Delivery;
 use App\Models\StoreOrder;
-use App\Models\StoreOrderStatusLog;
 use App\Models\User;
 use App\Models\UserColumnPreference;
+use App\Services\StoreOrders\StoreOrderStatusService;
 use App\Support\ShipmentStatus;
 use App\Support\StoreOrderStatus;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use InvalidArgumentException;
 use Maatwebsite\Excel\Excel as ExcelFormat;
 use Maatwebsite\Excel\Facades\Excel;
 
@@ -27,11 +26,6 @@ use Maatwebsite\Excel\Facades\Excel;
  */
 class StoreOrderController extends Controller
 {
-    // Estatus que cuentan como "pagada" para KPIs (index()) y para disparar
-    // la conversión de Google Ads una sola vez (updateStatus()) -- una sola
-    // fuente de verdad para no desincronizar ambos usos.
-    private const PAGADAS_STATUSES = ['pagado', 'en_preparacion', 'enviado', 'entregado'];
-
     public function index(Request $request): View
     {
         // Una sola query agrupada para KPIs y contadores de tabs — evita
@@ -44,7 +38,7 @@ class StoreOrderController extends Controller
         $countFor = fn (string $status) => (int) ($byStatus[$status]->c ?? 0);
         $sumFor = fn (string $status) => (float) ($byStatus[$status]->s ?? 0);
 
-        $pagadasStatuses = self::PAGADAS_STATUSES;
+        $pagadasStatuses = StoreOrderStatusService::PAGADAS;
 
         $kpis = [
             'total' => [
@@ -136,51 +130,12 @@ class StoreOrderController extends Controller
             return back()->withErrors(['note' => 'Explica en una nota interna por qué se retrocede el estatus.'])->withInput();
         }
 
-        // Guard de idempotencia: la conversión "Compra" solo se crea la
-        // PRIMERA vez que la orden entra al conjunto de estatus "pagada" (si
-        // el estatus anterior ya estaba ahí, ej. pagado -> en_preparacion, no
-        // se duplica).
-        $enteringPagadas = !in_array($order->status, self::PAGADAS_STATUSES, true)
-            && in_array($validated['status'], self::PAGADAS_STATUSES, true);
-
-        DB::transaction(function () use ($order, $validated, $enteringPagadas) {
-            StoreOrderStatusLog::create([
-                'store_order_id'     => $order->id,
-                'from_status'        => $order->status,
-                'to_status'          => $validated['status'],
-                'note'               => $validated['note'] ?? null,
-                'motivo'             => $validated['motivo'] ?? null,
-                'changed_by_user_id' => auth()->id(),
-            ]);
-
-            $order->update(['status' => $validated['status']]);
-
-            if ($enteringPagadas) {
-                $adVisit = Cart::where('converted_to_store_order_id', $order->id)->first()?->adVisit;
-
-                // Solo crea la fila de conversión si de verdad hay algo que
-                // reportar a Google Ads (gclid o wbraid) -- de lo contrario
-                // toda orden pagada, con o sin origen publicitario, ensuciaría
-                // google_conversions con filas sin identificador útil.
-                if ($adVisit && ($adVisit->gclid || $adVisit->wbraid)) {
-                    try {
-                        \App\Models\GoogleConversion::create([
-                            'gclid'            => $adVisit->gclid,
-                            'wbraid'           => $adVisit->wbraid,
-                            'conversion_name'  => 'Compra',
-                            'conversion_value' => $order->total,
-                            'currency_code'    => $order->currency ?? 'MXN',
-                            'conversion_time'  => now(),
-                            'order_id'         => $order->order_number,
-                            'status'           => 'stored',
-                        ]);
-                    } catch (\Throwable $e) {
-                        // silencioso a propósito -- no debe tronar el flujo
-                        // real de actualizar el estatus de la orden.
-                    }
-                }
-            }
-        });
+        // Reglas, bitácora y conversión de Google Ads compartidas con la vista SAP (StoreOrdersV2).
+        try {
+            app(StoreOrderStatusService::class)->change($order, $validated['status'], $validated['motivo'] ?? null, $validated['note'] ?? null, auth()->id());
+        } catch (InvalidArgumentException $e) {
+            return back()->withErrors([[2 => 'motivo', 3 => 'note'][$e->getCode()] ?? 'status' => $e->getMessage()])->withInput();
+        }
 
         return back()->with('success', 'Estatus de la orden actualizado.');
     }

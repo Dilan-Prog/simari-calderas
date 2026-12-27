@@ -7,6 +7,9 @@
     <link rel="stylesheet" href="{{ asset('css/admin/sap/products-list.css') }}?v={{ @filemtime(public_path('css/admin/sap/products-list.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/admin/sap/payables-list.css') }}?v={{ @filemtime(public_path('css/admin/sap/payables-list.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/admin/sap/logistics.css') }}?v={{ @filemtime(public_path('css/admin/sap/logistics.css')) }}">
+    @foreach ($page['styles'] ?? [] as $css)
+        <link rel="stylesheet" href="{{ asset($css) }}?v={{ @filemtime(public_path($css)) }}">
+    @endforeach
 @endpush
 
 @php
@@ -172,5 +175,8 @@
 @push('scripts')
     <script src="{{ asset('js/admin/sap/sap-grid.js') }}?v={{ @filemtime(public_path('js/admin/sap/sap-grid.js')) }}"></script>
     <script src="{{ asset('js/admin/sap/logistics-delete.js') }}?v={{ @filemtime(public_path('js/admin/sap/logistics-delete.js')) }}"></script>
+    @foreach ($page['scripts'] ?? [] as $js)
+        <script src="{{ asset($js) }}?v={{ @filemtime(public_path($js)) }}"></script>
+    @endforeach
     <script src="{{ asset('js/admin/sap/logistics-list.js') }}?v={{ @filemtime(public_path('js/admin/sap/logistics-list.js')) }}"></script>
 @endpush

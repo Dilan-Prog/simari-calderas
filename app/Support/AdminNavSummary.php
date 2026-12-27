@@ -194,26 +194,26 @@ class AdminNavSummary
         ];
     }
 
+    /** Órdenes de la tienda (store_orders); la tabla «orders» es un resto sin uso. */
     private function orders(User $user): array
     {
-        if (!Schema::hasTable('orders')) {
+        if (!Schema::hasTable('store_orders')) {
             return [];
         }
-        $done = ['delivered', 'completed', 'cancelled', 'canceled', 'refunded', 'shipped', 'entregado', 'cancelado', 'enviado'];
+        $month = fn () => DB::table('store_orders')->where('created_at', '>=', now()->startOfMonth());
 
         return [
             'figures' => [
-                $this->fig('Órdenes hoy', $this->n(DB::table('orders')->where('created_at', '>=', now()->startOfDay())->count())),
-                $this->fig('Por atender', $this->n(DB::table('orders')->whereNotIn('status', $done)->count()), 'warn'),
-                $this->fig('Ventas del mes', $this->money(DB::table('orders')->where('created_at', '>=', now()->startOfMonth())
-                    ->whereNotIn('status', ['cancelled', 'canceled', 'cancelado', 'refunded'])->sum('total')), 'ok'),
-                $this->fig('Órdenes del mes', $this->n(DB::table('orders')->where('created_at', '>=', now()->startOfMonth())->count())),
+                $this->fig('Órdenes hoy', $this->n(DB::table('store_orders')->where('created_at', '>=', now()->startOfDay())->count())),
+                $this->fig('Por surtir', $this->n(DB::table('store_orders')->whereIn('status', ['pagado', 'en_preparacion'])->count()), 'warn'),
+                $this->fig('Ventas del mes', $this->money($month()->whereIn('status', \App\Services\StoreOrders\StoreOrderStatusService::PAGADAS)->sum('total')), 'ok'),
+                $this->fig('Órdenes del mes', $this->n($month()->count())),
             ],
-            'latest' => DB::table('orders')->orderByDesc('created_at')->limit(3)->get(['id', 'order_number', 'total', 'status', 'created_at'])
+            'latest' => DB::table('store_orders')->orderByDesc('created_at')->limit(3)->get(['id', 'order_number', 'total', 'status', 'created_at'])
                 ->map(fn ($r) => [
-                    'label' => 'Orden ' . ($r->order_number ?: '#' . $r->id),
-                    'meta'  => $this->money($r->total) . ' · ' . $r->status . ' · ' . $this->ago($r->created_at),
-                    'url'   => $this->link('admin.orders.show', ['order' => $r->id]),
+                    'label' => 'Orden ' . $r->order_number,
+                    'meta'  => $this->money($r->total) . ' · ' . \App\Services\StoreOrders\StoreOrderStatusService::label($r->status) . ' · ' . $this->ago($r->created_at),
+                    'url'   => $this->link('admin.store-orders-v2.show', ['order' => $r->id]),
                 ])->all(),
         ];
     }

@@ -1,0 +1,28 @@
+/* Órdenes v2 y Correos de pedidos v2 (Ecommerce-orders*.dc.html): mosaicos del Resumen y diálogo «Cambiar estatus». */
+.sto-tiles { flex: 1 1 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.sto-tile { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 8px 12px; text-align: left; background: #fff; border: 1px solid #e6e8eb; border-radius: 10px; font-family: Inter, sans-serif; cursor: pointer; }
+.sto-tile:hover { border-color: #f97316; }
+.sto-tile:focus-visible, .sto-opt:focus-within { outline: 2px solid #c2410c; outline-offset: 1px; }
+.sto-tile__l { font-size: 11px; font-weight: 700; color: #6b7280; }
+.sto-tile__v { font-size: 15px; font-weight: 800; color: #17191c; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sto-tile__d { font-size: 11.5px; color: #6b7280; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sto-err { font-size: 11.5px; color: #b91c1c; }
+
+.sto-dlg { display: flex; flex-direction: column; gap: 8px; }
+.sto-opts { display: flex; flex-direction: column; gap: 4px; border: 0; margin: 0; padding: 0; min-width: 0; }
+.sto-opt { display: grid; grid-template-columns: 16px 8px minmax(0, 1fr); align-items: start; column-gap: 9px; padding: 6px 10px; border: 1px solid #e6e8eb; border-radius: 8px; cursor: pointer; }
+.sto-opt:hover { border-color: #f97316; }
+.sto-opt.is-on { border-color: #c2410c; background: #fff7f1; }
+.sto-opt.is-off { cursor: not-allowed; background: #f8f9fa; border-color: #eef0f2; }
+.sto-opt input { margin: 2px 0 0; accent-color: #c2410c; }
+.sto-opt__dot { width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; }
+.sto-opt__t { display: block; font-size: 13px; font-weight: 700; color: #17191c; }
+.sto-opt__d { display: block; font-size: 12px; color: #4b5563; }
+.sto-opt.is-off .sto-opt__t, .sto-opt.is-off .sto-opt__d { color: #6b7280; }
+.sto-warn { margin: 0; padding: 7px 10px; border-radius: 8px; background: #fef3c7; color: #854d0e; font-size: 12.5px; }
+.sto-info { margin: 0; font-size: 12.5px; color: #4b5563; }
+.sto-prev { width: 100%; height: min(68vh, 640px); border: 1px solid #e6e8eb; border-radius: 8px; background: #fff; }
+.sto-tokens { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 10px; }
+.sto-tokens button { height: 24px; padding: 0 8px; border: 1px solid #d4d7dc; border-radius: 6px; background: #fff; color: #17191c; font: 600 11.5px ui-monospace, Menlo, monospace; cursor: pointer; }
+.sto-tokens button:hover { border-color: #f97316; }
+@media print { .sto-tiles, .sto-tokens { display: none; } }

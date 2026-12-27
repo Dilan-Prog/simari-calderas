@@ -50,7 +50,7 @@ class ShipmentCatalog
     public static function sourceUrl(Shipment $s): ?string
     {
         if ($s->store_order_id) {
-            return route('admin.orders.show', $s->store_order_id);
+            return route('admin.store-orders-v2.show', $s->store_order_id);
         }
         if ($s->shippable_type === 'sales_order' && $s->shippable_id) {
             return route('admin.sales-orders.show', $s->shippable_id);

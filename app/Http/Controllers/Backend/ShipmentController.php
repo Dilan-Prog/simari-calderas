@@ -7,16 +7,15 @@ use App\Exports\ReportExport;
 use App\Http\Controllers\Controller;
 use App\Models\Delivery;
 use App\Models\Shipment;
-use App\Models\ShipmentStatusLog;
 use App\Models\StoreOrder;
 use App\Models\UserColumnPreference;
 use App\Services\Logistics\ShipmentStatusService;
+use App\Services\StoreOrders\StoreOrderShipmentService;
 use App\Support\ShipmentStatus;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Maatwebsite\Excel\Excel as ExcelFormat;
 use Maatwebsite\Excel\Facades\Excel;
@@ -97,35 +96,13 @@ class ShipmentController extends Controller
 
         // Strip-then-measure no se expresa limpio como regla de validación
         // declarativa, se hace en código.
-        if (mb_strlen(str_replace(' ', '', $validated['guia'])) < 8) {
+        if (! StoreOrderShipmentService::guiaOk($validated['guia'])) {
             return back()
                 ->withErrors(['guia' => 'La guía debe tener al menos 8 caracteres (sin contar espacios).'])
                 ->withInput();
         }
 
-        DB::transaction(function () use ($validated, $order) {
-            $shipment = Shipment::create([
-                'store_order_id'         => $order->id,
-                'carrier_id'             => $validated['carrier_id'] ?? null,
-                'guia'                   => $validated['guia'],
-                'status'                 => 'preparando',
-                'fecha_envio'            => $validated['fecha_envio'],
-                'eta'                    => $validated['eta'] ?? null,
-                'bultos'                 => $validated['bultos'],
-                'peso'                   => $validated['peso'] ?? null,
-                'costo'                  => $validated['costo'] ?? null,
-                'authorized_by_user_id'  => $validated['authorized_by_user_id'] ?? null,
-                'created_by_user_id'     => auth()->id(),
-            ]);
-
-            ShipmentStatusLog::create([
-                'shipment_id'        => $shipment->id,
-                'from_status'        => null,
-                'to_status'          => 'preparando',
-                'note'               => 'Envío registrado',
-                'changed_by_user_id' => auth()->id(),
-            ]);
-        });
+        app(StoreOrderShipmentService::class)->register($order, $validated, auth()->id());
 
         if ($request->boolean('avanzar')) {
             (new AdvanceStoreOrderStatus)($order, 'enviado', 'Avance automático por registro de envío');

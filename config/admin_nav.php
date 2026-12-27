@@ -83,12 +83,15 @@ return [
                     'summary' => 'Bloques de la página de inicio del sitio: slider, banners y destacados.'],
                 ['key' => 'orders', 'label' => 'Órdenes', 'icon' => 'receipt', 'permission' => 'orders', 'route' => 'admin.orders.index',
                     'summary' => 'Pedidos de la tienda en línea: pago, surtido, envío y facturación.',
+                    // Aprobado el 26 dic 2026: vista SAP (sin la etiqueta «Pendiente» en Directorios).
+                    'sap' => ['switch' => [\App\Support\SapNav::class, 'enabled'], 'route' => 'admin.store-orders-v2.index'],
                     'actions' => [
                         ['key' => 'export', 'route' => 'admin.orders.export'],
                     ],
                     'children' => [
                         ['key' => 'order-emails', 'label' => 'Correos de pedidos', 'icon' => 'mail', 'permission' => 'orders', 'route' => 'admin.order-emails.index',
-                            'summary' => 'Plantillas de los correos que recibe el cliente en cada paso de su pedido.'],
+                            'summary' => 'Plantillas de los correos que recibe el cliente en cada paso de su pedido.',
+                        'sap' => ['switch' => [\App\Support\SapNav::class, 'enabled'], 'route' => 'admin.order-emails-v2.index']],
                     ]],
                 ['key' => 'abandoned-carts', 'label' => 'Carritos Abandonados', 'icon' => 'shopping-basket', 'permission' => 'abandoned-carts', 'route' => 'admin.abandoned-carts.index',
                     'summary' => 'Carritos que se quedaron sin pagar, para darles seguimiento.'],

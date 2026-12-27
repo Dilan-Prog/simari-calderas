@@ -120,6 +120,17 @@ class StoreOrderMailService
         ];
     }
 
+    /** Guarda un ajuste order_emails.* (grupo «integraciones»: no se lista en Configuración del Sitio). */
+    public function saveSetting(string $key, mixed $value, string $type = 'string', ?int $userId = null): void
+    {
+        Setting::updateOrCreate(['key' => 'order_emails.' . $key], [
+            'value'              => is_bool($value) ? ($value ? '1' : '0') : $value,
+            'type'               => $type,
+            'group_name'         => 'integraciones',
+            'updated_by_user_id' => $userId,
+        ]);
+    }
+
     public function footer(): string
     {
         return trim((string) Setting::get('order_emails.footer', ''));
@@ -240,7 +251,7 @@ class StoreOrderMailService
      * @param  array<int,string>  $recipients
      * @return string asunto con el que salió
      */
-    private function deliverStaff(StoreOrder $order, array $recipients): string
+    private function deliverStaff(StoreOrder $order, array $recipients, string $subjectPrefix = ''): string
     {
         if ($problem = $this->mail->smtpProblem()) {
             throw new RuntimeException($problem);
@@ -248,6 +259,7 @@ class StoreOrderMailService
 
         $sender = $this->mail->sender();
         $data = $this->staffViewData($order);
+        $data['subject'] = $subjectPrefix . $data['subject'];
 
         $replyTo = strtolower(trim((string) $order->contact_email));
         $mailable = new StaffNewOrderMail(
@@ -348,6 +360,12 @@ class StoreOrderMailService
      */
     public function sendSample(string $event, string $to): void
     {
+        if ($event === self::STAFF_EVENT) {
+            $this->deliverStaff($this->sampleOrder(), [$to], '[PRUEBA] ');
+
+            return;
+        }
+
         $this->deliver($this->sampleOrder($event), $event, $to, '[PRUEBA] ');
     }
 
@@ -389,13 +407,13 @@ class StoreOrderMailService
     // ── Contenido ────────────────────────────────────────────────────────
 
     /** @return array<string,mixed> lo que consumen la vista emails.store-order y StoreOrderMail */
-    public function viewData(StoreOrder $order, string $event, ?string $template = null): array
+    public function viewData(StoreOrder $order, string $event, ?string $template = null, array $draft = []): array
     {
         if ($order->exists) {
             $order->loadMissing(['items', 'paymentMethod', 'shipment.carrier']);
         }
 
-        $settings = $this->eventSettings($event);
+        $settings = $draft + $this->eventSettings($event); // $draft = textos sin guardar (vista previa)
         $shipment = $order->shipment;
         $tracking = $event === 'shipped' ? $this->tracking($shipment) : null;
 

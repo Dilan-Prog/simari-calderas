@@ -227,8 +227,8 @@ class ListController extends Controller
 
     public static function orderUrl(ProductReview $r): ?string
     {
-        if ($r->order_type === 'store' && Route::has('admin.orders.show')) {
-            return route('admin.orders.show', $r->order_id);
+        if ($r->order_type === 'store' && Route::has('admin.store-orders-v2.show')) {
+            return route('admin.store-orders-v2.show', $r->order_id);
         }
         if ($r->order_type === 'sales' && Route::has('admin.orders-v2.show')) {
             return route('admin.orders-v2.show', $r->order_id);
