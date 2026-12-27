@@ -6,6 +6,7 @@ use App\Http\Controllers\Frontend\Shop\CatalogController;
 use App\Http\Controllers\Frontend\Shop\CheckoutController;
 use App\Http\Controllers\Frontend\Shop\CollectionController as ShopCollectionController;
 use App\Http\Controllers\Frontend\Shop\AboutController;
+use App\Http\Controllers\Frontend\Shop\BlogController;
 use App\Http\Controllers\Frontend\Shop\BrochureController;
 use App\Http\Controllers\Frontend\Shop\LegalController;
 use App\Http\Controllers\Frontend\Shop\MercadoPagoCheckoutController;
@@ -146,6 +147,10 @@ Route::controller(BrochureController::class)->prefix('folletos')->name('folletos
     Route::get('/{slug}/pdf', 'pdf')->middleware('throttle:20,1')->name('pdf');
     Route::get('/{slug}', 'index')->name('show');
 });
+
+// Blog público: solo artículos publicados con fecha <= ahora; sin ninguno, /blog responde 404. Panel: routes/erp/blog-v2.php.
+Route::get('/blog', [BlogController::class, 'index'])->name('blog.index');
+Route::get('/blog/{slug}', [BlogController::class, 'show'])->name('blog.show');
 
 // Aviso de Privacidad / Términos y Condiciones — únicas 2 páginas del sitio
 // viejo que sobreviven, migradas a shop porque el footer y el registro de

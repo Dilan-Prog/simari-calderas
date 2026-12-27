@@ -20,7 +20,7 @@ class CatalogController extends Controller
         $sections = HomeSection::where('page', 'home')
             ->where('is_active', true)
             ->orderBy('sort_order')
-            ->with('slides')
+            ->with(['slides' => fn ($q) => $q->where('is_active', true)]) // un slide desactivado sale de la rotación
             ->get();
 
         return view('frontend.shop.home.index', compact('sections'));

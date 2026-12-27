@@ -1,0 +1,20 @@
+/* Menús v2 — árbol de elementos de las fichas y arrastre por el número de fila en la hoja de elementos. Prefijo mnx-. */
+.mnx-tree .mnx-tree { margin-left: 30px; border-left: 2px solid #eef0f2; }
+.mnx-node[draggable="true"] > .lgx-list__i { cursor: grab; }
+.mnx-node.is-drag { opacity: .45; }
+.mnx-target { flex: 0 0 auto; min-width: 96px; font-size: 12px; color: #6b7280; }
+.mnx-acts { display: inline-flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.mnx-acts .lgx-btn { margin-left: 0; text-decoration: none; }
+.mnx-node .is-off .pyf-lnk { color: #6b7280; }
+.mnx-row-issue .lgx-c-dest { color: #b91c1c; }
+.mnx-can-drag th[data-rh] { cursor: grab; }
+.mnx-dragging, .mnx-dragging * { cursor: grabbing !important; user-select: none; }
+.mnx-line { position: fixed; z-index: 60; height: 3px; border-radius: 2px; background: #c2410c; pointer-events: none; }
+.mnx-line.is-no { background: #b91c1c; opacity: .45; }
+@media (max-width: 700px) {
+    .pyf-sec__h:has(.mnx-acts) { flex-wrap: wrap; height: auto; }
+    .mnx-acts { margin-left: 0; }
+    .mnx-target { display: none; }
+    .mnx-node .lgx-list__i { flex-wrap: wrap; }
+    .mnx-node .lgx-list__m { flex-basis: 60%; }
+}

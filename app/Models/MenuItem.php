@@ -2,10 +2,18 @@
 
 namespace App\Models;
 
+use App\Traits\LogsActivity;
 use Illuminate\Database\Eloquent\Model;
 
 class MenuItem extends Model
 {
+    use LogsActivity;
+
+    protected static function logEntityType(): string
+    {
+        return 'menu_item';
+    }
+
     protected $fillable = [
         'menu_id', 'parent_id', 'title', 'url', 'target',
         'sort_order', 'is_active', 'linked_entity_type', 'linked_entity_id',

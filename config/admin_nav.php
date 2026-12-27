@@ -80,7 +80,9 @@ return [
                     'sap' => ['switch' => [\App\Support\SapNav::class, 'enabled'], 'route' => 'admin.gallery-v2.index'],
                     'actions' => [['key' => 'create', 'route' => 'admin.gallery-v2.create', 'permission' => ['gallery', 'create']]]],
                 ['key' => 'home-sections', 'label' => 'Inicio - Secciones', 'icon' => 'layout-template', 'permission' => 'home-sections', 'route' => 'admin.home-sections.index',
-                    'summary' => 'Bloques de la página de inicio del sitio: slider, banners y destacados.'],
+                    'summary' => 'Bloques de la página de inicio del sitio: slider, banners y destacados.',
+                    // Aprobado el 27 dic 2026: vista SAP (Menús, Inicio - Secciones y Blog).
+                    'sap' => ['switch' => [\App\Support\SapNav::class, 'enabled'], 'route' => 'admin.home-sections-v2.index', 'actions' => [['key' => 'create', 'route' => 'admin.home-sections-v2.create', 'permission' => ['home-sections', 'create']]]]],
                 ['key' => 'orders', 'label' => 'Órdenes', 'icon' => 'receipt', 'permission' => 'orders', 'route' => 'admin.orders.index',
                     'summary' => 'Pedidos de la tienda en línea: pago, surtido, envío y facturación.',
                     // Aprobado el 26 dic 2026: vista SAP (sin la etiqueta «Pendiente» en Directorios).
@@ -104,9 +106,10 @@ return [
                     'sap' => ['switch' => [\App\Support\SapNav::class, 'enabled'], 'route' => 'admin.shipping-rules-v2.index', 'actions' => [['key' => 'create', 'route' => 'admin.shipping-rules-v2.create', 'permission' => ['shipping-rules', 'create']]]]],
                 ['key' => 'menus', 'label' => 'Menús', 'icon' => 'menu', 'permission' => 'menu', 'route' => 'admin.menus.index',
                     'summary' => 'Menús de navegación del sitio público.',
-                    'actions' => [
-                        ['key' => 'create', 'route' => 'admin.menus.create'],
-                    ]],
+                    'sap' => ['switch' => [\App\Support\SapNav::class, 'enabled'], 'route' => 'admin.menus-v2.index', 'actions' => [['key' => 'create', 'route' => 'admin.menus-v2.create', 'permission' => ['menu', 'create']]]]],
+                ['key' => 'blog', 'label' => 'Blog', 'icon' => 'newspaper', 'permission' => 'blog', 'route' => 'admin.blog-v2.index',
+                    'summary' => 'Artículos del blog público, con productos relacionados y SEO.',
+                    'sap' => ['switch' => [\App\Support\SapNav::class, 'enabled'], 'route' => 'admin.blog-v2.index', 'actions' => [['key' => 'create', 'route' => 'admin.blog-v2.create', 'permission' => ['blog', 'create']]]]],
                 ['key' => 'integrations', 'label' => 'Integraciones', 'icon' => 'plug', 'permission' => 'settings', 'route' => 'admin.integrations.index',
                     'summary' => 'Conexiones con servicios externos: Mercado Pago, correo, WhatsApp, webhooks y API.',
                     'sap' => ['switch' => [\App\Support\SapNav::class, 'enabled'], 'route' => 'admin.integrations-v2.index']],

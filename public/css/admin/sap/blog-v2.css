@@ -1,0 +1,22 @@
+/* Blog v2 — editor del cuerpo (Quill) y lupas dentro de la ficha. Prefijo blx-. */
+.blx-f4 { margin: 0; }
+.blx-editor { border: 1px solid #d4d7dc; border-radius: 8px; background: #fff; overflow: visible; }
+.blx-editor .ql-toolbar.ql-snow { position: sticky; top: 0; z-index: 3; border: 0; border-bottom: 1px solid #e6e8eb; border-radius: 8px 8px 0 0; background: #f8f9fa; padding: 5px 8px; }
+.blx-editor .ql-container.ql-snow { border: 0; font: 14px/1.6 Inter, sans-serif; }
+.blx-editor .ql-editor { min-height: 300px; max-height: 60vh; }
+.blx-editor .ql-editor.ql-blank::before { font-style: normal; color: #6b7280; }
+.blx-editor .ql-snow.ql-toolbar button:hover, .blx-editor .ql-snow.ql-toolbar button.ql-active { color: #c2410c; }
+.blx-editor .ql-snow.ql-toolbar button:hover .ql-stroke, .blx-editor .ql-snow.ql-toolbar button.ql-active .ql-stroke { stroke: #c2410c; }
+.blx-editor .ql-snow.ql-toolbar button:hover .ql-fill, .blx-editor .ql-snow.ql-toolbar button.ql-active .ql-fill { fill: #c2410c; }
+.blx-editor .ql-toolbar button:focus-visible { outline: 2px solid #c2410c; outline-offset: 1px; }
+.blx-editor .ql-tooltip { z-index: 5; }
+.blx-editor .ql-snow .ql-tooltip::before { content: "Enlace:"; }
+.blx-editor .ql-snow .ql-tooltip[data-mode=link]::before { content: "Escribe el enlace:"; }
+.blx-editor .ql-snow .ql-tooltip a.ql-action::after { content: "Editar"; }
+.blx-editor .ql-snow .ql-tooltip.ql-editing a.ql-action::after { content: "Guardar"; }
+.blx-editor .ql-snow .ql-tooltip a.ql-remove::before { content: "Quitar"; }
+.pyf-fld.is-err .blx-editor, .pyf-fld.is-err .blx-f4 .sap-f4__control { outline: 2px solid #b91c1c; }
+.blx-body.ql-editor { height: auto; max-height: 60vh; border: 1px solid #e6e8eb; border-radius: 8px; background: #fafbfc; font: 14px/1.6 Inter, sans-serif; }
+.blx-editor img, .blx-body img { max-width: 100%; height: auto; }
+.blx-n { min-width: 16px; font-size: 12px; color: #6b7280; text-align: right; }
+@media print { .blx-body.ql-editor { max-height: none; } }

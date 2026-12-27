@@ -135,8 +135,8 @@ class SectionProducts
         $query->discontinuedLast();
 
         match ($sort) {
-            'price_asc'    => $query->orderBy("$table.base_price"),
-            'price_desc'   => $query->orderByDesc("$table.base_price"),
+            'price_asc'    => $query->orderBy("$table.price"),
+            'price_desc'   => $query->orderByDesc("$table.price"),
             // Subconsulta (no join) para no chocar con el pivote de las
             // colecciones manuales; sin fila de ventas = 0 (NULL queda al final).
             'best_selling' => $query->orderByDesc(

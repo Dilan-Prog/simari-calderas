@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Frontend;
 
 use App\Http\Controllers\Controller;
+use App\Models\BlogPost;
 use App\Models\Category;
 use App\Models\Collection;
 use App\Models\Products;
@@ -83,6 +84,16 @@ class SitemapController extends Controller
                     ->setChangeFrequency('weekly')
                     ->setLastModificationDate($page->updated_at ?? now())
             );
+        }
+
+        // Blog: solo lo que ya es público (App\Models\BlogPost::scopePublic). Sin artículos, /blog es 404 y no se lista.
+        $posts = BlogPost::ready() ? BlogPost::public()->orderByDesc('published_at')->get(['slug', 'published_at', 'updated_at']) : collect();
+        $modified = fn (BlogPost $p) => $p->updated_at > $p->published_at ? $p->updated_at : $p->published_at;
+        if ($posts->isNotEmpty()) {
+            $sitemap->add(Url::create(route('blog.index'))->setPriority(0.6)->setChangeFrequency('weekly')->setLastModificationDate($posts->map($modified)->max()));
+        }
+        foreach ($posts as $post) {
+            $sitemap->add(Url::create(route('blog.show', $post->slug))->setPriority(0.6)->setChangeFrequency('monthly')->setLastModificationDate($modified($post)));
         }
 
         return $sitemap->toResponse(request());
