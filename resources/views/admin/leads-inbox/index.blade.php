@@ -28,6 +28,12 @@
         .lw-actions .lw-close-btn:hover { border-color: var(--erp-ink); }
         .lw-actions .lw-reopen-btn .lw-ic { color: var(--lw-ok-solid, #1f9d55); }
         /* Etiquetas del lead en la lista + filtro por etiqueta (x-erp.tag-chips / tag-picker). */
+        .lw-from-cust { font-size: 10.5px; font-weight: 700; color: #6b7280; white-space: nowrap; }
+        .lw-cust-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
+        .lw-cust-tags + .tp .tp-empty { display: none; }
+        .lw-auds { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+        .lw-auds li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+        .lw-auds a { font-weight: 600; color: inherit; overflow-wrap: anywhere; }
         .lw-row-tags { display: flex; margin-top: 3px; overflow: hidden; flex-wrap: nowrap; }
         .lw-chips .lw-tag-filter { appearance: none; -webkit-appearance: none; border: 0; max-width: 170px; padding-right: 22px; cursor: pointer; text-overflow: ellipsis;
             background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='3'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 8px center; }
@@ -424,8 +430,8 @@
                     @if (\App\Models\Lead::supportsMerge())
                         <a class="lw-chip {{ $activeChip === 'duplicados' ? 'is-on' : '' }}" href="{{ $inboxUrl(['chip' => 'duplicados'], ['lead']) }}" title="Leads con el mismo teléfono, correo o cliente que otro de esta bandeja">Duplicados <b>{{ $chipCounts['duplicados'] ?? 0 }}</b></a>
                     @endif
-                    {{-- Filtro por etiqueta (?tag=ID): solo etiquetas que usa algún lead. --}}
-                    @php $leadTagOptions = \App\Models\Tag::whereHas('leads')->orderBy('name')->get(['id', 'name', 'color']); $activeTag = (int) request('tag'); @endphp
+                    {{-- Filtro por etiqueta (?tag=ID): solo etiquetas que usa algún lead o su cliente. --}}
+                    @php $leadTagOptions = \App\Models\Tag::where(fn ($w) => $w->whereHas('leads')->orWhereHas('customers', fn ($c) => $c->whereIn('customers.id', \App\Models\Lead::whereNotNull('customer_id')->select('customer_id'))))->orderBy('name')->get(['id', 'name', 'color']); $activeTag = (int) request('tag'); @endphp
                     @if ($leadTagOptions->isNotEmpty() || $activeTag)
                         <select class="lw-chip lw-tag-filter {{ $activeTag ? 'is-on' : '' }}" aria-label="Filtrar por etiqueta" onchange="location.href = this.value">
                             <option value="{{ $inboxUrl([], ['tag', 'lead']) }}">Etiqueta: todas</option>
@@ -455,6 +461,7 @@
                                     @if ($unattended)<span class="lw-unread" title="Sin atender" aria-label="Sin atender"></span>@endif
                                 </span>
                                 @if ($l->relationLoaded('tags'))<x-erp.tag-chips class="lw-row-tags" :tags="$l->tags" :max="3" :key="'lead:' . $l->id" />@endif
+                                @if ($custTags = \App\Http\Controllers\Backend\LeadsV2\InboxDataController::customerTags($l))<x-erp.tag-chips class="lw-row-tags" :tags="$custTags" :max="3" />@endif
                                 <span class="lw-row-meta">
                                     <span class="hot-tag">Respondió{{ $l->reply_pending_at ? ' · ' . $l->reply_pending_at->diffForHumans(null, true, true) : '' }}</span>
                                     @if ($canCloseConv && $l->inbox_closed_at)<span class="lw-closed-tag" title="Conversación cerrada el {{ $l->inbox_closed_at->format('d/m/Y H:i') }}">Cerrada</span>@endif
@@ -802,7 +809,8 @@
                             <dt>Correo</dt>
                             <dd>{{ $selected->contact_email ?: '—' }} @if ($selected->contact_email)<a class="lw-mini" href="mailto:{{ $selected->contact_email }}" data-lw-mail-open>Escribir</a>@endif</dd>
                             <dt>Sitio web</dt>
-                            <dd>@if ($selected->contact_website)<a class="lw-mini" href="{{ $selected->contact_website }}" target="_blank" rel="noopener noreferrer">{{ preg_replace('#^https?://(www\.)?#i', '', rtrim($selected->contact_website, '/')) }}</a>@else —@endif</dd>
+                            @php $custWeb = $selected->contact_website ? null : optional($selected->customer)->website; @endphp
+                            <dd>@if ($custWeb){{ preg_replace('#^https?://(www\.)?#i', '', rtrim($custWeb, '/')) }} <span class="lw-from-cust">del cliente</span>@elseif ($selected->contact_website)<a class="lw-mini" href="{{ $selected->contact_website }}" target="_blank" rel="noopener noreferrer">{{ preg_replace('#^https?://(www\.)?#i', '', rtrim($selected->contact_website, '/')) }}</a>@else —@endif</dd>
                         </dl>
                         @php $lwMatches = \App\Http\Controllers\Backend\Crm\LeadContactLookupController::matchesFor($selected); @endphp
                         @if ($lwMatches)
@@ -957,6 +965,7 @@
                     </details>
 
                     @include('admin.leads-inbox.partials._lead_tags', ['lead' => $selected])
+                    @include('admin.leads-inbox.partials._lead_audiences', ['audiences' => $leadAudiences ?? null])
                     <details class="lw-card lw-sec" data-sec="lead" open>
                         <summary class="lw-sec-h"><h3>Lead</h3><span class="lw-sec-chev" aria-hidden="true"></span></summary>
                         <div class="lw-sec-b">
@@ -992,6 +1001,8 @@
                         <summary class="lw-sec-h"><h3>Origen</h3><span class="lw-sec-chev" aria-hidden="true"></span></summary>
                         <div class="lw-sec-b">
                         <dl class="lw-kv">
+                            @php $llego = $selected->channel_label ?: optional($selected->customer)->channel_label; @endphp
+                            <dt>Llegó por</dt><dd>{{ $llego ?: '—' }}@if ($llego && ! $selected->channel_label) <span class="lw-from-cust">del cliente</span>@endif</dd>
                             <dt>Fuente</dt><dd>{{ $selected->source_label }}@if ($selected->utm_source) · {{ $selected->utm_source }}@endif</dd>
                             <dt>Campaña</dt><dd>{{ $selected->utm_campaign ?: '—' }}</dd>
                             <dt>Palabra clave</dt><dd>{{ $selected->utm_term ?: '—' }}</dd>

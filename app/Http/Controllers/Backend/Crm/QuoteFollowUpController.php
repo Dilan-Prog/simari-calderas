@@ -33,7 +33,9 @@ class QuoteFollowUpController extends Controller
             ? 'Cotización ' . $quote->quote_number . ' en seguimiento'
                 . ($result['deal'] ? ' (negocio ' . $result['deal']->folio . ')' : ' (agrega al lead como cliente para crear el negocio)')
                 . '. Tarea creada para dentro de ' . QuoteFollowUpService::FOLLOW_UP_DAYS . ' días.'
-            : 'La cotización ' . $quote->quote_number . ' ya tenía seguimiento.';
+            : ($result['task']
+                ? 'Seguimiento de la cotización ' . $quote->quote_number . ' al día. Próximo recordatorio: ' . $result['task']->due_at->format('d/m/Y') . '.'
+                : 'La cotización ' . $quote->quote_number . ' ya tenía seguimiento.');
 
         if ($request->expectsJson()) {
             return response()->json(['message' => $msg, 'lead_url' => $url, 'created' => $result['created']]);

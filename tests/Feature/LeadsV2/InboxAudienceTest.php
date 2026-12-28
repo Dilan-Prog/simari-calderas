@@ -301,6 +301,29 @@ class InboxAudienceTest extends TestCase
         $this->assertSame(2, $expo->members()->count());
     }
 
+    public function test_la_bandeja_clasica_muestra_lo_del_cliente_ligado(): void
+    {
+        $admin = $this->makeAdmin();
+        $c = \App\Models\Customer::create(['first_name' => 'Ana', 'last_name' => 'Ruiz', 'email' => 'ana-' . uniqid() . '@ejemplo.test', 'company' => 'Clásica SA', 'status' => 'active']);
+        $c->forceFill(['channel' => 'recomendacion'])->save();
+        $tag = \App\Models\Tag::create(['name' => 'Solo del cliente', 'color' => '#16a34a']);
+        $c->tags()->attach($tag->id);
+        \App\Services\AudienceMembership::addCustomers($this->manual('Clientes_Clasica'), [$c->id], 'ficha_cliente', $admin);
+        $lead = $this->makeLead();
+        $lead->forceFill(['customer_id' => $c->id])->save();
+        $otro = $this->makeLead();
+
+        $html = $this->actingAs($admin)->get(route('admin.leads-inbox.index', ['clasica' => 1, 'lead' => $lead->id]))->assertOk()->getContent();
+        $this->assertStringContainsString('lw-cust-tags', substr($html, strpos($html, 'data-sec="etiquetas"')));
+        $this->assertMatchesRegularExpression('/Clientes_Clasica<\/a>.{0,60}del cliente/s', $html);
+        $this->assertMatchesRegularExpression('/Llegó por<\/dt><dd>Recomendación.{0,60}del cliente/s', $html);
+        $this->assertStringContainsString('tag=' . $tag->id, $html);
+
+        $html = $this->get(route('admin.leads-inbox.index', ['clasica' => 1, 'lead' => $otro->id]))->assertOk()->getContent();
+        $this->assertStringNotContainsString('Clientes_Clasica', $html);
+        $this->assertStringContainsString('Sin audiencias', $html);
+    }
+
     public function test_lead_audiences_need_the_same_permission(): void
     {
         $this->audOn();

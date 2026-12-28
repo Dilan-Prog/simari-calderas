@@ -133,7 +133,7 @@ class InboxDataController extends Controller
     }
 
     /** Etiquetas del cliente ligado que el lead no tiene: se leen de ahí, no se copian. */
-    private static function customerTags(Lead $l): array
+    public static function customerTags(Lead $l): array
     {
         return $l->customer_id && $l->customer
             ? $l->customer->tags->whereNotIn('id', $l->tags->pluck('id')->all())->map(fn (Tag $t) => ContactTags::payload($t))->values()->all()

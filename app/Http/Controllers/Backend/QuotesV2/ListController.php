@@ -107,7 +107,7 @@ class ListController extends Controller
 
         $quotes = $query->with(['createdBy:id,first_name,last_name,email', ...self::rowCustomer(), 'salesOrders:id,quote_id'])
             ->forPage($page, $perPage)->get();
-        $due = QuoteV2Presenter::taskDueByLead($quotes->pluck('lead_id')->filter()->unique()->values()->all());
+        $due = QuoteV2Presenter::taskDueByQuote($quotes->pluck('id')->all());
 
         return response()->json([
             'rows' => $quotes->map(fn ($q) => QuoteV2Presenter::row($q, $due))->values(),
@@ -145,7 +145,7 @@ class ListController extends Controller
         $quotes = $query->orderBy($sortCol, $dir)->orderBy('id', $dir)
             ->with(['createdBy:id,first_name,last_name,email', ...self::rowCustomer(), 'salesOrders:id,quote_id'])
             ->limit(20000)->get();
-        $due = QuoteV2Presenter::taskDueByLead($quotes->pluck('lead_id')->filter()->unique()->values()->all());
+        $due = QuoteV2Presenter::taskDueByQuote($quotes->pluck('id')->all());
         $follow = ['pending' => 'Pendiente', 'today' => 'Hoy', 'ok' => 'Al día', 'none' => '—'];
 
         $rows = $quotes->map(function ($q) use ($cols, $due, $follow) {
@@ -211,9 +211,8 @@ class ListController extends Controller
         } elseif ($kpi === 'with_followup') {
             $query->whereNotNull('lead_id');
         } elseif (in_array($kpi, ['pending', 'today', 'ok'], true)) {
-            // Mismas reglas que QuoteV2Presenter::followUp (columna Seguimiento): por la tarea abierta más próxima del lead.
-            $due = '(SELECT MIN(t.due_at) FROM tasks t WHERE t.taskable_type = ? AND t.taskable_id = quotes.lead_id AND t.status = ? AND t.due_at IS NOT NULL)';
-            $b = [\App\Models\Lead::class, 'open'];
+            // Mismas reglas que QuoteV2Presenter::followUp (columna Seguimiento).
+            [$due, $b] = QuoteV2Presenter::followUpDueSql();
             $today = today()->toDateString();
             if ($kpi === 'pending') {
                 $query->where(fn ($w) => $w->where(fn ($x) => $x->whereNull('lead_id')->where('status', 'sent'))

@@ -145,6 +145,7 @@ class LeadInboxController extends Controller
         $openTasks = collect();
         $wa = null;
         $emailCompose = null;
+        $leadAudiences = null; // null = sin permiso para ver audiencias (la sección no se muestra)
         $leadQuotes = null; // null = sin permiso para ver cotizaciones (la sección no se muestra)
         if ($selected && $request->filled('lead')) {
             // Abrir el lead desde un aviso: lo marca como leído y quita el resaltado de "respuesta pendiente".
@@ -161,6 +162,10 @@ class LeadInboxController extends Controller
                 ->sortBy(fn ($t) => [$t->due_at ? 0 : 1, $t->due_at?->timestamp ?? 0, $t->id])
                 ->values();
             $nextTask = $openTasks->first();
+            if ($request->user()?->hasPermission('audiences', 'view')) {
+                $leadAudiences = rescue(fn () => app(\App\Http\Controllers\Backend\LeadsV2\InboxAudienceController::class)
+                    ->audiencesOf($selected->id, app(\App\Services\AudienceBuilder::class)));
+            }
             if ($request->user()?->hasPermission('quotes')) {
                 $leadQuotes = app(QuoteFollowUpService::class)->quotesForLead($selected);
             }
@@ -217,6 +222,7 @@ class LeadInboxController extends Controller
             'wa'         => $wa,
             'emailCompose' => $emailCompose,
             'leadQuotes' => $leadQuotes,
+            'leadAudiences' => $leadAudiences,
             'channels'   => $channels,
             'chipCounts' => $chipCounts,
             'kpis'       => $kpis,

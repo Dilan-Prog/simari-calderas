@@ -115,7 +115,7 @@ class QuoteV2Presenter
     public static function followUp(Quote $q, array $taskDue = []): string
     {
         if ($q->lead_id) {
-            $due = $taskDue[$q->lead_id] ?? null;
+            $due = $taskDue[$q->id] ?? null;
             if ($due) {
                 $d = \Carbon\Carbon::parse($due);
                 if ($d->isToday()) {
@@ -132,22 +132,35 @@ class QuoteV2Presenter
         return $q->status === 'sent' ? 'pending' : 'none';
     }
 
-    /** Próxima tarea abierta por lead (para la columna Seguimiento). */
-    public static function taskDueByLead(array $leadIds): array
+    /**
+     * Fecha que manda en la columna Seguimiento: la de la tarea abierta de ESA cotización o, si no tiene, la más
+     * próxima del lead sin contar los avisos «Llegó un lead nuevo…» ni los seguimientos de otras cotizaciones.
+     * Es la única regla: la usan la columna y el filtro.
+     *
+     * @return array{0: string, 1: array} [SQL correlacionado con quotes, bindings]
+     */
+    public static function followUpDueSql(): array
     {
-        if (! $leadIds || ! Schema::hasTable('tasks')) {
+        $title = \App\Services\QuoteFollowUpService::TASK_TITLE;
+        $min = fn (string $w) => "(SELECT MIN(t.due_at) FROM tasks t WHERE t.taskable_type = ? AND t.taskable_id = quotes.lead_id AND t.status = 'open' AND t.due_at IS NOT NULL AND t.deleted_at IS NULL AND $w)";
+        $lead = \App\Models\Lead::class;
+
+        return [
+            'COALESCE(' . $min('t.title = CONCAT(?, quotes.quote_number)') . ', ' . $min('t.title NOT LIKE ? AND t.title NOT LIKE ?') . ')',
+            [$lead, $title, $lead, $title . '%', 'Llegó un lead nuevo%'],
+        ];
+    }
+
+    /** Fecha del seguimiento por cotización (id => due_at). */
+    public static function taskDueByQuote(array $quoteIds): array
+    {
+        if (! $quoteIds || ! Schema::hasTable('tasks')) {
             return [];
         }
+        [$sql, $bind] = self::followUpDueSql();
 
-        return DB::table('tasks')
-            ->where('taskable_type', \App\Models\Lead::class)
-            ->whereIn('taskable_id', $leadIds)
-            ->where('status', 'open')
-            ->whereNotNull('due_at')
-            ->selectRaw('taskable_id, MIN(due_at) due')
-            ->groupBy('taskable_id')
-            ->pluck('due', 'taskable_id')
-            ->all();
+        return DB::table('quotes')->whereIn('id', $quoteIds)->whereNotNull('lead_id')
+            ->selectRaw("id, $sql due", $bind)->get()->pluck('due', 'id')->filter()->all();
     }
 
     /** Texto de una dirección del cliente, igual que la ayuda F4 «addresses». */

@@ -20,17 +20,21 @@ use Illuminate\Support\Facades\DB;
  *     una cotización a invitado sin cliente queda solo en el lead hasta que lo agreguen como cliente).
  *  3. Etapa del lead: avanza a la de «Cotizado» del Embudo de Venta (nunca retrocede).
  *  4. Tarea «Dar seguimiento a la cotización» a FOLLOW_UP_DAYS días.
- * Idempotente: si la cotización ya tiene seguimiento, solo lo devuelve.
+ * Si ya tiene seguimiento, reutiliza lead y negocio y solo programa el siguiente recordatorio cuando el
+ * suyo venció o ya se cerró (con uno vigente no cambia nada).
  */
 class QuoteFollowUpService
 {
     public const FOLLOW_UP_DAYS = 3;
 
+    /** Título de su tarea: con el folio, la columna Seguimiento sabe de qué cotización es. */
+    public const TASK_TITLE = 'Dar seguimiento a la cotización ';
+
     /** @return array{lead: Lead, deal: ?Deal, task: ?Task, created: bool} */
     public function followUp(Quote $quote, ?User $user = null): array
     {
         if ($quote->lead_id && ($existing = Lead::find($quote->lead_id))) {
-            return ['lead' => $existing, 'deal' => $this->dealOf($quote), 'task' => null, 'created' => false];
+            return ['lead' => $existing, 'deal' => $this->dealOf($quote), 'task' => $this->renewTask($quote, $existing, $user), 'created' => false];
         }
 
         return DB::transaction(function () use ($quote, $user) {
@@ -69,25 +73,52 @@ class QuoteFollowUpService
             $deal = $this->ensureDeal($quote, $lead, $ownerId, $user);
             $this->advanceStage($lead->fresh());
 
-            $task = Task::create([
-                'taskable_type' => Lead::class,
-                'taskable_id'   => $lead->id,
-                'assigned_to'   => $lead->assigned_to ?: $ownerId,
-                'title'         => 'Dar seguimiento a la cotización ' . $quote->quote_number,
-                'description'   => 'Cotización ' . $quote->quote_number . ' por ' . ($quote->currency ?: 'MXN') . ' $' . number_format((float) $quote->total, 2)
-                    . ' (' . Quote::statusLabel((string) $quote->status) . ')'
-                    . ($quote->valid_until ? ', válida hasta ' . $quote->valid_until->format('d/m/Y') : '')
-                    . '. Contacta al cliente para cerrarla.',
-                'priority'      => 'media',
-                'due_at'        => now()->addDays(self::FOLLOW_UP_DAYS)->setTime(10, 0),
-                'status'        => 'open',
-            ]);
+            $task = $this->createTask($quote, $lead, $ownerId);
 
             $quote->forceFill(['lead_id' => $lead->id])->saveQuietly();
             $lead->forceFill(['last_activity_at' => now()])->save();
 
             return ['lead' => $lead->fresh(), 'deal' => $deal, 'task' => $task, 'created' => true];
         });
+    }
+
+    /** Siguiente recordatorio de una cotización ya en seguimiento; null si el suyo sigue vigente o ya no hay nada que cerrar. */
+    private function renewTask(Quote $quote, Lead $lead, ?User $user): ?Task
+    {
+        if (in_array($quote->status, ['accepted', 'rejected'], true)) {
+            return null;
+        }
+        $open = Task::where('taskable_type', Lead::class)->where('taskable_id', $lead->id)->where('status', 'open')
+            ->where('title', self::TASK_TITLE . $quote->quote_number)->orderBy('id')->get();
+        if ($open->isEmpty()) {
+            return $this->createTask($quote, $lead, $quote->created_by_user_id ?: $user?->id);
+        }
+        $late = $open->filter(fn (Task $t) => ! $t->due_at || ($t->due_at->isPast() && ! $t->due_at->isToday()));
+        $late->each(fn (Task $t) => $t->update(['due_at' => $this->nextDue(), 'reminded_at' => null]));
+
+        return $late->first();
+    }
+
+    private function nextDue(): \Carbon\Carbon
+    {
+        return now()->addDays(self::FOLLOW_UP_DAYS)->setTime(10, 0);
+    }
+
+    private function createTask(Quote $quote, Lead $lead, ?int $ownerId): Task
+    {
+        return Task::create([
+            'taskable_type' => Lead::class,
+            'taskable_id'   => $lead->id,
+            'assigned_to'   => $lead->assigned_to ?: $ownerId,
+            'title'         => self::TASK_TITLE . $quote->quote_number,
+            'description'   => 'Cotización ' . $quote->quote_number . ' por ' . ($quote->currency ?: 'MXN') . ' $' . number_format((float) $quote->total, 2)
+                . ' (' . Quote::statusLabel((string) $quote->status) . ')'
+                . ($quote->valid_until ? ', válida hasta ' . $quote->valid_until->format('d/m/Y') : '')
+                . '. Contacta al cliente para cerrarla.',
+            'priority'      => 'media',
+            'due_at'        => $this->nextDue(),
+            'status'        => 'open',
+        ]);
     }
 
     /** Cotizaciones del contacto del lead: de su cliente, ya mandadas a este lead, o a invitado con su correo/teléfono. */

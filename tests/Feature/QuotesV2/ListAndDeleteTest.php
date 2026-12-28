@@ -58,6 +58,43 @@ class ListAndDeleteTest extends TestCase
         $this->assertSame(collect([$vencida->id, $sinLead->id])->sort()->values()->all(), $ids('pending'));
     }
 
+    public function test_seguimiento_no_cuenta_el_aviso_de_lead_nuevo_y_dar_seguimiento_lo_pone_al_dia(): void
+    {
+        $admin = $this->makeAdmin();
+        $lead = \App\Models\Lead::create(['source' => 'whatsapp', 'status' => 'contactado', 'contact_name' => 'A', 'last_activity_at' => now()]);
+        $task = fn ($title, $due) => \App\Models\Task::create(['taskable_type' => \App\Models\Lead::class, 'taskable_id' => $lead->id, 'title' => $title, 'due_at' => $due, 'status' => 'open']);
+        $a = $this->makeQuote(['status' => 'sent', 'lead_id' => $lead->id], $admin);
+        $b = $this->makeQuote(['status' => 'sent', 'lead_id' => $lead->id], $admin);
+        $aviso = $task('Llegó un lead nuevo por WhatsApp: A', now()->subDays(20));
+        $state = function () use ($admin) {
+            $rows = fn ($p = []) => collect($this->actingAs($admin)->getJson(route('admin.quotes-v2.data', $p))->assertOk()->json('rows'));
+            $all = $rows()->pluck('follow_up', 'id')->all();
+            foreach (['pending', 'today', 'ok'] as $f) { // el filtro dice lo mismo que la columna
+                $this->assertEqualsCanonicalizing(array_keys($all, $f, true), $rows(['follow_up' => $f])->pluck('id')->all(), $f);
+            }
+
+            return $all;
+        };
+        $this->assertEquals([$a->id => 'ok', $b->id => 'ok'], $state());
+
+        // Su recordatorio venció: solo esa cotización queda pendiente, y «Dar seguimiento» programa el siguiente.
+        $t = $task('Dar seguimiento a la cotización ' . $a->quote_number, now()->subDays(2));
+        $this->assertEquals([$a->id => 'pending', $b->id => 'ok'], $state());
+        $this->postJson(route('admin.quotes.follow-up', $a))->assertOk()->assertJsonPath('created', false)
+            ->assertJsonFragment(['message' => 'Seguimiento de la cotización ' . $a->quote_number . ' al día. Próximo recordatorio: ' . now()->addDays(3)->format('d/m/Y') . '.']);
+        $this->assertTrue($t->fresh()->due_at->isSameDay(now()->addDays(3)));
+        $this->assertEquals([$a->id => 'ok', $b->id => 'ok'], $state());
+
+        // Con otra tarea vencida del lead y sin recordatorio propio, se crea el suyo; repetir no duplica.
+        $task('Llamar', now()->subDays(2));
+        $this->assertEquals([$a->id => 'ok', $b->id => 'pending'], $state());
+        $this->postJson(route('admin.quotes.follow-up', $b))->assertOk();
+        $this->postJson(route('admin.quotes.follow-up', $b))->assertOk()->assertJsonFragment(['message' => 'La cotización ' . $b->quote_number . ' ya tenía seguimiento.']);
+        $this->assertEquals([$a->id => 'ok', $b->id => 'ok'], $state());
+        $this->assertSame(4, \App\Models\Task::where('taskable_id', $lead->id)->count());
+        $this->assertSame('open', $aviso->fresh()->status);
+    }
+
     public function test_celdas_editables_y_estatus_aceptada_bloqueado(): void
     {
         $admin = $this->makeAdmin();

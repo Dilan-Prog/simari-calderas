@@ -92,6 +92,12 @@ class InboxAudienceController extends Controller
         $data = $request->validate(['box' => ['nullable', 'in:' . implode(',', self::BOXES)]]);
         abort_unless($this->visibleIds($data['box'] ?? Lead::INBOX_ENTRADA, [$lead]), 404);
 
+        return response()->json(['lead' => $lead, 'audiences' => $this->audiencesOf($lead, $builder)]);
+    }
+
+    /** Audiencias del lead y de su cliente ligado (también la ficha de la bandeja clásica). */
+    public function audiencesOf(int $lead, AudienceBuilder $builder): array
+    {
         $manual = AudienceMembership::audienceIdsOf(null, [$lead]);
         // El cliente ligado y sus otros leads son la misma persona (igual que la tarjeta de su ficha).
         $customer = Customer::find(Lead::whereKey($lead)->value('customer_id'));
@@ -101,7 +107,8 @@ class InboxAudienceController extends Controller
             ? in_array((int) $a->id, $custManual, true)
             : rescue(fn () => (bool) $builder->customerQuery($a->spec())?->whereKey($customer->id)->exists(), false));
         $byCustomer = [];
-        $rows = Audience::query()->orderBy('name')->get()
+
+        return Audience::query()->orderBy('name')->get()
             ->filter(function (Audience $a) use ($manual, $lead, $builder, $inCustomer, &$byCustomer) {
                 // Una regla dañada no debe tumbar la tarjeta: se reporta y esa audiencia se omite.
                 $own = $a->isManual()
@@ -118,8 +125,6 @@ class InboxAudienceController extends Controller
                 'cust' => ! empty($byCustomer[$a->id]),
                 'url'  => $this->audienceUrl($a),
             ])->values()->all();
-
-        return response()->json(['lead' => $lead, 'audiences' => $rows]);
     }
 
     /** POST agregar: {lead_ids[], box, audience_id? | new_name (+ new_description)}. */
