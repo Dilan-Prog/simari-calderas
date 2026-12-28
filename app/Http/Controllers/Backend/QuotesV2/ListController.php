@@ -4,10 +4,13 @@ namespace App\Http\Controllers\Backend\QuotesV2;
 
 use App\Http\Controllers\Controller;
 use App\Exports\QuotesV2\QuotesSheetExport;
+use App\Models\AdVisit;
 use App\Models\Quote;
+use App\Models\QuoteOrigin;
 use App\Services\Quotes\QuoteV2Presenter;
 use App\Support\QuoteCatalogs;
 use App\Support\SapDate;
+use App\Support\TrafficChannel;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -92,6 +95,7 @@ class ListController extends Controller
 
         $sortCol = self::SORTABLE[$request->input('sort_col')] ?? 'created_at';
         $dir = $request->input('sort_dir') === 'asc' ? 'asc' : 'desc';
+        $this->sortByOrigin($query, $request, $dir);
         $query->orderBy($sortCol, $dir)->orderBy('id', $dir);
 
         $perPage = (int) $request->input('per_page', 20);
@@ -101,7 +105,7 @@ class ListController extends Controller
         $total = (clone $query)->count();
         $sumMxn = (float) (clone $query)->reorder()->selectRaw("COALESCE(SUM(CASE WHEN currency = 'USD' THEN total * COALESCE(exchange_rate, 1) ELSE total END), 0) s")->value('s');
 
-        $quotes = $query->with(['createdBy:id,first_name,last_name,email', 'customer:id,email', 'salesOrders:id,quote_id'])
+        $quotes = $query->with(['createdBy:id,first_name,last_name,email', ...self::rowCustomer(), 'salesOrders:id,quote_id'])
             ->forPage($page, $perPage)->get();
         $due = QuoteV2Presenter::taskDueByLead($quotes->pluck('lead_id')->filter()->unique()->values()->all());
 
@@ -120,7 +124,7 @@ class ListController extends Controller
     private const EXPORT_COLUMNS = [
         'quote_number' => 'Folio', 'guest_name' => 'Receptor', 'guest_company' => 'Empresa', 'total' => 'Total MXN',
         'status' => 'Estado', 'valid_until' => 'Válido hasta', 'created_by' => 'Elaboró', 'follow_up' => 'Seguimiento',
-        'created_at' => 'Fecha de creación',
+        'origin' => 'Llegó por', 'created_at' => 'Fecha de creación',
     ];
 
     /**
@@ -137,8 +141,9 @@ class ListController extends Controller
         $query = $ids ? Quote::query()->whereIn('id', $ids) : $this->filtered($request);
         $sortCol = self::SORTABLE[$request->input('sort_col')] ?? 'created_at';
         $dir = $request->input('sort_dir') === 'asc' ? 'asc' : 'desc';
+        $this->sortByOrigin($query, $request, $dir);
         $quotes = $query->orderBy($sortCol, $dir)->orderBy('id', $dir)
-            ->with(['createdBy:id,first_name,last_name,email', 'customer:id,email', 'salesOrders:id,quote_id'])
+            ->with(['createdBy:id,first_name,last_name,email', ...self::rowCustomer(), 'salesOrders:id,quote_id'])
             ->limit(20000)->get();
         $due = QuoteV2Presenter::taskDueByLead($quotes->pluck('lead_id')->filter()->unique()->values()->all());
         $follow = ['pending' => 'Pendiente', 'today' => 'Hoy', 'ok' => 'Al día', 'none' => '—'];
@@ -223,6 +228,10 @@ class ListController extends Controller
         // Filtro por columna de la hoja: cf[key]=expr (texto contiene; números >, <, >=, <=, a..b).
         foreach ((array) $request->input('cf', []) as $key => $expr) {
             $expr = trim((string) $expr);
+            if ($key === 'origin' && $expr !== '') {
+                $this->originFilter($query, $expr);
+                continue;
+            }
             if ($expr === '' || ! isset(self::SORTABLE[$key])) {
                 continue;
             }
@@ -241,6 +250,46 @@ class ListController extends Controller
         }
 
         return $query;
+    }
+
+    /** Cliente (y origen, si ya está la migración) que necesita cada fila. */
+    private static function rowCustomer(): array
+    {
+        return ['customer:id,email' . (AdVisit::supportsChannel() ? ',channel' : ''), ...(QuoteOrigin::tableExists() ? ['origin'] : [])];
+    }
+
+    /** «Llegó por»: origen guardado en la cotización o, si no tiene, el del cliente. */
+    private function originFilter($query, string $expr): void
+    {
+        $keys = AdVisit::supportsChannel()
+            ? array_keys(array_filter(TrafficChannel::all(), fn ($l) => str_contains(mb_strtolower($l), mb_strtolower($expr))))
+            : [];
+        $byCustomer = fn ($w) => $w->whereHas('customer', fn ($c) => $keys ? $c->whereIn('channel', $keys) : $c->whereRaw('1 = 0'));
+        if (! QuoteOrigin::tableExists()) {
+            $byCustomer($query);
+
+            return;
+        }
+        $query->where(fn ($w) => $w->whereHas('origin', fn ($o) => $o->where('name', 'like', '%' . addcslashes($expr, '\%_') . '%'))
+            ->orWhere(fn ($x) => $byCustomer($x->whereNull('quote_origin_id'))));
+    }
+
+    private function sortByOrigin($query, Request $request, string $dir): void
+    {
+        if ($request->input('sort_col') !== 'origin' || ! AdVisit::supportsChannel()) {
+            return;
+        }
+        $labels = TrafficChannel::all();
+        $case = 'CASE c.channel ' . str_repeat('WHEN ? THEN ? ', count($labels)) . "ELSE COALESCE(c.channel, '') END";
+        $sql = "(SELECT $case FROM customers c WHERE c.id = quotes.customer_id)";
+        if (QuoteOrigin::tableExists()) {
+            $sql = "COALESCE((SELECT o.name FROM quote_origins o WHERE o.id = quotes.quote_origin_id), $sql)";
+        }
+        $bind = [];
+        foreach ($labels as $k => $l) {
+            array_push($bind, (string) $k, $l);
+        }
+        $query->orderByRaw("$sql $dir", $bind);
     }
 
     private function numericFilter($query, string $col, string $expr): void

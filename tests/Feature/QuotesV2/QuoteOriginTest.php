@@ -135,6 +135,22 @@ class QuoteOriginTest extends TestCase
         $this->assertSame('Google orgánico', $q->fresh()->origin->name);
     }
 
+    public function test_la_lista_muestra_filtra_y_ordena_por_llego_por(): void
+    {
+        $admin = $this->makeAdmin();
+        $old = $this->makeQuote([], $admin); // de antes: sin origen guardado
+        $old->customer->forceFill(['channel' => 'google_organico'])->save();
+        $ads = $this->makeQuote(['quote_origin_id' => QuoteOrigin::where('channel', 'google_ads')->value('id')], $admin);
+        $wa = $this->makeQuote(['quote_origin_id' => QuoteOrigin::where('channel', 'whatsapp')->value('id')], $admin);
+        $rows = fn (array $p) => array_column($this->actingAs($admin)->getJson(route('admin.quotes-v2.data', $p))->assertOk()->json('rows'), 'origin', 'id');
+
+        $this->assertSame([$ads->id => 'Google Ads', $old->id => 'Google orgánico', $wa->id => 'WhatsApp orgánico'], $rows(['sort_col' => 'origin', 'sort_dir' => 'asc']));
+        $this->assertSame([$wa->id, $old->id, $ads->id], array_keys($rows(['sort_col' => 'origin', 'sort_dir' => 'desc'])));
+        $this->assertEqualsCanonicalizing([$ads->id, $old->id], array_keys($rows(['cf' => ['origin' => 'google']])));
+        $this->assertSame([$wa->id], array_keys($rows(['cf' => ['origin' => 'whats']])));
+        $this->assertSame([], $rows(['cf' => ['origin' => 'no existe']]));
+    }
+
     public function test_sin_la_migracion_se_puede_cotizar_igual(): void
     {
         $admin = $this->makeAdmin();
@@ -146,5 +162,6 @@ class QuoteOriginTest extends TestCase
 
         $this->actingAs($admin)->get(route('admin.quotes-v2.create', ['customer_id' => $c->id]))->assertOk()->assertDontSee('Origen de la cotización</span>', false);
         $this->actingAs($admin)->postJson(route('admin.quotes.store'), $this->payload($c, ['quote_origin_id' => '']))->assertSuccessful();
+        $this->assertSame('Google Ads', $this->getJson(route('admin.quotes-v2.data', ['sort_col' => 'origin', 'cf' => ['origin' => 'google']]))->assertOk()->json('rows.0.origin'));
     }
 }

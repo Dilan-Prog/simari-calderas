@@ -243,6 +243,8 @@ class QuoteV2Presenter
             'created_at' => $q->created_at?->format('Y-m-d'),
             'created_by' => self::userName($q->createdBy),
             'created_by_id' => $q->created_by_user_id,
+            // Las cotizaciones de antes no guardaron su origen: se ve el «Llegó por» de su cliente.
+            'origin' => (string) (($q->quote_origin_id ? $q->origin?->name : null) ?? $q->customer?->channel_label),
             'follow_up' => self::followUp($q, $taskDue),
             'lead_id' => $q->lead_id,
             'has_email' => (bool) ($q->customer?->email ?: $q->guest_email),

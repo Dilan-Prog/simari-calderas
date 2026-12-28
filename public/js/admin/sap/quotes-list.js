@@ -94,6 +94,7 @@
             key: 'follow_up', label: 'Seguimiento', title: 'Seguimiento', type: 'enum', width: 104,
             options: Object.keys(FOLLOW).map(function (k) { return { value: k, label: FOLLOW[k][0] }; })
         },
+        { key: 'origin', label: 'Llegó por', title: 'Llegó por (origen de la cotización)', type: 'text', width: 140, sortable: true, filterable: true },
         { key: 'created_at', label: 'Fecha', title: 'Fecha de creación', type: 'date', width: 100, sortable: true, filterable: true }
     ];
 
