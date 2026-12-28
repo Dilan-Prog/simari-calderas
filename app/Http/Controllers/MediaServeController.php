@@ -40,8 +40,16 @@ class MediaServeController extends Controller
             abort(404);
         }
 
-        return response()->file($full, [
-            'Cache-Control' => 'public, max-age=31536000, immutable',
-        ]);
+        $headers = ['Cache-Control' => 'public, max-age=31536000, immutable'];
+        if (strtolower(pathinfo($full, PATHINFO_EXTENSION)) === 'svg') {
+            // Abierto directo en el navegador un SVG es una página: que no pueda ejecutar ni cargar nada.
+            $headers += [
+                'Content-Type' => 'image/svg+xml',
+                'X-Content-Type-Options' => 'nosniff',
+                'Content-Security-Policy' => "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; sandbox",
+            ];
+        }
+
+        return response()->file($full, $headers);
     }
 }

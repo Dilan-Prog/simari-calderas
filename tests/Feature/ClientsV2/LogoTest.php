@@ -110,6 +110,46 @@ class LogoTest extends TestCase
         $this->assertSame(127, (imagecolorat($saved, 5, 5) >> 24) & 0x7F);
     }
 
+    public function test_svg_y_webp_por_url_y_subidos(): void
+    {
+        $this->actingAs($this->makeAdmin());
+        $c = $this->makeCustomer();
+        $up = fn (array $d) => $this->post(route('admin.media.upload'), $d, ['Accept' => 'application/json']);
+        $svg = '<?xml version="1.0"?><!-- x --><!DOCTYPE svg PUBLIC "a" "b" [<!ENTITY ns_svg "http://www.w3.org/2000/svg"><!ENTITY f SYSTEM "file:///etc/passwd">]>'
+            . '<svg xmlns="&ns_svg;" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 10 10" onload="alert(1)"><script>alert(2)</script>'
+            . '<style>@import url(https://malo.test/a.css); .a{fill:url(#g)}</style><defs><linearGradient id="g"/></defs>'
+            . '<a xlink:href="javascript:alert(3)"><path class="a" d="M0 0h9v9z" onclick="alert(4)"/></a>'
+            . '<foreignObject><p>no</p></foreignObject><image xlink:href="https://malo.test/x.png"/><use xlink:href="#g"/><rect style="fill:url(https://malo.test/y)" width="1"/></svg>';
+
+        \Illuminate\Support\Facades\Http::fake([
+            '*/logo.svg' => \Illuminate\Support\Facades\Http::response($svg, 200, ['Content-Type' => 'image/svg+xml']),
+            '*' => \Illuminate\Support\Facades\Http::response(UploadedFile::fake()->image('a.webp', 30, 30)->getContent(), 200, ['Content-Type' => 'binary/octet-stream']),
+        ]);
+        $url = $up(['url' => 'https://93.184.216.34/logo.svg'])->assertOk()->json('url');
+        $this->assertStringEndsWith('.svg', $url);
+        $this->assertSame($url, $up(['file' => UploadedFile::fake()->createWithContent('logo.svg', $svg)])->assertOk()->json('url'), 'El mismo SVG no se repite');
+
+        $res = $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/svg+xml');
+        $this->assertStringContainsString('sandbox', $res->headers->get('Content-Security-Policy'));
+        $out = file_get_contents($this->dir . '/uploads/' . basename($url));
+        foreach (['script', 'alert', 'malo.test', 'foreignObject', 'DOCTYPE', 'passwd', 'onload'] as $no) {
+            $this->assertStringNotContainsString($no, $out);
+        }
+        $this->assertStringContainsString('d="M0 0h9v9z"', $out);
+        $this->assertStringContainsString('xlink:href="#g"', $out);
+        $this->assertStringContainsString('fill:url(#g)', $out);
+
+        $this->postJson(route('admin.clients-v2.logo.store', $c), ['url' => $url])->assertOk()->assertJsonPath('url', $url);
+        $this->get(route('admin.gallery-v2.index'))->assertOk();
+
+        $this->assertStringEndsWith('.webp', $up(['url' => 'https://93.184.216.34/logo.webp'])->assertOk()->json('url'));
+        $up(['file' => UploadedFile::fake()->image('b.webp', 30, 60)])->assertOk();
+
+        foreach (['<svg xmlns="http://www.w3.org/2000/svg"><g></svg>', '<html><svg></svg></html>', '<?php echo 1;'] as $malo) {
+            $up(['file' => UploadedFile::fake()->createWithContent('logo.svg', $malo)])->assertStatus(422);
+        }
+    }
+
     public function test_rechaza_otros_archivos_y_sin_permiso(): void
     {
         $c = $this->makeCustomer();

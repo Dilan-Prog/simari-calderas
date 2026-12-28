@@ -57,7 +57,7 @@ class ImageIndex
     /** Rutas de imagen dentro de un JSON o HTML. */
     public static function extract(?string $text): array
     {
-        preg_match_all('~[\w\-./:%]+\.(?:jpe?g|png|webp|gif|bmp)~i', str_replace('\\/', '/', (string) $text), $m);
+        preg_match_all('~[\w\-./:%]+\.(?:jpe?g|png|webp|svg|gif|bmp)~i', str_replace('\\/', '/', (string) $text), $m);
 
         return array_values(array_unique(array_map([self::class, 'norm'], $m[0])));
     }
