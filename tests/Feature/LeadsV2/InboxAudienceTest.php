@@ -255,6 +255,52 @@ class InboxAudienceTest extends TestCase
         $this->actingAs($admin)->getJson(route('admin.leads-v2.audiences.lead', ['lead' => 999999, 'box' => 'entrada']))->assertNotFound();
     }
 
+    public function test_muestra_lo_del_cliente_ligado(): void
+    {
+        $this->audOn();
+        $admin = $this->makeAdmin();
+        $c = \App\Models\Customer::create(['first_name' => 'Rosa', 'last_name' => 'M', 'email' => 'rosa@ejemplo.test', 'status' => 'active']);
+        $c->forceFill(['website' => 'https://rosa.mx/', 'channel' => 'google_organico', 'channel_manual' => true])->save();
+        [$hw, $vip] = [\App\Models\Tag::create(['name' => 'Honeywell']), \App\Models\Tag::create(['name' => 'VIP'])];
+        $c->tags()->attach([$hw->id, $vip->id]);
+        $lead = $this->makeLead(['customer_id' => $c->id]);
+        $lead->tags()->attach($vip->id);
+        $otro = $this->makeLead(['contact_phone' => '4490000002']);
+        [$expo, $mia] = [$this->manual('Expo'), $this->manual('Mia')];
+        \App\Services\AudienceMembership::addCustomers($expo, [$c->id], 'lista_clientes', $admin);
+        \App\Services\AudienceMembership::add($mia, [$lead->id], 'inbox_entrada', $admin);
+        Audience::create(['name' => 'Todos', 'entity' => 'customers', 'match' => 'all', 'rules' => []]);
+
+        $this->actingAs($admin);
+        $data = fn (array $q) => $this->getJson(route('admin.leads-v2.inbox.data', ['box' => 'entrada'] + $q))->assertOk()->json();
+        $d = $data(['lead' => $lead->id]);
+        $s = $d['selected'];
+        $this->assertSame([['VIP'], ['Honeywell']], [array_column($s['tags'], 'name'), array_column($s['custTags'], 'name')]);
+        $this->assertSame(['rosa.mx', true, ''], [$s['web'], $s['webCust'], $s['contact']['website']]);
+        $this->assertSame([$c->fresh()->channel_label, true], [$s['origin']['canal'], $s['origin']['canalCust']]);
+        $this->assertSame(['VIP', 'Honeywell'], array_column(collect($d['rows'])->firstWhere('id', $lead->id)['tags'], 'name'));
+        $this->assertSame([$lead->id], array_column($data(['tag' => $hw->id])['rows'], 'id'));
+        $this->assertContains('Honeywell', array_column($d['tagOptions'], 'name'));
+
+        // Lo del lead manda sobre lo del cliente; un lead sin cliente no cambia.
+        $lead->update(['contact_website' => 'https://lead.mx']);
+        $s = $data(['lead' => $lead->id])['selected'];
+        $this->assertSame(['lead.mx', false], [$s['web'], $s['webCust']]);
+        $s = $data(['lead' => $otro->id])['selected'];
+        $this->assertSame([[], null, false], [$s['custTags'], $s['web'], $s['webCust']]);
+
+        $auds = $this->getJson(route('admin.leads-v2.audiences.lead', ['lead' => $lead->id, 'box' => 'entrada']))->assertOk()->json('audiences');
+        $this->assertSame(['Expo' => true, 'Mia' => false, 'Todos' => true], array_column($auds, 'cust', 'name'));
+        $this->assertSame([], $this->getJson(route('admin.leads-v2.audiences.lead', ['lead' => $otro->id, 'box' => 'entrada']))->json('audiences'));
+
+        // Ya está por su cliente: no se agrega dos veces.
+        $opts = collect($this->getJson(route('admin.leads-v2.audiences.options', ['box' => 'entrada', 'lead_ids' => [$lead->id]]))->json('audiences'))->keyBy('name');
+        $this->assertSame([$lead->id], $opts['Expo']['has']);
+        $this->postJson(route('admin.leads-v2.audiences.add'), ['box' => 'entrada', 'lead_ids' => [$lead->id], 'audience_id' => $expo->id])->assertStatus(422);
+        $this->postJson(route('admin.leads-v2.audiences.add'), ['box' => 'entrada', 'lead_ids' => [$lead->id, $otro->id], 'audience_id' => $expo->id])->assertOk();
+        $this->assertSame(2, $expo->members()->count());
+    }
+
     public function test_lead_audiences_need_the_same_permission(): void
     {
         $this->audOn();

@@ -68,7 +68,7 @@ class InboxDataController extends Controller
         $rowStages = LeadStages::defaultPipeline()?->stages()->get() ?? collect();
         $rows = collect($d['leads'])->map(fn (Lead $l) => $this->row($l, $rowStages))->values()->all();
 
-        $tagOptions = Tag::whereHas('leads')->orderBy('name')->get(['id', 'name', 'color'])
+        $tagOptions = Tag::where(fn ($q) => $q->whereHas('leads')->orWhereHas('customers', fn ($c) => $c->whereIn('customers.id', Lead::query()->select('customer_id')->whereNotNull('customer_id'))))->orderBy('name')->get(['id', 'name', 'color'])
             ->map(fn (Tag $t) => ContactTags::payload($t))->values()->all();
 
         $selected = $d['selected'] ?? null;
@@ -125,17 +125,25 @@ class InboxDataController extends Controller
             'hotAgo'    => $l->reply_pending_at ? $l->reply_pending_at->diffForHumans(null, true, true) : '',
             'closed'    => Lead::supportsInboxClose() && $l->inbox_closed_at ? $l->inbox_closed_at->format('d/m/Y H:i') : '',
             'stage'     => LeadStages::current($l, $rowStages)?->name ?? $l->status_label,
-            'tags'      => $l->relationLoaded('tags') ? $l->tags->map(fn (Tag $t) => ContactTags::payload($t))->values()->all() : [],
+            'tags'      => $l->relationLoaded('tags') ? array_merge($l->tags->map(fn (Tag $t) => ContactTags::payload($t))->values()->all(), self::customerTags($l)) : [],
             'ch'        => ['wa' => $cc['whatsapp'], 'tel' => $cc['phone'], 'mail' => $cc['email'], 'label' => LeadChannels::label($cc)],
             'who'       => $l->assignee ? self::initials($l->assignee->full_name) : '—',
             'whoName'   => $l->assignee ? $l->assignee->full_name : 'Sin asignar',
         ];
     }
 
+    /** Etiquetas del cliente ligado que el lead no tiene: se leen de ahí, no se copian. */
+    private static function customerTags(Lead $l): array
+    {
+        return $l->customer_id && $l->customer
+            ? $l->customer->tags->whereNotIn('id', $l->tags->pluck('id')->all())->map(fn (Tag $t) => ContactTags::payload($t))->values()->all()
+            : [];
+    }
+
     /** Lead seleccionado: encabezado, conversación, compositor y ficha (panel derecho). */
     private function detail(Lead $sel, array $d, $user): array
     {
-        $sel->loadMissing(['tags', 'customer', 'deals.quotes', 'deals.stage', 'noteEntries.author']);
+        $sel->loadMissing(['tags', 'customer.tags', 'deals.quotes', 'deals.stage', 'noteEntries.author']);
         if (Lead::supportsInboxClose()) {
             $sel->loadMissing('inboxCloser');
         }
@@ -148,6 +156,9 @@ class InboxDataController extends Controller
         $cur = LeadStages::current($sel, $stages);
         $customer = $sel->customer_id ? $sel->customer : null;
         $click = $sel->click_identifier;
+        // Lo que el lead no trae se toma del cliente ligado, y la ficha lo dice.
+        $web = $sel->contact_website ?: (string) optional($customer)->website;
+        $canal = $sel->channel_label ?: optional($customer)->channel_label;
         $can = fn (string $m, string $a = 'view') => (bool) $user?->hasPermission($m, $a);
 
         // Ventana de 24 h (misma cuenta que la bandeja clásica).
@@ -181,8 +192,9 @@ class InboxDataController extends Controller
                 ? 'sin número' : ($sel->whatsapp_display ? PhoneFormat::pretty($sel->whatsapp_display) : null),
             'waDigits' => $phoneDigits,
             'email'    => $sel->contact_email ?: null,
-            'web'      => $sel->contact_website ? preg_replace('#^https?://(www\.)?#i', '', rtrim($sel->contact_website, '/')) : null,
-            'webUrl'   => $sel->contact_website ?: '',
+            'web'      => $web !== '' ? preg_replace('#^https?://(www\.)?#i', '', rtrim($web, '/')) : null,
+            'webUrl'   => $web,
+            'webCust'  => $web !== '' && ! $sel->contact_website,
             'contact'  => [
                 'name' => (string) $sel->contact_name, 'position' => (string) $sel->contact_position,
                 'company' => (string) ($sel->contact_company ?: optional($customer)->company), 'phone' => (string) $sel->contact_phone,
@@ -195,6 +207,7 @@ class InboxDataController extends Controller
                 ])->values()->all(),
             ])->values()->all(),
             'tags'     => $sel->tags->map(fn (Tag $t) => ContactTags::payload($t))->values()->all(),
+            'custTags' => self::customerTags($sel),
 
             // Lead
             'stages'   => $stages->map(fn ($s) => ['id' => $s->id, 'name' => $s->name, 'lost' => (bool) $s->is_lost, 'won' => (bool) $s->is_won])->values()->all(),
@@ -228,7 +241,8 @@ class InboxDataController extends Controller
 
             // Origen
             'origin' => [
-                'canal'  => $sel->channel_label,
+                'canal'  => $canal,
+                'canalCust' => $canal && ! $sel->channel_label,
                 'pagina' => $sel->channel_page,
                 'fuente' => $sel->source_label . ($sel->utm_source ? ' · ' . $sel->utm_source : ''),
                 'camp'   => $sel->utm_campaign ?: null,

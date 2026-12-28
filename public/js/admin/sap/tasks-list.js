@@ -71,6 +71,7 @@
         onData: function (d) { renderFooter(d); renderCounts(d.counts); syncUrl(); },
         onCheck: function (ids) { if (S.mode === 'lista') renderBulk(ids); renderToolTips(); },
         onSelectionInfo: function (txt) { $('[data-sel-info]').textContent = gridText(txt); renderToolTips(); },
+        onFiltersChange: function () { renderChips(); },
         onLayoutChange: function () { markVariantDirty(); },
         onContextMenu: function (row, x, y) { openRowMenu(row, { x: x, y: y }); },
         emptyHtml: emptyHtml

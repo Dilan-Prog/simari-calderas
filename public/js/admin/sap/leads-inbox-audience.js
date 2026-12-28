@@ -98,8 +98,8 @@
         else if (!own.list) h = '<span class="lvi-aud-own__msg">Cargando…</span>';
         else if (!own.list.length) h = '<span class="lvi-aud-own__msg">No pertenece a ninguna audiencia.</span>';
         else h = own.list.map(function (a) {
-            var tip = a.name + ' · ' + (a.tipo === 'Dinámica' ? 'Dinámica: cumple sus reglas' : 'Personalizada: agregado a mano');
-            var inner = '<span class="lvi-aud-own__name">' + esc(a.name) + '</span><span class="lvi-aud-tipo' + (a.tipo === 'Dinámica' ? ' lvi-aud-tipo--dyn' : '') + '">' + esc(a.tipo) + '</span>';
+            var tip = a.name + ' · ' + (a.tipo === 'Dinámica' ? 'Dinámica: cumple sus reglas' : 'Personalizada: agregado a mano') + (a.cust ? ' · está por su cliente' : '');
+            var inner = '<span class="lvi-aud-own__name">' + esc(a.name) + (a.cust ? ' <small class="lvi-aud-own__msg" style="white-space: nowrap;">del cliente</small>' : '') + '</span><span class="lvi-aud-tipo' + (a.tipo === 'Dinámica' ? ' lvi-aud-tipo--dyn' : '') + '">' + esc(a.tipo) + '</span>';
             return a.url ? '<a class="lvi-aud-own__it" href="' + esc(a.url) + '" data-aud-own-go title="' + esc(tip) + '">' + inner + '</a>' : '<span class="lvi-aud-own__it" title="' + esc(tip) + '">' + inner + '</span>';
         }).join('');
         return '<div class="lvi-aud-own" data-aud-own>' + h + '</div>';

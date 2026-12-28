@@ -267,6 +267,11 @@
         return '<span style="display: inline-flex; align-items: center; height: ' + (h || 18) + 'px; padding: 0 7px; border-radius: 999px; background: ' + c.bg + '; color: ' + c.fg + '; font-size: 10.5px; font-weight: 700; white-space: nowrap;">' + esc(t.name) + '</span>';
     }
 
+    /** Marca de un dato que viene del cliente ligado y no del lead. */
+    function custMark(title) {
+        return '<span title="' + esc(title) + '" style="font-size: 10.5px; font-weight: 700; color: #6b7280; white-space: nowrap;">del cliente</span>';
+    }
+
     function renderRows() {
         var nav = $('[data-lvi-rows]');
         var rows = D.rows || [];
@@ -582,7 +587,7 @@
             + DT + 'Teléfono</dt><dd class="d-ink" style="' + DD + '">' + esc(dash(L.phone)) + (L.tel ? '<a class="lw-mini" href="tel:' + esc(L.tel) + '">Llamar</a>' : '') + '</dd>'
             + DT + 'WhatsApp</dt><dd class="d-ink" style="' + DD + '">' + esc(dash(L.waNumber)) + ((L.wa || {}).ready || L.waDigits ? '<button type="button" class="lw-mini" data-a="doWa">Escribir</button>' : '') + '</dd>'
             + DT + 'Correo</dt><dd class="d-ink" style="' + DD + ' word-break: break-all;">' + esc(dash(L.email)) + (L.email ? '<button type="button" class="lw-mini" data-a="openMail">Escribir</button>' : '') + '</dd>'
-            + DT + 'Sitio web</dt><dd class="d-ink" style="' + DD + '">' + (L.web ? '<a class="lw-mini" style="margin-left: 0;" href="' + esc(/^https?:\/\//i.test(L.webUrl) ? L.webUrl : 'https://' + L.webUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(L.web) + '</a>' : '—') + '</dd></dl>';
+            + DT + 'Sitio web</dt><dd class="d-ink" style="' + DD + '">' + (L.web ? '<a class="lw-mini" style="margin-left: 0;" href="' + esc(/^https?:\/\//i.test(L.webUrl) ? L.webUrl : 'https://' + L.webUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(L.web) + '</a>' + (L.webCust ? ' ' + custMark('Sitio web guardado en el cliente') : '') : '—') + '</dd></dl>';
         if (L.matches && L.matches.length) {
             c += '<div class="d-line" style="margin-top: 10px; padding: 8px 10px; border: 1px dashed #e5e7eb; border-radius: 10px; background: #f8fafc; display: grid; gap: 6px;"><p style="margin: 0; font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: #6b7280;">Coincidencias</p>'
                 + L.matches.map(function (m) {
@@ -615,8 +620,12 @@
         if (CAN.edit) {
             t += '<span class="lvi-tagf"><input class="lw-f d-field" data-lvi-in="tagDraft" data-lvi-tagin value="' + esc(S.tagDraft) + '" list="lvi-tag-list" aria-label="Agregar etiqueta. F4 abre la lista" placeholder="Agregar etiqueta (F4)"><button type="button" class="lvi-tagf__lupa" data-a="tagF4" title="Elegir etiquetas de la lista (F4)" aria-label="Elegir etiquetas de la lista" aria-haspopup="dialog"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM21 21l-4.3-4.3"></path></svg></button></span>'
                 + '<datalist id="lvi-tag-list">' + (D.tagOptions || []).map(function (o) { return '<option value="' + esc(o.name) + '"></option>'; }).join('') + '</datalist>';
-        } else if (!(L.tags || []).length) {
+        } else if (!(L.tags || []).length && !(L.custTags || []).length) {
             t += '<span style="font-size: 12.5px; color: #6b7280;">—</span>';
+        }
+        if ((L.custTags || []).length) {
+            t += '<span style="width: 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center;">' + custMark('Se cambian en el cliente')
+                + L.custTags.map(function (g) { return tagPill(g, 24); }).join('') + '</span>';
         }
         t += '</div>';
         h += card('etiquetas', 'Etiquetas', t, true);
@@ -674,7 +683,7 @@
         var o = L.origin || {};
         h += card('origen', 'Origen', '<div style="padding: 0 12px 12px;"><dl style="margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 13px;">'
             + '<dt style="color: #6b7280;">Fuente</dt><dd class="d-ink" style="' + DD + '">' + esc(dash(o.fuente)) + '</dd>'
-            + '<dt style="color: #6b7280;">Llegó por</dt><dd class="d-ink" style="' + DD + '">' + esc(o.canal || 'Sin dato') + '</dd>'
+            + '<dt style="color: #6b7280;">Llegó por</dt><dd class="d-ink" style="' + DD + '">' + esc(o.canal || 'Sin dato') + (o.canalCust ? ' ' + custMark('«Llegó por» guardado en el cliente') : '') + '</dd>'
             + '<dt style="color: #6b7280;">Página de entrada</dt><dd class="d-ink" style="' + DD + '">' + esc(dash(o.pagina)) + '</dd>'
             + '<dt style="color: #6b7280;">Campaña</dt><dd class="d-ink" style="' + DD + '">' + esc(dash(o.camp)) + '</dd>'
             + '<dt style="color: #6b7280;">Palabra clave</dt><dd class="d-ink" style="' + DD + '">' + esc(dash(o.kw)) + '</dd>'
