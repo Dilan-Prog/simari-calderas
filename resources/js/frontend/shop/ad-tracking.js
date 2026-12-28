@@ -249,7 +249,7 @@
                 var link = e.target.closest && e.target.closest('a[href*="wa.me/"]');
                 if (!link || (e.type === 'auxclick' && e.button !== 1)) return;
                 var url = new URL(link.href);
-                if (!/^\/\d{8,15}\/?$/.test(url.pathname)) return;
+                if (!/^\/(\+|%2B)?\d{8,15}\/?$/i.test(url.pathname)) return;
 
                 // Los que no llevan data-ad-track (menú, pie de página) también cuentan.
                 if (!link.closest('[data-ad-track]')) {
