@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * Audiencia: segmento de leads y/o clientes.
  *  - type 'rules' (dinámica): definida por reglas (ver App\Services\AudienceBuilder); los miembros se calculan al vuelo.
- *  - type 'manual' (personalizada, 13 dic 2026): leads agregados a mano (tabla audience_members), p. ej. desde
+ *  - type 'manual' (personalizada, 13 dic 2026): leads o clientes agregados a mano (tabla audience_members), p. ej. desde
  *    el Inbox con «Agregar a audiencia…». No usa reglas.
  *
  * rules: [{"field":"tags","op":"any","value":[1,2]}, {"field":"lead.source","op":"in","value":["whatsapp"]}, ...]
@@ -71,6 +71,12 @@ class Audience extends Model
     public function memberLeads(): BelongsToMany
     {
         return $this->belongsToMany(Lead::class, 'audience_members')->withPivot(['source', 'added_by'])->withTimestamps();
+    }
+
+    /** Clientes miembros (solo audiencias personalizadas). */
+    public function memberCustomers(): BelongsToMany
+    {
+        return $this->belongsToMany(Customer::class, 'audience_members')->withPivot(['source', 'added_by'])->withTimestamps();
     }
 
     public function isManual(): bool

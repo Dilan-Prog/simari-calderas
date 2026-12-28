@@ -245,7 +245,7 @@
         var add = function (fl) {
             var out = [];
             Array.prototype.forEach.call(fl, function (f) {
-                if (!/\.(jpe?g|png|webp|gif|bmp)$/i.test(f.name)) out.push(f.name + ' no es una imagen admitida');
+                if (!/\.(jpe?g|png|webp|svg|gif|bmp)$/i.test(f.name)) out.push(f.name + ' no es una imagen admitida');
                 else if (f.size > MB8) out.push(f.name + ' pesa más de 8 MB');
                 else if (files.length >= max) out.push(f.name + ' queda fuera: son hasta ' + max + ' por vez');
                 else if (!files.some(function (g) { return g.name === f.name && g.size === f.size; })) files.push(f);

@@ -332,4 +332,93 @@ class AudiencesV2Test extends TestCase
 
         $this->postJson(route('admin.audiences-v2.bulk'), ['action' => 'recount', 'ids' => [$a->id]])->assertOk()->assertJsonPath('results.0.count', 1);
     }
+
+    public function test_tarjeta_audiencias_en_la_ficha_del_cliente_y_del_lead(): void
+    {
+        $this->enable();
+        $c = $this->customer(['first_name' => 'Rosa', 'last_name' => 'Paz', 'email' => 'rosa@x.com']);
+        $lead = $this->lead(['contact_name' => 'Rosa lead', 'customer_id' => $c->id]);
+        $solo = $this->lead(['contact_name' => 'Sin cliente']);
+        $expo = $this->manual('Expo', [$solo]);
+        $otra = $this->manual('Otra');
+        $regla = Audience::create(['name' => 'Todos los clientes', 'entity' => 'customers', 'match' => 'all', 'rules' => []]);
+        $url = fn (string $r, string $t, int $id, array $x = []) => route('admin.audiences-v2.contact.' . $r, array_merge([$t, $id], $x));
+        $names = fn (string $t, int $id) => array_column($this->getJson($url('index', $t, $id))->assertOk()->json('items'), 'name');
+
+        $this->actingAs($this->admin);
+        $this->assertSame(['Todos los clientes'], $names('cliente', $c->id));
+        $this->assertSame(['Expo'], $names('lead', $solo->id));
+        $this->assertSame(['Expo', 'Otra'], array_column($this->getJson($url('options', 'cliente', $c->id))->assertOk()->json('rows'), 'name'));
+
+        // Se agrega el cliente y su lead lo dice también; repetirlo no duplica.
+        $this->postJson($url('add', 'cliente', $c->id), ['audience_ids' => [$expo->id, $regla->id]])->assertOk()->assertJsonPath('message', 'Agregado a «Expo»');
+        $this->postJson($url('add', 'lead', $lead->id), ['audience_ids' => [$expo->id]])->assertOk();
+        $this->assertSame(['Expo', 'Todos los clientes'], $names('lead', $lead->id));
+        $this->assertSame(2, $expo->members()->count());
+
+        // Cuenta en la audiencia: conteo, tabla, lista de correo y guardar sin perderlo.
+        $b = app(AudienceBuilder::class);
+        $this->assertSame(2, $b->count($expo->spec()));
+        $this->assertSame([$c->id], $b->emailListTargets($expo->spec())['customer_ids']);
+        $this->get(route('admin.audiences-v2.show', $expo))->assertOk()->assertSee('Rosa Paz');
+        $this->get(route('admin.audiences-v2.index'))->assertOk();
+        $this->assertSame('mix', collect($this->getJson(route('admin.audiences-v2.data'))->json('rows'))->firstWhere('name', 'Expo')['orig']);
+        $save = ['name' => 'Expo', 'tipo' => 'manual', 'chEnt' => true, 'sync' => false, 'list' => ''];
+        $this->putJson(route('admin.audiences-v2.update', $expo), $save + ['members' => [$solo->id, -$c->id]])->assertOk();
+        $this->assertSame(2, $expo->members()->count());
+        $this->putJson(route('admin.audiences-v2.update', $expo), $save + ['members' => [-$c->id]])->assertOk();
+        $this->assertSame([$c->id], $expo->members()->pluck('customer_id')->all());
+
+        $this->deleteJson($url('remove', 'lead', $lead->id, [$expo->id]))->assertOk();
+        $this->assertSame(['Todos los clientes'], $names('cliente', $c->id));
+        $this->deleteJson($url('remove', 'cliente', $c->id, [$regla->id]))->assertStatus(422);
+
+        $this->postJson(route('admin.audiences-v2.contact.create'), ['name' => 'expo'])->assertStatus(422);
+        $this->postJson(route('admin.audiences-v2.contact.create'), ['name' => 'Feria 2027'])->assertCreated()->assertJsonPath('row.label', 'Feria 2027');
+
+        $reader = $this->userWith(['audiences:view', 'audiences-v2:view', 'clients:view']);
+        $this->actingAs($reader)->getJson($url('index', 'cliente', $c->id))->assertOk()->assertJsonPath('canEdit', false);
+        $this->postJson($url('add', 'cliente', $c->id), ['audience_ids' => [$otra->id]])->assertForbidden();
+        $this->getJson($url('index', 'lead', $solo->id))->assertForbidden();
+    }
+
+    public function test_la_lista_de_clientes_trae_sitio_web_y_audiencias(): void
+    {
+        $this->enable();
+        Setting::set('ui.sap_clients', '1');
+        $this->resetSettings();
+        $rosa = $this->customer(['company' => 'Rosa SA', 'website' => 'https://rosa.mx']);
+        $luis = $this->customer(['company' => 'Luis SA', 'status' => 'inactive']);
+        AudienceMembership::addCustomers($this->manual('Expo'), [$rosa->id], 'ficha_cliente', $this->admin);
+        $this->manual('Feria', [$this->lead(['customer_id' => $luis->id])]);
+        Audience::create(['name' => 'Todos', 'entity' => 'customers', 'match' => 'all', 'rules' => []]);
+        $data = fn (array $q = []) => collect($this->getJson(route('admin.clients-v2.data', $q))->assertOk()->json('rows'))->keyBy('company');
+
+        $this->actingAs($this->admin);
+        $rows = $data();
+        $this->assertSame(['https://rosa.mx', 'Expo, Todos'], [$rows['Rosa SA']['website'], $rows['Rosa SA']['audiences']]);
+        $this->assertSame('Feria, Todos', $rows['Luis SA']['audiences']);
+        $this->assertSame(['Rosa SA'], $data(['cf' => ['audiences' => 'exp']])->keys()->all());
+        $this->assertSame(['Luis SA'], $data(['cf' => ['audiences' => 'feria']])->keys()->all());
+        $this->assertCount(0, $data(['cf' => ['audiences' => 'nada']]));
+        $this->assertSame(['Rosa SA'], $data(['cf' => ['website' => 'rosa']])->keys()->all());
+        $this->assertCount(2, $data(['sort_col' => 'audiences']));
+
+        $cols = collect(app(\App\Http\Controllers\Backend\ClientsV2\ListController::class)->columns())->keyBy('key');
+        $this->assertFalse($cols['website']['visible'] || $cols['audiences']['visible']);
+        $this->enable(false);
+        $this->assertNull(collect(app(\App\Http\Controllers\Backend\ClientsV2\ListController::class)->columns())->firstWhere('key', 'audiences'));
+        $this->assertSame('', $data()['Rosa SA']['audiences']);
+    }
+
+    public function test_antes_de_la_migracion_solo_acepta_leads(): void
+    {
+        $this->enable();
+        Cache::put('audiences.customers_ready', false);
+        $a = $this->manual('Expo', [$this->lead()]);
+        $c = $this->customer();
+        $this->actingAs($this->admin)->getJson(route('admin.audiences-v2.contact.index', ['cliente', $c->id]))->assertOk()->assertJsonPath('canEdit', false);
+        $this->postJson(route('admin.audiences-v2.contact.add', ['cliente', $c->id]), ['audience_ids' => [$a->id]])->assertForbidden();
+        $this->get(route('admin.audiences-v2.show', $a))->assertOk();
+    }
 }

@@ -14,20 +14,19 @@ use Illuminate\Support\Facades\DB;
  * Ayuda de valores F4 («lupa») de Clientes v2 (diseño §6.3).
  *
  * GET  admin.clients-v2.f4 {entity} → {columns, rows, createFields?, meta}   (misma forma que ProductsV2)
- * POST admin.clients-v2.f4.store {entity} → alta rápida (solo «tags»), devuelve {row}
+ * POST admin.clients-v2.f4.store {entity} → alta rápida («tags» y «channel»), devuelve {row}
  *
- * tipo, doc, src y status son catálogos fijos (App\Support\ClientCatalogs); tags es la tabla
+ * tipo, doc y status son catálogos fijos (App\Support\ClientCatalogs); channel es editable (TrafficChannel); tags es la tabla
  * compartida `tags` con el número de clientes de cada una (customer_tag).
  */
 class ValueHelpController extends Controller
 {
-    private const ENTITIES = ['tipo', 'doc', 'src', 'channel', 'status', 'tags'];
+    private const ENTITIES = ['tipo', 'doc', 'channel', 'status', 'tags'];
 
     /** Diálogo «Seleccionar {etiqueta}»: título, sustantivo [singular, plural], placeholder, ancho. */
     private const META = [
         'tipo' => ['Seleccionar tipo de persona', ['opción', 'opciones'], 'Buscar…', '560px'],
         'doc' => ['Seleccionar tipo de documento', ['opción', 'opciones'], 'Buscar…', '560px'],
-        'src' => ['Seleccionar ¿Cómo nos conoció?', ['opción', 'opciones'], 'Buscar…', '560px'],
         'channel' => ['Seleccionar «Llegó por»', ['opción', 'opciones'], 'Buscar…', '560px'],
         'status' => ['Seleccionar estado del cliente', ['opción', 'opciones'], 'Buscar…', '560px'],
         'tags' => ['Seleccionar etiquetas', ['etiqueta', 'etiquetas'], 'Buscar o escribir una etiqueta nueva…', null],
@@ -40,8 +39,7 @@ class ValueHelpController extends Controller
         $data = match ($entity) {
             'tipo' => $this->fixed(ClientCatalogs::TIPO_PERSONA, 'Tipo de persona'),
             'doc' => $this->fixed(ClientCatalogs::DOCUMENT, 'Tipo de documento'),
-            'src' => $this->sources(),
-            'channel' => $this->fixed(TrafficChannel::all(), 'Llegó por'),
+            'channel' => $this->channels(),
             'status' => $this->statuses(),
             'tags' => $this->tags(),
         };
@@ -54,9 +52,9 @@ class ValueHelpController extends Controller
     public function store(Request $request, string $entity): JsonResponse
     {
         abort_unless(in_array($entity, self::ENTITIES, true), 404);
-        abort_unless(in_array($entity, ['tags', 'src'], true), 405, 'Esta lista no permite altas desde la ayuda.');
-        if ($entity === 'src') {
-            return $this->saveSource($request, null);
+        abort_unless(in_array($entity, ['tags', 'channel'], true), 405, 'Esta lista no permite altas desde la ayuda.');
+        if ($entity !== 'tags') {
+            return $this->saveOption($request, null);
         }
 
         $data = $request->validate(['name' => ['required', 'string', 'max:60']], [
@@ -70,32 +68,32 @@ class ValueHelpController extends Controller
         return response()->json(['row' => ['id' => $tag->id, 'label' => $tag->name, 'name' => $tag->name, 'customers' => $count]], $tag->wasRecentlyCreated ? 201 : 200);
     }
 
-    /** Cambia el nombre de una opción de «¿Cómo nos conoció?». */
-    public function updateSource(Request $request, string $code): JsonResponse
+    /** Cambia el nombre de una opción de «Llegó por». */
+    public function update(Request $request, string $entity, string $code): JsonResponse
     {
-        abort_unless(isset(ClientCatalogs::sources()[$code]), 404, 'Esa opción ya no existe.');
+        abort_unless(isset(TrafficChannel::all()[$code]), 404, 'Esa opción ya no existe.');
 
-        return $this->saveSource($request, $code);
+        return $this->saveOption($request, $code);
     }
 
-    private function saveSource(Request $request, ?string $code): JsonResponse
+    private function saveOption(Request $request, ?string $code): JsonResponse
     {
         $data = $request->validate(['name' => ['required', 'string', 'max:60']], [
             'name.required' => 'Escribe el nombre de la opción.',
             'name.max' => 'La opción admite hasta 60 caracteres.',
         ]);
-        $saved = ClientCatalogs::saveSource($code, $data['name'], $request->user()?->id);
-        $name = ClientCatalogs::sources()[$saved];
+        $saved = TrafficChannel::saveOption($code, $data['name'], $request->user()?->id);
+        $name = TrafficChannel::all()[$saved];
 
         return response()->json(['row' => ['id' => $saved, 'label' => $name, 'name' => $name, 'code' => $saved]], $code === null ? 201 : 200);
     }
 
-    private function sources(): array
+    private function channels(): array
     {
-        $out = $this->fixed(ClientCatalogs::sources(), '¿Cómo nos conoció?');
+        $out = $this->fixed(TrafficChannel::all(), 'Llegó por');
         if (request()->user()?->hasPermission('clients', 'edit')) {
             $fields = [['key' => 'name', 'label' => 'Nombre', 'required' => true, 'maxlength' => 60]];
-            $out += ['allowCreate' => true, 'createFields' => $fields, 'editFields' => $fields, 'editUrl' => route('admin.clients-v2.f4.src.update', ['code' => '0'])];
+            $out += ['allowCreate' => true, 'createFields' => $fields, 'editFields' => $fields, 'editUrl' => route('admin.clients-v2.f4.update', ['entity' => 'channel', 'code' => '0'])];
         }
 
         return $out;

@@ -181,6 +181,15 @@ class Customer extends Authenticatable
         ])->save();
     }
 
+    /** Sin visita ni canal en el lead: «Llegó por» sale del medio de captura (WhatsApp, correo, formulario…). */
+    public function channelFromSource(?Lead $lead = null): void
+    {
+        if ($this->channel || ! AdVisit::supportsChannel() || ! ($channel = TrafficChannel::fromSource($this->source))) {
+            return;
+        }
+        $this->forceFill(['channel' => $channel, 'channel_lead_id' => $lead?->id])->save();
+    }
+
     /** Alta en la tienda: el origen sale de su visita. Un cliente de antes que inicia sesión no cuenta como llegada. */
     private function channelFromVisit(): void
     {
@@ -262,6 +271,7 @@ class Customer extends Authenticatable
             foreach (['last_name', 'phone', 'company', 'document_type'] as $k) {
                 $customer->{$k} ??= '';
             }
+            $customer->source ??= 'admin';
         });
         static::deleted(fn (Customer $customer) => self::deleteLogoFile($customer->getRawOriginal('logo_url')));
         static::saving(fn (Customer $customer) => $customer->channelFromVisit());

@@ -31,6 +31,7 @@ class TrafficChannel
 
     /** Los que el sitio no puede detectar: solo se eligen a mano en la ficha o en la hoja. */
     public const MANUAL = [
+        'web'           => 'Sitio web',
         'whatsapp'      => 'WhatsApp orgánico',
         'llamada'       => 'Llamada',
         'recomendacion' => 'Recomendación',
@@ -66,15 +67,44 @@ class TrafficChannel
     /** Pasarelas de pago e inicio de sesión: volver de ahí es seguir en la misma visita. */
     private const PASS_THROUGH = ['mercadopago.com', 'mercadopago.com.mx', 'mercadolibre.com', 'accounts.google.com'];
 
+    /** `customers.source` (la antigua lista «¿Cómo nos conoció?») => canal. «referido» era una persona que recomienda, no otro sitio web. */
+    private const FROM_SOURCE = ['web' => 'web', 'whatsapp' => 'whatsapp', 'correo' => 'correo', 'campaña' => 'campana', 'referido' => 'recomendacion'];
+
+    /** Canal que corresponde al medio de captura; null si no dice por dónde llegó («admin»). */
+    public static function fromSource(?string $source): ?string
+    {
+        $key = ClientCatalogs::sourceKey($source);
+
+        return self::FROM_SOURCE[$key] ?? ($key !== '' && $key !== 'admin' && isset(self::all()[$key]) ? $key : null);
+    }
+
     public static function label(?string $channel): ?string
     {
         return $channel ? (self::all()[$channel] ?? $channel) : null;
     }
 
-    /** @return array<string,string> todos los canales que se pueden elegir a mano */
+    /** Opciones agregadas o renombradas por el equipo. El registro automático usa claves, así que renombrar no lo afecta. */
+    private const OPTIONS_KEY = 'traffic.channels';
+
+    /** @return array<string,string> todos los canales que se pueden elegir a mano; primero los agregados por el equipo */
     public static function all(): array
     {
-        return self::MANUAL + self::LABELS;
+        $base = self::MANUAL + self::LABELS;
+        $all = EditableOptions::merge(self::OPTIONS_KEY, $base);
+
+        return array_diff_key($all, $base) + $all;
+    }
+
+    /** @return array<string,string> solo los que detecta el sitio, con el nombre que les puso el equipo */
+    public static function detected(): array
+    {
+        return array_intersect_key(self::all(), self::LABELS);
+    }
+
+    /** Agrega una opción ($code null) o cambia el nombre de una. */
+    public static function saveOption(?string $code, string $name, ?int $userId = null): string
+    {
+        return EditableOptions::save(self::OPTIONS_KEY, self::MANUAL + self::LABELS, $code, $name, $userId, 30); // columna channel: 30
     }
 
     /** @return array<int,array{value:string,label:string}> opciones para las hojas SAP */

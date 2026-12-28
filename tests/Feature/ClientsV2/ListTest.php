@@ -103,7 +103,7 @@ class ListTest extends TestCase
     {
         $this->enableClientsV2();
         $a = $this->makeCustomer(['company' => 'A Activo', 'status' => 'active', 'source' => 'web']);
-        $b = $this->makeCustomer(['company' => 'B Suspendido', 'status' => 'suspended', 'source' => 'campaña']);
+        $b = $this->makeCustomer(['company' => 'B Suspendido', 'status' => 'suspended', 'channel' => 'campana']);
         $this->makeCustomer(['company' => 'C Inactivo', 'status' => 'inactive', 'source' => 'referido', 'tipo_persona' => 'fisica']);
         $tag = Tag::create(['name' => 'Albercas']);
         $b->tags()->attach($tag->id);
@@ -111,7 +111,7 @@ class ListTest extends TestCase
 
         $this->assertSame(['B Suspendido'], array_column($this->data($admin, ['status' => 'suspended'])->json('rows'), 'company'));
         $this->assertSame(['B Suspendido'], array_column($this->data($admin, ['tag' => $tag->id])->json('rows'), 'company'));
-        $this->assertSame(['B Suspendido'], array_column($this->data($admin, ['src' => 'campaña'])->json('rows'), 'company'));
+        $this->assertSame(['B Suspendido'], array_column($this->data($admin, ['channel' => 'campana'])->json('rows'), 'company'));
         $this->assertSame(['A Activo'], array_column($this->data($admin, ['cf' => ['company' => 'a activo']])->json('rows'), 'company'));
         $this->assertSame(['C Inactivo'], array_column($this->data($admin, ['cf' => ['tipo' => 'fisica']])->json('rows'), 'company'));
         $this->assertSame(['B Suspendido'], array_column($this->data($admin, ['cf' => ['tags' => 'alber']])->json('rows'), 'company'));
@@ -175,6 +175,21 @@ class ListTest extends TestCase
         $this->assertSame('Esta columna no se edita en la hoja.', $errors['company']);
         $this->assertSame('El cliente ya no existe.', $res->json('results.4.error'));
         $this->assertSame('LBA110823QX1', $c->fresh()->rfc);
+    }
+
+    public function test_guardar_celda_sitio_web_igual_que_la_ficha(): void
+    {
+        $this->enableClientsV2();
+        $c = $this->makeCustomer();
+        $admin = $this->makeAdmin();
+        $save = fn ($v) => $this->actingAs($admin)->postJson(route('admin.clients-v2.cells'), ['changes' => [['id' => $c->id, 'field' => 'website', 'value' => $v]]])->assertOk();
+
+        $this->assertTrue($save('www.empresa.com')->json('ok'));
+        $this->assertSame('https://www.empresa.com', $c->fresh()->website);
+        $this->assertSame('El sitio web no parece una dirección válida (ej. www.empresa.com).', $save('no es un sitio')->json('results.0.error'));
+        $this->assertSame('https://www.empresa.com', $c->fresh()->website);
+        $this->assertTrue($save('')->json('ok'));
+        $this->assertNull($c->fresh()->website);
     }
 
     public function test_un_rol_sin_editar_no_puede_guardar_ni_usar_el_lote(): void

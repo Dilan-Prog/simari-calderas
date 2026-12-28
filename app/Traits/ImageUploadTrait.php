@@ -2,6 +2,7 @@
 
 namespace App\Traits;
 
+use App\Support\SvgImage;
 use App\Support\UploadPath;
 use Illuminate\Support\Facades\Http;
 use Intervention\Image\Facades\Image;
@@ -18,6 +19,14 @@ trait ImageUploadTrait
         }
 
         foreach ($files as $file) {
+            $raw = (string) @file_get_contents($file->getRealPath(), false, null, 0, 65536);
+            if (SvgImage::is($raw)) {
+                if ($svg = $this->storeSvg((string) file_get_contents($file->getRealPath()), $folder)) {
+                    $paths[] = $svg;
+                }
+                continue;
+            }
+
             // guessExtension() se basa en el MIME real del contenido (magic
             // bytes), no en lo que el navegador declaró — getClientOriginalExtension()
             // es confiable en el cliente y no debería decidir con qué
@@ -60,6 +69,35 @@ trait ImageUploadTrait
         }
 
         return $paths;
+    }
+
+    /** Un SVG no se redimensiona: se limpia y se guarda tal cual. El nombre sale del contenido, así el mismo no se repite. */
+    private function storeSvg(string $content, string $folder): ?string
+    {
+        $svg = SvgImage::clean($content);
+        if ($svg === null) {
+            return null;
+        }
+        $dir = UploadPath::full($folder);
+        if (!is_dir($dir)) {
+            mkdir($dir, 0755, true);
+        }
+        $path = $folder . '/svg-' . substr(sha1($svg), 0, 24) . '.svg';
+
+        return file_put_contents(UploadPath::base() . '/' . $path, $svg) === false ? null : $path;
+    }
+
+    /** Regla para archivos de imagen: el tipo sale del contenido. El SVG va aparte porque a veces se detecta como texto. */
+    protected function imageFileRule(): \Closure
+    {
+        return function (string $attribute, $file, \Closure $fail) {
+            $ok = $file instanceof \Illuminate\Http\UploadedFile && $file->isValid()
+                && (in_array($file->guessExtension(), ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp'], true)
+                    || SvgImage::is((string) file_get_contents($file->getRealPath(), false, null, 0, 65536)));
+            if (!$ok) {
+                $fail('La imagen debe ser JPG, PNG, WEBP, SVG, GIF o BMP.');
+            }
+        };
     }
 
     /**
@@ -148,7 +186,8 @@ trait ImageUploadTrait
             }
 
             $contentType = $response->header('Content-Type');
-            if ($contentType && !str_starts_with($contentType, 'image/')) {
+            // Algunos servidores de archivos no declaran el tipo: decide el contenido, más abajo.
+            if ($contentType && !preg_match('~^(image/|(application|binary)/octet-stream)~i', $contentType)) {
                 return null;
             }
 
@@ -156,6 +195,10 @@ trait ImageUploadTrait
             // 8MB cap on the downloaded payload before we even try to decode it.
             if (strlen($body) > 8 * 1024 * 1024) {
                 return null;
+            }
+
+            if (SvgImage::is($body)) {
+                return $keepFormat ? $this->storeSvg($body, $folder) : null;
             }
 
             $dir = UploadPath::full($folder);

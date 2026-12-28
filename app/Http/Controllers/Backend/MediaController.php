@@ -256,7 +256,7 @@ class MediaController extends Controller
         $this->ensureStaffRoleAssigned();
 
         $request->validate([
-            'file' => 'nullable|mimes:jpg,jpeg,png,gif,bmp,webp|max:8192',
+            'file' => ['nullable', $this->imageFileRule(), 'max:8192'],
             'url'  => 'nullable|url',
         ]);
 
@@ -275,7 +275,7 @@ class MediaController extends Controller
         if (!$path) {
             return response()->json([
                 'success' => false,
-                'message' => 'No se pudo procesar la imagen. Verifica el archivo o la URL.',
+                'message' => 'No se pudo procesar la imagen. Usa un JPG, PNG, WEBP o SVG de hasta 8 MB.',
             ], 422);
         }
 

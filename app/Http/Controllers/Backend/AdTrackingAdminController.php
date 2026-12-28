@@ -221,7 +221,7 @@ class AdTrackingAdminController extends Controller
             'rangeLabel' => $rangeLabel,
             'visits' => $visits,
             'channels' => $supportsChannel ? $this->channelSummary($from, $to) : [],
-            'channelOptions' => $supportsChannel ? TrafficChannel::LABELS : [],
+            'channelOptions' => $supportsChannel ? TrafficChannel::detected() : [],
             'sourceOptions' => $sourceOptions,
             'campaignOptions' => $campaignOptions,
             'filters' => [
@@ -256,9 +256,10 @@ class AdTrackingAdminController extends Controller
             ->selectRaw("COALESCE(channel, '') as ch, COUNT(*) as n")->groupBy('ch')->pluck('n', 'ch');
 
         $rows = [];
-        foreach (TrafficChannel::LABELS as $key => $label) {
+        foreach (TrafficChannel::all() as $key => $label) {
             if (($visits[$key] ?? 0) || ($leads[$key] ?? 0)) {
-                $rows[] = ['key' => $key, 'label' => $label, 'visits' => (int) ($visits[$key] ?? 0), 'leads' => (int) ($leads[$key] ?? 0)];
+                // Los que solo se eligen a mano no tienen visitas que filtrar.
+                $rows[] = ['key' => isset(TrafficChannel::LABELS[$key]) ? $key : null, 'label' => $label, 'visits' => (int) ($visits[$key] ?? 0), 'leads' => (int) ($leads[$key] ?? 0)];
             }
         }
         usort($rows, fn ($a, $b) => [$b['leads'], $b['visits']] <=> [$a['leads'], $a['visits']]);

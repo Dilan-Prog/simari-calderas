@@ -2,10 +2,6 @@
 
 namespace App\Support;
 
-use App\Models\Setting;
-use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
-
 /**
  * Catálogos fijos de Clientes v2 (diseño VentasCRM-clients.dc.html). Las claves son los valores
  * reales de la BD (`customers.status`, `source`, `tipo_persona`, `document_type`); las etiquetas y
@@ -30,7 +26,7 @@ class ClientCatalogs
         'suspended' => ['Suspendido', 'bad'],
     ];
 
-    /** source («¿Cómo nos conoció?») => etiqueta. 'campaña' es el valor real de la BD. */
+    /** Medio de captura (`customers.source`, interno y de la API). En pantalla el origen es «Llegó por» (TrafficChannel). 'campaña' es el valor real de la BD. */
     public const SOURCE = [
         'web' => 'Web',
         'whatsapp' => 'WhatsApp',
@@ -79,47 +75,17 @@ class ClientCatalogs
         };
     }
 
-    /** Opciones agregadas o renombradas desde la ayuda F4: {clave: etiqueta} en Configuración (sin tabla propia). */
-    private const SOURCES_KEY = 'clients.sources';
+    public const SOURCES_KEY = 'clients.sources';
 
     /**
-     * Opciones de «¿Cómo nos conoció?»: las del sistema, con sus cambios de nombre, y las agregadas por el equipo.
+     * Medios de captura: los del sistema y los que el equipo agregó cuando la lista era «¿Cómo nos conoció?».
      *
      * @param  array<string,string>  $base  etiquetas propias de la pantalla que la usa
      * @return array<string,string>
      */
     public static function sources(array $base = self::SOURCE): array
     {
-        $saved = Setting::get(self::SOURCES_KEY);
-        $saved = is_string($saved) ? json_decode($saved, true) : $saved;
-
-        return array_replace($base, is_array($saved) ? $saved : []);
-    }
-
-    /** Agrega una opción ($code null) o cambia el nombre de una; la clave guardada en los clientes no cambia. */
-    public static function saveSource(?string $code, string $name, ?int $userId = null): string
-    {
-        $name = trim(preg_replace('/\s+/u', ' ', $name));
-        $all = self::sources();
-        foreach ($all as $key => $label) {
-            if ((string) $key !== (string) $code && Str::slug($label) === Str::slug($name)) {
-                throw ValidationException::withMessages(['name' => 'Ya existe la opción «' . $label . '».']);
-            }
-        }
-        if ($code === null) {
-            $slug = Str::limit(Str::slug($name, '_'), 40, '');
-            if ($slug === '') {
-                throw ValidationException::withMessages(['name' => 'Escribe un nombre con letras o números.']);
-            }
-            $base = is_numeric($slug) ? 'op_' . $slug : $slug;
-            for ($code = $base, $i = 2; isset($all[$code]); $i++) {
-                $code = $base . '_' . $i;
-            }
-        }
-        $custom = array_diff_assoc([$code => $name] + $all, self::SOURCE);
-        Setting::set(self::SOURCES_KEY, $custom, $userId);
-
-        return $code;
+        return EditableOptions::merge(self::SOURCES_KEY, $base);
     }
 
     public static function sourceLabel(?string $s): string

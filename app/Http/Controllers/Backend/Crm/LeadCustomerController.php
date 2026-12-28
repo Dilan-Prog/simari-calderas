@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Backend\Crm;
 
 use App\Http\Controllers\Controller;
+use App\Models\AdVisit;
 use App\Models\Customer;
 use App\Models\Lead;
 use App\Models\WhatsappConversation;
 use App\Services\LeadService;
+use App\Support\TrafficChannel;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,7 +23,6 @@ use Illuminate\View\View;
 class LeadCustomerController extends Controller
 {
     public const DOCUMENT_TYPES = ['ine' => 'INE', 'pasaporte' => 'Pasaporte', 'curp' => 'CURP', 'cfdi' => 'CFDI'];
-    public const SOURCES = ['whatsapp' => 'WhatsApp', 'web' => 'Sitio web', 'admin' => 'Administración', 'correo' => 'Correo', 'campaña' => 'Campaña', 'referido' => 'Referido'];
 
     /** Origen del cliente que mejor corresponde al canal por el que llegó el lead. */
     private static function sourceFor(Lead $lead): string
@@ -48,10 +49,10 @@ class LeadCustomerController extends Controller
                 'email'     => $lead->contact_email,
                 'website'   => $lead->contact_website,
                 'phone'     => $lead->contact_phone ?: $lead->phone_normalized,
-                'source'    => self::sourceFor($lead),
+                'channel'   => $lead->channel ?: TrafficChannel::fromSource(self::sourceFor($lead)),
             ],
             'documentTypes' => self::DOCUMENT_TYPES,
-            'sources'       => \App\Support\ClientCatalogs::sources(self::SOURCES),
+            'channels'      => AdVisit::supportsChannel() ? TrafficChannel::all() : [],
         ]);
     }
 
@@ -77,7 +78,7 @@ class LeadCustomerController extends Controller
             'rfc'              => 'nullable|string|max:20',
             'tipo_persona'     => 'nullable|in:fisica,moral',
             'document_type'    => 'nullable|in:' . implode(',', array_keys(self::DOCUMENT_TYPES)),
-            'source'           => 'nullable|in:' . implode(',', array_keys(\App\Support\ClientCatalogs::sources())),
+            'channel'          => ['nullable', Rule::in(array_keys(TrafficChannel::all()))],
             'notes'            => 'nullable|string|max:1000',
         ], [
             'email.unique'              => 'Ese correo ya pertenece a otro cliente. Usa "Vincular a este cliente" para ligar el lead a él.',
@@ -99,7 +100,7 @@ class LeadCustomerController extends Controller
                 'rfc'           => $data['rfc'] ?? null,
                 'tipo_persona'  => $data['tipo_persona'] ?? null,
                 'document_type' => $data['document_type'] ?? '',
-                'source'        => $data['source'] ?? self::sourceFor($lead),
+                'source'        => self::sourceFor($lead),
                 'status'        => 'active',
                 'notes'         => $data['notes'] ?? null,
                 'visitor_uuid'  => $lead->visitor_uuid,
@@ -108,6 +109,14 @@ class LeadCustomerController extends Controller
         }
 
         $this->linkLead($lead, $customer, $data);
+
+        if (empty($data['link_customer_id']) && AdVisit::supportsChannel()) {
+            $customer->refresh()->channelFromSource($lead);
+            if ($request->has('channel')) {
+                TrafficChannel::correct($customer, $data['channel'] ?? null);
+                $customer->save();
+            }
+        }
 
         // Desde la ventana de la bandeja se envia por fetch: se responde con la direccion a la que volver.
         // Si la bandeja estaba incrustada (Ficha del lead del Embudo), la direccion conserva embed=1: sin el,

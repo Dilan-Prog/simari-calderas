@@ -55,18 +55,18 @@ class CustomerChannelTest extends TestCase
     {
         $lead = $this->lead();
         $customer = app(LeadService::class)->convertToCustomer($lead);
-        $this->assertNull($customer->fresh()->channel);
+        $this->assertSame('whatsapp', $customer->fresh()->channel);
 
         $this->actingAs($this->makeAdmin())->postJson(route('admin.leads-v2.cells'), ['changes' => [
-            ['id' => $lead->id, 'field' => 'channel', 'value' => 'whatsapp'],
+            ['id' => $lead->id, 'field' => 'channel', 'value' => 'llamada'],
         ]])->assertOk()->assertJsonPath('ok', true);
-        $this->assertSame('WhatsApp orgánico', $lead->fresh()->channel_label);
-        $this->assertSame('whatsapp', $customer->fresh()->channel);
+        $this->assertSame('Llamada', $lead->fresh()->channel_label);
+        $this->assertSame('llamada', $customer->fresh()->channel);
 
         $this->visit('google_ads');
         $again = $this->lead(['visitor_uuid' => self::UUID]);
         $this->assertSame($lead->id, $again->id);
-        $this->assertSame('whatsapp', $again->fresh()->channel);
+        $this->assertSame('llamada', $again->fresh()->channel);
         $this->assertSame('google_ads', $again->fresh()->first_channel);
 
         $this->postJson(route('admin.leads-v2.cells'), ['changes' => [['id' => $lead->id, 'field' => 'channel', 'value' => 'inventado']]])

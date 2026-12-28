@@ -13,9 +13,9 @@
             <div class="pyf-sec__h"><span class="pyf-sec__t">Subir a la biblioteca</span><span class="pyf-sec__meta" data-gv-count>Hasta {{ $maxFiles }} por vez</span></div>
             <div class="pyf-fld is-full gv-up" data-fid="files" data-tab="info" data-label="Imágenes">
                 <label class="gv-drop" data-gv-drop>
-                    <input type="file" name="files[]" multiple accept="image/jpeg,image/png,image/webp,image/gif,image/bmp" data-gv-files data-max="{{ $maxFiles }}">
+                    <input type="file" name="files[]" multiple accept="image/jpeg,image/png,image/webp,image/svg+xml,.svg,image/gif,image/bmp" data-gv-files data-max="{{ $maxFiles }}">
                     <b>Elige las imágenes o arrástralas aquí</b>
-                    <span>JPG, PNG, WebP o GIF · máximo 8 MB cada una</span>
+                    <span>JPG, PNG, WebP, SVG o GIF · máximo 8 MB cada una</span>
                 </label>
                 <span class="pyf-fld__msg" id="msg-files" role="alert" hidden></span>
                 <ul class="gv-files" data-gv-list></ul>

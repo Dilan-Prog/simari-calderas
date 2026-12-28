@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Audience;
 use App\Models\AudienceMember;
+use App\Models\Customer;
 use App\Models\Lead;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
@@ -28,13 +29,25 @@ class AudienceMembership
      */
     public static function add(Audience $a, array $leadIds, string $source, ?User $by): array
     {
+        return static::insert($a, Lead::class, 'lead_id', $leadIds, $source, $by);
+    }
+
+    /** Igual que add(), con clientes. */
+    public static function addCustomers(Audience $a, array $customerIds, string $source, ?User $by): array
+    {
+        return static::insert($a, Customer::class, 'customer_id', $customerIds, $source, $by);
+    }
+
+    /** @param class-string<\Illuminate\Database\Eloquent\Model> $model */
+    private static function insert(Audience $a, string $model, string $column, array $rawIds, string $source, ?User $by): array
+    {
         if (!$a->isManual()) {
             throw new \DomainException('Las audiencias dinámicas no aceptan miembros a mano');
         }
 
         $ids = [];
         $skipped = 0;
-        foreach ($leadIds as $raw) {
+        foreach ($rawIds as $raw) {
             $id = is_numeric($raw) ? (int) $raw : 0;
             if ($id <= 0) {
                 $skipped++;
@@ -55,21 +68,21 @@ class AudienceMembership
             $source = 'audiencias';
         }
 
-        $existing = Lead::query()->whereIn('id', $ids)->pluck('id')->map(fn ($v) => (int) $v)->all();
+        $existing = $model::query()->whereIn('id', $ids)->pluck('id')->map(fn ($v) => (int) $v)->all();
         $skipped += count($ids) - count($existing);
 
         $already = AudienceMember::query()
             ->where('audience_id', $a->id)
-            ->whereIn('lead_id', $existing)
-            ->pluck('lead_id')->map(fn ($v) => (int) $v)->all();
+            ->whereIn($column, $existing)
+            ->pluck($column)->map(fn ($v) => (int) $v)->all();
 
         $new = array_values(array_diff($existing, $already));
         $added = 0;
         if ($new) {
             $now = now();
-            $rows = array_map(fn ($leadId) => [
+            $rows = array_map(fn ($id) => [
                 'audience_id' => $a->id,
-                'lead_id'     => $leadId,
+                $column       => $id,
                 'source'      => $source,
                 'added_by'    => $by ? $by->id : null,
                 'created_at'  => $now,
@@ -97,15 +110,36 @@ class AudienceMembership
      */
     public static function remove(Audience $a, array $leadIds): int
     {
+        return static::delete($a, 'lead_id', $leadIds);
+    }
+
+    public static function removeCustomers(Audience $a, array $customerIds): int
+    {
+        return AudienceMember::supportsCustomers() ? static::delete($a, 'customer_id', $customerIds) : 0;
+    }
+
+    /** @return int[] audiencias personalizadas donde está el cliente o alguno de estos leads */
+    public static function audienceIdsOf(?int $customerId, array $leadIds): array
+    {
+        return AudienceMember::query()->where(function ($q) use ($customerId, $leadIds) {
+            $q->whereIn('lead_id', $leadIds);
+            if ($customerId && AudienceMember::supportsCustomers()) {
+                $q->orWhere('customer_id', $customerId);
+            }
+        })->distinct()->pluck('audience_id')->map(fn ($v) => (int) $v)->all();
+    }
+
+    private static function delete(Audience $a, string $column, array $rawIds): int
+    {
         $ids = array_values(array_unique(array_filter(array_map(
             fn ($v) => is_numeric($v) ? (int) $v : 0,
-            $leadIds
+            $rawIds
         ), fn ($v) => $v > 0)));
         if (!$ids || !$a->isManual()) {
             return 0;
         }
 
-        $removed = AudienceMember::query()->where('audience_id', $a->id)->whereIn('lead_id', $ids)->delete();
+        $removed = AudienceMember::query()->where('audience_id', $a->id)->whereIn($column, $ids)->delete();
         if ($removed > 0) {
             static::touched($a);
         }

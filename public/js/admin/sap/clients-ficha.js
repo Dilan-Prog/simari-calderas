@@ -20,8 +20,8 @@
 
     var TAB_ORDER = Object.keys(C.tabNames || {});
     var FIELDS = Object.keys(C.tabOf || {});
-    var F4 = ['tipo', 'doc', 'src', 'channel', 'status', 'tags'];
-    var REQ = { name: 1, src: 1, status: 1 };
+    var F4 = ['tipo', 'doc', 'channel', 'status', 'tags'];
+    var REQ = { name: 1, status: 1 };
 
     function f4w(k) { return form && form.querySelector('[data-sap-f4][data-name="' + k + '"]'); }
     function fieldBox(k) { return form && form.querySelector('.clf-f[data-field="' + k + '"]'); }
@@ -87,7 +87,6 @@
         if (v.email.trim() && !/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(v.email.trim())) add('email', 'El correo no es válido: falta el dominio completo (ej. @empresa.com.mx).');
         if (v.phone.trim() && v.phone.replace(/\D/g, '').length < 10) add('phone', 'El teléfono debe tener 10 dígitos.');
         if (v.rfc.trim() && !/^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/i.test(v.rfc.trim())) add('rfc', 'El RFC debe tener 12 (moral) o 13 (física) caracteres.');
-        if (!v.src) add('src', 'Indica cómo nos conoció el cliente.');
         if (!v.status) add('status', 'Estado del cliente es obligatorio.');
         if (v.fZip.trim() && !/^\d{5}$/.test(v.fZip.trim())) add('fZip', 'El código postal fiscal debe tener 5 dígitos.');
         e.sort(function (a, b) {
@@ -171,7 +170,7 @@
         set('clfHeadRfc', v.rfc.trim().toUpperCase() || '—');
         set('clfHeadName', v.name.trim() || '—');
         set('clfHeadPhone', v.phone.trim() || '—');
-        set('clfHeadSrc', v._src || '—');
+        set('clfHeadSrc', v._channel || '—');
         set('clfHeadEyebrow', 'CLIENTE · ' + (v.tipo === 'fisica' ? 'PERSONA FÍSICA' : v.tipo === 'moral' ? 'PERSONA MORAL' : 'SIN ESPECIFICAR'));
         var pill = $('clfHeadStatus');
         if (pill && v.status && C.labels.status[v.status]) {

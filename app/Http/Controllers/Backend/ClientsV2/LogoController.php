@@ -61,7 +61,7 @@ class LogoController extends Controller
 
         if (strcasecmp((string) parse_url($url, PHP_URL_HOST), $request->getHost()) === 0) {
             $rel = preg_replace('#^.*?/media/#', '', $path, 1, $n);
-            $ok = $n === 1 && ! str_contains($rel, '..') && preg_match('/\.(jpe?g|png|webp|gif|bmp)$/i', $rel)
+            $ok = $n === 1 && ! str_contains($rel, '..') && preg_match('/\.(jpe?g|png|webp|svg|gif|bmp)$/i', $rel)
                 // El logo de otro cliente no se comparte: se borraría junto con ese cliente.
                 && ! str_starts_with($rel, Customer::LOGO_DIR . '/') && is_file(UploadPath::full($rel));
             throw_unless($ok, ValidationException::withMessages(['url' => 'Esa imagen ya no está en la Galería. Elige otra.']));

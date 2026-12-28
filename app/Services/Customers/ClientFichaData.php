@@ -95,7 +95,7 @@ class ClientFichaData
                 'rfc' => $customer->rfc ?: '—',
                 'contact' => $customer->fullName() ?: '—',
                 'phone' => $customer->phone ?: '—',
-                'source' => $customer->source ? ClientCatalogs::sourceLabel($customer->source) : '—',
+                'source' => $customer->channel_label ?? '—',
                 'numbers' => [
                     ['COTIZACIONES', $num($quotes), null],
                     ['PEDIDOS', $num($pedidos), null],

@@ -278,7 +278,9 @@
                                 @include('admin.leads-v2.ficha._field', ['k' => 'src', 'l' => 'Origen', 'type' => 'select', 'value' => $values['src'], 'options' => $sources, 'ro' => ! $isCreate && $values['src'] === 'correo'])
                             </div>
                         </section>
-                        <section class="lvf-sec is-side">
+                        <div class="lvf-sec lvf-sec--stack is-side">
+                        @include('admin.audiences-v2.partials.contact-card', ['type' => 'lead', 'id' => $id, 'p' => 'lvf'])
+                        <section class="lvf-sec">
                             <div class="lvf-sec__head"><span class="lvf-sec__t">De dónde viene</span></div>
                             <div class="lvf-form">
                                 @include('admin.leads-v2.ficha._field', ['k' => 'channel', 'l' => 'Llegó por', 'type' => 'select', 'value' => $values['channel'], 'options' => ['' => 'Sin dato'] + \App\Support\TrafficChannel::all(), 'ro' => ! \App\Models\AdVisit::supportsChannel(), 'hint' => $attribution['channelManual'] ? 'corregido a mano' : null])
@@ -292,6 +294,7 @@
                             </div>
                             <p class="lvf-sec__note">«Sin dato»: no se sabe cómo llegó; puedes elegirlo tú con Editar y el sistema ya no lo cambia. La campaña y el GCLID se usan para enviar conversiones a Google Ads.</p>
                         </section>
+                        </div>
                     </div>
                 </div>
             </form>

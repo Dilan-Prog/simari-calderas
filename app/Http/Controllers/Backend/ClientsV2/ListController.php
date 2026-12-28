@@ -7,7 +7,9 @@ use App\Models\AdVisit;
 use App\Models\Customer;
 use App\Models\Tag;
 use App\Services\Customers\ClientListQuery;
+use App\Services\LeadService;
 use App\Support\ClientCatalogs;
+use App\Support\SapAudiencesUi;
 use App\Support\TrafficChannel;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -71,7 +73,7 @@ class ListController extends Controller
                     'quote' => Route::has('admin.quotes.create') ? route('admin.quotes.create') : null,
                     'classic' => route('admin.clients.index', ['clasica' => 1]),
                 ],
-                'initialQuery' => array_filter($request->only(['q', 'status', 'tag', 'src', 'channel']), fn ($v) => is_scalar($v) && $v !== ''),
+                'initialQuery' => array_filter($request->only(['q', 'status', 'tag', 'channel']), fn ($v) => is_scalar($v) && $v !== ''),
                 'initialVariant' => (string) $request->query('variante', ''),
             ],
         ]);
@@ -118,8 +120,9 @@ class ListController extends Controller
         $ids = array_map(fn ($c) => $c->id, $customers);
         $cities = ClientListQuery::citiesFor($ids);
         $tags = ClientListQuery::tagsFor($ids);
+        $audiences = SapAudiencesUi::enabled() ? ClientListQuery::audiencesFor($ids) : [];
 
-        return array_map(function (Customer $c) use ($cities, $tags) {
+        return array_map(function (Customer $c) use ($cities, $tags, $audiences) {
             [$stLabel, $tone] = ClientCatalogs::statusChip($c->status);
             $company = trim((string) $c->company);
             $name = $c->fullName();
@@ -140,6 +143,8 @@ class ListController extends Controller
                 'tipo' => (string) $c->tipo_persona,
                 'tipo_label' => ClientCatalogs::TIPO_PERSONA[$c->tipo_persona] ?? '',
                 'city' => $cities[$c->id] ?? '',
+                'website' => (string) $c->website,
+                'audiences' => implode(', ', $audiences[$c->id] ?? []),
                 'channel' => (string) $c->channel,
                 'channel_label' => (string) $c->channel_label,
                 'status' => (string) $c->status,
@@ -151,7 +156,7 @@ class ListController extends Controller
     }
 
     /**
-     * Guardar de la hoja: {changes:[{id, field, value}]} con field ∈ name|rfc|channel|status.
+     * Guardar de la hoja: {changes:[{id, field, value}]} con field ∈ name|rfc|website|channel|status.
      * Responde 200 con {results:[{id, field, ok, error?}]} (errores por celda, como el editor en lote).
      */
     public function saveCells(Request $request): JsonResponse
@@ -232,6 +237,15 @@ class ListController extends Controller
                     return self::RFC_MESSAGE;
                 }
                 $customer->rfc = $value;
+
+                return null;
+            case 'website':
+                // Misma regla que la ficha: «empresa.com» se guarda como https://empresa.com; vacío lo borra.
+                $web = LeadService::normalizeWebsite($value);
+                if ($value !== '' && ($web === null || mb_strlen($value) > 240)) {
+                    return 'El sitio web no parece una dirección válida (ej. www.empresa.com).';
+                }
+                $customer->website = $web;
 
                 return null;
             case 'status':
@@ -351,11 +365,16 @@ class ListController extends Controller
             ['key' => 'tipo', 'label' => 'Persona', 'type' => 'enum', 'visible' => false, 'width' => 80, 'labelKey' => 'tipo_label',
                 'options' => self::options(ClientCatalogs::TIPO_PERSONA)],
             ['key' => 'city', 'label' => 'Ciudad', 'type' => 'text', 'visible' => false, 'width' => 170],
+            ['key' => 'website', 'label' => 'Sitio web', 'type' => 'text', 'editable' => true, 'visible' => false, 'width' => 190],
+            ['key' => 'audiences', 'label' => 'Audiencias', 'type' => 'text', 'visible' => false, 'sortable' => false, 'width' => 200],
             ['key' => 'channel', 'label' => 'Llegó por', 'type' => 'enum', 'editable' => true, 'width' => 140, 'labelKey' => 'channel_label', 'options' => TrafficChannel::options()],
             ['key' => 'status', 'label' => 'Estado', 'type' => 'enum', 'editable' => true, 'width' => 96, 'labelKey' => 'status_label',
                 'options' => array_map(fn ($k) => ['value' => $k, 'label' => ClientCatalogs::STATUS[$k][0], 'tone' => ClientCatalogs::STATUS[$k][1]], array_keys(ClientCatalogs::STATUS))],
         ];
 
+        if (!SapAudiencesUi::enabled()) {
+            $cols = array_values(array_filter($cols, fn ($c) => $c['key'] !== 'audiences'));
+        }
         if (!AdVisit::supportsChannel()) {
             $cols = array_values(array_filter($cols, fn ($c) => $c['key'] !== 'channel'));
         }
@@ -363,14 +382,13 @@ class ListController extends Controller
         return array_map(fn ($c) => $c + ['title' => $c['label'], 'editable' => false, 'sortable' => true, 'filterable' => true, 'frozen' => false, 'sum' => false, 'required' => false, 'visible' => true], $cols);
     }
 
-    /** Filtros del diseño (M.filters): Buscar, Estado, Etiqueta y ¿Cómo nos conoció?. */
+    /** Filtros del diseño (M.filters): Buscar, Estado, Etiqueta y Llegó por. */
     private function filterDefs(): array
     {
         return [
             ['key' => 'q', 'label' => 'Buscar', 'type' => 'search', 'placeholder' => 'Buscar por empresa, nombre, correo, teléfono o RFC…'],
             ['key' => 'status', 'label' => 'Estado', 'all' => 'Todos los estados', 'options' => array_map(fn ($k) => ['value' => $k, 'label' => ClientCatalogs::STATUS[$k][0]], array_keys(ClientCatalogs::STATUS))],
             ['key' => 'tag', 'label' => 'Etiqueta', 'all' => 'Todas las etiquetas', 'options' => Tag::query()->orderBy('name')->get(['id', 'name'])->map(fn ($t) => ['value' => (string) $t->id, 'label' => $t->name])->all()],
-            ['key' => 'src', 'label' => '¿Cómo nos conoció?', 'all' => 'Todos los orígenes', 'options' => self::options(ClientCatalogs::sources())],
             ...(AdVisit::supportsChannel() ? [['key' => 'channel', 'label' => 'Llegó por', 'all' => 'Llegó por: todos', 'options' => TrafficChannel::options()]] : []),
         ];
     }

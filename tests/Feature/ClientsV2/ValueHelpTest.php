@@ -26,7 +26,7 @@ class ValueHelpTest extends TestCase
             ->assertJsonPath('meta.title', 'Seleccionar tipo de persona')
             ->assertJsonFragment(['id' => 'moral', 'code' => 'moral']);
         $this->f4($admin, 'doc')->assertOk()->assertJsonPath('meta.title', 'Seleccionar tipo de documento')->assertJsonFragment(['id' => 'cfdi']);
-        $this->f4($admin, 'src')->assertOk()->assertJsonPath('meta.title', 'Seleccionar ¿Cómo nos conoció?')->assertJsonFragment(['id' => 'referido']);
+        $this->f4($admin, 'channel')->assertOk()->assertJsonPath('meta.title', 'Seleccionar «Llegó por»')->assertJsonFragment(['id' => 'recomendacion']);
 
         $st = $this->f4($admin, 'status')->assertOk()->assertJsonPath('meta.title', 'Seleccionar estado del cliente');
         $this->assertSame(['active', 'inactive', 'suspended'], array_column($st->json('rows'), 'id'));

@@ -115,13 +115,11 @@
                     </select>
                 </div>
                 <div>
-                    {{-- FIX QA-12: same missing-required-asterisk issue as
-                         "Tipo de documento" above. --}}
-                    <label class="supliers-manager-slider-label">¿Cómo nos conoció? *</label>
-                    <select class="users-manager-select" name="source">
-                        <option value="">Seleccionar...</option>
-                        @foreach (\App\Support\ClientCatalogs::sources() as $sourceKey => $sourceLabel)
-                            <option value="{{ $sourceKey }}" @selected(old('source') === (string) $sourceKey)>{{ $sourceLabel }}</option>
+                    <label class="supliers-manager-slider-label">Llegó por</label>
+                    <select class="users-manager-select" name="channel">
+                        <option value="">Sin dato</option>
+                        @foreach (\App\Support\TrafficChannel::all() as $sourceKey => $sourceLabel)
+                            <option value="{{ $sourceKey }}" @selected(old('channel') === (string) $sourceKey)>{{ $sourceLabel }}</option>
                         @endforeach
                     </select>
                 </div>

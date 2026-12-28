@@ -253,8 +253,8 @@
                         <p class="breadcrumb-users-manager main"><strong>Tipo de documento</strong></p>
                         <p class="breadcrumb-users-manager">&nbsp; {{ strtoupper($customer->document_type ?: '—') }}</p>
 
-                        <p class="breadcrumb-users-manager main"><strong>¿Cómo nos conoció?</strong></p>
-                        <p class="breadcrumb-users-manager">&nbsp; {{ ucfirst($customer->source ?? '—') }}</p>
+                        <p class="breadcrumb-users-manager main"><strong>Llegó por</strong></p>
+                        <p class="breadcrumb-users-manager">&nbsp; {{ $customer->channel_label ?? '—' }}</p>
 
                         <p class="breadcrumb-users-manager main"><strong>Fecha de registro</strong></p>
                         <p class="breadcrumb-users-manager">
@@ -419,7 +419,7 @@
                     editClientForm.querySelector('[name="whatsapp"]').value       = customer.whatsapp      ?? '';
                     editClientForm.querySelector('[name="rfc"]').value            = customer.rfc           ?? '';
                     editClientForm.querySelector('[name="document_type"]').value  = customer.document_type ?? '';
-                    editClientForm.querySelector('[name="source"]').value         = customer.source        ?? '';
+                    editClientForm.querySelector('[name="channel"]').value         = customer.channel        ?? '';
                     editClientForm.querySelector('[name="status"]').value         = customer.status        ?? 'active';
                     editClientForm.querySelector('[name="address_line1"]').value  = addr?.address_line1    ?? '';
                     editClientForm.querySelector('[name="address_line2"]').value  = addr?.address_line2    ?? '';

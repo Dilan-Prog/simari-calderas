@@ -188,7 +188,7 @@
     function syncUrl() {
         if (!window.history || !history.replaceState) return;
         var p = new URLSearchParams();
-        ['q', 'status', 'tag', 'src', 'channel'].forEach(function (k) { var v = grid.query[k]; if (v !== undefined && v !== null && v !== '') p.set(k, v); });
+        ['q', 'status', 'tag', 'channel'].forEach(function (k) { var v = grid.query[k]; if (v !== undefined && v !== null && v !== '') p.set(k, v); });
         var v = curVariantDef();
         if (v && v.builtin && v.slug !== 'estandar') p.set('variante', v.slug);
         var qs = p.toString();
@@ -435,7 +435,7 @@
     });
     function clearAll() {
         grid.filters = {};
-        grid.setQuery({ q: null, status: null, tag: null, src: null, channel: null });
+        grid.setQuery({ q: null, status: null, tag: null, channel: null });
         renderChips();
         status('Se quitaron todos los filtros', 'info');
     }

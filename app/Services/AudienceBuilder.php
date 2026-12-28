@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Audience;
+use App\Models\AudienceMember;
 use App\Models\Customer;
 use App\Models\Lead;
 use App\Models\Pipeline;
@@ -98,7 +99,8 @@ class AudienceBuilder
             'lead.converted'     => ['label' => 'Convertido a cliente', 'group' => 'leads', 'ops' => $yesNo],
 
             // ── Clientes ──
-            'customer.source'          => ['label' => 'Origen del cliente', 'group' => 'customers', 'ops' => ['in' => 'multi', 'not_in' => 'multi'], 'options' => 'customer_sources'],
+            'customer.channel'         => ['label' => 'Llegó por', 'group' => 'customers', 'ops' => ['in' => 'multi', 'not_in' => 'multi'], 'options' => 'customer_channels'],
+            'customer.source'          => ['label' => 'Medio de captura (anterior)', 'group' => 'customers', 'ops' => ['in' => 'multi', 'not_in' => 'multi'], 'options' => 'customer_sources'],
             'customer.status'          => ['label' => 'Estatus del cliente', 'group' => 'customers', 'ops' => ['in' => 'multi'], 'options' => 'customer_statuses'],
             'customer.city'            => ['label' => 'Ciudad (dirección)', 'group' => 'customers', 'ops' => ['contains' => 'text']],
             'customer.state'           => ['label' => 'Estado (dirección)', 'group' => 'customers', 'ops' => ['contains' => 'text']],
@@ -158,6 +160,7 @@ class AudienceBuilder
             'lead_statuses'     => $list(Lead::STATUSES),
             'lead_states'       => $list(['open' => 'Abierto', 'closed' => 'Cerrado']),
             'customer_sources'  => $list(\App\Support\ClientCatalogs::sources(self::CUSTOMER_SOURCES)),
+            'customer_channels' => $list(\App\Support\TrafficChannel::all()),
             'customer_statuses' => $list(self::CUSTOMER_STATUSES),
         ];
     }
@@ -168,10 +171,12 @@ class AudienceBuilder
     public function normalizeSpec(array $spec): array
     {
         if (($spec['type'] ?? null) === Audience::TYPE_MANUAL) {
-            // Personalizada manual: solo leads de audience_members; sin reglas.
+            // Personalizada manual: los leads y clientes de audience_members; sin reglas.
             $id = is_numeric($spec['audience_id'] ?? null) ? (int) $spec['audience_id'] : 0;
 
-            return ['entity' => 'leads', 'match' => 'all', 'rules' => [], 'type' => Audience::TYPE_MANUAL, 'audience_id' => max(0, $id)];
+            $customers = $id > 0 && AudienceMember::supportsCustomers() && DB::table('audience_members')->where('audience_id', $id)->whereNotNull('customer_id')->exists();
+
+            return ['entity' => $customers ? 'both' : 'leads', 'match' => 'all', 'rules' => [], 'type' => Audience::TYPE_MANUAL, 'audience_id' => max(0, $id)];
         }
 
         $entity = in_array($spec['entity'] ?? null, array_keys(Audience::ENTITIES), true) ? $spec['entity'] : 'leads';
@@ -290,12 +295,16 @@ class AudienceBuilder
     public function customerQuery(array $spec, string $search = ''): ?Builder
     {
         $spec = $this->normalizeSpec($spec);
-        if ($this->isManual($spec) || ! $this->includes($spec, 'customers')) {
+        if (! $this->includes($spec, 'customers')) {
             return null;
         }
 
         $q = Customer::query();
-        $this->applyRules($q, $spec, 'customers');
+        if ($this->isManual($spec)) {
+            $q->whereIn('customers.id', DB::table('audience_members')->select('customer_id')->where('audience_id', $spec['audience_id'])->whereNotNull('customer_id'));
+        } else {
+            $this->applyRules($q, $spec, 'customers');
+        }
         if (($s = trim($search)) !== '') {
             $like = '%' . $s . '%';
             $q->where(fn ($w) => $w->whereRaw("CONCAT(COALESCE(customers.first_name,''), ' ', COALESCE(customers.last_name,'')) like ?", [$like])
@@ -369,6 +378,7 @@ class AudienceBuilder
             'has_email'       => $this->filled($q, ['customers.email'], $op === 'yes'),
             'has_phone'       => $this->filled($q, ['customers.phone'], $op === 'yes'),
             'company'         => $this->textRule($q, 'customers.company', $op, $v),
+            'customer.channel' => $this->inRule($q, 'customers.channel', $op, $v),
             'customer.source' => $this->inRule($q, 'customers.source', $op, $v),
             'customer.status' => $this->inRule($q, 'customers.status', $op, $v),
             'customer.city', 'customer.state' => $q->whereExists(fn ($s) => $s->select(DB::raw(1))->from('customer_addresses')

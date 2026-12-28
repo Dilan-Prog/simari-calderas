@@ -185,7 +185,7 @@ class GalleryController extends Controller
     {
         $request->validate([
             'files'   => ['nullable', 'array'],
-            'files.*' => ['mimes:jpg,jpeg,png,gif,bmp,webp', 'max:8192'],
+            'files.*' => [$this->imageFileRule(), 'max:8192'],
             'url'     => ['nullable', 'url'],
         ], [
             'files.*.image' => 'Uno de los archivos no es una imagen válida.',
@@ -218,7 +218,7 @@ class GalleryController extends Controller
         }
 
         if ($request->filled('url')) {
-            $path = $this->downloadImageFromUrl($request->input('url'), 'uploads');
+            $path = $this->downloadImageFromUrl($request->input('url'), 'uploads', keepFormat: true);
 
             if ($path) {
                 GalleryImage::create([

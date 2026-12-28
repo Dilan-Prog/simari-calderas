@@ -1,6 +1,7 @@
 {{-- Un campo del formulario de la ficha (porte del <label> de la sección «form» del diseño):
      etiqueta 12.5px/600 con « *» o «(opcional)» y «· pista»; control de 30 px; mensaje de error rojo.
-     Props: k, l, type (text|area|f4|switch), req, full, hint, mono, opts (valor => etiqueta), entity, multi, onT, offT. --}}
+     Props: k, l, type (text|area|f4|switch), req, full, hint, mono, opts (valor => etiqueta), entity, multi, onT, offT,
+     link (en Ver, el valor es un enlace). --}}
 @php
     $type = $type ?? 'text';
     $req = $req ?? false;
@@ -19,7 +20,9 @@
 @endphp
 <label class="clf-f {{ $full ? 'is-full' : '' }}" data-field="{{ $k }}" @if ($type === 'f4' || $type === 'switch') for="fld-{{ $k }}-input" @endif>
     <span class="clf-f__l" title="{{ $hint }}"><span class="clf-f__lt">{{ $l }}@if ($req)<span class="clf-f__req"> *</span>@endif</span>@if ($editing && ! $req)<span class="clf-f__opt">(opcional)</span>@endif @if ($hint)<span class="fhint">· {{ $hint }}</span>@endif</span>
-    @if ($type === 'text')
+    @if ($ro && ($link ?? false) && preg_match('#^https?://#i', (string) $raw))
+        <a id="fld-{{ $k }}" class="fld clf-in clf-link" href="{{ $raw }}" target="_blank" rel="noopener noreferrer" title="Abrir {{ $raw }}">{{ preg_replace('#^https?://#i', '', rtrim($raw, '/')) }}</a>
+    @elseif ($type === 'text')
         <span class="clf-f__wrap">
             <input id="fld-{{ $k }}" name="{{ $k }}" class="fld clf-in {{ $mono ? 'is-mono' : '' }}" value="{{ $raw }}" @if ($ro) readonly @endif autocomplete="off" aria-describedby="msg-{{ $k }}">
             <svg class="clf-f__erricon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#b91c1c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM12 8v4M12 16h.01"></path></svg>

@@ -104,7 +104,7 @@ class ListController extends Controller
     /** «184 KB», o null si es externa o el archivo no está en este servidor. */
     public static function size(string $path): ?string
     {
-        if ($path === '' || str_contains($path, '..') || str_contains($path, ':') || ! preg_match('/\.(jpe?g|png|webp|gif|bmp)$/i', $path)) {
+        if ($path === '' || str_contains($path, '..') || str_contains($path, ':') || ! preg_match('/\.(jpe?g|png|webp|svg|gif|bmp)$/i', $path)) {
             return null;
         }
         $file = UploadPath::full($path);
