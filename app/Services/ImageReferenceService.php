@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Customer;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Collection;
@@ -52,6 +53,11 @@ class ImageReferenceService
                 continue;
             }
             $refs[] = new ImageReference('brand', $brand->id, 'logo_url', $raw, $brand->name, 'Logo de marca');
+        }
+
+        foreach (Customer::supportsLogo() ? Customer::where('logo_url', '!=', '')->get() : [] as $customer) {
+            $raw = $customer->getRawOriginal('logo_url');
+            $refs[] = new ImageReference('customer', $customer->id, 'logo_url', $raw, $customer->company ?: $customer->fullName(), 'Logo de cliente');
         }
 
         foreach (Category::whereNotNull('image_url')->where('image_url', '!=', '')->get() as $cat) {
@@ -186,6 +192,7 @@ class ImageReferenceService
             'service_page_cover' => ServicePage::where('id', $ref->sourceId)->update(['cover_image_url' => $newImageUrl]),
             'gallery_image' => $this->rewriteGalleryImage($ref->sourceId, $newImageUrl),
             'brand' => Brand::where('id', $ref->sourceId)->update(['logo_url' => $newImageUrl]),
+            'customer' => Customer::where('id', $ref->sourceId)->toBase()->update(['logo_url' => $newImageUrl]),
             'category' => Category::where('id', $ref->sourceId)->update(['image_url' => $newImageUrl]),
             'collection' => Collection::where('id', $ref->sourceId)->update(['image_url' => $newImageUrl]),
             'collection_og' => Collection::where('id', $ref->sourceId)->update(['og_image_url' => $newImageUrl]),

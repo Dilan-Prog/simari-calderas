@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Backend\GalleryV2;
 
+use App\Models\Customer;
 use App\Models\ImageDuplicateGroup;
 use App\Support\LogisticsV2\Grid;
 use App\Support\UploadPath;
@@ -167,6 +168,9 @@ class ImageIndex
         }
         foreach (DB::table('payment_methods')->where('logo_url', '!=', '')->get(['id', 'name', 'logo_url']) as $m) {
             $this->also($m->logo_url, 'Método de pago', $m->id, $m->name, 'Logotipo');
+        }
+        foreach (Customer::supportsLogo() ? DB::table('customers')->where('logo_url', '!=', '')->get(['id', 'first_name', 'last_name', 'company', 'logo_url']) : [] as $c) {
+            $this->also($c->logo_url, 'Cliente', $c->id, $c->company ?: trim($c->first_name . ' ' . $c->last_name), 'Logotipo', route('admin.clients-v2.show', $c->id));
         }
         foreach (DB::table('service_report_images')->where('path', 'like', 'uploads/%')->get(['path', 'service_report_id']) as $i) {
             $this->also($i->path, 'Reporte de servicio', $i->service_report_id, 'Reporte #' . $i->service_report_id, 'Fotos');

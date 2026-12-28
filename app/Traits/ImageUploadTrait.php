@@ -130,7 +130,7 @@ trait ImageUploadTrait
      * responde, no es una imagen válida, o excede el tamaño permitido —
      * el llamador decide cómo reportar ese fallo (no lanza excepción).
      */
-    public function downloadImageFromUrl(string $url, string $folder = 'products', int $width = 1200, int $quality = 85): ?string
+    public function downloadImageFromUrl(string $url, string $folder = 'products', int $width = 1200, int $quality = 85, bool $keepFormat = false): ?string
     {
         if (!filter_var($url, FILTER_VALIDATE_URL) || !preg_match('/^https?:\/\//i', $url)) {
             return null;
@@ -163,10 +163,13 @@ trait ImageUploadTrait
                 mkdir($dir, 0755, true);
             }
 
-            $filename = uniqid() . '.jpg';
+            $image = Image::make($body);
+            // Un PNG o WEBP pasado a JPG pierde la transparencia (los logos quedan con fondo negro).
+            $ext      = $keepFormat ? (['image/png' => 'png', 'image/webp' => 'webp'][$image->mime()] ?? 'jpg') : 'jpg';
+            $filename = uniqid() . '.' . $ext;
             $path     = $folder . '/' . $filename;
 
-            Image::make($body)
+            $image
                 ->resize($width, null, function ($constraint) {
                     $constraint->aspectRatio();
                     $constraint->upsize();

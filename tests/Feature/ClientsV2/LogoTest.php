@@ -3,6 +3,7 @@
 namespace Tests\Feature\ClientsV2;
 
 use App\Models\Setting;
+use App\Services\ImageReferenceService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\File;
@@ -53,8 +54,8 @@ class LogoTest extends TestCase
         $this->assertSame(1, $this->files());
         $this->assertSame($stamp, $c->fresh()->updated_at->timestamp);
         $this->get($url)->assertOk();
-        $this->get(route('admin.clients-v2.show', $c))->assertOk()->assertSee($url)->assertDontSee('clfLogoFile');
-        $this->get(route('admin.clients-v2.show', [$c, 'modo' => 'editar']))->assertOk()->assertSee('clfLogoFile');
+        $this->get(route('admin.clients-v2.show', $c))->assertOk()->assertSee($url)->assertDontSee('clfLogoPick');
+        $this->get(route('admin.clients-v2.show', [$c, 'modo' => 'editar']))->assertOk()->assertSee('clfLogoPick');
 
         $this->post(route('admin.clients-v2.logo.store', $c), ['logo' => $this->png()], ['Accept' => 'application/json'])->assertOk();
         $this->assertSame(1, $this->files());
@@ -63,6 +64,50 @@ class LogoTest extends TestCase
         $this->assertNull($c->fresh()->logo_url);
         $this->assertSame(0, $this->files());
         $this->get(route('admin.clients-v2.create'))->assertOk();
+    }
+
+    public function test_elegir_de_la_galeria_o_por_url(): void
+    {
+        $c = $this->makeCustomer(['company' => 'Lácteos San Juan']);
+        $this->actingAs($this->makeAdmin());
+        $send = fn (string $url) => $this->postJson(route('admin.clients-v2.logo.store', $c), ['url' => $url]);
+
+        // Lo que se sube con el selector entra a la Galería y el cliente guarda la misma imagen.
+        $url = $this->post(route('admin.media.upload'), ['file' => UploadedFile::fake()->image('logo.png', 40, 40)], ['Accept' => 'application/json'])->assertOk()->json('url');
+        $send($url)->assertOk()->assertJsonPath('url', $url);
+        $rel = $c->fresh()->getRawOriginal('logo_url');
+        $this->assertStringStartsWith('uploads/', $rel);
+        $this->assertCount(1, app(ImageReferenceService::class)->findReferences($rel) ? array_filter(app(ImageReferenceService::class)->findReferences($rel), fn ($r) => $r->sourceType === 'customer') : []);
+
+        // Quitar el logo no borra la imagen de la Galería.
+        $this->deleteJson(route('admin.clients-v2.logo.destroy', $c))->assertOk();
+        $this->assertFileExists($this->dir . '/' . $rel);
+
+        $send('https://ejemplo.test/logo.png')->assertOk()->assertJsonPath('url', 'https://ejemplo.test/logo.png');
+
+        // No existe, sale de la carpeta, es de otro cliente o no es una dirección web.
+        $otro = $this->makeCustomer(['email' => 'otro@ejemplo.test']);
+        $ajeno = $this->post(route('admin.clients-v2.logo.store', $otro), ['logo' => $this->png()], ['Accept' => 'application/json'])->assertOk()->json('url');
+        foreach ([url('media/uploads/nada.png'), url('media/uploads/../../.env'), $ajeno, 'javascript:alert(1)', 'ftp://ejemplo.test/a.png'] as $malo) {
+            $send($malo)->assertStatus(422);
+        }
+        $this->assertSame('https://ejemplo.test/logo.png', $c->fresh()->logo_url);
+    }
+
+    public function test_un_png_transparente_por_url_no_pierde_el_fondo(): void
+    {
+        $im = imagecreatetruecolor(20, 20);
+        imagesavealpha($im, true);
+        imagefill($im, 0, 0, imagecolorallocatealpha($im, 0, 0, 0, 127));
+        ob_start();
+        imagepng($im);
+        \Illuminate\Support\Facades\Http::fake(['*' => \Illuminate\Support\Facades\Http::response(ob_get_clean(), 200, ['Content-Type' => 'image/png'])]);
+        $this->actingAs($this->makeAdmin());
+
+        $url = $this->postJson(route('admin.media.upload'), ['url' => 'https://93.184.216.34/logo.png'])->assertOk()->json('url');
+        $this->assertStringEndsWith('.png', $url);
+        $saved = imagecreatefrompng($this->dir . '/uploads/' . basename($url));
+        $this->assertSame(127, (imagecolorat($saved, 5, 5) >> 24) & 0x7F);
     }
 
     public function test_rechaza_otros_archivos_y_sin_permiso(): void

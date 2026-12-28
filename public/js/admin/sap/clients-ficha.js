@@ -592,15 +592,15 @@
     var errNext = $('clfErrNext'); if (errNext) errNext.addEventListener('click', function () { goError(errIdx + 1); });
 
     // ---------- logo del cliente (se guarda al elegirlo) ----------
-    var logoFile = $('clfLogoFile');
-    if (logoFile) {
+    var logoPick = $('clfLogoPick');
+    if (logoPick) {
         var logoBox = $('clfLogo');
         var sendLogo = function (opts) {
             logoBox.classList.add('is-busy');
-            SAP.fetchJson(logoFile.dataset.url, opts).then(function (r) {
+            SAP.fetchJson(logoPick.dataset.url, opts).then(function (r) {
                 if (!r.ok) {
                     var errs = r.data && r.data.errors;
-                    SAP.status(errs ? errs[Object.keys(errs)[0]][0] : r.status === 413 ? 'El logo no debe pesar más de 4 MB.' : 'No se pudo guardar el logo.', 'bad');
+                    SAP.status(errs ? errs[Object.keys(errs)[0]][0] : 'No se pudo guardar el logo.', 'bad');
                     return;
                 }
                 if (r.data.url) $('clfLogoImg').src = r.data.url; else $('clfLogoImg').removeAttribute('src');
@@ -608,17 +608,18 @@
                 SAP.status(r.data.message, 'ok');
             }).catch(function () { SAP.status('No se pudo guardar el logo: revisa tu conexión.', 'bad'); }).then(function () {
                 logoBox.classList.remove('is-busy');
-                logoFile.value = '';
             });
         };
-        $('clfLogoPick').addEventListener('click', function () { logoFile.click(); });
-        logoFile.addEventListener('change', function () {
-            if (!logoFile.files[0]) return;
-            var fd = new FormData(); fd.append('logo', logoFile.files[0]);
-            sendLogo({ method: 'POST', body: fd });
+        // Selector compartido: biblioteca, «Subir desde tu equipo» y «Usar una URL».
+        logoPick.addEventListener('click', function () {
+            if (!window.openImagePicker) { SAP.status('El selector de imágenes no está disponible. Recarga la página.', 'warn'); return; }
+            window.openImagePicker(null, { onSelect: function (url) {
+                var fd = new FormData(); fd.append('url', url);
+                sendLogo({ method: 'POST', body: fd });
+            } });
         });
         $('clfLogoDel').addEventListener('click', function () {
-            SAP.confirm({ title: '¿Quitar el logo?', message: 'Se borra la imagen del logo de este cliente.', confirmLabel: 'Quitar', danger: true })
+            SAP.confirm({ title: '¿Quitar el logo?', message: 'Este cliente se queda sin logo. Si la imagen está en la Galería, ahí se conserva.', confirmLabel: 'Quitar', danger: true })
                 .then(function (ok) { if (ok) sendLogo({ method: 'DELETE' }); });
         });
     }
