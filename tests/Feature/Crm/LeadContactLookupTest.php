@@ -136,6 +136,27 @@ class LeadContactLookupTest extends TestCase
             ->assertSee('José de Jesús Martínez (vallcuatro.com)');
     }
 
+    public function test_un_lead_unificado_ya_no_sale_en_coincidencias_ni_en_sugerencias(): void
+    {
+        $same = ['contact_name' => 'Daniel', 'contact_company' => 'Porras SA', 'contact_email' => 'daniel@gmail.com', 'contact_phone' => '6181700586', 'phone_normalized' => '+526181700586'];
+        $lead = $this->lead($same);
+        $merged = $this->lead($same);
+        $matches = \App\Http\Controllers\Backend\Crm\LeadContactLookupController::matchesFor($lead);
+        $this->assertSame(['Misma empresa', 'Mismo correo', 'Mismo teléfono'], array_keys($matches));
+
+        app(\App\Services\LeadMergeService::class)->merge($lead, $merged, $this->admin);
+
+        $this->assertSame([], \App\Http\Controllers\Backend\Crm\LeadContactLookupController::matchesFor($lead->fresh()));
+        foreach (['company' => 'Porras', 'email' => 'daniel@', 'phone' => '6181700586'] as $field => $q) {
+            $this->assertSame([$lead->id], array_column($this->lookup($field, $q), 'id'), $field);
+        }
+
+        // Uno sin unificar (p. ej. de la otra bandeja) sí sigue saliendo.
+        $other = $this->lead(['source' => 'whatsapp'] + $same);
+        $matches = \App\Http\Controllers\Backend\Crm\LeadContactLookupController::matchesFor($lead->fresh());
+        $this->assertSame([$other->id], array_column($matches['Mismo teléfono'], 'id'));
+    }
+
     public function test_sin_coincidencias_por_dominio_gratuito(): void
     {
         $this->lead(['contact_name' => 'Otra persona', 'contact_email' => 'otra@gmail.com']);

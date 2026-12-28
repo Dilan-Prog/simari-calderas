@@ -68,6 +68,7 @@ class LeadContactLookupController extends Controller
             }
         }
 
+        $leads->notMerged(); // los unificados en otro lead ya no son un contacto aparte
         if ($leadId) {
             $leads->where('id', '!=', $leadId);
         }
@@ -100,7 +101,8 @@ class LeadContactLookupController extends Controller
             $groups['Cliente ligado'] = [self::customerItem($lead->customer) + ['linked' => true]];
         }
         $customerId = $lead->customer_id;
-        $otherLeads = fn () => Lead::query()->where('id', '!=', $lead->id);
+        // Sin los leads unificados en otro: están archivados y su enlace abre el que se conservó.
+        $otherLeads = fn () => Lead::query()->notMerged()->where('id', '!=', $lead->id);
         $otherCustomers = fn () => Customer::query()->when($customerId, fn (Builder $w) => $w->where('id', '!=', $customerId));
 
         // Misma empresa (comparación sin mayúsculas, acentos ni espacios sobrantes).
@@ -153,7 +155,7 @@ class LeadContactLookupController extends Controller
         // Clientes: cuántos contactos (leads) tiene cada uno, para "Cliente: X · 3 contactos".
         $ids = collect($groups)->flatten(1)->where('type', 'cliente')->pluck('id')->unique()->all();
         if ($ids) {
-            $counts = Lead::whereIn('customer_id', $ids)->selectRaw('customer_id, COUNT(*) n')->groupBy('customer_id')->pluck('n', 'customer_id');
+            $counts = Lead::query()->notMerged()->whereIn('customer_id', $ids)->selectRaw('customer_id, COUNT(*) n')->groupBy('customer_id')->pluck('n', 'customer_id');
             foreach ($groups as &$items) {
                 foreach ($items as &$it) {
                     if ($it['type'] === 'cliente' && ($n = (int) ($counts[$it['id']] ?? 0)) > 0) {
