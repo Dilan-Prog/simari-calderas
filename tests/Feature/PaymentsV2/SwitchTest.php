@@ -122,4 +122,23 @@ class SwitchTest extends TestCase
         $this->assertStringContainsString(route('admin.payments-v2.show', $p->id), $html);
         $this->assertStringNotContainsString('href="' . route('admin.payments.show', $p->id) . '"', $html);
     }
+
+    public function test_recorrido_en_la_hoja_y_en_la_ficha(): void
+    {
+        $this->enablePaymentsV2();
+        $this->actingAs($this->adminUser());
+        $in = $this->incoming($this->customer(), 100);
+        $out = $this->outgoing($this->supplier(), 100);
+        $urls = [route('admin.payments-v2.index') => 'Seguir en Crear', route('admin.payments-v2.create') => 'Distribuir automáticamente', route('admin.payments-v2.show', $in) => 'Complemento de pago', route('admin.payments-v2.show', $out) => 'Cancelar pago'];
+        foreach ($urls as $url => $text) {
+            $html = $this->get($url)->assertOk()->assertSeeInOrder(['data-sap-tour', 'id="eqNotifBtn"', 'id="sapTourData"', $text], false)->getContent();
+            // Cada pestaña de la ficha tiene su paso.
+            preg_match_all('/<(?:div|section)[^>]*data-sap-tab-panel="([a-z]+)"/', $html, $panels);
+            preg_match('/id="sapTourData">(.*?)<\/script>/s', $html, $m);
+            $sels = array_column(json_decode($m[1], true)['steps'], 'sel');
+            foreach (array_diff($panels[1], ['resumen']) as $panel) {
+                $this->assertContains('[data-sap-tab-panel="' . $panel . '"]', $sels);
+            }
+        }
+    }
 }

@@ -185,6 +185,8 @@
 </x-sap.page>
 @endsection
 
+@include('admin.receivables-v2._tour')
+
 @push('scripts')
     <script src="{{ asset('js/admin/sap/sap-grid.js') }}?v={{ @filemtime(public_path('js/admin/sap/sap-grid.js')) }}"></script>
     <script src="{{ asset('js/admin/sap/receivables-list.js') }}?v={{ @filemtime(public_path('js/admin/sap/receivables-list.js')) }}"></script>

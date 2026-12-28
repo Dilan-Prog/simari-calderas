@@ -382,6 +382,8 @@
 </x-sap.page>
 @endsection
 
+@include('admin.receivables-v2._tour', ['mode' => $isNew ? 'crear' : $mode])
+
 @push('scripts')
     <script src="{{ asset('js/admin/sap/sap-minitable.js') }}?v={{ @filemtime(public_path('js/admin/sap/sap-minitable.js')) }}"></script>
     <script src="{{ asset('js/admin/sap/receivables-ficha.js') }}?v={{ @filemtime(public_path('js/admin/sap/receivables-ficha.js')) }}"></script>

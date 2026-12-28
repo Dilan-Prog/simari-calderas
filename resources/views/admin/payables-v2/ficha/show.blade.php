@@ -221,6 +221,8 @@
 <script>window.PYF_CONFIG = @json($config);</script>
 @endsection
 
+@include('admin.payables-v2._tour')
+
 @push('scripts')
     <script src="{{ asset('js/admin/sap/payables-payment.js') }}?v={{ @filemtime(public_path('js/admin/sap/payables-payment.js')) }}"></script>
     <script src="{{ asset('js/admin/sap/payables-ficha.js') }}?v={{ @filemtime(public_path('js/admin/sap/payables-ficha.js')) }}"></script>

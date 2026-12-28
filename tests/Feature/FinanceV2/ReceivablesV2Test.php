@@ -361,4 +361,21 @@ class ReceivablesV2Test extends TestCase
         $u = $this->userWith([['receivables', 'view'], ['receivables-v2', 'view']], 'Consulta');
         $this->actingAs($u)->deleteJson($this->url('/' . $paid->id))->assertForbidden();
     }
+
+    public function test_recorrido_en_la_hoja_y_en_la_ficha(): void
+    {
+        $r = $this->rec();
+        $this->actingAs($this->makeAdmin());
+        $urls = [$this->url() => 'Seguir en Crear', $this->url('/crear') => 'Nueva cuenta por cobrar', $this->url('/' . $r->id) => 'Cobros aplicados', $this->url('/' . $r->id . '?modo=editar') => 'La cuenta por cobrar'];
+        foreach ($urls as $url => $text) {
+            $html = $this->get($url)->assertOk()->assertSeeInOrder(['data-sap-tour', 'id="eqNotifBtn"', 'id="sapTourData"', $text], false)->getContent();
+            // Cada pestaña de la ficha tiene su paso.
+            preg_match_all('/<(?:div|section)[^>]*data-sap-tab-panel="([a-z]+)"/', $html, $panels);
+            preg_match('/id="sapTourData">(.*?)<\/script>/s', $html, $m);
+            $sels = array_column(json_decode($m[1], true)['steps'], 'sel');
+            foreach (array_diff($panels[1], ['resumen']) as $panel) {
+                $this->assertContains('[data-sap-tab-panel="' . $panel . '"]', $sels);
+            }
+        }
+    }
 }
