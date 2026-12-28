@@ -16,6 +16,7 @@ class AudienceMember extends Model
         'audiencias'    => 'Audiencias',
         'ficha_lead'    => 'Ficha del lead',
         'ficha_cliente' => 'Ficha del cliente',
+        'lista_clientes' => 'Lista de clientes',
     ];
 
     protected $fillable = ['audience_id', 'lead_id', 'customer_id', 'source', 'added_by'];
