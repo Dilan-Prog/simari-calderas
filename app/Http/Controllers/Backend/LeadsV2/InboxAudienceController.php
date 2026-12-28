@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Backend\LeadsV2;
 use App\Http\Controllers\Controller;
 use App\Models\Audience;
 use App\Models\AudienceMember;
+use App\Models\Customer;
 use App\Models\Lead;
 use App\Services\AudienceBuilder;
 use App\Services\AudienceMembership;
@@ -63,8 +64,9 @@ class InboxAudienceController extends Controller
         $has = $manualIds && $ids
             ? AudienceMember::query()->whereIn('audience_id', $manualIds)->whereIn('lead_id', $ids)->get(['audience_id', 'lead_id'])->groupBy('audience_id')
             : collect();
+        $viaCustomer = $this->viaCustomer($manualIds, $ids);
 
-        $rows = $audiences->map(function (Audience $a) use ($sources, $has) {
+        $rows = $audiences->map(function (Audience $a) use ($sources, $has, $viaCustomer) {
             $manual = $a->isManual();
             $by = $a->creator ? trim($a->creator->first_name . ' ' . $a->creator->last_name) : '';
 
@@ -76,7 +78,7 @@ class InboxAudienceController extends Controller
                 'by'      => $by !== '' ? $by : null,
                 'origen'  => $manual ? $this->origin($sources->get($a->id)) : '—',
                 'members' => $manual ? (int) $a->members_count : $a->last_count,
-                'has'     => $manual ? $has->get($a->id, collect())->pluck('lead_id')->map(fn ($v) => (int) $v)->values()->all() : [],
+                'has'     => $manual ? $has->get($a->id, collect())->pluck('lead_id')->map(fn ($v) => (int) $v)->merge($viaCustomer[$a->id] ?? [])->unique()->values()->all() : [],
                 'url'     => $this->audienceUrl($a),
             ];
         })->values()->all();
@@ -84,27 +86,36 @@ class InboxAudienceController extends Controller
         return response()->json(['leads' => $leadRows, 'audiences' => $rows, 'hub' => $this->hubUrl()]);
     }
 
-    /** GET audiencias del lead (tarjeta «Audiencias» de la Ficha): personalizadas donde es miembro + dinámicas cuyas reglas cumple hoy. */
+    /** GET audiencias del lead (tarjeta «Audiencias» de la Ficha): personalizadas donde es miembro + dinámicas cuyas reglas cumple hoy, y las del cliente ligado. */
     public function lead(Request $request, int $lead, AudienceBuilder $builder): JsonResponse
     {
         $data = $request->validate(['box' => ['nullable', 'in:' . implode(',', self::BOXES)]]);
         abort_unless($this->visibleIds($data['box'] ?? Lead::INBOX_ENTRADA, [$lead]), 404);
 
-        $manual = AudienceMember::query()->where('lead_id', $lead)->pluck('audience_id')->map(fn ($v) => (int) $v)->all();
+        $manual = AudienceMembership::audienceIdsOf(null, [$lead]);
+        // El cliente ligado y sus otros leads son la misma persona (igual que la tarjeta de su ficha).
+        $customer = Customer::find(Lead::whereKey($lead)->value('customer_id'));
+        $siblings = $customer ? Lead::where('customer_id', $customer->id)->whereKeyNot($lead)->pluck('id')->all() : [];
+        $custManual = $customer ? AudienceMembership::audienceIdsOf($customer->id, $siblings) : [];
+        $inCustomer = fn (Audience $a) => $customer !== null && ($a->isManual()
+            ? in_array((int) $a->id, $custManual, true)
+            : rescue(fn () => (bool) $builder->customerQuery($a->spec())?->whereKey($customer->id)->exists(), false));
+        $byCustomer = [];
         $rows = Audience::query()->orderBy('name')->get()
-            ->filter(function (Audience $a) use ($manual, $lead, $builder) {
-                if ($a->isManual()) {
-                    return in_array((int) $a->id, $manual, true);
-                }
-
+            ->filter(function (Audience $a) use ($manual, $lead, $builder, $inCustomer, &$byCustomer) {
                 // Una regla dañada no debe tumbar la tarjeta: se reporta y esa audiencia se omite.
-                return rescue(fn () => (bool) $builder->leadQuery($a->spec())?->where('leads.id', $lead)->exists(), false);
+                $own = $a->isManual()
+                    ? in_array((int) $a->id, $manual, true)
+                    : rescue(fn () => (bool) $builder->leadQuery($a->spec())?->where('leads.id', $lead)->exists(), false);
+
+                return $own || ($byCustomer[$a->id] = $inCustomer($a));
             })
             ->sortBy(fn (Audience $a) => $a->isManual() ? 0 : 1)
             ->map(fn (Audience $a) => [
                 'id'   => $a->id,
                 'name' => $a->name,
                 'tipo' => $a->isManual() ? 'Personalizada' : 'Dinámica',
+                'cust' => ! empty($byCustomer[$a->id]),
                 'url'  => $this->audienceUrl($a),
             ])->values()->all();
 
@@ -177,7 +188,11 @@ class InboxAudienceController extends Controller
         }
 
         try {
-            $res = AudienceMembership::add($audience, $ids, 'inbox_' . $box, $user);
+            // Quien ya está por su cliente no se agrega otra vez: contaría doble.
+            $dup = $this->viaCustomer([$audience->id], $ids)[$audience->id] ?? [];
+            $dup = array_values(array_diff($dup, $audience->members()->whereIn('lead_id', $dup)->pluck('lead_id')->all()));
+            $res = AudienceMembership::add($audience, array_values(array_diff($ids, $dup)), 'inbox_' . $box, $user);
+            $res['already'] += count($dup);
         } catch (\DomainException $e) {
             return $this->fail('audience_id', '«' . $audience->name . '» es dinámica: sus miembros salen de reglas. Elige una personalizada o crea una nueva.');
         }
@@ -199,6 +214,19 @@ class InboxAudienceController extends Controller
     }
 
     // ── apoyo ───────────────────────────────────────────────────────────
+
+    /** [audiencia => ids de estos leads cuyo cliente ligado es miembro]. */
+    private function viaCustomer(array $audienceIds, array $leadIds): array
+    {
+        if (! $audienceIds || ! $leadIds || ! AudienceMember::supportsCustomers()) {
+            return [];
+        }
+
+        return DB::table('audience_members')->join('leads', 'leads.customer_id', '=', 'audience_members.customer_id')
+            ->whereIn('audience_members.audience_id', $audienceIds)->whereIn('leads.id', $leadIds)
+            ->get(['audience_members.audience_id', 'leads.id'])->groupBy('audience_id')
+            ->map(fn ($g) => $g->pluck('id')->map(fn ($v) => (int) $v)->all())->all();
+    }
 
     /** Ids (en el orden pedido) de los leads que el usuario ve en esa bandeja. */
     private function visibleIds(string $box, array $asked): array

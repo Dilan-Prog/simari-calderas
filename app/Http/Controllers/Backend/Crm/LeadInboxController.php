@@ -58,10 +58,12 @@ class LeadInboxController extends Controller
     private function filtered(Request $request, bool $withStatus = true, bool $withChip = true)
     {
         $inbox = $this->inboxFor($request);
-        $q = Lead::query()->with(['assignee', 'customer', 'tags'])->inbox($inbox);
+        $q = Lead::query()->with(['assignee', 'customer.tags', 'tags'])->inbox($inbox);
         // Filtro por etiqueta (?tag=ID) de la lista de la bandeja.
         if ($request->filled('tag') && ctype_digit((string) $request->input('tag'))) {
-            $q->whereHas('tags', fn ($t) => $t->where('tags.id', (int) $request->input('tag')));
+            // También las del cliente ligado, que la lista muestra junto a las del lead.
+            $has = fn ($t) => $t->where('tags.id', (int) $request->input('tag'));
+            $q->where(fn ($w) => $w->whereHas('tags', $has)->orWhereHas('customer.tags', $has));
         }
 
         // Los canales (WhatsApp, llamadas, formulario) solo existen en la bandeja de entrada.

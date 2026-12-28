@@ -92,7 +92,52 @@
         this.seq = 0;
         this.defaultLayout = this.layoutSnapshot();
         this.build();
+        var self = this;
+        window.addEventListener('pagehide', function () { self.rememberPlace(); });
     }
+
+    // ── Volver de la ficha a la misma fila ─────────────────────────────────
+    // Al salir se guarda (solo en esta pestaña) dónde iba la hoja; se repone únicamente si se regresa de una
+    // pantalla de esta lista (/clientes-v2/109 → /clientes-v2) o con «atrás». Entrar por el menú abre desde arriba.
+    Grid.prototype.placeKey = function () { return 'sap-grid-place:' + window.location.pathname + '|' + String(this.cfg.dataUrl).split('?')[0]; };
+
+    Grid.prototype.rememberPlace = function () {
+        if (!this.loadedOnce) return;
+        var row = this.active && this.rows[this.active.r], col = this.active && this.visibleColumns()[this.active.c];
+        try {
+            sessionStorage.setItem(this.placeKey(), JSON.stringify({
+                search: window.location.search, query: this.query, layout: this.layoutSnapshot(), page: this.page,
+                id: row ? row.id : null, r: this.active ? this.active.r : 0, col: col ? col.key : '',
+                top: this.scroll.scrollTop, left: this.scroll.scrollLeft
+            }));
+        } catch (x) {}
+    };
+
+    Grid.prototype.placeToRestore = function () {
+        try {
+            var here = window.location, nav = (performance.getEntriesByType('navigation')[0] || {}).type;
+            var from = document.referrer ? new URL(document.referrer) : null;
+            var child = from && from.origin === here.origin && from.pathname.indexOf(here.pathname.replace(/\/$/, '') + '/') === 0;
+            if (nav === 'reload' || (nav !== 'back_forward' && !child)) return null;
+            var p = JSON.parse(sessionStorage.getItem(this.placeKey()) || 'null');
+            // Un enlace que ya trae sus propios filtros manda sobre lo recordado.
+            return p && p.layout && (!here.search || here.search === p.search) ? p : null;
+        } catch (x) { return null; }
+    };
+
+    /** Antes de la primera carga: mismos filtros, orden, columnas y página de cuando se salió. */
+    Grid.prototype.restorePlace = function () {
+        var p = this.placeToRestore();
+        if (!p) return;
+        var was = JSON.stringify(this.layoutSnapshot());
+        this.query = Object.assign({}, p.query);
+        this.applyLayout(Object.assign({}, p.layout, { subtotals: this.subtotals }), true);
+        this.perPage = p.layout.perPage;
+        if (SAP._perSync) SAP._perSync(this.perPage);
+        this.page = p.page || 1;
+        this.pendingPlace = p;
+        if (this.cfg.onLayoutChange && JSON.stringify(this.layoutSnapshot()) !== was) this.cfg.onLayoutChange();
+    };
 
     Grid.prototype.visibleColumns = function () {
         return this.allColumns.filter(function (c) { return c.visible; });
@@ -155,6 +200,7 @@
 
     Grid.prototype.load = function () {
         var self = this;
+        if (!this.placeTried) { this.placeTried = true; this.restorePlace(); }
         var my = ++this.seq;
         this.loading = true;
         this.el.querySelector('.sap-grid__loading').hidden = false;
@@ -171,9 +217,19 @@
             self.total = d.total || 0;
             self.page = d.page || 1;
             self.lastPage = d.last_page || 1;
+            var place = self.pendingPlace;
+            self.pendingPlace = null;
+            // La última página se quedó sin filas (se borró la que estaba abierta): se abre la anterior.
+            if (place && !self.rows.length && self.page > self.lastPage) { self.page = self.lastPage; self.pendingActive = { r: 'last' }; return self.load(); }
+            if (place) {
+                var ri = self.rows.map(function (r) { return String(r.id); }).indexOf(String(place.id));
+                var ci = self.visibleColumns().map(function (c) { return c.key; }).indexOf(place.col);
+                self.pendingActive = { r: ri < 0 ? place.r : ri, c: ci < 0 ? null : ci };
+            }
             self.serverTotals = d.totals || {};
             self.placeActiveAfterLoad();
             self.render();
+            if (place) { self.scroll.scrollTop = place.top || 0; self.scroll.scrollLeft = place.left || 0; self.ensureVisible(); }
             self.syncSelectionFromRange();
             self.reportSelection();
             if (self.cfg.onData) self.cfg.onData(d);
