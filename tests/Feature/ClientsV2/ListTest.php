@@ -177,6 +177,21 @@ class ListTest extends TestCase
         $this->assertSame('LBA110823QX1', $c->fresh()->rfc);
     }
 
+    public function test_guardar_celda_sitio_web_igual_que_la_ficha(): void
+    {
+        $this->enableClientsV2();
+        $c = $this->makeCustomer();
+        $admin = $this->makeAdmin();
+        $save = fn ($v) => $this->actingAs($admin)->postJson(route('admin.clients-v2.cells'), ['changes' => [['id' => $c->id, 'field' => 'website', 'value' => $v]]])->assertOk();
+
+        $this->assertTrue($save('www.empresa.com')->json('ok'));
+        $this->assertSame('https://www.empresa.com', $c->fresh()->website);
+        $this->assertSame('El sitio web no parece una dirección válida (ej. www.empresa.com).', $save('no es un sitio')->json('results.0.error'));
+        $this->assertSame('https://www.empresa.com', $c->fresh()->website);
+        $this->assertTrue($save('')->json('ok'));
+        $this->assertNull($c->fresh()->website);
+    }
+
     public function test_un_rol_sin_editar_no_puede_guardar_ni_usar_el_lote(): void
     {
         $this->enableClientsV2();

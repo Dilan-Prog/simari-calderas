@@ -7,6 +7,7 @@ use App\Models\AdVisit;
 use App\Models\Customer;
 use App\Models\Tag;
 use App\Services\Customers\ClientListQuery;
+use App\Services\LeadService;
 use App\Support\ClientCatalogs;
 use App\Support\SapAudiencesUi;
 use App\Support\TrafficChannel;
@@ -155,7 +156,7 @@ class ListController extends Controller
     }
 
     /**
-     * Guardar de la hoja: {changes:[{id, field, value}]} con field ∈ name|rfc|channel|status.
+     * Guardar de la hoja: {changes:[{id, field, value}]} con field ∈ name|rfc|website|channel|status.
      * Responde 200 con {results:[{id, field, ok, error?}]} (errores por celda, como el editor en lote).
      */
     public function saveCells(Request $request): JsonResponse
@@ -236,6 +237,15 @@ class ListController extends Controller
                     return self::RFC_MESSAGE;
                 }
                 $customer->rfc = $value;
+
+                return null;
+            case 'website':
+                // Misma regla que la ficha: «empresa.com» se guarda como https://empresa.com; vacío lo borra.
+                $web = LeadService::normalizeWebsite($value);
+                if ($value !== '' && ($web === null || mb_strlen($value) > 240)) {
+                    return 'El sitio web no parece una dirección válida (ej. www.empresa.com).';
+                }
+                $customer->website = $web;
 
                 return null;
             case 'status':
@@ -355,7 +365,7 @@ class ListController extends Controller
             ['key' => 'tipo', 'label' => 'Persona', 'type' => 'enum', 'visible' => false, 'width' => 80, 'labelKey' => 'tipo_label',
                 'options' => self::options(ClientCatalogs::TIPO_PERSONA)],
             ['key' => 'city', 'label' => 'Ciudad', 'type' => 'text', 'visible' => false, 'width' => 170],
-            ['key' => 'website', 'label' => 'Sitio web', 'type' => 'text', 'visible' => false, 'width' => 190],
+            ['key' => 'website', 'label' => 'Sitio web', 'type' => 'text', 'editable' => true, 'visible' => false, 'width' => 190],
             ['key' => 'audiences', 'label' => 'Audiencias', 'type' => 'text', 'visible' => false, 'sortable' => false, 'width' => 200],
             ['key' => 'channel', 'label' => 'Llegó por', 'type' => 'enum', 'editable' => true, 'width' => 140, 'labelKey' => 'channel_label', 'options' => TrafficChannel::options()],
             ['key' => 'status', 'label' => 'Estado', 'type' => 'enum', 'editable' => true, 'width' => 96, 'labelKey' => 'status_label',
