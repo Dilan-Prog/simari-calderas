@@ -144,7 +144,8 @@ class ListController extends Controller
                 'phone' => (string) $c->phone,
                 'rfc' => (string) $c->rfc,
                 'tags' => implode(', ', array_column($ctags, 'name')),
-                'tag_ids' => array_column($ctags, 'id'),
+                'tag_ids' => collect($ctags)->sortBy('id')->implode('id', ','),
+                'tag_names' => (object) array_column($ctags, 'name', 'id'),
                 'tipo' => (string) $c->tipo_persona,
                 'tipo_label' => ClientCatalogs::TIPO_PERSONA[$c->tipo_persona] ?? '',
                 'city' => $cities[$c->id] ?? '',
@@ -165,7 +166,7 @@ class ListController extends Controller
     }
 
     /**
-     * Guardar de la hoja: {changes:[{id, field, value}]} con field ∈ name|rfc|website|audiences|channel|status.
+     * Guardar de la hoja: {changes:[{id, field, value}]} con field ∈ name|rfc|tags|website|audiences|channel|status.
      * Responde 200 con {results:[{id, field, ok, error?}]} (errores por celda, como el editor en lote).
      */
     public function saveCells(Request $request): JsonResponse
@@ -193,9 +194,11 @@ class ListController extends Controller
             }
             $okFields = [];
             foreach ($changes as $ch) {
-                $error = $ch['field'] === 'audiences'
-                    ? $this->saveAudiences($customer, $ch['value'], $ch['from'])
-                    : $this->applyCell($customer, $ch['field'], $ch['value']);
+                $error = match ($ch['field']) {
+                    'audiences' => $this->saveAudiences($customer, $ch['value'], $ch['from']),
+                    'tags' => $this->saveTags($customer, $ch['value'], $ch['from']),
+                    default => $this->applyCell($customer, $ch['field'], $ch['value']),
+                };
                 $results[] = ['id' => $id, 'field' => $ch['field'], 'ok' => $error === null] + ($error ? ['error' => $error] : []);
                 if ($error === null) {
                     $okFields[] = $ch['field'];
@@ -216,19 +219,39 @@ class ListController extends Controller
         return SapAudiencesUi::enabled() && AudienceMember::supportsCustomers() && (bool) auth()->user()?->hasPermission('audiences', 'edit');
     }
 
-    /** Audiencias personalizadas del cliente («3,8»): solo se tocan las que cambiaron respecto a lo que se veía al editar. */
+    /** «3,8» antes y después → [ids que se agregan, ids que se quitan]: lo que otra persona cambió en medio se respeta. */
+    private static function multiDiff($value, $from): array
+    {
+        $ids = fn ($v) => array_values(array_unique(array_filter(array_map('intval', explode(',', is_scalar($v) ? (string) $v : '')))));
+
+        return [array_values(array_diff($ids($value), $ids($from))), array_values(array_diff($ids($from), $ids($value)))];
+    }
+
+    private function saveTags(Customer $customer, $value, $from): ?string
+    {
+        [$add, $remove] = self::multiDiff($value, $from);
+        if (count($add) !== Tag::whereIn('id', $add)->count()) {
+            return 'Una de las etiquetas ya no existe. Vuelve a elegir.';
+        }
+        if ($remove) {
+            $customer->tags()->detach($remove);
+        }
+        $customer->tags()->syncWithoutDetaching($add);
+
+        return null;
+    }
+
+    /** Audiencias personalizadas del cliente. */
     private function saveAudiences(Customer $customer, $value, $from): ?string
     {
         if (!self::canEditAudiences()) {
             return 'Tu rol no puede cambiar audiencias.';
         }
-        $ids = fn ($v) => array_values(array_unique(array_filter(array_map('intval', explode(',', is_scalar($v) ? (string) $v : '')))));
-        [$new, $old] = [$ids($value), $ids($from)];
-        $add = array_values(array_diff($new, $old));
+        [$add, $remove] = self::multiDiff($value, $from);
         if (count($add) !== Audience::query()->manual()->whereIn('id', $add)->count()) {
             return 'Una de las audiencias ya no existe o se arma con reglas. Vuelve a elegir.';
         }
-        AudienceMembership::changeCustomer((int) $customer->id, $add, array_values(array_diff($old, $new)), 'lista_clientes', auth()->user());
+        AudienceMembership::changeCustomer((int) $customer->id, $add, $remove, 'lista_clientes', auth()->user());
 
         return null;
     }
@@ -394,7 +417,8 @@ class ListController extends Controller
             ['key' => 'name', 'label' => 'Cliente', 'type' => 'text', 'editable' => true, 'required' => true, 'width' => 190],
             ['key' => 'contact', 'label' => 'Contacto', 'type' => 'text', 'width' => 260],
             ['key' => 'rfc', 'label' => 'RFC', 'type' => 'text', 'editable' => true, 'width' => 118],
-            ['key' => 'tags', 'label' => 'Etiqueta', 'type' => 'text', 'visible' => false, 'width' => 150],
+            ['key' => 'tags', 'label' => 'Etiqueta', 'type' => 'multi', 'editable' => true, 'visible' => false, 'width' => 150,
+                'valueKey' => 'tag_ids', 'namesKey' => 'tag_names', 'f4Url' => route('admin.clients-v2.f4', ['entity' => 'tags'])],
             ['key' => 'tipo', 'label' => 'Persona', 'type' => 'enum', 'visible' => false, 'width' => 80, 'labelKey' => 'tipo_label',
                 'options' => self::options(ClientCatalogs::TIPO_PERSONA)],
             ['key' => 'city', 'label' => 'Ciudad', 'type' => 'text', 'visible' => false, 'width' => 170],

@@ -161,6 +161,7 @@ class ValueHelpController extends Controller
                 ['key' => 'customers', 'label' => 'Clientes', 'type' => 'number', 'width' => '96px'],
             ],
             'rows' => $rows,
+            'allowCreate' => (bool) request()->user()?->hasPermission('clients', 'edit'),
             'createFields' => [['key' => 'name', 'label' => 'Etiqueta nueva', 'required' => true, 'maxlength' => 60]],
         ];
     }
