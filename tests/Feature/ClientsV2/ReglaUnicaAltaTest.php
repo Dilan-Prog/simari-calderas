@@ -68,9 +68,7 @@ class ReglaUnicaAltaTest extends TestCase
     {
         $c = $this->makeCustomer(['phone' => '', 'company' => '', 'source' => 'lead:correo']);
         $this->actingAs($this->makeAdmin())->get(route('admin.clients-v2.show', $c) . '?modo=editar')->assertOk()->assertDontSee('lead:correo');
-        $src = \App\Services\Customers\ClientV2Form::values($c)['src'];
-        $this->putJson(route('admin.clients-v2.update', $c), ['name' => 'Ing. Luis Rodríguez', 'email' => 'luis@elis.test', 'src' => $src, 'status' => 'active'])->assertOk();
-        $this->assertSame('correo', $c->fresh()->source);
+        $this->putJson(route('admin.clients-v2.update', $c), ['name' => 'Ing. Luis Rodríguez', 'email' => 'luis@elis.test', 'status' => 'active'])->assertOk();
         $this->assertSame('luis@elis.test', $c->fresh()->email);
     }
 }

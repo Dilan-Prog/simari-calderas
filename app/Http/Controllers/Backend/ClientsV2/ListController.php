@@ -71,7 +71,7 @@ class ListController extends Controller
                     'quote' => Route::has('admin.quotes.create') ? route('admin.quotes.create') : null,
                     'classic' => route('admin.clients.index', ['clasica' => 1]),
                 ],
-                'initialQuery' => array_filter($request->only(['q', 'status', 'tag', 'src', 'channel']), fn ($v) => is_scalar($v) && $v !== ''),
+                'initialQuery' => array_filter($request->only(['q', 'status', 'tag', 'channel']), fn ($v) => is_scalar($v) && $v !== ''),
                 'initialVariant' => (string) $request->query('variante', ''),
             ],
         ]);
@@ -363,14 +363,13 @@ class ListController extends Controller
         return array_map(fn ($c) => $c + ['title' => $c['label'], 'editable' => false, 'sortable' => true, 'filterable' => true, 'frozen' => false, 'sum' => false, 'required' => false, 'visible' => true], $cols);
     }
 
-    /** Filtros del diseño (M.filters): Buscar, Estado, Etiqueta y ¿Cómo nos conoció?. */
+    /** Filtros del diseño (M.filters): Buscar, Estado, Etiqueta y Llegó por. */
     private function filterDefs(): array
     {
         return [
             ['key' => 'q', 'label' => 'Buscar', 'type' => 'search', 'placeholder' => 'Buscar por empresa, nombre, correo, teléfono o RFC…'],
             ['key' => 'status', 'label' => 'Estado', 'all' => 'Todos los estados', 'options' => array_map(fn ($k) => ['value' => $k, 'label' => ClientCatalogs::STATUS[$k][0]], array_keys(ClientCatalogs::STATUS))],
             ['key' => 'tag', 'label' => 'Etiqueta', 'all' => 'Todas las etiquetas', 'options' => Tag::query()->orderBy('name')->get(['id', 'name'])->map(fn ($t) => ['value' => (string) $t->id, 'label' => $t->name])->all()],
-            ['key' => 'src', 'label' => '¿Cómo nos conoció?', 'all' => 'Todos los orígenes', 'options' => self::options(ClientCatalogs::sources())],
             ...(AdVisit::supportsChannel() ? [['key' => 'channel', 'label' => 'Llegó por', 'all' => 'Llegó por: todos', 'options' => TrafficChannel::options()]] : []),
         ];
     }

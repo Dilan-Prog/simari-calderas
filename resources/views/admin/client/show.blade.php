@@ -137,9 +137,6 @@
                             </svg>
                             &nbsp; 15 de junio, 1985</p>
 
-                        <p class="breadcrumb-users-manager main"><strong>¿Cómo nos conoció?</strong></p>
-                        <p class="breadcrumb-users-manager"> &nbsp; Web</p>
-
                         <p class="breadcrumb-users-manager main"><strong>Fecha de registro</strong></p>
                         <p class="breadcrumb-users-manager"><svg xmlns="http://www.w3.org/2000/svg" width="16"
                                 height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"

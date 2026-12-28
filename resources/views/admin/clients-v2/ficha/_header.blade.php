@@ -28,7 +28,7 @@
     $tone = ClientCatalogs::TONES[$st[1]] ?? ClientCatalogs::TONES['neu'];
     $modeLabel = $isCreate ? 'Creando' : ($isEdit ? 'Editando' : 'Modo ver');
     $modeIcon = $isCreate ? $IC['plus'] : ($isEdit ? $IC['pencil'] : $IC['eye']);
-    $srcLabel = $values['src'] !== '' ? ClientCatalogs::sourceLabel($values['src']) : '—';
+    $srcLabel = \App\Support\TrafficChannel::label($values['channel']) ?? '—';
 @endphp
 <section class="clf-head" aria-label="Encabezado del registro" id="clfHead">
     <div class="clf-head__row">
@@ -59,7 +59,7 @@
                 <span>RFC <b class="is-mono" id="clfHeadRfc">{{ $values['rfc'] !== '' ? $values['rfc'] : '—' }}</b></span>
                 <span>Contacto <b id="clfHeadName">{{ $values['name'] !== '' ? $values['name'] : '—' }}</b></span>
                 <span>Teléfono <b id="clfHeadPhone">{{ $values['phone'] !== '' ? $values['phone'] : '—' }}</b></span>
-                <span>Origen <b id="clfHeadSrc">{{ $srcLabel }}</b></span>
+                <span>Llegó por <b id="clfHeadSrc">{{ $srcLabel }}</b></span>
             </div>
         </div>
         @if (! $isCreate && $h)

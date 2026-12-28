@@ -77,6 +77,7 @@ class ClientAdapter extends ServicioAdapter
             // Sin acceso al portal hasta que se otorgue desde el panel.
             $customer->password_hash = null;
             $customer->save();
+            $customer->channelFromSource();
 
             $this->saveAddresses($customer, $v, $data);
 

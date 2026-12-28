@@ -99,7 +99,7 @@
         'roles' => array_map(fn ($r) => ['id' => (string) $r['id'], 'name' => $r['name']], $portalRoles),
         'tabOf' => $tabOf,
         'tabNames' => array_map(fn ($t) => $t[0], $tabs),
-        'labels' => ['status' => array_map(fn ($s) => $s[0], ClientCatalogs::STATUS), 'tones' => array_map(fn ($s) => $s[1], ClientCatalogs::STATUS), 'toneColors' => ClientCatalogs::TONES, 'src' => ClientCatalogs::sources()],
+        'labels' => ['status' => array_map(fn ($s) => $s[0], ClientCatalogs::STATUS), 'tones' => array_map(fn ($s) => $s[1], ClientCatalogs::STATUS), 'toneColors' => ClientCatalogs::TONES],
         'openPreview' => $openPreview,
         'openConstancia' => $openConstancia,
         'copiedFrom' => $copiedFrom ? ($copiedFrom->company ?: $copiedFrom->fullName()) : null,

@@ -80,10 +80,7 @@ class ClientManageController extends Controller
             'rfc_generic' => 'nullable|boolean',
             // Opcional: la columna es NOT NULL, asi que sin valor se guarda ''.
             'document_type' => 'nullable|in:ine,pasaporte,curp,cfdi',
-            // FIX QA-6: Changed to 'required|in:...' — source is NOT NULL in the
-            // DB but had no required rule, causing the same silent 500 pattern
-            // as document_type (QA-5) when the field is missing/empty.
-            'source' => ['required', \Illuminate\Validation\Rule::in(array_keys(\App\Support\ClientCatalogs::sources()))],
+            'channel' => ['nullable', \Illuminate\Validation\Rule::in(array_keys(\App\Support\TrafficChannel::all()))],
             'status' => 'required|in:active,inactive,suspended',
             'address_line1' => 'nullable|string|max:255',
             'address_line2' => 'nullable|string|max:255',
@@ -114,7 +111,9 @@ class ClientManageController extends Controller
         $customer->tipo_persona = $request->tipo_persona;
         $customer->notes = $request->notes;
         $customer->document_type = $request->document_type ?? '';
-        $customer->source = $request->source;
+        if ($request->has('channel') && \App\Models\AdVisit::supportsChannel()) {
+            \App\Support\TrafficChannel::correct($customer, $request->channel);
+        }
         $customer->status = $request->status;
         // Sin acceso al portal hasta que se otorgue vía grantAccess() (o el
         // cliente lo establezca con "olvidé mi contraseña" en la tienda).
@@ -344,9 +343,7 @@ class ClientManageController extends Controller
             'rfc_generic' => 'nullable|boolean',
             // Opcional (igual que en store()): la columna es NOT NULL, asi que sin valor se guarda ''.
             'document_type' => 'nullable|in:ine,pasaporte,curp,cfdi',
-            // FIX QA-6: Changed to 'required|in:...' — same NOT NULL mismatch as
-            // document_type, mirrored here so update() matches store().
-            'source' => ['required', \Illuminate\Validation\Rule::in(array_keys(\App\Support\ClientCatalogs::sources()))],
+            'channel' => ['nullable', \Illuminate\Validation\Rule::in(array_keys(\App\Support\TrafficChannel::all()))],
             'status' => 'required|in:active,inactive,suspended',
             'address_line1' => 'nullable|string|max:255',
             'address_line2' => 'nullable|string|max:255',
@@ -371,7 +368,9 @@ class ClientManageController extends Controller
         $customer->rfc = $request->boolean('rfc_generic') ? self::RFC_GENERICO : $request->rfc;
         $customer->tipo_persona = $request->tipo_persona;
         $customer->document_type = $request->document_type ?? '';
-        $customer->source = $request->source;
+        if ($request->has('channel') && \App\Models\AdVisit::supportsChannel()) {
+            \App\Support\TrafficChannel::correct($customer, $request->channel);
+        }
         $customer->notes = $request->notes;
         $customer->status = $request->status;
         $customer->save();

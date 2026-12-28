@@ -25,7 +25,7 @@ class FichaTest extends TestCase
     {
         return array_merge([
             'name' => 'Ing. Marco Antonio Ruiz', 'company' => 'Hospital San Rafael, S.A. de C.V.', 'email' => 'compras@hsr.com.mx',
-            'phone' => '444 812 3456', 'wa' => '', 'rfc' => 'hsr850120ab4', 'tipo' => 'moral', 'doc' => '', 'src' => 'campana',
+            'phone' => '444 812 3456', 'wa' => '', 'rfc' => 'hsr850120ab4', 'tipo' => 'moral', 'doc' => '', 'channel' => 'campana',
             'status' => 'activo', 'tags' => [], 'notes' => 'Planta con 2 calderas; visitas martes y jueves.',
             'fStreet' => 'Blvd. Aeropuerto 2150, Parque Industrial', 'fCity' => 'León', 'fState' => 'Guanajuato', 'fZip' => '37290', 'fCountry' => 'México',
             'same' => true, 'sStreet' => '', 'sCity' => '', 'sZip' => '', 'sRef' => '',
@@ -47,7 +47,7 @@ class FichaTest extends TestCase
         $this->assertArrayNotHasKey('company', $e);
         $this->assertArrayNotHasKey('phone', $e);
         $this->assertArrayNotHasKey('email', $e);
-        $this->assertSame('Indica cómo nos conoció el cliente.', $e['src'][0]);
+        $this->assertArrayNotHasKey('channel', $e);
         $this->assertSame('Estado del cliente es obligatorio.', $e['status'][0]);
     }
 
@@ -91,7 +91,7 @@ class FichaTest extends TestCase
         $this->assertSame('4441112233', $c->whatsapp);
         $this->assertSame('HSR850120AB4', $c->rfc);
         $this->assertSame('', $c->document_type);
-        $this->assertSame('campaña', $c->source);
+        $this->assertSame('campana', $c->channel);
         $this->assertSame('active', $c->status);
         $this->assertNull($c->password_hash);
         $this->assertEqualsCanonicalizing([$t1->id, $t2->id], $c->tags()->pluck('tags.id')->all());

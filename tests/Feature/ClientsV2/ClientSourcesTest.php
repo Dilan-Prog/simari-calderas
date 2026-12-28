@@ -5,12 +5,11 @@ namespace Tests\Feature\ClientsV2;
 use App\Models\Customer;
 use App\Models\Lead;
 use App\Models\Setting;
-use App\Support\ClientCatalogs;
 use App\Support\TrafficChannel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-/** Agregar y renombrar opciones de «¿Cómo nos conoció?» y «Llegó por» desde la ayuda F4. */
+/** «Llegó por»: agregar y renombrar opciones, y lo que venía de «¿Cómo nos conoció?». */
 class ClientSourcesTest extends TestCase
 {
     use ClientsV2Helpers;
@@ -36,44 +35,57 @@ class ClientSourcesTest extends TestCase
         \Illuminate\Support\Facades\Cache::flush();
     }
 
-    public function test_agregar_renombrar_y_usar_una_opcion(): void
+    public function test_rechaza_repetidas_vacias_y_la_lista_vieja(): void
     {
         $this->actingAs($this->makeAdmin());
-        $code = $this->postJson(route('admin.clients-v2.f4.store', 'src'), ['name' => ' Feria  Industrial '])->assertCreated()->assertJsonPath('row.label', 'Feria Industrial')->json('row.id');
-        $this->assertSame('feria_industrial', $code);
-
-        $form = ['name' => 'Ana L', 'company' => 'ACME', 'phone' => '4491112233', 'src' => $code, 'status' => 'active', 'same' => true];
-        $id = $this->postJson(route('admin.clients-v2.store'), $form)->assertCreated()->json('id');
-        $this->assertSame($code, Customer::find($id)->source);
-
-        $this->putJson(route('admin.clients-v2.f4.update', ['src', $code]), ['name' => 'Expo León'])->assertOk();
-        $this->putJson(route('admin.clients-v2.f4.update', ['src', 'campaña']), ['name' => 'Publicidad'])->assertOk();
-        $this->assertSame('Expo León', ClientCatalogs::sourceLabel($code));
-        $this->assertSame('Publicidad', ClientCatalogs::sourceLabel('campaña'));
-        $this->assertSame($code, Customer::find($id)->source);
-
-        $this->getJson(route('admin.clients-v2.f4', 'src'))->assertOk()->assertJsonPath('allowCreate', true)->assertJsonFragment(['label' => 'Expo León']);
-        $this->getJson(route('admin.clients-v2.data', ['src' => $code]))->assertOk()->assertJsonCount(1, 'rows');
-        $this->get(route('admin.clients-v2.show', $id))->assertOk()->assertSee('Expo León');
-        $this->get(route('admin.clients.index', ['clasica' => 1]))->assertOk()->assertSee('Expo León');
-    }
-
-    public function test_rechaza_repetidas_vacias_y_sin_permiso(): void
-    {
-        $this->actingAs($this->makeAdmin());
-        $this->postJson(route('admin.clients-v2.f4.store', 'src'), ['name' => 'whatsapp'])->assertStatus(422)->assertJsonPath('errors.name.0', 'Ya existe la opción «WhatsApp».');
-        $this->postJson(route('admin.clients-v2.f4.store', 'src'), ['name' => ''])->assertStatus(422);
-        $this->postJson(route('admin.clients-v2.f4.store', 'src'), ['name' => '2026'])->assertCreated()->assertJsonPath('row.id', 'op_2026');
-        $this->putJson(route('admin.clients-v2.f4.update', ['src', 'nada']), ['name' => 'X'])->assertNotFound();
+        $url = route('admin.clients-v2.f4.store', 'channel');
+        $this->postJson($url, ['name' => 'llamada'])->assertStatus(422)->assertJsonPath('errors.name.0', 'Ya existe la opción «Llamada».');
+        $this->postJson($url, ['name' => ''])->assertStatus(422);
+        $this->postJson($url, ['name' => '2026'])->assertCreated()->assertJsonPath('row.id', 'op_2026');
+        $this->putJson(route('admin.clients-v2.f4.update', ['channel', 'nada']), ['name' => 'X'])->assertNotFound();
         $this->postJson(route('admin.clients-v2.f4.store', 'doc'), ['name' => 'X'])->assertStatus(405);
-
-        $reader = $this->userWith([['clients', 'view'], ['clients-v2', 'view']]);
-        $this->actingAs($reader)->getJson(route('admin.clients-v2.f4', 'src'))->assertOk()->assertJsonMissingPath('allowCreate');
-        $this->postJson(route('admin.clients-v2.f4.store', 'src'), ['name' => 'Otra'])->assertForbidden();
-        $this->putJson(route('admin.clients-v2.f4.update', ['src', 'web']), ['name' => 'Otra'])->assertForbidden();
+        $this->getJson(route('admin.clients-v2.f4', 'src'))->assertNotFound();
     }
 
-    public function test_llego_por_tambien_se_agrega_y_renombra(): void
+    /** «¿Cómo nos conoció?» se unió a «Llegó por»: pasan opciones y datos sin pisar lo que ya tenía origen. */
+    public function test_la_migracion_pasa_las_opciones_y_los_datos(): void
+    {
+        Setting::set('clients.sources', ['google_organico' => 'Google Organico', 'cliente_existente' => 'Cliente existente']);
+        $ids = [];
+        foreach (['web', 'whatsapp', 'admin', 'correo', 'campaña', 'referido', 'google_organico', 'cliente_existente', 'lead:formulario', 'lead:manual'] as $source) {
+            $ids[$source] = $this->makeCustomer(['source' => $source, 'rfc' => null])->id;
+        }
+        $known = $this->makeCustomer(['source' => 'referido', 'channel' => 'google_ads', 'rfc' => null])->id;
+
+        $migration = require database_path('migrations/2026_12_29_100000_move_customer_source_to_channel.php');
+        $migration->up();
+        $migration->up(); // repetirla no duplica nada
+
+        $got = array_map(fn ($id) => Customer::find($id)->channel, $ids);
+        $this->assertSame(['web' => 'web', 'whatsapp' => 'whatsapp', 'admin' => null, 'correo' => 'correo', 'campaña' => 'campana', 'referido' => 'recomendacion',
+            'google_organico' => 'google_organico', 'cliente_existente' => 'cliente_existente', 'lead:formulario' => 'web', 'lead:manual' => null], $got);
+        $this->assertSame('google_ads', Customer::find($known)->channel);
+        $this->assertSame('referido', Customer::find($ids['referido'])->source);
+        $this->assertSame(1, count(array_keys(TrafficChannel::all(), 'Cliente existente')));
+        $this->assertNotContains('Google Organico', TrafficChannel::all());
+    }
+
+    public function test_al_convertir_un_lead_sin_visita_llego_por_sale_de_su_medio(): void
+    {
+        $wa = app(\App\Services\LeadService::class)->convertToCustomer(Lead::create(['source' => 'whatsapp', 'status' => 'nuevo', 'contact_name' => 'Ana']));
+        $this->assertSame('whatsapp', $wa->fresh()->channel);
+        $ads = app(\App\Services\LeadService::class)->convertToCustomer(Lead::create(['source' => 'whatsapp', 'status' => 'nuevo', 'contact_name' => 'Eva', 'channel' => 'google_ads']));
+        $this->assertSame('google_ads', $ads->fresh()->channel);
+
+        $this->actingAs($this->makeAdmin());
+        $lead = Lead::create(['source' => 'whatsapp', 'status' => 'nuevo', 'contact_name' => 'Luis', 'channel' => 'google_ads']);
+        $this->get(route('admin.leads-inbox.customer.form', $lead))->assertOk()->assertSee('Llegó por')->assertDontSee('Origen del cliente');
+        $this->postJson(route('admin.leads-inbox.customer.store', $lead), ['full_name' => 'Luis R', 'channel' => 'recomendacion'])->assertOk();
+        $c = Customer::latest('id')->first();
+        $this->assertSame(['recomendacion', true], [$c->channel, $c->channel_manual]);
+    }
+
+    public function test_agregar_renombrar_y_usar_una_opcion(): void
     {
         $this->actingAs($this->makeAdmin());
         $code = $this->postJson(route('admin.clients-v2.f4.store', 'channel'), ['name' => 'Feria Industrial de Calderas y Vapor León'])->assertCreated()->json('row.id');
@@ -89,7 +101,6 @@ class ClientSourcesTest extends TestCase
         $this->assertSame('google_ads', TrafficChannel::classify(['gclid' => 'x'], null));
         $this->assertSame('Anuncio de Google', TrafficChannel::detected()['google_ads']);
         $this->assertArrayNotHasKey($code, TrafficChannel::detected());
-        $this->assertArrayNotHasKey($code, ClientCatalogs::sources());
 
         $this->getJson(route('admin.clients-v2.f4', 'channel'))->assertOk()->assertJsonPath('allowCreate', true)->assertJsonPath('rows.0.label', 'Expo León');
         $this->getJson(route('admin.clients-v2.data', ['channel' => $code]))->assertOk()->assertJsonCount(1, 'rows');

@@ -103,7 +103,7 @@ class ListTest extends TestCase
     {
         $this->enableClientsV2();
         $a = $this->makeCustomer(['company' => 'A Activo', 'status' => 'active', 'source' => 'web']);
-        $b = $this->makeCustomer(['company' => 'B Suspendido', 'status' => 'suspended', 'source' => 'campaña']);
+        $b = $this->makeCustomer(['company' => 'B Suspendido', 'status' => 'suspended', 'channel' => 'campana']);
         $this->makeCustomer(['company' => 'C Inactivo', 'status' => 'inactive', 'source' => 'referido', 'tipo_persona' => 'fisica']);
         $tag = Tag::create(['name' => 'Albercas']);
         $b->tags()->attach($tag->id);
@@ -111,7 +111,7 @@ class ListTest extends TestCase
 
         $this->assertSame(['B Suspendido'], array_column($this->data($admin, ['status' => 'suspended'])->json('rows'), 'company'));
         $this->assertSame(['B Suspendido'], array_column($this->data($admin, ['tag' => $tag->id])->json('rows'), 'company'));
-        $this->assertSame(['B Suspendido'], array_column($this->data($admin, ['src' => 'campaña'])->json('rows'), 'company'));
+        $this->assertSame(['B Suspendido'], array_column($this->data($admin, ['channel' => 'campana'])->json('rows'), 'company'));
         $this->assertSame(['A Activo'], array_column($this->data($admin, ['cf' => ['company' => 'a activo']])->json('rows'), 'company'));
         $this->assertSame(['C Inactivo'], array_column($this->data($admin, ['cf' => ['tipo' => 'fisica']])->json('rows'), 'company'));
         $this->assertSame(['B Suspendido'], array_column($this->data($admin, ['cf' => ['tags' => 'alber']])->json('rows'), 'company'));

@@ -85,6 +85,7 @@ class CustomerController extends Controller
         $customer->password_hash = null;
         $customer->portal_access = false;
         $customer->save();
+        $customer->channelFromSource();
 
         return response()->json(['data' => new CustomerResource($customer)], 201);
     }

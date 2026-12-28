@@ -26,7 +26,7 @@ class ClientCatalogs
         'suspended' => ['Suspendido', 'bad'],
     ];
 
-    /** source («¿Cómo nos conoció?») => etiqueta. 'campaña' es el valor real de la BD. */
+    /** Medio de captura (`customers.source`, interno y de la API). En pantalla el origen es «Llegó por» (TrafficChannel). 'campaña' es el valor real de la BD. */
     public const SOURCE = [
         'web' => 'Web',
         'whatsapp' => 'WhatsApp',
@@ -75,11 +75,10 @@ class ClientCatalogs
         };
     }
 
-    /** Opciones agregadas o renombradas desde la ayuda F4: {clave: etiqueta} en Configuración (sin tabla propia). */
-    private const SOURCES_KEY = 'clients.sources';
+    public const SOURCES_KEY = 'clients.sources';
 
     /**
-     * Opciones de «¿Cómo nos conoció?»: las del sistema, con sus cambios de nombre, y las agregadas por el equipo.
+     * Medios de captura: los del sistema y los que el equipo agregó cuando la lista era «¿Cómo nos conoció?».
      *
      * @param  array<string,string>  $base  etiquetas propias de la pantalla que la usa
      * @return array<string,string>
@@ -87,12 +86,6 @@ class ClientCatalogs
     public static function sources(array $base = self::SOURCE): array
     {
         return EditableOptions::merge(self::SOURCES_KEY, $base);
-    }
-
-    /** Agrega una opción ($code null) o cambia el nombre de una; la clave guardada en los clientes no cambia. */
-    public static function saveSource(?string $code, string $name, ?int $userId = null): string
-    {
-        return EditableOptions::save(self::SOURCES_KEY, self::SOURCE, $code, $name, $userId);
     }
 
     public static function sourceLabel(?string $s): string

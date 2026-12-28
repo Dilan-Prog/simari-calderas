@@ -948,6 +948,7 @@ class LeadService
         ]);
 
         $lead->update(['customer_id' => $customer->id]);
+        $customer->refresh()->channelFromSource($lead);
         \App\Support\ContactTags::copyLeadToCustomer($lead, $customer); // las etiquetas siguen al contacto
 
         return $customer;

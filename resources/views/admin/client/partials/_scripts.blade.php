@@ -113,7 +113,7 @@
             });
 
             const editDocType = document.querySelector('#clientEditForm [name="document_type"]');
-            const editSource = document.querySelector('#clientEditForm [name="source"]');
+            const editSource = document.querySelector('#clientEditForm [name="channel"]');
             if (editDocType) {
                 editDocType.addEventListener('change', () => {
                     valClear(editClientForm, 'document_type');
@@ -121,7 +121,7 @@
             }
             if (editSource) {
                 editSource.addEventListener('change', () => {
-                    valClear(editClientForm, 'source');
+                    valClear(editClientForm, 'channel');
                 });
             }
 
@@ -324,7 +324,7 @@
                             editRfcGenerico.checked = customer.rfc === '{{ \App\Http\Controllers\Backend\ClientManageController::RFC_GENERICO }}';
                             editRfcInput.disabled = editRfcGenerico.checked;
                         }
-                        editClientForm.querySelector('[name="source"]').value = customer.source ?? '';
+                        editClientForm.querySelector('[name="channel"]').value = customer.channel ?? '';
                         editClientForm.querySelector('[name="status"]').value = customer.status ??
                             'active';
                         editClientForm.querySelector('[name="notes"]').value = customer.notes ?? '';
@@ -351,15 +351,15 @@
                             }
                         }
 
-                        const source = editClientForm.querySelector('[name="source"]');
+                        const source = editClientForm.querySelector('[name="channel"]');
                         if (source) {
-                            source.value = customer.source ?? '';
-                            if (source.value !== (customer.source ?? '')) {
+                            source.value = customer.channel ?? '';
+                            if (source.value !== (customer.channel ?? '')) {
                                 const opt = document.createElement('option');
-                                opt.value = customer.source;
-                                opt.textContent = customer.source;
+                                opt.value = customer.channel;
+                                opt.textContent = customer.channel;
                                 source.appendChild(opt);
-                                source.value = customer.source;
+                                source.value = customer.channel;
                             }
                         }
 
@@ -417,7 +417,7 @@
             full_name: 'Nombre',
             company: 'Empresa',
             document_type: 'Tipo de Documento',
-            source: 'Origen',
+            channel: 'Llegó por',
             email: 'Correo Electrónico',
             phone: 'Teléfono',
             postal_code: 'Código Postal',
@@ -795,7 +795,7 @@
 
             // FIX QA-7: Added 'company' to the clear list so its red outline
             // resets on re-submit like the other required fields.
-            ['full_name', 'document_type', 'source', 'email', 'phone', 'company', 'rfc', 'postal_code'].forEach(name => {
+            ['full_name', 'document_type', 'channel', 'email', 'phone', 'company', 'rfc', 'postal_code'].forEach(name => {
                 valClear(form, name);
             });
 
@@ -806,7 +806,6 @@
             const whatsapp = form.querySelector('[name="whatsapp"]')?.value.trim();
             const rfc = form.querySelector('[name="rfc"]')?.value.trim();
             const cp = form.querySelector('[name="postal_code"]')?.value.trim();
-            const source = form.querySelector('[name="source"]')?.value.trim();
 
             if (!fullName) {
                 valMark(form, 'full_name', 'Nombre');
@@ -822,14 +821,6 @@
             }
 
             // Tipo de documento: opcional (puede ir en "Sin especificar").
-
-            // FIX QA-6: Was comparing documentType.toLowerCase() instead of
-            // source.toLowerCase() — a copy-paste bug that made this guard check
-            // the wrong field's value.
-            if (!source || source === 'seleccione' || source.toLowerCase().includes('select')) {
-                valMark(form, 'source', 'Origen');
-                errors.push('El campo "Origen" es requerido.');
-            }
 
             // Email/RFC ahora son opcionales — si el checkbox "Sin
             // Correo"/"RFC Genérico" está marcado, el campo de texto ni

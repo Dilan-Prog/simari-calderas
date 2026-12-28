@@ -98,7 +98,8 @@ class AudienceBuilder
             'lead.converted'     => ['label' => 'Convertido a cliente', 'group' => 'leads', 'ops' => $yesNo],
 
             // ── Clientes ──
-            'customer.source'          => ['label' => 'Origen del cliente', 'group' => 'customers', 'ops' => ['in' => 'multi', 'not_in' => 'multi'], 'options' => 'customer_sources'],
+            'customer.channel'         => ['label' => 'Llegó por', 'group' => 'customers', 'ops' => ['in' => 'multi', 'not_in' => 'multi'], 'options' => 'customer_channels'],
+            'customer.source'          => ['label' => 'Medio de captura (anterior)', 'group' => 'customers', 'ops' => ['in' => 'multi', 'not_in' => 'multi'], 'options' => 'customer_sources'],
             'customer.status'          => ['label' => 'Estatus del cliente', 'group' => 'customers', 'ops' => ['in' => 'multi'], 'options' => 'customer_statuses'],
             'customer.city'            => ['label' => 'Ciudad (dirección)', 'group' => 'customers', 'ops' => ['contains' => 'text']],
             'customer.state'           => ['label' => 'Estado (dirección)', 'group' => 'customers', 'ops' => ['contains' => 'text']],
@@ -158,6 +159,7 @@ class AudienceBuilder
             'lead_statuses'     => $list(Lead::STATUSES),
             'lead_states'       => $list(['open' => 'Abierto', 'closed' => 'Cerrado']),
             'customer_sources'  => $list(\App\Support\ClientCatalogs::sources(self::CUSTOMER_SOURCES)),
+            'customer_channels' => $list(\App\Support\TrafficChannel::all()),
             'customer_statuses' => $list(self::CUSTOMER_STATUSES),
         ];
     }
@@ -369,6 +371,7 @@ class AudienceBuilder
             'has_email'       => $this->filled($q, ['customers.email'], $op === 'yes'),
             'has_phone'       => $this->filled($q, ['customers.phone'], $op === 'yes'),
             'company'         => $this->textRule($q, 'customers.company', $op, $v),
+            'customer.channel' => $this->inRule($q, 'customers.channel', $op, $v),
             'customer.source' => $this->inRule($q, 'customers.source', $op, $v),
             'customer.status' => $this->inRule($q, 'customers.status', $op, $v),
             'customer.city', 'customer.state' => $q->whereExists(fn ($s) => $s->select(DB::raw(1))->from('customer_addresses')

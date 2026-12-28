@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Consulta del «Índice de clientes» (Clientes v2): búsqueda, filtros del diseño (estado, etiqueta,
- * ¿Cómo nos conoció?), filtros por columna y orden. La usan la hoja (data) y «Exportar a Excel»,
+ * Llegó por), filtros por columna y orden. La usan la hoja (data) y «Exportar a Excel»,
  * así la descarga trae exactamente lo que la hoja muestra.
  */
 class ClientListQuery
@@ -47,11 +47,6 @@ class ClientListQuery
             $query->whereExists(fn ($q) => $q->from('customer_tag')
                 ->whereColumn('customer_tag.customer_id', 'customers.id')
                 ->whereIn('customer_tag.tag_id', $tags));
-        }
-
-        $src = array_values(array_intersect($this->listOf($request->input('src')), array_keys(ClientCatalogs::sources())));
-        if ($src) {
-            $query->whereIn('customers.source', $src);
         }
 
         $channel = array_values(array_intersect($this->listOf($request->input('channel')), array_keys(TrafficChannel::all())));

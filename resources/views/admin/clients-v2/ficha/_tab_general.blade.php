@@ -23,7 +23,6 @@
                 @include('admin.clients-v2.ficha._field', ['k' => 'rfc', 'l' => 'RFC', 'mono' => true])
                 @include('admin.clients-v2.ficha._field', ['k' => 'tipo', 'l' => 'Tipo de persona', 'type' => 'f4', 'opts' => ClientCatalogs::TIPO_PERSONA, 'placeholder' => 'Seleccionar…'])
                 @include('admin.clients-v2.ficha._field', ['k' => 'doc', 'l' => 'Tipo de documento', 'type' => 'f4', 'opts' => ClientCatalogs::DOCUMENT, 'placeholder' => 'Sin especificar'])
-                @include('admin.clients-v2.ficha._field', ['k' => 'src', 'l' => '¿Cómo nos conoció?', 'type' => 'f4', 'req' => true, 'opts' => ClientCatalogs::sources(), 'placeholder' => 'Seleccionar…'])
             </div>
         </section>
         <section class="clf-sec is-side">

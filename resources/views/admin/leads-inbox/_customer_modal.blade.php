@@ -1,4 +1,4 @@
-{{-- Modal "Agregar como cliente" (fragmento que la bandeja pide por fetch). Variables: $lead, $duplicate, $prefill, $documentTypes, $sources --}}
+{{-- Modal "Agregar como cliente" (fragmento que la bandeja pide por fetch). Variables: $lead, $duplicate, $prefill, $documentTypes, $channels --}}
 <style>
 .lcm-overlay { position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(23,25,28,.55); }
 .lcm-box { background: var(--erp-surface, #fff); border-radius: 16px; width: 100%; max-width: 680px; max-height: 92vh; overflow-y: auto; padding: 24px 26px; box-shadow: 0 20px 50px rgba(0,0,0,.25); }
@@ -100,14 +100,17 @@
                             @endforeach
                         </select>
                     </div>
+                    @if ($channels)
                     <div class="lcm-field">
-                        <label for="lcmSource">Origen del cliente</label>
-                        <select id="lcmSource" name="source">
-                            @foreach ($sources as $value => $label)
-                                <option value="{{ $value }}" @selected(old('source', $prefill['source']) === $value)>{{ $label }}</option>
+                        <label for="lcmChannel">Llegó por</label>
+                        <select id="lcmChannel" name="channel">
+                            <option value="">Sin dato</option>
+                            @foreach ($channels as $value => $label)
+                                <option value="{{ $value }}" @selected((string) old('channel', $prefill['channel']) === (string) $value)>{{ $label }}</option>
                             @endforeach
                         </select>
                     </div>
+                    @endif
                     <div class="lcm-field lcm-full">
                         <label for="lcmNotes">Notas</label>
                         <textarea id="lcmNotes" name="notes" maxlength="1000">{{ old('notes') }}</textarea>
