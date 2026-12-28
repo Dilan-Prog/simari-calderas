@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Audience;
+use App\Models\AudienceMember;
 use App\Models\Customer;
 use App\Models\Lead;
 use App\Models\Pipeline;
@@ -170,10 +171,12 @@ class AudienceBuilder
     public function normalizeSpec(array $spec): array
     {
         if (($spec['type'] ?? null) === Audience::TYPE_MANUAL) {
-            // Personalizada manual: solo leads de audience_members; sin reglas.
+            // Personalizada manual: los leads y clientes de audience_members; sin reglas.
             $id = is_numeric($spec['audience_id'] ?? null) ? (int) $spec['audience_id'] : 0;
 
-            return ['entity' => 'leads', 'match' => 'all', 'rules' => [], 'type' => Audience::TYPE_MANUAL, 'audience_id' => max(0, $id)];
+            $customers = $id > 0 && AudienceMember::supportsCustomers() && DB::table('audience_members')->where('audience_id', $id)->whereNotNull('customer_id')->exists();
+
+            return ['entity' => $customers ? 'both' : 'leads', 'match' => 'all', 'rules' => [], 'type' => Audience::TYPE_MANUAL, 'audience_id' => max(0, $id)];
         }
 
         $entity = in_array($spec['entity'] ?? null, array_keys(Audience::ENTITIES), true) ? $spec['entity'] : 'leads';
@@ -292,12 +295,16 @@ class AudienceBuilder
     public function customerQuery(array $spec, string $search = ''): ?Builder
     {
         $spec = $this->normalizeSpec($spec);
-        if ($this->isManual($spec) || ! $this->includes($spec, 'customers')) {
+        if (! $this->includes($spec, 'customers')) {
             return null;
         }
 
         $q = Customer::query();
-        $this->applyRules($q, $spec, 'customers');
+        if ($this->isManual($spec)) {
+            $q->whereIn('customers.id', DB::table('audience_members')->select('customer_id')->where('audience_id', $spec['audience_id'])->whereNotNull('customer_id'));
+        } else {
+            $this->applyRules($q, $spec, 'customers');
+        }
         if (($s = trim($search)) !== '') {
             $like = '%' . $s . '%';
             $q->where(fn ($w) => $w->whereRaw("CONCAT(COALESCE(customers.first_name,''), ' ', COALESCE(customers.last_name,'')) like ?", [$like])

@@ -25,7 +25,8 @@
                 @include('admin.clients-v2.ficha._field', ['k' => 'doc', 'l' => 'Tipo de documento', 'type' => 'f4', 'opts' => ClientCatalogs::DOCUMENT, 'placeholder' => 'Sin especificar'])
             </div>
         </section>
-        <section class="clf-sec is-side">
+        <div class="clf-sec clf-sec--stack is-side">
+        <section class="clf-sec">
             <div class="clf-sec__head"><span class="clf-sec__t">Información adicional</span></div>
             <div class="clf-form">
                 @include('admin.clients-v2.ficha._field', ['k' => 'status', 'l' => 'Estado del cliente', 'type' => 'f4', 'req' => true, 'full' => true, 'opts' => $statusOpts])
@@ -40,5 +41,7 @@
                 @include('admin.clients-v2.ficha._field', ['k' => 'notes', 'l' => 'Notas internas', 'type' => 'area', 'full' => true])
             </div>
         </section>
+        @include('admin.audiences-v2.partials.contact-card', ['type' => 'cliente', 'id' => $customer->id, 'p' => 'clf'])
+        </div>
     </div>
 </div>

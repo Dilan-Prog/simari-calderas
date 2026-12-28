@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Backend\AudiencesV2;
 
 use App\Models\Audience;
+use App\Models\AudienceMember;
 use App\Models\Lead;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -69,7 +70,8 @@ class Shape
             // Sin columna de origen: se deduce de las bandejas de sus miembros (sin miembros = Inbox de entrada).
             $f['chEnt'] = (bool) ($memberInboxes['ent'] ?? false);
             $f['chCor'] = (bool) ($memberInboxes['cor'] ?? false);
-            if (! $f['chEnt'] && ! $f['chCor']) {
+            $f['chCli'] = (bool) ($memberInboxes['cli'] ?? false);
+            if (! $f['chEnt'] && ! $f['chCor'] && ! $f['chCli']) {
                 $f['chEnt'] = true;
             }
             $f['match'] = 'all';
@@ -201,6 +203,12 @@ class Shape
         $out = [];
         foreach ($rows as $r) {
             $out[(int) $r->aid] = ['ent' => (int) $r->ent > 0, 'cor' => (int) $r->cor > 0];
+        }
+
+        if (AudienceMember::supportsCustomers()) {
+            foreach (DB::table('audience_members')->whereIn('audience_id', $audienceIds)->whereNotNull('customer_id')->distinct()->pluck('audience_id') as $id) {
+                $out[(int) $id] = ($out[(int) $id] ?? ['ent' => false, 'cor' => false]) + ['cli' => true];
+            }
         }
 
         return $out;

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Backend\AudiencesV2;
 use App\Http\Controllers\Controller;
 use App\Models\Audience;
 use App\Models\Lead;
+use App\Models\User;
 use App\Services\AudienceBuilder;
 use App\Services\AudienceMembership;
 use Illuminate\Http\JsonResponse;
@@ -94,7 +95,7 @@ class FichaController extends Controller
         $a = DB::transaction(function () use ($data, $members, $request) {
             $a = Audience::create($data + ['created_by' => $request->user()?->id]);
             if ($a->isManual() && $members) {
-                AudienceMembership::add($a, $members, 'audiencias', $request->user());
+                $this->addMembers($a, $members, $request->user());
             }
 
             return $a;
@@ -120,14 +121,15 @@ class FichaController extends Controller
             $wasManual = $audience->isManual();
             $audience->update($data);
             if ($audience->isManual()) {
-                $current = $audience->members()->pluck('lead_id')->map(fn ($x) => (int) $x)->all();
+                $current = $audience->members()->get()->map(fn ($m) => $m->lead_id ? (int) $m->lead_id : -(int) $m->customer_id)->all();
                 $gone = array_values(array_diff($current, $members));
                 $new = array_values(array_diff($members, $current));
                 if ($gone) {
                     AudienceMembership::remove($audience, $gone);
+                    AudienceMembership::removeCustomers($audience, array_map(fn ($x) => -$x, $gone));
                 }
                 if ($new) {
-                    AudienceMembership::add($audience, $new, 'audiencias', $request->user());
+                    $this->addMembers($audience, $new, $request->user());
                 }
             } elseif ($wasManual) {
                 // Pasó a dinámica: los miembros a mano ya no aplican.
@@ -143,6 +145,15 @@ class FichaController extends Controller
             'url' => Shape::showUrl($audience->id),
             'message' => 'Se guardó la audiencia «' . $audience->name . '»' . ($syncMsg ? ' · ' . $syncMsg : ''),
         ]);
+    }
+
+    /** Miembros del formulario: leads con su id y clientes con el id en negativo. */
+    private function addMembers(Audience $a, array $members, ?User $by): void
+    {
+        AudienceMembership::add($a, array_filter($members, fn ($x) => $x > 0), 'audiencias', $by);
+        if ($customers = array_map(fn ($x) => -$x, array_filter($members, fn ($x) => $x < 0))) {
+            AudienceMembership::addCustomers($a, $customers, 'audiencias', $by);
+        }
     }
 
     /** Destino: sin sincronizar = se desliga la lista (se conserva); sincronizar = misma lógica que la pantalla clásica. */
@@ -291,7 +302,7 @@ class FichaController extends Controller
             $members = $mb ? $mb['rows']->all() : [];
         }
         $form['members'] = $form['tipo'] === 'manual'
-            ? array_values(array_map(fn ($r) => $r['lead_id'], array_filter($members, fn ($r) => ! empty($r['lead_id']))))
+            ? array_values(array_map(fn ($r) => $r['lead_id'] ?: $r['id'], array_filter($members, fn ($r) => ! empty($r['lead_id']) || (is_int($r['id']) && $r['id'] < 0))))
             : [];
         $form['list'] = $a->email_list_id ? (string) $a->email_list_id : '';
         $form['sync'] = (bool) $a->email_list_id;
@@ -432,8 +443,8 @@ class FichaController extends Controller
                 ->selectRaw('DATE(audience_members.created_at) as d, max(audience_members.created_at) as at, audience_members.source as src, users.first_name, users.last_name, count(*) as n')
                 ->orderByDesc('at')->limit(8)->get();
             foreach ($rows as $r) {
-                $from = ['inbox_entrada' => 'desde el Inbox de entrada', 'inbox_correo' => 'desde el Inbox de correo', 'audiencias' => 'desde Audiencias'][$r->src] ?? '';
-                $out[] = [$r->at, $r->first_name ? Shape::userShort($r) : '—', 'Agregó ' . $r->n . ((int) $r->n === 1 ? ' lead ' : ' leads ') . $from];
+                $from = ['inbox_entrada' => 'desde el Inbox de entrada', 'inbox_correo' => 'desde el Inbox de correo', 'audiencias' => 'desde Audiencias', 'ficha_lead' => 'desde la ficha del lead', 'ficha_cliente' => 'desde la ficha del cliente'][$r->src] ?? '';
+                $out[] = [$r->at, $r->first_name ? Shape::userShort($r) : '—', 'Agregó ' . $r->n . ((int) $r->n === 1 ? ' miembro ' : ' miembros ') . $from];
             }
         }
         if ($a->updated_at && $a->created_at && $a->updated_at->gt($a->created_at->copy()->addSeconds(2))) {

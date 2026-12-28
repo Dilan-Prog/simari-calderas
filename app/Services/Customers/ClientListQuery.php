@@ -3,8 +3,11 @@
 namespace App\Services\Customers;
 
 use App\Models\AdVisit;
+use App\Models\Audience;
 use App\Models\Customer;
+use App\Services\AudienceBuilder;
 use App\Support\ClientCatalogs;
+use App\Support\SapAudiencesUi;
 use App\Support\TrafficChannel;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -26,6 +29,8 @@ class ClientListQuery
         'tags' => 'text',
         'tipo' => 'enum',
         'city' => 'text',
+        'website' => 'text',
+        'audiences' => 'text',
         'channel' => 'enum',
         'status' => 'enum',
     ];
@@ -69,7 +74,7 @@ class ClientListQuery
         $key = (string) $request->input('sort_col', '');
         $dir = strtolower((string) $request->input('sort_dir', 'asc')) === 'desc' ? 'desc' : 'asc';
 
-        if ($this->hasColumn($key)) {
+        if ($this->hasColumn($key) && $key !== 'audiences') {
             $query->orderByRaw($this->sortExpression($key) . ' ' . $dir);
         } else {
             $query->orderBy('customers.company')->orderBy('customers.first_name');
@@ -77,10 +82,14 @@ class ClientListQuery
         $query->orderBy('customers.id');
     }
 
-    /** «Llegó por» solo existe después de su migración. */
+    /** «Llegó por» solo existe después de su migración; «Audiencias», si el usuario puede verlas. */
     private function hasColumn(string $key): bool
     {
-        return isset(self::COLUMNS[$key]) && ($key !== 'channel' || AdVisit::supportsChannel());
+        return isset(self::COLUMNS[$key]) && match ($key) {
+            'channel' => AdVisit::supportsChannel(),
+            'audiences' => SapAudiencesUi::enabled(),
+            default => true,
+        };
     }
 
     /** Cada palabra debe aparecer en empresa, nombre, correo, teléfono o RFC (la intercalación de la BD ignora acentos y mayúsculas). */
@@ -132,6 +141,19 @@ class ClientListQuery
 
             return;
         }
+        if ($key === 'audiences') {
+            $audiences = Audience::query()->where('name', 'like', $like)->get();
+            $query->where(function ($q) use ($audiences) {
+                $q->whereRaw('0 = 1');
+                foreach ($audiences as $a) {
+                    foreach (self::audienceCustomerIds($a) as $ids) {
+                        $q->orWhereIn('customers.id', $ids);
+                    }
+                }
+            });
+
+            return;
+        }
         $query->whereRaw($this->textExpression($key) . ' LIKE ?', [$like]);
     }
 
@@ -143,6 +165,7 @@ class ClientListQuery
             'name' => "CONCAT(COALESCE(customers.first_name, ''), ' ', COALESCE(customers.last_name, ''))",
             'contact' => "CONCAT(COALESCE(customers.email, ''), ' · ', COALESCE(customers.phone, ''))",
             'rfc' => "COALESCE(customers.rfc, '')",
+            'website' => "COALESCE(customers.website, '')",
             'city' => 'COALESCE(' . self::citySql() . ", '')",
             default => "''",
         };
@@ -201,6 +224,43 @@ class ClientListQuery
             });
 
         return $out;
+    }
+
+    /**
+     * [customer_id => [nombre de audiencia, …]]: a mano o por regla, del cliente o de alguno de sus leads
+     * (lo mismo que dice la tarjeta «Audiencias» de su ficha).
+     */
+    public static function audiencesFor(array $ids): array
+    {
+        $out = [];
+        if ($ids) {
+            foreach (Audience::query()->orderBy('name')->get() as $a) {
+                $found = [];
+                foreach (self::audienceCustomerIds($a) as $column => $q) {
+                    // Una regla dañada no debe tumbar la lista: se reporta y esa audiencia se omite.
+                    $found = array_merge($found, rescue(fn () => $q->whereIn($column, $ids)->pluck($column)->all(), []));
+                }
+                foreach (array_unique($found) as $id) {
+                    $out[$id][] = $a->name;
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /** @return array<string, \Illuminate\Database\Query\Builder> columna => consulta con los id de cliente de la audiencia */
+    private static function audienceCustomerIds(Audience $a): array
+    {
+        return rescue(function () use ($a) {
+            $b = app(AudienceBuilder::class);
+            $spec = $a->spec();
+
+            return array_filter([
+                'customers.id' => $b->customerQuery($spec)?->toBase()->select('customers.id'),
+                'leads.customer_id' => $b->leadQuery($spec)?->whereNotNull('leads.customer_id')->toBase()->select('leads.customer_id'),
+            ]);
+        }, []);
     }
 
     private function listOf($value): array

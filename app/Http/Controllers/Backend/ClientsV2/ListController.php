@@ -8,6 +8,7 @@ use App\Models\Customer;
 use App\Models\Tag;
 use App\Services\Customers\ClientListQuery;
 use App\Support\ClientCatalogs;
+use App\Support\SapAudiencesUi;
 use App\Support\TrafficChannel;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -118,8 +119,9 @@ class ListController extends Controller
         $ids = array_map(fn ($c) => $c->id, $customers);
         $cities = ClientListQuery::citiesFor($ids);
         $tags = ClientListQuery::tagsFor($ids);
+        $audiences = SapAudiencesUi::enabled() ? ClientListQuery::audiencesFor($ids) : [];
 
-        return array_map(function (Customer $c) use ($cities, $tags) {
+        return array_map(function (Customer $c) use ($cities, $tags, $audiences) {
             [$stLabel, $tone] = ClientCatalogs::statusChip($c->status);
             $company = trim((string) $c->company);
             $name = $c->fullName();
@@ -140,6 +142,8 @@ class ListController extends Controller
                 'tipo' => (string) $c->tipo_persona,
                 'tipo_label' => ClientCatalogs::TIPO_PERSONA[$c->tipo_persona] ?? '',
                 'city' => $cities[$c->id] ?? '',
+                'website' => (string) $c->website,
+                'audiences' => implode(', ', $audiences[$c->id] ?? []),
                 'channel' => (string) $c->channel,
                 'channel_label' => (string) $c->channel_label,
                 'status' => (string) $c->status,
@@ -351,11 +355,16 @@ class ListController extends Controller
             ['key' => 'tipo', 'label' => 'Persona', 'type' => 'enum', 'visible' => false, 'width' => 80, 'labelKey' => 'tipo_label',
                 'options' => self::options(ClientCatalogs::TIPO_PERSONA)],
             ['key' => 'city', 'label' => 'Ciudad', 'type' => 'text', 'visible' => false, 'width' => 170],
+            ['key' => 'website', 'label' => 'Sitio web', 'type' => 'text', 'visible' => false, 'width' => 190],
+            ['key' => 'audiences', 'label' => 'Audiencias', 'type' => 'text', 'visible' => false, 'sortable' => false, 'width' => 200],
             ['key' => 'channel', 'label' => 'Llegó por', 'type' => 'enum', 'editable' => true, 'width' => 140, 'labelKey' => 'channel_label', 'options' => TrafficChannel::options()],
             ['key' => 'status', 'label' => 'Estado', 'type' => 'enum', 'editable' => true, 'width' => 96, 'labelKey' => 'status_label',
                 'options' => array_map(fn ($k) => ['value' => $k, 'label' => ClientCatalogs::STATUS[$k][0], 'tone' => ClientCatalogs::STATUS[$k][1]], array_keys(ClientCatalogs::STATUS))],
         ];
 
+        if (!SapAudiencesUi::enabled()) {
+            $cols = array_values(array_filter($cols, fn ($c) => $c['key'] !== 'audiences'));
+        }
         if (!AdVisit::supportsChannel()) {
             $cols = array_values(array_filter($cols, fn ($c) => $c['key'] !== 'channel'));
         }

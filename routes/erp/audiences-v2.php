@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Backend\AudiencesV2\ContactController;
 use App\Http\Controllers\Backend\AudiencesV2\DeleteController;
 use App\Http\Controllers\Backend\AudiencesV2\FichaController;
 use App\Http\Controllers\Backend\AudiencesV2\ListController;
@@ -29,6 +30,15 @@ Route::prefix('audiencias-v2')->name('audiences-v2.')
 
         // Ayuda de búsqueda F4 «Agregar desde Inbox…»: leads del Inbox de entrada y del Inbox de correo
         Route::get('/leads-f4', [MembersController::class, 'valueHelp'])->name('leads-f4')->middleware('permission:audiences,edit');
+
+        // Tarjeta «Audiencias» de la ficha del cliente y del lead
+        Route::post('/contacto/nueva', [ContactController::class, 'create'])->name('contact.create')->middleware('permission:audiences,create');
+        Route::prefix('/contacto/{type}/{id}')->whereIn('type', ['cliente', 'lead'])->whereNumber('id')->name('contact.')->group(function () {
+            Route::get('/', [ContactController::class, 'index'])->name('index');
+            Route::get('/opciones', [ContactController::class, 'options'])->name('options')->middleware('permission:audiences,edit');
+            Route::post('/', [ContactController::class, 'add'])->name('add')->middleware('permission:audiences,edit');
+            Route::delete('/{audience}', [ContactController::class, 'remove'])->name('remove')->whereNumber('audience')->middleware('permission:audiences,edit');
+        });
 
         // Eliminar (definitivo, sin papelera) con «Dónde se usa» y confirmar escribiendo el nombre
         Route::get('/eliminar/revisar', [DeleteController::class, 'check'])->name('delete.check');

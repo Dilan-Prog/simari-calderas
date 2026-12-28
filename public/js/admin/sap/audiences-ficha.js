@@ -42,9 +42,9 @@
         rStage: S(V0.rStage), rCanal: S(V0.rCanal), rTag: S(V0.rTag), rResp: S(V0.rResp), rAct: S(V0.rAct), rCli: S(V0.rCli),
         members: (V0.members || []).map(Number), sync: !!V0.sync, list: S(V0.list) || (V0.sync ? '__nueva' : '')
     };
-    /** Filas de miembros conocidas (las guardadas + las que se agregan con F4), por id de lead. */
+    /** Filas de miembros conocidas (las guardadas + las que se agregan con F4), por id de lead (los clientes, con id negativo). */
     var ROWS = {};
-    (C.members || []).forEach(function (r) { if (r.lead_id) ROWS[r.lead_id] = r; });
+    (C.members || []).forEach(function (r) { var k = r.lead_id || (r.id < 0 ? r.id : 0); if (k) ROWS[k] = r; });
     var SAMPLE = vals.tipo === 'manual' ? [] : (C.members || []);
     function read() { return JSON.parse(JSON.stringify(vals)); }
     function key(v) {
@@ -352,7 +352,7 @@
         var chips = [['', 'Todos', all.length], ['wa', 'Con WhatsApp', all.filter(function (l) { return l.wa; }).length], ['mail', 'Con correo', all.filter(function (l) { return l.email; }).length]];
         bar.innerHTML = (canEdit
             ? '<button type="button" class="auf-mb__add" id="fld-members" data-mb="add" aria-haspopup="dialog" title="Abre la ayuda de búsqueda (F4) sobre los leads del Inbox de entrada y del Inbox de correo">' + svg(I.plus) + 'Agregar desde Inbox…</button>' +
-              '<button type="button" class="auf-mb__rm" data-mb="remove"' + (mbPicks.length ? '' : ' disabled') + ' title="' + (mbPicks.length ? 'Quita a los seleccionados de la audiencia (no borra el lead)' : 'Selecciona uno o más miembros para quitarlos') + '">' + svg(I.minus) + (mbPicks.length ? 'Quitar (' + mbPicks.length + ')' : 'Quitar') + '</button>' +
+              '<button type="button" class="auf-mb__rm" data-mb="remove"' + (mbPicks.length ? '' : ' disabled') + ' title="' + (mbPicks.length ? 'Quita a los seleccionados de la audiencia (no borra el lead ni el cliente)' : 'Selecciona uno o más miembros para quitarlos') + '">' + svg(I.minus) + (mbPicks.length ? 'Quitar (' + mbPicks.length + ')' : 'Quitar') + '</button>' +
               '<span class="auf-mb__sep" aria-hidden="true"></span>'
             : '') +
             chips.map(function (c) { return '<button type="button" class="auf-pchip" data-mbch="' + c[0] + '" aria-pressed="' + (mbCh === c[0]) + '">' + esc(c[1]) + ' <b>' + c[2] + '</b></button>'; }).join('') +
@@ -406,7 +406,7 @@
                 vals.members = vals.members.filter(function (id) { return mbPicks.indexOf(id) < 0; });
                 mbPicks = [];
                 renderMembers(); afterChange();
-                SAP.status(n + (n === 1 ? ' miembro quitado' : ' miembros quitados') + ' · el lead sigue en su bandeja · Guarda para aplicar', 'warn');
+                SAP.status(n + (n === 1 ? ' miembro quitado' : ' miembros quitados') + ' · el lead o cliente no se borra · Guarda para aplicar', 'warn');
             }
         });
         mbHost.addEventListener('change', function (e) {

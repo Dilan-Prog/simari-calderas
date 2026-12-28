@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Backend\AudiencesV2;
 
 use App\Http\Controllers\Controller;
 use App\Models\Audience;
+use App\Models\AudienceMember;
 use App\Models\Customer;
 use App\Models\Lead;
 use App\Services\AudienceBuilder;
@@ -46,15 +47,18 @@ class MembersController extends Controller
         if ($a->isManual()) {
             $total = $a->members()->count();
             $leads = $a->memberLeads()->with(['tags'])->orderByPivot('created_at', 'desc')->limit(self::MANUAL_LIMIT)->get();
-            $users = DB::table('users')->whereIn('id', $leads->pluck('pivot.added_by')->filter()->unique()->all())->get(['id', 'first_name', 'last_name'])->keyBy('id');
-            $rows = self::leadRows($leads, function (Lead $l) use ($users) {
+            $customers = AudienceMember::supportsCustomers() ? $a->memberCustomers()->orderByPivot('created_at', 'desc')->limit(self::MANUAL_LIMIT)->get() : collect();
+            $users = DB::table('users')->whereIn('id', $leads->concat($customers)->pluck('pivot.added_by')->filter()->unique()->all())->get(['id', 'first_name', 'last_name'])->keyBy('id');
+            $added = function ($l) use ($users) {
                 $p = $l->pivot;
                 $who = $p->added_by && isset($users[$p->added_by]) ? Shape::userShort($users[$p->added_by]) : '—';
 
                 return ($p->created_at ? Shape::shortDate($p->created_at) : '—') . ' · ' . $who;
-            });
+            };
+            // Los clientes llevan id negativo: así comparten la lista de miembros del formulario con los leads.
+            $rows = $customers->map(fn (Customer $c) => self::customerRow($builder->customerRow($c), -$c->id, $added($c)))->concat(self::leadRows($leads, $added))->values();
             $withEmail = (int) DB::table('audience_members')->join('leads', 'leads.id', '=', 'audience_members.lead_id')->where('audience_id', $a->id)
-                ->whereNotNull('leads.contact_email')->where('leads.contact_email', '!=', '')->count();
+                ->whereNotNull('leads.contact_email')->where('leads.contact_email', '!=', '')->count() + $customers->filter(fn ($c) => filled($c->email))->count();
             $withWa = (int) DB::table('audience_members')->join('leads', 'leads.id', '=', 'audience_members.lead_id')->where('audience_id', $a->id)
                 ->where(fn ($q) => $q->where('leads.source', 'whatsapp')->orWhereNotNull('leads.whatsapp_conversation_id')
                     ->orWhere(fn ($x) => $x->whereNotNull('leads.contact_whatsapp')->where('leads.contact_whatsapp', '!=', '')))->count();
@@ -71,13 +75,8 @@ class MembersController extends Controller
             if ($r['type'] === 'lead') {
                 return $leadRows->get($r['id']);
             }
-            $s = Shape::SRC['cliente'];
 
-            return [
-                'id' => 'c' . $r['id'], 'lead_id' => null, 'name' => (string) $r['name'], 'company' => $r['company'] ?: '—',
-                'src' => 'cliente', 'canal' => $s[0], 'cFg' => $s[1], 'cBg' => $s[2], 'cDot' => $s[3], 'inbox' => 'Clientes',
-                'email' => $r['email'], 'wa' => null, 'stage' => 'Cliente', 'lastAt' => '', 'last' => '—', 'added' => 'Por regla', 'url' => $r['url'],
-            ];
+            return self::customerRow($r, 'c' . $r['id'], 'Por regla');
         })->filter()->values();
 
         return [
@@ -85,6 +84,18 @@ class MembersController extends Controller
             'with_email' => $rows->filter(fn ($r) => ! empty($r['email']))->count(),
             'with_wa' => $rows->filter(fn ($r) => ! empty($r['wa']))->count(),
             'sample' => true,
+        ];
+    }
+
+    /** @param array $r fila de AudienceBuilder::customerRow */
+    private static function customerRow(array $r, int|string $id, string $added): array
+    {
+        $s = Shape::SRC['cliente'];
+
+        return [
+            'id' => $id, 'lead_id' => null, 'name' => (string) $r['name'], 'company' => $r['company'] ?: '—',
+            'src' => 'cliente', 'canal' => $s[0], 'cFg' => $s[1], 'cBg' => $s[2], 'cDot' => $s[3], 'inbox' => 'Clientes',
+            'email' => $r['email'], 'wa' => null, 'stage' => 'Cliente', 'lastAt' => '', 'last' => '—', 'added' => $added, 'url' => $r['url'],
         ];
     }
 
