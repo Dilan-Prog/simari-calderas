@@ -6,6 +6,7 @@ use App\Models\AdVisit;
 use App\Models\Customer;
 use App\Models\CustomerAddress;
 use App\Rules\EmailNotPortalMember;
+use App\Services\LeadService;
 use App\Support\ClientCatalogs;
 use App\Support\TrafficChannel;
 use Illuminate\Support\Facades\DB;
@@ -28,7 +29,7 @@ class ClientV2Form
 {
     /** Campo del diseño → pestaña (para el aviso «No se guardó…» y los contadores rojos). */
     public const TAB_OF = [
-        'name' => 'general', 'company' => 'general', 'email' => 'general', 'phone' => 'general', 'wa' => 'general',
+        'name' => 'general', 'company' => 'general', 'email' => 'general', 'phone' => 'general', 'wa' => 'general', 'web' => 'general',
         'rfc' => 'general', 'tipo' => 'general', 'doc' => 'general', 'src' => 'general', 'channel' => 'general',
         'status' => 'general', 'tags' => 'general', 'notes' => 'general',
         'fStreet' => 'direcciones', 'fCity' => 'direcciones', 'fState' => 'direcciones', 'fZip' => 'direcciones', 'fCountry' => 'direcciones',
@@ -45,7 +46,7 @@ class ClientV2Form
     {
         if (!$c || !$c->exists) {
             return [
-                'name' => '', 'company' => '', 'email' => '', 'phone' => '', 'wa' => '', 'rfc' => '', 'tipo' => '', 'doc' => '',
+                'name' => '', 'company' => '', 'email' => '', 'phone' => '', 'wa' => '', 'web' => '', 'rfc' => '', 'tipo' => '', 'doc' => '',
                 'src' => '', 'channel' => '', 'notes' => '', 'status' => 'active', 'tags' => [], 'fStreet' => '', 'fCity' => '', 'fState' => '',
                 'fZip' => '', 'fCountry' => 'México', 'same' => true, 'sStreet' => '', 'sCity' => '', 'sZip' => '', 'sRef' => '',
             ];
@@ -61,6 +62,7 @@ class ClientV2Form
             'email' => (string) $c->email,
             'phone' => (string) $c->phone,
             'wa' => (string) ($c->whatsapp ?? ''),
+            'web' => (string) $c->website,
             'rfc' => (string) $c->rfc,
             'tipo' => (string) $c->tipo_persona,
             'doc' => (string) $c->document_type,
@@ -117,6 +119,11 @@ class ClientV2Form
                 }
             }],
             'wa' => ['nullable', 'string', 'max:30'],
+            'web' => ['nullable', 'string', 'max:240', function ($a, $value, $fail) {
+                if (! LeadService::normalizeWebsite($value)) {
+                    $fail('El sitio web no parece una dirección válida (ej. www.empresa.com).');
+                }
+            }],
             'rfc' => ['nullable', 'string', 'regex:/^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/iu'],
             'tipo' => ['nullable', Rule::in(array_keys(ClientCatalogs::TIPO_PERSONA))],
             'doc' => ['nullable', Rule::in(array_keys(ClientCatalogs::DOCUMENT))],
@@ -224,6 +231,7 @@ class ClientV2Form
             'email' => mb_strtolower($s('email')),
             'phone' => $s('phone'),
             'wa' => $s('wa'),
+            'web' => array_key_exists('web', $in) ? $s('web') : null, // null = no se mandó: no se toca
             'rfc' => mb_strtoupper($s('rfc')),
             'tipo' => $s('tipo'),
             'doc' => $s('doc'),
@@ -248,6 +256,9 @@ class ClientV2Form
         $c->email = $d['email'] !== '' ? $d['email'] : null;
         $c->phone = $d['phone'] ?? ''; // NOT NULL
         $c->whatsapp = $d['wa'] !== '' ? $d['wa'] : null;
+        if (($d['web'] ?? null) !== null) {
+            $c->website = LeadService::normalizeWebsite($d['web']);
+        }
         $c->rfc = $d['rfc'] !== '' ? $d['rfc'] : null;
         $c->tipo_persona = $d['tipo'] !== '' ? $d['tipo'] : null;
         $c->document_type = $d['doc'] ?? ''; // NOT NULL

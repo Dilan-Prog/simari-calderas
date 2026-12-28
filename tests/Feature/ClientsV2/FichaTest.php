@@ -202,4 +202,19 @@ class FichaTest extends TestCase
         ])->assertOk()->assertJsonPath('success', true);
         $this->assertSame('Lacteos del Bajio', $c->fresh()->company);
     }
+
+    public function test_sitio_web_del_cliente(): void
+    {
+        $this->actingAs($this->makeAdmin());
+        $form = ['name' => 'Ana López', 'src' => 'web', 'status' => 'active', 'same' => true];
+        $id = $this->postJson(route('admin.clients-v2.store'), $form + ['web' => 'www.empresa.com'])->assertCreated()->json('id');
+        $this->assertSame('https://www.empresa.com', Customer::find($id)->website);
+        $this->get(route('admin.clients-v2.show', $id))->assertOk()->assertSee('href="https://www.empresa.com"', false);
+
+        $this->putJson(route('admin.clients-v2.update', $id), $form + ['web' => 'javascript:alert(1)'])->assertStatus(422)->assertJsonValidationErrors('web');
+        $this->putJson(route('admin.clients-v2.update', $id), $form)->assertOk(); // una pantalla vieja no lo manda: no se borra
+        $this->assertSame('https://www.empresa.com', Customer::find($id)->website);
+        $this->putJson(route('admin.clients-v2.update', $id), $form + ['web' => ''])->assertOk();
+        $this->assertNull(Customer::find($id)->website);
+    }
 }

@@ -71,10 +71,28 @@ class TrafficChannel
         return $channel ? (self::all()[$channel] ?? $channel) : null;
     }
 
-    /** @return array<string,string> todos los canales que se pueden elegir a mano */
+    /** Opciones agregadas o renombradas por el equipo. El registro automático usa claves, así que renombrar no lo afecta. */
+    private const OPTIONS_KEY = 'traffic.channels';
+
+    /** @return array<string,string> todos los canales que se pueden elegir a mano; primero los agregados por el equipo */
     public static function all(): array
     {
-        return self::MANUAL + self::LABELS;
+        $base = self::MANUAL + self::LABELS;
+        $all = EditableOptions::merge(self::OPTIONS_KEY, $base);
+
+        return array_diff_key($all, $base) + $all;
+    }
+
+    /** @return array<string,string> solo los que detecta el sitio, con el nombre que les puso el equipo */
+    public static function detected(): array
+    {
+        return array_intersect_key(self::all(), self::LABELS);
+    }
+
+    /** Agrega una opción ($code null) o cambia el nombre de una. */
+    public static function saveOption(?string $code, string $name, ?int $userId = null): string
+    {
+        return EditableOptions::save(self::OPTIONS_KEY, self::MANUAL + self::LABELS, $code, $name, $userId, 30); // columna channel: 30
     }
 
     /** @return array<int,array{value:string,label:string}> opciones para las hojas SAP */

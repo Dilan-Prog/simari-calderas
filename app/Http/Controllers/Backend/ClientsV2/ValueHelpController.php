@@ -40,8 +40,8 @@ class ValueHelpController extends Controller
         $data = match ($entity) {
             'tipo' => $this->fixed(ClientCatalogs::TIPO_PERSONA, 'Tipo de persona'),
             'doc' => $this->fixed(ClientCatalogs::DOCUMENT, 'Tipo de documento'),
-            'src' => $this->sources(),
-            'channel' => $this->fixed(TrafficChannel::all(), 'Llegó por'),
+            'src' => $this->editable('src', '¿Cómo nos conoció?'),
+            'channel' => $this->editable('channel', 'Llegó por'),
             'status' => $this->statuses(),
             'tags' => $this->tags(),
         };
@@ -54,9 +54,9 @@ class ValueHelpController extends Controller
     public function store(Request $request, string $entity): JsonResponse
     {
         abort_unless(in_array($entity, self::ENTITIES, true), 404);
-        abort_unless(in_array($entity, ['tags', 'src'], true), 405, 'Esta lista no permite altas desde la ayuda.');
-        if ($entity === 'src') {
-            return $this->saveSource($request, null);
+        abort_unless(in_array($entity, ['tags', 'src', 'channel'], true), 405, 'Esta lista no permite altas desde la ayuda.');
+        if ($entity !== 'tags') {
+            return $this->saveOption($request, $entity, null);
         }
 
         $data = $request->validate(['name' => ['required', 'string', 'max:60']], [
@@ -70,32 +70,39 @@ class ValueHelpController extends Controller
         return response()->json(['row' => ['id' => $tag->id, 'label' => $tag->name, 'name' => $tag->name, 'customers' => $count]], $tag->wasRecentlyCreated ? 201 : 200);
     }
 
-    /** Cambia el nombre de una opción de «¿Cómo nos conoció?». */
-    public function updateSource(Request $request, string $code): JsonResponse
+    /** Cambia el nombre de una opción de «¿Cómo nos conoció?» o «Llegó por». */
+    public function update(Request $request, string $entity, string $code): JsonResponse
     {
-        abort_unless(isset(ClientCatalogs::sources()[$code]), 404, 'Esa opción ya no existe.');
+        abort_unless(isset(self::optionsOf($entity)[$code]), 404, 'Esa opción ya no existe.');
 
-        return $this->saveSource($request, $code);
+        return $this->saveOption($request, $entity, $code);
     }
 
-    private function saveSource(Request $request, ?string $code): JsonResponse
+    private function saveOption(Request $request, string $entity, ?string $code): JsonResponse
     {
         $data = $request->validate(['name' => ['required', 'string', 'max:60']], [
             'name.required' => 'Escribe el nombre de la opción.',
             'name.max' => 'La opción admite hasta 60 caracteres.',
         ]);
-        $saved = ClientCatalogs::saveSource($code, $data['name'], $request->user()?->id);
-        $name = ClientCatalogs::sources()[$saved];
+        $userId = $request->user()?->id;
+        $saved = $entity === 'src' ? ClientCatalogs::saveSource($code, $data['name'], $userId) : TrafficChannel::saveOption($code, $data['name'], $userId);
+        $name = self::optionsOf($entity)[$saved];
 
         return response()->json(['row' => ['id' => $saved, 'label' => $name, 'name' => $name, 'code' => $saved]], $code === null ? 201 : 200);
     }
 
-    private function sources(): array
+    /** @return array<string,string> */
+    private static function optionsOf(string $entity): array
     {
-        $out = $this->fixed(ClientCatalogs::sources(), '¿Cómo nos conoció?');
+        return $entity === 'src' ? ClientCatalogs::sources() : TrafficChannel::all();
+    }
+
+    private function editable(string $entity, string $label): array
+    {
+        $out = $this->fixed(self::optionsOf($entity), $label);
         if (request()->user()?->hasPermission('clients', 'edit')) {
             $fields = [['key' => 'name', 'label' => 'Nombre', 'required' => true, 'maxlength' => 60]];
-            $out += ['allowCreate' => true, 'createFields' => $fields, 'editFields' => $fields, 'editUrl' => route('admin.clients-v2.f4.src.update', ['code' => '0'])];
+            $out += ['allowCreate' => true, 'createFields' => $fields, 'editFields' => $fields, 'editUrl' => route('admin.clients-v2.f4.update', ['entity' => $entity, 'code' => '0'])];
         }
 
         return $out;

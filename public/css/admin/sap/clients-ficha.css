@@ -205,3 +205,7 @@ a.clf-list__t:hover { color: #1d4ed8; text-decoration: underline; }
     .clf-panel[hidden] { display: block !important; }
     .clf-ok, .clf-err, .clf-band { display: none !important; }
 }
+
+/* Valor que se abre en otra pestaña (Sitio web, modo Ver). */
+.clf-in.clf-link { display: block; line-height: 28px; padding-top: 0; padding-bottom: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #1d4ed8; text-decoration: none; }
+.clf-in.clf-link:hover { text-decoration: underline; }
