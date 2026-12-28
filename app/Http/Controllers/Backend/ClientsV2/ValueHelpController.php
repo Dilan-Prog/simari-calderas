@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Backend\ClientsV2;
 
 use App\Http\Controllers\Controller;
+use App\Models\Audience;
 use App\Models\Tag;
 use App\Support\ClientCatalogs;
+use App\Support\SapAudiencesUi;
 use App\Support\TrafficChannel;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,7 +23,7 @@ use Illuminate\Support\Facades\DB;
  */
 class ValueHelpController extends Controller
 {
-    private const ENTITIES = ['tipo', 'doc', 'channel', 'status', 'tags'];
+    private const ENTITIES = ['tipo', 'doc', 'channel', 'status', 'tags', 'audiences'];
 
     /** Diálogo «Seleccionar {etiqueta}»: título, sustantivo [singular, plural], placeholder, ancho. */
     private const META = [
@@ -30,6 +32,7 @@ class ValueHelpController extends Controller
         'channel' => ['Seleccionar «Llegó por»', ['opción', 'opciones'], 'Buscar…', '560px'],
         'status' => ['Seleccionar estado del cliente', ['opción', 'opciones'], 'Buscar…', '560px'],
         'tags' => ['Seleccionar etiquetas', ['etiqueta', 'etiquetas'], 'Buscar o escribir una etiqueta nueva…', null],
+        'audiences' => ['Seleccionar audiencias', ['audiencia', 'audiencias'], 'Buscar o crear una audiencia…', null],
     ];
 
     public function index(string $entity): JsonResponse
@@ -42,6 +45,7 @@ class ValueHelpController extends Controller
             'channel' => $this->channels(),
             'status' => $this->statuses(),
             'tags' => $this->tags(),
+            'audiences' => $this->audiences(),
         };
         [$title, $noun, $ph, $width] = self::META[$entity];
         $data['meta'] = array_filter(['title' => $title, 'noun' => $noun, 'placeholder' => $ph, 'width' => $width]);
@@ -122,6 +126,22 @@ class ValueHelpController extends Controller
         return [
             'columns' => [['key' => 'name', 'label' => 'Estado del cliente', 'dot' => true], ['key' => 'code', 'label' => 'Código', 'mono' => true, 'width' => '110px']],
             'rows' => $rows,
+        ];
+    }
+
+    /** Audiencias personalizadas; las que se arman con reglas no aceptan clientes a mano. */
+    private function audiences(): array
+    {
+        abort_unless(SapAudiencesUi::enabled(), 404);
+        $canCreate = request()->user()->hasPermission('audiences', 'create');
+
+        return [
+            'columns' => [['key' => 'name', 'label' => 'Audiencia'], ['key' => 'members', 'label' => 'Miembros', 'type' => 'number', 'width' => '96px']],
+            'rows' => Audience::query()->manual()->withCount('members')->orderBy('name')->get()
+                ->map(fn (Audience $a) => ['id' => $a->id, 'label' => $a->name, 'name' => $a->name, 'members' => (int) $a->members_count])->all(),
+            'allowCreate' => $canCreate,
+            'createUrl' => route('admin.audiences-v2.contact.create'),
+            'createFields' => $canCreate ? [['key' => 'name', 'label' => 'Audiencia nueva', 'required' => true, 'maxlength' => 150]] : null,
         ];
     }
 

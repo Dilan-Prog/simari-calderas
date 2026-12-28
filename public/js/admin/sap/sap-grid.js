@@ -239,10 +239,56 @@
     // ── Valores ────────────────────────────────────────────────────────────
     Grid.prototype.cellValue = function (row, col) {
         var e = this.edits[row.id + '|' + col.key];
-        return e ? e.value : row[col.key];
+        return e ? e.value : row[col.valueKey || col.key];
+    };
+
+    /**
+     * Columna de varias opciones (type 'multi'): el valor es la lista de ids «3,8» en row[valueKey]; el texto de la celda viene
+     * en row[key], los nombres en row[namesKey] {id: nombre} y lo que no se puede quitar aquí en row[fixedKey] [nombres].
+     */
+    Grid.prototype.multiText = function (row, col, value) {
+        if (!row) return '';
+        if (String(value == null ? '' : value) === String(row[col.valueKey] || '')) return row[col.key] || '';
+        var names = Object.assign({}, row[col.namesKey] || {}, (this.multiNames || {})[col.key] || {});
+        return String(value || '').split(',').filter(Boolean).map(function (id) { return names[id] || '#' + id; })
+            .concat(row[col.fixedKey] || []).sort(function (a, b) { return a.localeCompare(b); }).join(', ');
+    };
+
+    /** Ventana F4 con casillas para una columna 'multi': queda como cambio pendiente de la hoja. */
+    Grid.prototype.openMultiHelp = function (row, col) {
+        if (!(window.SAP && SAP.f4 && SAP.f4.open)) return;
+        var self = this, label = col.title || col.label;
+        var apply = function (ids) {
+            var before = self.display(row, col, self.cellValue(row, col));
+            var value = ids.map(Number).sort(function (a, b) { return a - b; }).join(',');
+            if (self.setEdit(row, col, value)) self.status(row.sku + ' · ' + label + ': ' + (before || '(vacío)') + ' → ' + (self.display(row, col, value) || '(vacío)') + ' (sin guardar)', 'ok');
+        };
+        var fixed = row[col.fixedKey] || [], foot = null;
+        if (fixed.length) {
+            foot = document.createElement('small');
+            foot.style.cssText = 'color:#6b7280;font-size:12px;max-width:230px;line-height:1.35';
+            foot.textContent = (col.fixedLabel || 'También en') + ': ' + fixed.join(', ');
+        }
+        SAP.f4.open({
+            title: 'Seleccionar ' + label.charAt(0).toLowerCase() + label.slice(1) + (row.sku ? ' · ' + row.sku : ''),
+            url: col.f4Url,
+            multi: true,
+            selected: String(this.cellValue(row, col) || '').split(',').filter(Boolean),
+            footExtra: foot,
+            clearLabel: 'Dejar vacío',
+            onClear: function () { apply([]); },
+            onSelect: function (picked) {
+                self.multiNames = self.multiNames || {};
+                var names = self.multiNames[col.key] = self.multiNames[col.key] || {};
+                (picked || []).forEach(function (r) { if (r.label !== r.id) names[r.id] = r.label; });
+                apply((picked || []).map(function (r) { return r.id; }));
+            },
+            onClose: function () { try { self.focusEl.focus({ preventScroll: true }); } catch (e) {} }
+        });
     };
 
     Grid.prototype.display = function (row, col, value) {
+        if (col.type === 'multi') return this.multiText(row, col, value);
         if (value === null || value === undefined || value === '') return '';
         switch (col.type) {
             case 'money': return fmtMoney.format(+value);
@@ -297,7 +343,7 @@
     // ── Ediciones ──────────────────────────────────────────────────────────
     Grid.prototype.setEdit = function (row, col, value, record) {
         var k = row.id + '|' + col.key;
-        var prev = this.edits[k] ? this.edits[k].value : row[col.key];
+        var prev = this.edits[k] ? this.edits[k].value : row[col.valueKey || col.key];
         if (String(prev == null ? '' : prev) === String(value == null ? '' : value)) return false;
         this.applyEdit(row.id, col.key, value, row);
         if (record !== false) {
@@ -310,7 +356,7 @@
     Grid.prototype.applyEdit = function (id, key, value, row) {
         var k = id + '|' + key;
         row = row || this.rowById(id);
-        var orig = this.edits[k] ? this.edits[k].orig : (row ? row[key] : null);
+        var orig = this.edits[k] ? this.edits[k].orig : (row ? row[(this.col(key) || {}).valueKey || key] : null);
         if (String(orig == null ? '' : orig) === String(value == null ? '' : value)) {
             delete this.edits[k];
         } else {
@@ -365,7 +411,10 @@
             var e = self.edits[k];
             var v = e.value;
             if (e.key === 'is_active') v = String(v) === '1' ? 1 : 0;
-            return { id: e.id, field: e.key, value: v };
+            var c = { id: e.id, field: e.key, value: v };
+            // Con lo que había al abrir, el servidor agrega y quita solo lo que cambió aquí.
+            if ((self.col(e.key) || {}).type === 'multi') c.from = e.orig;
+            return c;
         });
         this.status('Guardando ' + changes.length + ' cambio(s)…', 'info');
         return fetchJson(this.cfg.saveUrl, { method: 'POST', body: { changes: changes } }).then(function (res) {
@@ -1084,6 +1133,7 @@
         this.commitEditor();
         if (!this.active || this.active.r !== cell.r || this.active.c !== cell.c) this.setActive(cell);
         if (col.longText) { this.openLongEditor(row, col); return; }
+        if (col.type === 'multi') { this.openMultiHelp(row, col); return; }
         var tr = this.tbody.querySelector('tr[data-ri="' + cell.r + '"]');
         var td = tr && tr.querySelector('td[data-ci="' + cell.c + '"]');
         if (!td) return;

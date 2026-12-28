@@ -227,7 +227,7 @@ class ClientListQuery
     }
 
     /**
-     * [customer_id => [nombre de audiencia, …]]: a mano o por regla, del cliente o de alguno de sus leads
+     * [customer_id => [['id', 'name', 'manual'], …]]: a mano o por regla, del cliente o de alguno de sus leads
      * (lo mismo que dice la tarjeta «Audiencias» de su ficha).
      */
     public static function audiencesFor(array $ids): array
@@ -241,7 +241,7 @@ class ClientListQuery
                     $found = array_merge($found, rescue(fn () => $q->whereIn($column, $ids)->pluck($column)->all(), []));
                 }
                 foreach (array_unique($found) as $id) {
-                    $out[$id][] = $a->name;
+                    $out[$id][] = ['id' => (int) $a->id, 'name' => $a->name, 'manual' => $a->isManual()];
                 }
             }
         }

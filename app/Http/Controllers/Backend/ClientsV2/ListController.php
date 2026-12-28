@@ -4,8 +4,11 @@ namespace App\Http\Controllers\Backend\ClientsV2;
 
 use App\Http\Controllers\Controller;
 use App\Models\AdVisit;
+use App\Models\Audience;
+use App\Models\AudienceMember;
 use App\Models\Customer;
 use App\Models\Tag;
+use App\Services\AudienceMembership;
 use App\Services\Customers\ClientListQuery;
 use App\Services\LeadService;
 use App\Support\ClientCatalogs;
@@ -127,6 +130,8 @@ class ListController extends Controller
             $company = trim((string) $c->company);
             $name = $c->fullName();
             $ctags = $tags[$c->id] ?? [];
+            $auds = collect($audiences[$c->id] ?? []);
+            $manual = $auds->where('manual', true)->sortBy('id');
 
             return [
                 'id' => $c->id,
@@ -144,7 +149,11 @@ class ListController extends Controller
                 'tipo_label' => ClientCatalogs::TIPO_PERSONA[$c->tipo_persona] ?? '',
                 'city' => $cities[$c->id] ?? '',
                 'website' => (string) $c->website,
-                'audiences' => implode(', ', $audiences[$c->id] ?? []),
+                'audiences' => $auds->implode('name', ', '),
+                // La celda edita solo las personalizadas; las que se arman con reglas se ven, pero no se quitan aquí.
+                'audience_ids' => $manual->implode('id', ','),
+                'audience_names' => (object) $manual->pluck('name', 'id')->all(),
+                'audience_fixed' => $auds->where('manual', false)->pluck('name')->values()->all(),
                 'channel' => (string) $c->channel,
                 'channel_label' => (string) $c->channel_label,
                 'status' => (string) $c->status,
@@ -156,7 +165,7 @@ class ListController extends Controller
     }
 
     /**
-     * Guardar de la hoja: {changes:[{id, field, value}]} con field ∈ name|rfc|website|channel|status.
+     * Guardar de la hoja: {changes:[{id, field, value}]} con field ∈ name|rfc|website|audiences|channel|status.
      * Responde 200 con {results:[{id, field, ok, error?}]} (errores por celda, como el editor en lote).
      */
     public function saveCells(Request $request): JsonResponse
@@ -169,7 +178,7 @@ class ListController extends Controller
 
         $byCustomer = [];
         foreach ($request->input('changes') as $ch) {
-            $byCustomer[(int) $ch['id']][] = ['field' => (string) $ch['field'], 'value' => $ch['value'] ?? null];
+            $byCustomer[(int) $ch['id']][] = ['field' => (string) $ch['field'], 'value' => $ch['value'] ?? null, 'from' => $ch['from'] ?? null];
         }
 
         $results = [];
@@ -184,7 +193,9 @@ class ListController extends Controller
             }
             $okFields = [];
             foreach ($changes as $ch) {
-                $error = $this->applyCell($customer, $ch['field'], $ch['value']);
+                $error = $ch['field'] === 'audiences'
+                    ? $this->saveAudiences($customer, $ch['value'], $ch['from'])
+                    : $this->applyCell($customer, $ch['field'], $ch['value']);
                 $results[] = ['id' => $id, 'field' => $ch['field'], 'ok' => $error === null] + ($error ? ['error' => $error] : []);
                 if ($error === null) {
                     $okFields[] = $ch['field'];
@@ -198,6 +209,28 @@ class ListController extends Controller
         $ok = count(array_filter($results, fn ($r) => $r['ok']));
 
         return response()->json(['ok' => $ok === count($results), 'saved' => $ok, 'results' => $results]);
+    }
+
+    private static function canEditAudiences(): bool
+    {
+        return SapAudiencesUi::enabled() && AudienceMember::supportsCustomers() && (bool) auth()->user()?->hasPermission('audiences', 'edit');
+    }
+
+    /** Audiencias personalizadas del cliente («3,8»): solo se tocan las que cambiaron respecto a lo que se veía al editar. */
+    private function saveAudiences(Customer $customer, $value, $from): ?string
+    {
+        if (!self::canEditAudiences()) {
+            return 'Tu rol no puede cambiar audiencias.';
+        }
+        $ids = fn ($v) => array_values(array_unique(array_filter(array_map('intval', explode(',', is_scalar($v) ? (string) $v : '')))));
+        [$new, $old] = [$ids($value), $ids($from)];
+        $add = array_values(array_diff($new, $old));
+        if (count($add) !== Audience::query()->manual()->whereIn('id', $add)->count()) {
+            return 'Una de las audiencias ya no existe o se arma con reglas. Vuelve a elegir.';
+        }
+        AudienceMembership::changeCustomer((int) $customer->id, $add, array_values(array_diff($old, $new)), 'lista_clientes', auth()->user());
+
+        return null;
     }
 
     /** Aplica (sin guardar) un valor de celda; devuelve el mensaje de error o null. */
@@ -366,7 +399,9 @@ class ListController extends Controller
                 'options' => self::options(ClientCatalogs::TIPO_PERSONA)],
             ['key' => 'city', 'label' => 'Ciudad', 'type' => 'text', 'visible' => false, 'width' => 170],
             ['key' => 'website', 'label' => 'Sitio web', 'type' => 'text', 'editable' => true, 'visible' => false, 'width' => 190],
-            ['key' => 'audiences', 'label' => 'Audiencias', 'type' => 'text', 'visible' => false, 'sortable' => false, 'width' => 200],
+            ['key' => 'audiences', 'label' => 'Audiencias', 'type' => 'multi', 'editable' => self::canEditAudiences(), 'visible' => false, 'sortable' => false, 'width' => 200,
+                'valueKey' => 'audience_ids', 'namesKey' => 'audience_names', 'fixedKey' => 'audience_fixed', 'fixedLabel' => 'También está por reglas en',
+                'f4Url' => route('admin.clients-v2.f4', ['entity' => 'audiences'])],
             ['key' => 'channel', 'label' => 'Llegó por', 'type' => 'enum', 'editable' => true, 'width' => 140, 'labelKey' => 'channel_label', 'options' => TrafficChannel::options()],
             ['key' => 'status', 'label' => 'Estado', 'type' => 'enum', 'editable' => true, 'width' => 96, 'labelKey' => 'status_label',
                 'options' => array_map(fn ($k) => ['value' => $k, 'label' => ClientCatalogs::STATUS[$k][0], 'tone' => ClientCatalogs::STATUS[$k][1]], array_keys(ClientCatalogs::STATUS))],

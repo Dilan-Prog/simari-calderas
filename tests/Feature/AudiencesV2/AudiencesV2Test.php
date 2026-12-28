@@ -411,6 +411,45 @@ class AudiencesV2Test extends TestCase
         $this->assertSame('', $data()['Rosa SA']['audiences']);
     }
 
+    public function test_audiencias_se_editan_en_la_hoja_de_clientes(): void
+    {
+        $this->enable();
+        Setting::set('ui.sap_clients', '1');
+        $this->resetSettings();
+        $c = $this->customer(['company' => 'Rosa SA']);
+        [$expo, $feria, $otra] = [$this->manual('Expo'), $this->manual('Feria', [$this->lead(['customer_id' => $c->id])]), $this->manual('Otra')];
+        $regla = Audience::create(['name' => 'Todos', 'entity' => 'customers', 'match' => 'all', 'rules' => []]);
+        $row = fn () => $this->getJson(route('admin.clients-v2.data'))->assertOk()->json('rows.0');
+        $save = fn ($value, $from) => $this->postJson(route('admin.clients-v2.cells'), ['changes' => [['id' => $c->id, 'field' => 'audiences', 'value' => $value, 'from' => $from]]]);
+
+        $this->actingAs($this->admin);
+        $r = $row();
+        $this->assertSame([(string) $feria->id, [$feria->id => 'Feria'], ['Todos'], 'Feria, Todos'], [$r['audience_ids'], $r['audience_names'], $r['audience_fixed'], $r['audiences']]);
+        $f4 = $this->getJson(route('admin.clients-v2.f4', 'audiences'))->assertOk()->assertJsonPath('allowCreate', true);
+        $this->assertSame(['Expo', 'Feria', 'Otra'], array_column($f4->json('rows'), 'name'));
+
+        // Varias a la vez.
+        $save("{$expo->id},{$feria->id},{$otra->id}", (string) $feria->id)->assertOk()->assertJsonPath('ok', true);
+        $this->assertSame('Expo, Feria, Otra, Todos', $row()['audiences']);
+
+        // Quitar una donde estaba por su lead; «Expo» no se veía al editar (la agregó otra persona) y se respeta.
+        $save((string) $otra->id, "{$feria->id},{$otra->id}")->assertJsonPath('ok', true);
+        $this->assertSame('Expo, Otra, Todos', $row()['audiences']);
+        $this->assertSame(0, (int) $feria->fresh()->last_count);
+
+        // Una por reglas o borrada no se acepta; dejar vacío quita las personalizadas.
+        $save((string) $regla->id, '')->assertJsonPath('ok', false);
+        $save('999999', '')->assertJsonPath('ok', false);
+        $save(null, "{$expo->id},{$otra->id}")->assertJsonPath('ok', true);
+        $this->assertSame('Todos', $row()['audiences']);
+
+        $u = $this->userWith(['clients:view', 'clients:edit', 'clients-v2:view', 'clients-v2:edit', 'audiences:view', 'audiences-v2:view']);
+        $this->actingAs($u);
+        $save((string) $expo->id, '')->assertJsonPath('ok', false);
+        $this->assertFalse(collect(app(\App\Http\Controllers\Backend\ClientsV2\ListController::class)->columns())->firstWhere('key', 'audiences')['editable']);
+        $this->getJson(route('admin.clients-v2.f4', 'audiences'))->assertOk()->assertJsonPath('allowCreate', false);
+    }
+
     public function test_antes_de_la_migracion_solo_acepta_leads(): void
     {
         $this->enable();

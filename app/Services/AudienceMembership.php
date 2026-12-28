@@ -118,6 +118,27 @@ class AudienceMembership
         return AudienceMember::supportsCustomers() ? static::delete($a, 'customer_id', $customerIds) : 0;
     }
 
+    /**
+     * Agrega y quita al cliente de audiencias personalizadas. Al quitar salen también sus leads: son la misma persona.
+     * Las que ya no existen o se arman con reglas se ignoran.
+     */
+    public static function changeCustomer(int $customerId, array $addIds, array $removeIds, string $source, ?User $by): void
+    {
+        $leadIds = Lead::where('customer_id', $customerId)->pluck('id')->map(fn ($v) => (int) $v)->all();
+        $add = array_diff($addIds, static::audienceIdsOf($customerId, $leadIds));
+
+        DB::transaction(function () use ($customerId, $add, $removeIds, $leadIds, $source, $by) {
+            foreach (Audience::query()->manual()->whereIn('id', array_merge($add, $removeIds))->get() as $a) {
+                if (in_array((int) $a->id, $add, true)) {
+                    static::addCustomers($a, [$customerId], $source, $by);
+                } else {
+                    static::remove($a, $leadIds);
+                    static::removeCustomers($a, [$customerId]);
+                }
+            }
+        });
+    }
+
     /** @return int[] audiencias personalizadas donde está el cliente o alguno de estos leads */
     public static function audienceIdsOf(?int $customerId, array $leadIds): array
     {
