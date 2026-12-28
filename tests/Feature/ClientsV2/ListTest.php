@@ -192,6 +192,24 @@ class ListTest extends TestCase
         $this->assertNull($c->fresh()->website);
     }
 
+    public function test_etiquetas_se_editan_en_la_hoja(): void
+    {
+        $c = $this->makeCustomer();
+        [$cal, $alb, $otra] = array_map(fn ($n) => Tag::create(['name' => $n]), ['Calderas', 'Albercas', 'Otra']);
+        $c->tags()->attach([$cal->id, $otra->id]);
+        $admin = $this->makeAdmin();
+        $row = fn () => $this->data($admin)->json('rows.0');
+        $save = fn ($value, $from) => $this->actingAs($admin)->postJson(route('admin.clients-v2.cells'), ['changes' => [['id' => $c->id, 'field' => 'tags', 'value' => $value, 'from' => $from]]])->assertOk();
+
+        $this->assertSame("{$cal->id},{$otra->id}", $row()['tag_ids']);
+        // Agrega una y quita otra; «Otra» no se veía al editar (la puso otra persona) y se respeta.
+        $save((string) $alb->id, (string) $cal->id)->assertJsonPath('ok', true);
+        $this->assertSame('Albercas, Otra', $row()['tags']);
+        $save('999999', '')->assertJsonPath('ok', false);
+        $save(null, "{$alb->id},{$otra->id}")->assertJsonPath('ok', true);
+        $this->assertSame(['', ''], [$row()['tags'], $row()['tag_ids']]);
+    }
+
     public function test_un_rol_sin_editar_no_puede_guardar_ni_usar_el_lote(): void
     {
         $this->enableClientsV2();
