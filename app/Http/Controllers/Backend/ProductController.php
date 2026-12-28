@@ -954,6 +954,29 @@ class ProductController extends Controller
             }
         }
 
+        // «Borrador» siempre se guarda inactivo (Products::booted): activar uno sin
+        // cambiar su disponibilidad se avisa en vez de descartarse en silencio.
+        $activateIds = array_keys(array_filter($validByProductId, fn ($f) => ! empty($f['is_active'])));
+        if ($activateIds) {
+            $currentAvailability = Products::whereIn('id', $activateIds)->pluck('availability', 'id');
+            foreach ($activateIds as $id) {
+                if (($validByProductId[$id]['availability'] ?? $currentAvailability[$id] ?? null) !== 'draft') {
+                    continue;
+                }
+
+                unset($validByProductId[$id]['is_active']);
+                foreach ($results as $i => $r) {
+                    if ($r['id'] === $id && $r['field'] === 'is_active') {
+                        $results[$i]['ok'] = false;
+                        $results[$i]['error'] = 'Su disponibilidad es «Borrador»: cámbiala primero (Disponible, Sobre pedido…) para poder activarlo.';
+                    }
+                }
+                if (empty($validByProductId[$id])) {
+                    unset($validByProductId[$id]);
+                }
+            }
+        }
+
         // Dos filas con el mismo SKU nuevo en un solo guardado: se rechazan ambas.
         $newSkus = [];
         foreach ($validByProductId as $id => $f) {

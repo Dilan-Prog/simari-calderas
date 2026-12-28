@@ -580,8 +580,9 @@
         var label = v === '1' ? 'Activo' : 'Borrador';
         fetchJson(cfg.urls.save, { method: 'POST', body: { changes: ids.map(function (id) { return { id: id, field: 'is_active', value: +v }; }) } }).then(function (res) {
             if (!res.ok) { status((res.data && res.data.message) || 'No se pudo cambiar el estatus.', 'bad'); return; }
-            var bad = ((res.data && res.data.results) || []).filter(function (r) { return !r.ok; }).length;
-            status(bad ? 'Estatus «' + label + '» aplicado con ' + bad + ' error(es)' : 'Estatus «' + label + '» aplicado a ' + plural(ids.length, 'producto', 'productos'), bad ? 'warn' : 'ok');
+            var failed = ((res.data && res.data.results) || []).filter(function (r) { return !r.ok; });
+            var bad = failed.length;
+            status(bad ? 'Estatus «' + label + '»: ' + bad + ' de ' + plural(ids.length, 'producto', 'productos') + ' sin cambiar. ' + (failed[0].error || '') : 'Estatus «' + label + '» aplicado a ' + plural(ids.length, 'producto', 'productos'), bad ? 'warn' : 'ok');
             window.SAP_LIST.reload();
         });
     }

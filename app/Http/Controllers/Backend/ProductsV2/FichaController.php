@@ -114,7 +114,7 @@ class FichaController extends Controller
             'currency'                => 'MXN',
             'stock_unit'              => 'pieza',
             'price_includes_tax'      => true,
-            'is_active'               => true,
+            'is_active'               => false, // va con la disponibilidad «Borrador» de abajo
             'publish_on_website'      => true,
             'show_in_merchant_center' => true,
             'is_new'                  => true,

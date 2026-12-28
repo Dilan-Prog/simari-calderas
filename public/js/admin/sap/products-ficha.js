@@ -502,6 +502,57 @@
         qsa('[data-avail-echo]').forEach(function (n) { n.textContent = AVAIL[a] || a; });
     }
 
+    /* Activo y Disponibilidad van juntos: «Borrador» siempre se guarda inactivo (Products::booted), así que
+       encender Activo saca de Borrador, y elegir Borrador lo apaga. Se avisa y se deshace en un solo paso. */
+    var activeInput = qs('input[name="is_active"]', form);
+    function availRawRows() {
+        var h = f4Host('availability');
+        try { return JSON.parse((h && h.getAttribute('data-sap-f4-rows')) || '[]') || []; } catch (x) { return []; }
+    }
+    var availRowsNow = availRawRows();
+    function setActiveAndAvail(on, rows) {
+        writeEl(activeInput, on);
+        lastValue.set(activeInput, on);
+        f4Set('availability', rows);
+        refreshAll();
+    }
+    function linkActiveAndAvail(prev, next, msg) {
+        setActiveAndAvail(next.on, next.rows);
+        undoStack.pop(); // el cambio suelto que ya se anotó: queda uno solo con los dos campos
+        pushHistory({ custom: true, label: 'Activo y disponibilidad',
+            undo: function () { setActiveAndAvail(prev.on, prev.rows); }, redo: function () { setActiveAndAvail(next.on, next.rows); } });
+        toast(msg, { tone: 'info' });
+        status(msg, 'info');
+    }
+    if (activeInput && f4Host('availability') && !IS_VIEW) {
+        form.addEventListener('change', function (e) {
+            if (e.target !== activeInput || applyingHistory || !activeInput.checked || f4Value('availability') !== 'draft') return;
+            linkActiveAndAvail({ on: false, rows: availRawRows() },
+                { on: true, rows: [{ id: 'available', label: AVAIL.available, dot: '#16a34a' }] },
+                'La disponibilidad pasó de «Borrador» a «Disponible». Si es sobre pedido o está agotado, cámbiala en Información básica.');
+        });
+        form.addEventListener('sap:f4-change', function (e) {
+            var host = e.target.closest && e.target.closest('[data-sap-f4]');
+            if (!host || host.getAttribute('data-name') !== 'availability') return;
+            var before = availRowsNow;
+            availRowsNow = availRawRows();
+            if (applyingHistory || (e.detail && e.detail.programmatic)) return;
+            var was = before.length ? String(before[0].id) : '';
+            var now = f4Value('availability');
+            if (now === 'draft' && activeInput.checked) {
+                linkActiveAndAvail({ on: true, rows: before }, { on: false, rows: availRowsNow },
+                    'Con disponibilidad «Borrador» el producto queda inactivo: se apagó «Activo».');
+            } else if (was === 'draft' && now && now !== 'draft' && !activeInput.checked) {
+                if (IS_CREATE) {
+                    linkActiveAndAvail({ on: false, rows: before }, { on: true, rows: availRowsNow },
+                        'El producto saldrá de «Borrador»: se encendió «Activo».');
+                } else {
+                    status('«Activo» sigue apagado: enciéndelo en Organización para mostrar el producto.', 'info');
+                }
+            }
+        });
+    }
+
     /* Existencia: un Servicio (DIEN) no la pide. */
     function stockRequired() { return currentTypeCode() !== 'DIEN'; }
     function syncStockRule() {
@@ -1977,7 +2028,8 @@
                !== initialOrder.split(',').filter(function (k) { return deletedIds.indexOf(k) < 0; }).join(',');
         var chain = reorderNeeded ? saveOrderNow() : Promise.resolve(true);
         return chain.then(function () {
-            var draftNote = (opts.draft || (qs('input[name="is_active"]') && !qs('input[name="is_active"]').checked)) ? ' · sigue como borrador (inactivo)' : '';
+            var savedInactive = opts.draft || f4Value('availability') === 'draft' || !!(qs('input[name="is_active"]') && !qs('input[name="is_active"]').checked);
+            var draftNote = savedInactive ? ' · sigue como borrador (inactivo)' : '';
             var msg;
             if (IS_CREATE) {
                 msg = opts.draft ? 'Se creó como borrador · ' + sku + '. Actívalo en Organización para publicarlo.' : 'Producto creado · ' + sku + ' · ' + hhmm();
@@ -1989,8 +2041,7 @@
             // Alta desde la lupa de partidas de Cotizaciones (ventana con iframe, popup=1): avisa a la cotización.
             if (IS_CREATE && IN_POPUP) {
                 try { sessionStorage.removeItem('sapf-flash'); } catch (x) { /* privado */ }
-                var activeEl = qs('input[name="is_active"]');
-                window.parent.postMessage({ type: 'sap:product-created', id: d.id || null, sku: sku, active: !(opts.draft || (activeEl && !activeEl.checked)) }, window.location.origin);
+                window.parent.postMessage({ type: 'sap:product-created', id: d.id || null, sku: sku, active: !savedInactive }, window.location.origin);
                 return true;
             }
             if (IS_CREATE && opts.saveNew) target = C.createUrl;
