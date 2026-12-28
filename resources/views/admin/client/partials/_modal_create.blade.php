@@ -120,12 +120,9 @@
                     <label class="supliers-manager-slider-label">¿Cómo nos conoció? *</label>
                     <select class="users-manager-select" name="source">
                         <option value="">Seleccionar...</option>
-                        <option value="web" {{ old('source') == 'web' ? 'selected' : '' }}>Web</option>
-                        <option value="whatsapp" {{ old('source') == 'whatsapp' ? 'selected' : '' }}>WhatsApp</option>
-                        <option value="admin" {{ old('source') == 'admin' ? 'selected' : '' }}>Admin</option>
-                        <option value="correo" {{ old('source') == 'correo' ? 'selected' : '' }}>Correo</option>
-                        <option value="campaña" {{ old('source') == 'campaña' ? 'selected' : '' }}>Campaña</option>
-                        <option value="referido" {{ old('source') == 'referido' ? 'selected' : '' }}>Referido</option>
+                        @foreach (\App\Support\ClientCatalogs::sources() as $sourceKey => $sourceLabel)
+                            <option value="{{ $sourceKey }}" @selected(old('source') === (string) $sourceKey)>{{ $sourceLabel }}</option>
+                        @endforeach
                     </select>
                 </div>
             </div>

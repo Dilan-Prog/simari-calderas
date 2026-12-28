@@ -161,7 +161,7 @@ class LeadService
             'utm_content'  => $visit->first_utm_content,
             'utm_term'     => $visit->first_utm_term,
             'landing_url'  => $visit->first_landing_url,
-            'seen_at'      => $visit->first_seen_at,
+            'seen_at'      => $visit->first_ad_click_at ?? $visit->first_seen_at,
         ]);
 
         $last = $this->clickSnapshot([
@@ -174,7 +174,7 @@ class LeadService
             'utm_content'  => $visit->utm_content,
             'utm_term'     => $visit->utm_term,
             'landing_url'  => $visit->landing_url,
-            'seen_at'      => $visit->last_seen_at,
+            'seen_at'      => $visit->ad_click_at ?? $visit->last_seen_at,
         ]);
 
         return ['first' => $first, 'last' => $last];
@@ -221,6 +221,28 @@ class LeadService
         }
     }
 
+    /** «Llegó por»: el primer canal no se pisa; el último se actualiza con cada visita, salvo que se haya corregido a mano. */
+    private function applyChannel(Lead $lead, ?string $visitorUuid): void
+    {
+        if (! $visitorUuid || ! AdVisit::supportsChannel()) {
+            return;
+        }
+        $visit = AdVisit::where('visitor_uuid', $visitorUuid)->first();
+        if (! $visit?->channel) {
+            return;
+        }
+
+        $lead->first_channel ??= $visit->first_channel ?: $visit->channel;
+        if (! $lead->channel_manual) {
+            $lead->channel = $visit->channel;
+        }
+        $lead->channel_referrer = $visit->referrer;
+        $lead->channel_page = $visit->page_url;
+        if ($visit->click_ids) {
+            $lead->click_ids = array_merge($lead->click_ids ?? [], $visit->click_ids);
+        }
+    }
+
     // ── Captura ─────────────────────────────────────────────────────────
 
     /**
@@ -248,7 +270,8 @@ class LeadService
 
             $lead = null;
             if (! empty($data['pool_calculator_lead_id'])) {
-                $lead = Lead::where('pool_calculator_lead_id', $data['pool_calculator_lead_id'])->first();
+                // Si ese lead se unificó en otro, la actividad va al lead conservado.
+                $lead = Lead::where('pool_calculator_lead_id', $data['pool_calculator_lead_id'])->first()?->mergeTarget();
             }
             if (! $lead && ! empty($data['whatsapp_conversation_id'])) {
                 $lead = Lead::open()->where('whatsapp_conversation_id', $data['whatsapp_conversation_id'])->first();
@@ -279,6 +302,7 @@ class LeadService
             }
 
             $this->applyAttribution($lead, $attr);
+            $this->applyChannel($lead, $visitor);
             $lead->last_activity_at = $at;
             $lead->save();
 
@@ -387,6 +411,48 @@ class LeadService
      * correo, llamada entrante) y el botón «Reabrir»; los mensajes que enviamos nosotros nunca la reabren.
      * Nunca rompe la captura del mensaje.
      */
+    /**
+     * Elimina un lead para siempre (p. ej. spam): sus notas, llamadas, correos enviados y etiquetas se borran
+     * por las llaves foráneas; sus tareas se borran aquí. Los correos recibidos se conservan sin lead
+     * (así la sincronización no lo vuelve a crear con el mismo correo) y los negocios/cotizaciones solo
+     * se desligan. Los leads que se habían unificado en este se borran también. Si era de WhatsApp, el chat
+     * sale del Embudo (status closed) y vuelve solo cuando el contacto escribe de nuevo.
+     */
+    public function deleteLead(Lead $lead, ?User $by = null): int
+    {
+        return DB::transaction(function () use ($lead, $by) {
+            $ids = [$lead->id];
+            if (Lead::supportsMerge()) {
+                $frontier = [$lead->id];
+                while ($frontier) {
+                    $frontier = Lead::whereIn('merged_into_id', $frontier)->whereNotIn('id', $ids)->pluck('id')->all();
+                    $ids = array_merge($ids, $frontier);
+                }
+            }
+
+            $conversationIds = Lead::whereIn('id', $ids)->whereNotNull('whatsapp_conversation_id')->pluck('whatsapp_conversation_id')->unique();
+
+            Task::where('taskable_type', Lead::class)->whereIn('taskable_id', $ids)->get()->each->delete();
+            if (\Illuminate\Support\Facades\Schema::hasColumn('email_threads', 'lead_id')) {
+                DB::table('email_threads')->whereIn('lead_id', $ids)->update(['lead_id' => null]);
+            }
+
+            // Primero los unificados (apuntan a este), luego el lead.
+            Lead::whereIn('id', array_diff($ids, [$lead->id]))->get()->each->delete();
+            $lead->delete();
+
+            foreach ($conversationIds as $convId) {
+                if (! Lead::where('whatsapp_conversation_id', $convId)->exists()) {
+                    WhatsappConversation::whereKey($convId)->update(['status' => 'closed']);
+                }
+            }
+
+            \Illuminate\Support\Facades\Log::info('Lead eliminado', ['lead_ids' => $ids, 'contact' => $lead->display_name, 'user_id' => $by?->id]);
+
+            return count($ids);
+        });
+    }
+
     public function reopenInbox(Lead|int|null $lead): void
     {
         if (! $lead || ! Lead::supportsInboxClose()) {
@@ -605,6 +671,11 @@ class LeadService
             }
         }
 
+        // Los demás botones de WhatsApp del sitio agregan «Ref: WEB-XXXXXX» con el folio de la visita.
+        if (empty($data['visitor_uuid']) && $message && ($visit = AdVisit::findByRefIn($message->content))) {
+            $data['visitor_uuid'] = $visit->visitor_uuid;
+        }
+
         $maxBefore = (int) Lead::max('id');
         $lead = $this->capture($data);
 
@@ -673,7 +744,7 @@ class LeadService
         }
 
         $lead = ! empty($data['lead_id'])
-            ? Lead::findOrFail($data['lead_id'])
+            ? Lead::findOrFail($data['lead_id'])->mergeTarget()
             : $this->capture([
                 'source'       => 'llamada',
                 'phone'        => $data['phone'] ?? null,

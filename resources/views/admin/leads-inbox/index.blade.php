@@ -42,6 +42,7 @@
 .lw-input-row{flex-wrap:wrap}
 .lw-wa-filechip{order:-1;flex-basis:100%;display:flex;align-items:center;gap:8px;margin:0 0 6px;padding:6px 10px;border:1px solid var(--erp-line,#e5e7eb);border-radius:10px;background:var(--erp-surface-2,#f8fafc);font-size:12.5px;max-width:100%}
 .lw-wa-filechip[hidden]{display:none}
+.erp-btn.lw-delete-btn{color:#b91c1c}.erp-btn.lw-delete-btn:hover{border-color:#b91c1c;color:#b91c1c;background:#fef2f2}
 .lw-wa-filechip-thumb{width:44px;height:44px;object-fit:cover;border-radius:6px;border:1px solid var(--erp-line,#e5e7eb)}
 .lw-wa-filechip-thumb[hidden]{display:none}
 [data-wa-form].is-drop .lw-box{outline:2px dashed var(--erp-accent,#f97316);outline-offset:2px}
@@ -49,6 +50,20 @@
 .lw-wa-filechip-size{color:var(--erp-muted,#6b7280);white-space:nowrap}
 .lw-wa-filechip-x{border:0;background:none;font-size:18px;line-height:1;cursor:pointer;color:var(--erp-muted,#6b7280)}
 .lw-attach-btn.is-on{color:var(--erp-accent,#f97316)}
+/* Clip de WhatsApp QR: menú «Archivo de tu equipo» / «Cotización del cliente». */
+.lw-wa-attmenu{position:absolute;left:0;bottom:100%;margin-bottom:6px;width:min(360px,100%);max-height:340px;overflow:auto;padding:6px;background:var(--erp-surface,#fff);border:1px solid var(--erp-line,#e5e7eb);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.12);z-index:6}
+.lw-wa-attmenu[hidden],.lw-wa-attmenu [hidden]{display:none}
+.lw-wa-attmenu-item,.lw-wa-quote{display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;border:0;border-radius:8px;background:none;color:var(--erp-ink,#111827);font:inherit;font-size:13px;text-align:left;cursor:pointer}
+.lw-wa-attmenu-item:hover,.lw-wa-quote:hover,.lw-wa-attmenu-item:focus-visible,.lw-wa-quote:focus-visible{background:var(--erp-accent-soft,#fff1e8);outline:none}
+.lw-wa-attmenu-item small{margin-left:auto;color:var(--erp-muted,#6b7280)}
+.lw-wa-attmenu-head{display:flex;align-items:center;gap:6px;padding:4px 6px 6px;font-size:12px;font-weight:700;color:var(--erp-muted,#6b7280)}
+.lw-wa-attmenu-back{border:0;background:none;cursor:pointer;font-size:15px;line-height:1;color:inherit;padding:2px 4px;border-radius:6px}
+.lw-wa-quote{flex-direction:column;align-items:stretch;gap:2px}
+.lw-wa-quote-top{display:flex;justify-content:space-between;gap:8px}
+.lw-wa-quote-top b{font-weight:700}
+.lw-wa-quote-top span,.lw-wa-quote-sub{font-size:11.5px;color:var(--erp-muted,#6b7280)}
+.lw-wa-quote-deal{font-size:11.5px;color:var(--erp-accent,#c2410c);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lw-wa-attmenu-empty{margin:0;padding:8px 10px;font-size:12.5px;color:var(--erp-muted,#6b7280)}
 </style>
 @endpush
 @push('scripts')
@@ -85,9 +100,14 @@
                 var input = form.querySelector('[data-wa-file]'), chip = form.querySelector('[data-wa-filechip]');
                 var btn = form.querySelector('[data-wa-attach]'), ta = form.querySelector('textarea[data-lw-text]');
                 var f = input && input.files && input.files[0];
-                if (chip) chip.hidden = !f;
-                if (btn) btn.classList.toggle('is-on', !!f);
+                // Cotización del cliente (menú del clip): va en el mismo chip; un archivo la reemplaza.
+                var q = form.querySelector('[data-wa-quote-id]');
+                if (f && q) { q.value = ''; }
+                var qName = q && q.value ? (q.dataset.name || 'Cotización.pdf') : '';
+                if (chip) chip.hidden = !(f || qName);
+                if (btn) btn.classList.toggle('is-on', !!(f || qName));
                 if (f) { form.querySelector('[data-wa-filename]').textContent = f.name; form.querySelector('[data-wa-filesize]').textContent = fmt(f.size); }
+                else if (qName) { form.querySelector('[data-wa-filename]').textContent = qName; form.querySelector('[data-wa-filesize]').textContent = 'Cotización del cliente (PDF)'; }
                 var thumb = form.querySelector('[data-wa-filethumb]');
                 if (thumb) {
                     // data: (FileReader) y no blob:, que la CSP del panel no permite en img-src.
@@ -103,7 +123,7 @@
                 }
                 if (ta) {
                     if (!ta.dataset.ph) ta.dataset.ph = ta.getAttribute('placeholder') || '';
-                    ta.setAttribute('placeholder', f ? 'Texto que acompaña al archivo (opcional)…' : ta.dataset.ph);
+                    ta.setAttribute('placeholder', f ? 'Texto que acompaña al archivo (opcional)…' : (qName ? 'Texto que acompaña a la cotización (opcional)…' : ta.dataset.ph));
                 }
             }
             /* Pone un archivo (pegado o arrastrado) en el input del formulario. */
@@ -149,11 +169,64 @@
                     if (type === 'drop' && e.dataTransfer.files[0]) setFile(form, e.dataTransfer.files[0]);
                 });
             });
+            /* Menú del clip: «Archivo de tu equipo» / «Cotización del cliente» (lista ya renderizada en la ficha). */
+            function menuOf(form) { return form && form.querySelector('[data-wa-attmenu]'); }
+            function showQuotes(menu, on) {
+                menu.querySelector('[data-wa-attmenu-main]').hidden = on;
+                menu.querySelector('[data-wa-attmenu-quotes]').hidden = !on;
+                var first = menu.querySelector(on ? '[data-wa-quote], [data-wa-att-back]' : '[data-wa-att-local]');
+                if (first) first.focus();
+            }
+            function closeMenus(except) {
+                document.querySelectorAll('[data-wa-attmenu]').forEach(function (m) { if (m !== except) m.hidden = true; });
+            }
             document.addEventListener('click', function (e) {
-                var a = e.target.closest && e.target.closest('[data-wa-attach]');
-                if (a) { var inp = a.closest('form').querySelector('[data-wa-file]'); if (inp) inp.click(); return; }
-                var x = e.target.closest && e.target.closest('[data-wa-fileclear]');
-                if (x) { var form = x.closest('form'); form.querySelector('[data-wa-file]').value = ''; refresh(form); }
+                var t = e.target, form;
+                var a = t.closest && t.closest('[data-wa-attach]');
+                if (a) {
+                    form = a.closest('form');
+                    var menu = menuOf(form);
+                    if (!menu) { var inp = form.querySelector('[data-wa-file]'); if (inp) inp.click(); return; }
+                    var open = menu.hidden;
+                    closeMenus(menu);
+                    menu.hidden = !open;
+                    if (open) showQuotes(menu, false);
+                    return;
+                }
+                if (t.closest && t.closest('[data-wa-att-local]')) {
+                    form = t.closest('form'); closeMenus();
+                    var fi = form.querySelector('[data-wa-file]'); if (fi) fi.click();
+                    return;
+                }
+                if (t.closest && t.closest('[data-wa-att-quotes]')) { showQuotes(t.closest('[data-wa-attmenu]'), true); return; }
+                if (t.closest && t.closest('[data-wa-att-back]')) { showQuotes(t.closest('[data-wa-attmenu]'), false); return; }
+                var pick = t.closest && t.closest('[data-wa-quote]');
+                if (pick) {
+                    form = pick.closest('form');
+                    var q = form.querySelector('[data-wa-quote-id]');
+                    var fin = form.querySelector('[data-wa-file]');
+                    if (fin) fin.value = '';
+                    if (q) { q.value = pick.getAttribute('data-wa-quote'); q.dataset.name = pick.getAttribute('data-wa-quote-name') || ''; }
+                    closeMenus(); refresh(form);
+                    var txt = form.querySelector('textarea[data-lw-text]'); if (txt && !txt.disabled) txt.focus();
+                    return;
+                }
+                if (!(t.closest && t.closest('[data-wa-attmenu]'))) closeMenus();
+                var x = t.closest && t.closest('[data-wa-fileclear]');
+                if (x) {
+                    form = x.closest('form');
+                    form.querySelector('[data-wa-file]').value = '';
+                    var qq = form.querySelector('[data-wa-quote-id]'); if (qq) qq.value = '';
+                    refresh(form);
+                }
+            });
+            document.addEventListener('keydown', function (e) {
+                if (e.key !== 'Escape') return;
+                var open = document.querySelector('[data-wa-attmenu]:not([hidden])');
+                if (!open) return;
+                closeMenus();
+                var b = open.closest('form') && open.closest('form').querySelector('[data-wa-attach]');
+                if (b) b.focus();
             });
             document.addEventListener('change', function (e) {
                 var input = e.target;
@@ -169,8 +242,8 @@
             document.addEventListener('submit', function (e) {
                 var form = e.target;
                 if (!form.matches || !form.matches('[data-wa-form]')) return;
-                var input = form.querySelector('[data-wa-file]');
-                if (input && input.files && input.files[0]) {
+                var input = form.querySelector('[data-wa-file]'), q = form.querySelector('[data-wa-quote-id]');
+                if ((input && input.files && input.files[0]) || (q && q.value)) {
                     form.querySelectorAll('.lw-send--wa').forEach(function (b) { b.disabled = true; b.style.opacity = '.6'; });
                 }
             });
@@ -347,6 +420,10 @@
                     @if ($canCloseConv)
                         <a class="lw-chip {{ $activeChip === 'cerradas' ? 'is-on' : '' }}" href="{{ $inboxUrl(['chip' => 'cerradas'], ['lead']) }}" title="Conversaciones cerradas: vuelven a la bandeja cuando el cliente escribe">Cerradas <b>{{ $chipCounts['cerradas'] ?? 0 }}</b></a>
                     @endif
+                    {{-- Leads de esta bandeja con el mismo teléfono, correo o cliente que otro (se unifican desde la ficha). --}}
+                    @if (\App\Models\Lead::supportsMerge())
+                        <a class="lw-chip {{ $activeChip === 'duplicados' ? 'is-on' : '' }}" href="{{ $inboxUrl(['chip' => 'duplicados'], ['lead']) }}" title="Leads con el mismo teléfono, correo o cliente que otro de esta bandeja">Duplicados <b>{{ $chipCounts['duplicados'] ?? 0 }}</b></a>
+                    @endif
                     {{-- Filtro por etiqueta (?tag=ID): solo etiquetas que usa algún lead. --}}
                     @php $leadTagOptions = \App\Models\Tag::whereHas('leads')->orderBy('name')->get(['id', 'name', 'color']); $activeTag = (int) request('tag'); @endphp
                     @if ($leadTagOptions->isNotEmpty() || $activeTag)
@@ -463,6 +540,16 @@
                                         <button class="erp-btn erp-btn--sm lw-close-btn" type="submit" title="Cerrar conversación: sale de la bandeja hasta que el cliente vuelva a escribir"><svg class="lw-ic lw-ic--close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Cerrar conversación</span></button>
                                     </form>
                                 @endif
+                            @endif
+                            @if (auth()->user()?->hasPermission('leads-inbox', 'delete'))
+                                <form method="POST" action="{{ route('admin.leads-inbox.destroy', $selected) }}" onsubmit="return confirm('¿Eliminar el lead «' + this.dataset.name + '» para siempre?\n\nSe borran sus notas, tareas, llamadas y correos enviados. Los negocios y cotizaciones se conservan (solo se desligan). Esto no se puede deshacer.')" data-name="{{ $selected->display_name }}">
+                                    @csrf @method('DELETE')
+                                    @foreach ($convReturn as $rk => $rv)
+                                        @if (is_scalar($rv))<input type="hidden" name="{{ $rk }}" value="{{ $rv }}">@endif
+                                    @endforeach
+                                    @if (request()->boolean('embed'))<input type="hidden" name="embed" value="1">@endif
+                                    <button class="erp-btn erp-btn--sm lw-delete-btn" type="submit" title="Eliminar lead" aria-label="Eliminar lead"><svg class="lw-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg></button>
+                                </form>
                             @endif
                             <button type="button" class="lw-info-toggle" data-lw-info title="Ficha del lead" aria-label="Ficha del lead"><svg class="lw-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18"/></svg></button>
                         </div>
@@ -618,6 +705,8 @@
                                                 {{-- Adjuntar archivo (solo WhatsApp QR): el texto se manda como pie del archivo. --}}
                                                 <button type="button" class="lw-emoji-btn lw-attach-btn" data-wa-attach title="Adjuntar archivo (imagen, PDF, documento… máx. 16 MB). También puedes pegar una imagen con Ctrl+V o arrastrar el archivo aquí." aria-label="Adjuntar archivo"><svg class="lw-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button>
                                                 <input type="file" name="file" hidden data-wa-file accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,.dwg">
+                                                {{-- Cotización del cliente elegida en el menú del clip: el servidor arma su PDF. --}}
+                                                <input type="hidden" name="quote_id" value="" data-wa-quote-id>
                                             @endif
                                             <textarea class="erp-input" name="text" rows="1" maxlength="4000" placeholder="Escribe tu mensaje de WhatsApp…" data-lw-text @disabled(! $wa['window_open'])>{{ old('text') }}</textarea>
                                         </div>
@@ -629,6 +718,25 @@
                                             <span class="lw-wa-filechip-name" data-wa-filename></span>
                                             <span class="lw-wa-filechip-size" data-wa-filesize></span>
                                             <button type="button" class="lw-wa-filechip-x" data-wa-fileclear aria-label="Quitar archivo" title="Quitar archivo">&times;</button>
+                                        </div>
+                                        @php $waQuotes = app(\App\Services\QuotePdfService::class)->customerMenu($selected->customer_id); @endphp
+                                        <div class="lw-wa-attmenu" data-wa-attmenu role="menu" hidden>
+                                            <div data-wa-attmenu-main>
+                                                <button type="button" class="lw-wa-attmenu-item" role="menuitem" data-wa-att-local><span aria-hidden="true">📁</span> Archivo de tu equipo</button>
+                                                <button type="button" class="lw-wa-attmenu-item" role="menuitem" data-wa-att-quotes><span aria-hidden="true">📄</span> Cotización del cliente <small>{{ count($waQuotes) ?: '' }} ›</small></button>
+                                            </div>
+                                            <div data-wa-attmenu-quotes hidden>
+                                                <div class="lw-wa-attmenu-head"><button type="button" class="lw-wa-attmenu-back" data-wa-att-back aria-label="Volver" title="Volver">‹</button> Cotizaciones del cliente</div>
+                                                @forelse ($waQuotes as $q)
+                                                    <button type="button" class="lw-wa-quote" role="menuitem" data-wa-quote="{{ $q['id'] }}" data-wa-quote-name="{{ $q['file_name'] }}">
+                                                        <span class="lw-wa-quote-top"><b>{{ $q['number'] }}</b><span>{{ $q['status_label'] }}</span></span>
+                                                        @if ($q['deal_label'])<span class="lw-wa-quote-deal">Negocio {{ $q['deal_label'] }}</span>@endif
+                                                        <span class="lw-wa-quote-sub">{{ $q['total_label'] }}</span>
+                                                    </button>
+                                                @empty
+                                                    <p class="lw-wa-attmenu-empty">{{ $selected->customer_id ? 'El cliente de este lead todavía no tiene cotizaciones.' : 'Este lead no tiene un cliente vinculado, así que no hay cotizaciones que mandar.' }}</p>
+                                                @endforelse
+                                            </div>
                                         </div>
                                         @endif
                                         <div class="lw-emoji" data-lw-emoji hidden>
@@ -677,6 +785,7 @@
                         <span class="lw-info-title">Ficha del lead</span>
                         <button type="button" class="lw-info-close" data-lw-info aria-label="Cerrar ficha">&times;</button>
                     </div>
+                    @include('admin.leads-inbox._duplicates', ['lead' => $selected])
 
                     <details class="lw-card lw-sec" data-sec="contacto" open>
                         <summary class="lw-sec-h"><h3>Contacto</h3><span class="lw-sec-chev" aria-hidden="true"></span></summary>
@@ -877,6 +986,7 @@
                     </details>
 
                     @include('admin.leads-inbox._deal', ['lead' => $selected, 'users' => $users])
+                    @include('admin.leads-inbox._cross_inbox', ['lead' => $selected])
 
                     <details class="lw-card lw-sec" data-sec="origen">
                         <summary class="lw-sec-h"><h3>Origen</h3><span class="lw-sec-chev" aria-hidden="true"></span></summary>

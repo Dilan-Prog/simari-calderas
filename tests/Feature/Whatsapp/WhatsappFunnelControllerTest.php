@@ -2,7 +2,10 @@
 
 namespace Tests\Feature\Whatsapp;
 
+use App\Models\Customer;
 use App\Models\Deal;
+use App\Models\Lead;
+use App\Models\Quote;
 use App\Models\Pipeline;
 use App\Models\PipelineStage;
 use App\Models\Role;
@@ -729,5 +732,130 @@ class WhatsappFunnelControllerTest extends TestCase
             ->assertSee('WhatsApp conectado')
             ->assertSee('"is_qr":true', false)
             ->assertSee('wfNewChatTextGroup', false);
+    }
+    // ------------------------------------------------------------------
+    // Clip > «Cotización del cliente» (solo WhatsApp QR).
+    // ------------------------------------------------------------------
+
+    private function customerWithQuote(string $email, string $number, ?User $by = null, array $quote = []): array
+    {
+        $customer = Customer::create([
+            'first_name' => 'Ana', 'last_name' => 'Torres', 'email' => $email, 'company' => 'Empresa', 'phone' => '5512345678',
+            'document_type' => 'ine', 'source' => 'admin', 'status' => 'active',
+        ]);
+        $q = Quote::create(array_merge([
+            'quote_number' => $number, 'created_by_user_id' => $by?->id, 'customer_id' => $customer->id, 'status' => 'sent',
+            'guest_name' => 'Ana Torres', 'currency' => 'MXN', 'subtotal' => 1000, 'discount_total' => 0, 'tax_rate' => 16, 'tax_total' => 160, 'total' => 1160,
+        ], $quote));
+
+        return [$customer, $q];
+    }
+
+    public function test_send_message_sends_the_quote_pdf_of_the_lead_customer(): void
+    {
+        Config::set('services.whatsapp_qr.url', 'https://qr.example.test');
+        Config::set('services.whatsapp_qr.secret', 'qr-shared-secret');
+        $base = sys_get_temp_dir().'/wf-media-'.uniqid();
+        config(['uploads.base_path' => $base]);
+
+        $admin = $this->adminUser();
+        $account = $this->makeQrAccount();
+        [$customer, $quote] = $this->customerWithQuote('ana@empresa.com', 'COT-2026-0001', $admin);
+        // La conversación no tiene cliente: se toma el del lead ligado a ella.
+        $conversation = WhatsappConversation::create([
+            'account_id' => $account->id, 'contact_phone' => '5215512345678', 'status' => 'open', 'started_at' => now(), 'unread_count' => 0,
+        ]);
+        Lead::create(['source' => 'whatsapp', 'status' => 'nuevo', 'contact_name' => 'Ana', 'customer_id' => $customer->id,
+            'whatsapp_conversation_id' => $conversation->id, 'last_activity_at' => now()]);
+
+        Http::preventStrayRequests();
+        Http::fake(['qr.example.test/*' => Http::response(['success' => true, 'id' => 'baileys-cot-1'], 200)]);
+
+        $this->actingAs($admin)->postJson(
+            "/admin/embudo-de-venta/{$conversation->id}/mensajes",
+            ['type' => 'text', 'text' => 'Te comparto tu cotización', 'quote_id' => $quote->id]
+        )->assertOk()->assertJsonPath('success', true);
+
+        Http::assertSent(function ($request) use ($account) {
+            return $request->url() === "https://qr.example.test/sessions/{$account->session_id}/send-media"
+                && $request['filename'] === 'COT-2026-0001.pdf'
+                && $request['mimetype'] === 'application/pdf'
+                && $request['caption'] === 'Te comparto tu cotización'
+                && str_starts_with(base64_decode($request['data']), '%PDF');
+        });
+        $this->assertDatabaseHas('whatsapp_messages', [
+            'conversation_id' => $conversation->id, 'external_message_id' => 'baileys-cot-1', 'message_type' => 'document',
+        ]);
+
+        \Illuminate\Support\Facades\File::deleteDirectory($base);
+    }
+
+    public function test_send_message_rejects_a_quote_of_another_customer(): void
+    {
+        $admin = $this->adminUser();
+        $account = $this->makeQrAccount();
+        [$mine] = $this->customerWithQuote('mio@empresa.com', 'COT-MIA', $admin);
+        [, $foreign] = $this->customerWithQuote('otro@empresa.com', 'COT-OTRO', $admin);
+        $conversation = WhatsappConversation::create([
+            'account_id' => $account->id, 'customer_id' => $mine->id, 'contact_phone' => '5215512345678', 'status' => 'open', 'started_at' => now(), 'unread_count' => 0,
+        ]);
+
+        Http::preventStrayRequests();
+        Http::fake();
+
+        $this->actingAs($admin)->postJson(
+            "/admin/embudo-de-venta/{$conversation->id}/mensajes",
+            ['type' => 'text', 'text' => 'Hola', 'quote_id' => $foreign->id]
+        )->assertStatus(422)->assertJsonPath('message', 'La cotización seleccionada no pertenece al cliente de esta conversación.');
+
+        Http::assertNothingSent();
+        $this->assertSame(0, WhatsappMessage::count());
+    }
+
+    public function test_messages_endpoint_lists_the_customer_quotes_deal_linked_first(): void
+    {
+        $admin = $this->adminUser();
+        $account = $this->makeQrAccount();
+        [$customer, $linked] = $this->customerWithQuote('ana@empresa.com', 'COT-2026-0001', $admin, ['status' => 'accepted']);
+        $recent = Quote::create([
+            'quote_number' => 'COT-2026-0002', 'created_by_user_id' => $admin->id, 'customer_id' => $customer->id, 'status' => 'draft',
+            'guest_name' => 'Ana Torres', 'currency' => 'MXN', 'subtotal' => 10, 'discount_total' => 0, 'tax_rate' => 16, 'tax_total' => 1.6, 'total' => 11.6,
+        ]);
+        $this->customerWithQuote('otro@empresa.com', 'COT-AJENA', $admin);
+        [$dealPipeline, $dealStage] = $this->dealsPipelineWithStage();
+        $deal = Deal::create(['pipeline_id' => $dealPipeline->id, 'pipeline_stage_id' => $dealStage->id, 'name' => 'Caldera norte', 'status' => 'open', 'customer_id' => $customer->id]);
+        $deal->quotes()->attach($linked->id);
+        $conversation = WhatsappConversation::create([
+            'account_id' => $account->id, 'customer_id' => $customer->id, 'contact_phone' => '5215512345678', 'status' => 'open', 'started_at' => now(), 'unread_count' => 0,
+        ]);
+
+        $res = $this->actingAs($admin)->getJson("/admin/embudo-de-venta/{$conversation->id}/mensajes")->assertOk();
+
+        $res->assertJsonPath('quotes_customer_id', $customer->id)
+            ->assertJsonCount(2, 'customer_quotes')
+            ->assertJsonPath('customer_quotes.0.id', $linked->id)
+            ->assertJsonPath('customer_quotes.0.file_name', 'COT-2026-0001.pdf')
+            ->assertJsonPath('customer_quotes.0.deal_label', $deal->fresh()->folio.' · Caldera norte')
+            ->assertJsonPath('customer_quotes.0.status_label', Quote::statusLabel('accepted'))
+            ->assertJsonPath('customer_quotes.0.total_label', '$1,160.00 MXN')
+            ->assertJsonPath('customer_quotes.1.id', $recent->id)
+            ->assertJsonPath('customer_quotes.1.deal_label', null);
+
+        // En la API oficial (Meta) no se ofrece: los archivos solo salen por QR.
+        $meta = $this->makeAccount();
+        $metaConv = WhatsappConversation::create([
+            'account_id' => $meta->id, 'customer_id' => $customer->id, 'contact_phone' => '5215512340000', 'status' => 'open', 'started_at' => now(), 'unread_count' => 0,
+        ]);
+        $this->actingAs($admin)->getJson("/admin/embudo-de-venta/{$metaConv->id}/mensajes")->assertOk()->assertJsonPath('customer_quotes', []);
+    }
+
+    public function test_chat_modal_renders_the_attach_menu(): void
+    {
+        $this->whatsappPipelineWithStages();
+        $this->actingAs($this->adminUser())->get('/admin/embudo-de-venta')
+            ->assertOk()
+            ->assertSee('id="wfChatAttMenu"', false)
+            ->assertSee('Archivo de tu equipo')
+            ->assertSee('Cotización del cliente');
     }
 }

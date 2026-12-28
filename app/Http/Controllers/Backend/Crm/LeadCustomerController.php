@@ -51,7 +51,7 @@ class LeadCustomerController extends Controller
                 'source'    => self::sourceFor($lead),
             ],
             'documentTypes' => self::DOCUMENT_TYPES,
-            'sources'       => self::SOURCES,
+            'sources'       => \App\Support\ClientCatalogs::sources(self::SOURCES),
         ]);
     }
 
@@ -77,7 +77,7 @@ class LeadCustomerController extends Controller
             'rfc'              => 'nullable|string|max:20',
             'tipo_persona'     => 'nullable|in:fisica,moral',
             'document_type'    => 'nullable|in:' . implode(',', array_keys(self::DOCUMENT_TYPES)),
-            'source'           => 'nullable|in:' . implode(',', array_keys(self::SOURCES)),
+            'source'           => 'nullable|in:' . implode(',', array_keys(\App\Support\ClientCatalogs::sources())),
             'notes'            => 'nullable|string|max:1000',
         ], [
             'email.unique'              => 'Ese correo ya pertenece a otro cliente. Usa "Vincular a este cliente" para ligar el lead a él.',

@@ -269,7 +269,7 @@ class MediaController extends Controller
             $path = $paths[0] ?? null;
         } elseif ($request->filled('url')) {
             $originalName = basename(parse_url($request->input('url'), PHP_URL_PATH) ?: '') ?: null;
-            $path = $this->downloadImageFromUrl($request->input('url'), 'uploads');
+            $path = $this->downloadImageFromUrl($request->input('url'), 'uploads', keepFormat: true);
         }
 
         if (!$path) {

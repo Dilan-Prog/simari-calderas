@@ -10,7 +10,6 @@ use App\Models\Quote;
 use App\Models\Setting;
 use App\Models\Task;
 use App\Models\User;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Contracts\Mail\Mailer as MailerContract;
 use Illuminate\Http\UploadedFile;
@@ -341,25 +340,13 @@ class LeadMailService
             return [];
         }
 
-        $quotes = $lead->customer_id
-            ? Quote::where('customer_id', $lead->customer_id)->whereIn('id', $ids)->get()
-            : collect();
+        $pdfs = app(QuotePdfService::class);
+        $quotes = $pdfs->forCustomer($lead->customer_id, $ids);
         if ($quotes->count() !== count($ids)) {
             throw new RuntimeException('Alguna cotización seleccionada no pertenece al cliente de este lead.');
         }
 
-        $files = [];
-        foreach ($quotes as $quote) {
-            $quote->load('items');
-            $quote->notes = null; // las notas internas nunca salen (solo en memoria, no se guarda)
-            $files[] = [
-                'data' => Pdf::loadView('admin.quotes.pdf', ['quote' => $quote])->setPaper('a4', 'portrait')->output(),
-                'name' => $quote->quote_number . '.pdf',
-                'mime' => 'application/pdf',
-            ];
-        }
-
-        return $files;
+        return $quotes->map(fn (Quote $quote) => $pdfs->render($quote))->values()->all();
     }
 
     /**

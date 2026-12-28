@@ -34,7 +34,7 @@
                 Usar una URL
             </button>
         </div>
-        <input type="file" id="imagePickerFileInput" accept="image/png,image/jpeg,image/jpg" style="display:none">
+        <input type="file" id="imagePickerFileInput" accept="image/png,image/jpeg,image/jpg,image/webp" style="display:none">
 
         <div class="img-source-url-panel" id="imagePickerUrlPanel" style="display:none">
             <input type="url" id="imagePickerUrlInput" class="pform-input" placeholder="https://ejemplo.com/imagen.jpg" autocomplete="off">

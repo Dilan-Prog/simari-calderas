@@ -157,7 +157,7 @@ class AudienceBuilder
             'lead_sources'      => $list(Lead::SOURCES),
             'lead_statuses'     => $list(Lead::STATUSES),
             'lead_states'       => $list(['open' => 'Abierto', 'closed' => 'Cerrado']),
-            'customer_sources'  => $list(self::CUSTOMER_SOURCES),
+            'customer_sources'  => $list(\App\Support\ClientCatalogs::sources(self::CUSTOMER_SOURCES)),
             'customer_statuses' => $list(self::CUSTOMER_STATUSES),
         ];
     }
@@ -268,7 +268,7 @@ class AudienceBuilder
             return null;
         }
 
-        $q = Lead::query();
+        $q = Lead::query()->notMerged(); // los leads unificados en otro son el mismo contacto
         if ($this->isManual($spec)) {
             $q->whereIn('leads.id', DB::table('audience_members')->select('lead_id')->where('audience_id', $spec['audience_id']));
         } else {

@@ -88,7 +88,7 @@
                 'company' => $customer?->company ?: $linked?->contact_company,
                 'phone' => $c->contact_phone, 'email' => $customer?->email ?: $linked?->contact_email,
                 'channel' => 'whatsapp', 'channel_label' => 'WhatsApp',
-                'preview' => \Illuminate\Support\Str::limit($c->messages->last()?->content ?? '', 80),
+                'preview' => \Illuminate\Support\Str::limit(\App\Http\Controllers\Backend\Crm\LeadInboxController::whatsappBody($c->messages->last()?->content) ?? '', 80),
                 'agent' => $c->assignedUser ?? $linked?->assignee,
                 'unread' => (int) $c->unread_count, 'deal' => $deal['has'],
                 'value' => $deal['value'], 'currency' => $deal['currency'],

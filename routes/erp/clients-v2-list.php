@@ -26,6 +26,7 @@ Route::prefix('clientes-v2')->name('clients-v2.')->middleware(['permission:clien
     // Ayuda de valores F4 (tipo, doc, src, status, tags).
     Route::get('/f4/{entity}', [ValueHelpController::class, 'index'])->name('f4')->where('entity', '[a-z]+');
     Route::post('/f4/{entity}', [ValueHelpController::class, 'store'])->name('f4.store')->where('entity', '[a-z]+')->middleware('permission:clients,edit');
+    Route::put('/f4/src/{code}', [ValueHelpController::class, 'updateSource'])->name('f4.src.update')->middleware('permission:clients,edit');
 
     // Diálogo Eliminar (lo usan el listado y la ficha).
     Route::post('/eliminar/dependencias', [DeleteController::class, 'dependencies'])->name('delete.dependencies');

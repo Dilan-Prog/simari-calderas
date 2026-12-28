@@ -101,12 +101,9 @@
                     <label class="supliers-manager-slider-label">¿Cómo nos conoció? *</label>
                     <select class="users-manager-select" name="source">
                         <option value="">Seleccionar...</option>
-                        <option value="web">Web</option>
-                        <option value="whatsapp">WhatsApp</option>
-                        <option value="admin">Admin</option>
-                        <option value="correo">Correo</option>
-                        <option value="campaña">Campaña</option>
-                        <option value="referido">Referido</option>
+                        @foreach (\App\Support\ClientCatalogs::sources() as $sourceKey => $sourceLabel)
+                            <option value="{{ $sourceKey }}">{{ $sourceLabel }}</option>
+                        @endforeach
                     </select>
                 </div>
             </div>

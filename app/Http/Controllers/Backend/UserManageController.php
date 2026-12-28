@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 // FIX #5: Added Rule import to build a proper CURP format/uniqueness rule
 // (regex + exact size), replacing the old plain string-based unique rule.
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class UserManageController extends Controller
 {
@@ -151,6 +152,10 @@ class UserManageController extends Controller
         // R-01: quien no es administrador no puede editar (ni cambiarle la
         // contraseña) a un administrador, ni subir a nadie a administrador.
         User::ensureCanManage($request->user(), $user, $request->role_id);
+        // Suspender corta el acceso al momento: nadie se deja fuera a sí mismo.
+        if ($request->status === 'suspended' && (int) $user->id === (int) $request->user()?->id) {
+            throw ValidationException::withMessages(['status' => 'No puedes suspenderte a ti mismo.']);
+        }
         // R-08 / W-01: el cambio de rol limpia la caché de permisos y el cambio
         // de rol, contraseña o la suspensión revocan los tokens de la app
         // (eventos de App\Models\User::booted()).

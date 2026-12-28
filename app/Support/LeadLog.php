@@ -133,7 +133,7 @@ class LeadLog
                 $first = $lead->whatsapp_conversation_id
                     ? WhatsappMessage::where('conversation_id', $lead->whatsapp_conversation_id)->where('sender_type', WhatsappMessage::SENDER_CONTACT)->orderBy('id')->first()
                     : null;
-                $e->push($this->entry($first ? ($first->sent_at ?? $first->created_at ?? $at) : $at, 'origen', 'Escribio por WhatsApp', $first ? $this->excerpt($first->content, 100) : null));
+                $e->push($this->entry($first ? ($first->sent_at ?? $first->created_at ?? $at) : $at, 'origen', 'Escribio por WhatsApp', $first ? $this->excerpt(\App\Http\Controllers\Backend\Crm\LeadInboxController::whatsappBody($first->content), 100) : null));
                 break;
             case 'llamada':
                 $e->push($this->entry($at, 'origen', 'Llamada registrada'));
@@ -158,11 +158,13 @@ class LeadLog
 
         $campaign = $visit->first_utm_campaign ?: $visit->utm_campaign;
         $source = $visit->first_utm_source ?: $visit->utm_source;
+        $channel = $visit->first_channel ? TrafficChannel::label($visit->first_channel) : null;
         $parts = array_filter([
+            $channel ? 'llego por ' . $channel : null,
             $campaign ? 'campana ' . $campaign : null,
             $source ? 'origen ' . $source : null,
-            ($visit->first_gclid ?: $visit->gclid) ? 'anuncio de Google' : null,
-            $visit->first_landing_url ?: $visit->landing_url,
+            ! $channel && ($visit->first_gclid ?: $visit->gclid) ? 'anuncio de Google' : null,
+            $visit->first_page_url ?: ($visit->first_landing_url ?: $visit->landing_url),
         ]);
         $e->push($this->entry($visit->first_seen_at, 'sitio', 'Primera visita al sitio', implode(' · ', $parts)));
 
@@ -222,7 +224,7 @@ class LeadLog
             $in = $m->sender_type === WhatsappMessage::SENDER_CONTACT;
             $title = ($in ? 'Mensaje recibido' : 'Mensaje enviado')
                 . ($m->is_template ? ' (plantilla' . ($m->template_name ? ' ' . $m->template_name : '') . ')' : '');
-            $detail = $this->excerpt($m->content, 100)
+            $detail = $this->excerpt(\App\Http\Controllers\Backend\Crm\LeadInboxController::whatsappBody($m->content), 100)
                 ?? ($m->message_type && $m->message_type !== 'text' ? 'Archivo: ' . $m->message_type : null);
             $e->push($this->entry($m->sent_at ?? $m->created_at, 'whatsapp', $title, $detail));
         }

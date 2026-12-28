@@ -141,6 +141,9 @@
                     <div class="pl-rel" data-pick-wrap="assign"><button type="button" class="lv2-bbtn" data-batch-act="assign" aria-haspopup="menu">Asignar responsable <span class="lv2-prop">propuesta</span></button></div>
                     <button type="button" class="lv2-bbtn" data-batch-act="close">Cerrar conversación</button>
                     <div class="pl-rel" data-pick-wrap="tag"><button type="button" class="lv2-bbtn" data-batch-act="tag" aria-haspopup="menu">Agregar etiqueta</button></div>
+                    @if (\App\Models\AdVisit::supportsChannel())
+                        <div class="pl-rel" data-pick-wrap="channel"><button type="button" class="lv2-bbtn" data-batch-act="channel" aria-haspopup="menu">Llegó por</button></div>
+                    @endif
                     <button type="button" class="lv2-bbtn lv2-bbtn--danger" data-batch-act="delete">Eliminar</button>
                 @endif
                 <button type="button" class="pl-crumb pl-batch__clear" data-batch-act="clear">Quitar selección</button>

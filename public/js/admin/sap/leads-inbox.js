@@ -674,6 +674,8 @@
         var o = L.origin || {};
         h += card('origen', 'Origen', '<div style="padding: 0 12px 12px;"><dl style="margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 13px;">'
             + '<dt style="color: #6b7280;">Fuente</dt><dd class="d-ink" style="' + DD + '">' + esc(dash(o.fuente)) + '</dd>'
+            + '<dt style="color: #6b7280;">Llegó por</dt><dd class="d-ink" style="' + DD + '">' + esc(o.canal || 'Sin dato') + '</dd>'
+            + '<dt style="color: #6b7280;">Página de entrada</dt><dd class="d-ink" style="' + DD + '">' + esc(dash(o.pagina)) + '</dd>'
             + '<dt style="color: #6b7280;">Campaña</dt><dd class="d-ink" style="' + DD + '">' + esc(dash(o.camp)) + '</dd>'
             + '<dt style="color: #6b7280;">Palabra clave</dt><dd class="d-ink" style="' + DD + '">' + esc(dash(o.kw)) + '</dd>'
             + '<dt style="color: #6b7280;">GCLID capturado</dt><dd class="d-ink" style="' + DD + '">' + esc(dash(o.gclid)) + '</dd></dl></div>', false);

@@ -267,7 +267,7 @@
                     </div>
                 </div>
 
-                {{-- Lead: «Lead» (Estado, Responsable, Origen) y «Atribución de anuncios» (solo lectura) --}}
+                {{-- Lead: «Lead» (Estado, Responsable, Origen) y «De dónde viene» (canal, que se puede corregir, y anuncio, solo lectura) --}}
                 <div class="lvf-panel" data-sap-tab-panel="lead" @if ($activeTab !== 'lead') hidden @endif>
                     <div class="lvf-secs">
                         <section class="lvf-sec is-main">
@@ -279,14 +279,18 @@
                             </div>
                         </section>
                         <section class="lvf-sec is-side">
-                            <div class="lvf-sec__head"><span class="lvf-sec__t">Atribución de anuncios</span></div>
+                            <div class="lvf-sec__head"><span class="lvf-sec__t">De dónde viene</span></div>
                             <div class="lvf-form">
+                                @include('admin.leads-v2.ficha._field', ['k' => 'channel', 'l' => 'Llegó por', 'type' => 'select', 'value' => $values['channel'], 'options' => ['' => 'Sin dato'] + \App\Support\TrafficChannel::all(), 'ro' => ! \App\Models\AdVisit::supportsChannel(), 'hint' => $attribution['channelManual'] ? 'corregido a mano' : null])
+                                @include('admin.leads-v2.ficha._field', ['k' => 'channelFirst', 'l' => 'Primera visita por', 'type' => 'ro', 'ro' => true, 'value' => $attribution['channelFirst']])
+                                @include('admin.leads-v2.ficha._field', ['k' => 'channelFrom', 'l' => 'Sitio y página de entrada', 'type' => 'ro', 'ro' => true, 'full' => true, 'value' => $attribution['channelFrom']])
                                 @include('admin.leads-v2.ficha._field', ['k' => 'utmSrc', 'l' => 'Fuente / medio', 'type' => 'ro', 'ro' => true, 'value' => $attribution['utmSrc']])
                                 @include('admin.leads-v2.ficha._field', ['k' => 'camp', 'l' => 'Campaña', 'type' => 'ro', 'ro' => true, 'full' => true, 'value' => $attribution['camp']])
                                 @include('admin.leads-v2.ficha._field', ['k' => 'term', 'l' => 'Palabra clave', 'type' => 'ro', 'ro' => true, 'full' => true, 'value' => $attribution['term']])
                                 @include('admin.leads-v2.ficha._field', ['k' => 'gclid', 'l' => 'GCLID capturado', 'type' => 'ro', 'ro' => true, 'full' => true, 'mono' => true, 'value' => $attribution['gclid']])
+                                @include('admin.leads-v2.ficha._field', ['k' => 'clickIds', 'l' => 'Clic de otras redes', 'type' => 'ro', 'ro' => true, 'full' => true, 'mono' => true, 'value' => $attribution['clickIds']])
                             </div>
-                            <p class="lvf-sec__note">Se usa para enviar conversiones a Google Ads.</p>
+                            <p class="lvf-sec__note">«Sin dato»: no se sabe cómo llegó; puedes elegirlo tú con Editar y el sistema ya no lo cambia. La campaña y el GCLID se usan para enviar conversiones a Google Ads.</p>
                         </section>
                     </div>
                 </div>

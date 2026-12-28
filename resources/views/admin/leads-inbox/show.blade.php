@@ -131,6 +131,8 @@
 
                 <x-erp.card title="Origen y atribución">
                     <dl class="crm-attr-list" style="margin:0">
+                        <div class="crm-attr"><dt>Llegó por</dt><dd>{{ $lead->channel_label ?: 'Sin dato' }}</dd></div>
+                        <div class="crm-attr"><dt>Página de entrada</dt><dd>{{ $lead->channel_page ?: '—' }}</dd></div>
                         <div class="crm-attr"><dt>Identificador</dt><dd class="crm-mono">{{ $lead->click_identifier ? strtoupper($lead->click_identifier['type']) . ': ' . $lead->click_identifier['value'] : 'Sin identificador de clic' }}</dd></div>
                         <div class="crm-attr"><dt>Campaña</dt><dd>{{ $lead->utm_campaign ?: '—' }}</dd></div>
                         <div class="crm-attr"><dt>Fuente / medio</dt><dd>{{ $lead->utm_source ?: '—' }} / {{ $lead->utm_medium ?: '—' }}</dd></div>

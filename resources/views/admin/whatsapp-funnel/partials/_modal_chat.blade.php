@@ -41,6 +41,17 @@
                     <div class="wf-chat-composer-row" id="wfChatTextRow">
                         <button type="button" class="wf-attach-btn" id="wfChatAttachBtn" title="Adjuntar archivo (imagen, PDF, documento… máx. 16 MB). También puedes pegar una imagen con Ctrl+V o arrastrar el archivo aquí." aria-label="Adjuntar archivo"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button>
                         <input type="file" id="wfChatFileInput" hidden accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,.dwg">
+                        {{-- Menú del clip: archivo del equipo o cotización del cliente (lista: customer_quotes del JSON de mensajes). --}}
+                        <div class="wf-attmenu" id="wfChatAttMenu" role="menu" hidden>
+                            <div id="wfChatAttMain">
+                                <button type="button" class="wf-attmenu-item" role="menuitem" id="wfChatAttLocal"><span aria-hidden="true">📁</span> Archivo de tu equipo</button>
+                                <button type="button" class="wf-attmenu-item" role="menuitem" id="wfChatAttQuotes"><span aria-hidden="true">📄</span> Cotización del cliente <small id="wfChatAttQuotesCount"></small></button>
+                            </div>
+                            <div id="wfChatAttQuoteList" hidden>
+                                <div class="wf-attmenu-head"><button type="button" class="wf-attmenu-back" id="wfChatAttBack" aria-label="Volver" title="Volver">‹</button> Cotizaciones del cliente</div>
+                                <div id="wfChatAttQuoteItems"></div>
+                            </div>
+                        </div>
                         <textarea id="wfChatTextInput" class="wf-chat-textarea" rows="2" placeholder="Escribe un mensaje..."></textarea>
                         <button type="button" class="button-primary size-adjustment" id="wfChatSendTextBtn">Enviar</button>
                     </div>
@@ -137,6 +148,19 @@
     .wf-filechip-size{color:#6b7280;white-space:nowrap}
     .wf-filechip-x{border:0;background:none;font-size:18px;line-height:1;cursor:pointer;color:#6b7280}
     #wfChatComposer.is-drop{outline:2px dashed #ff6213;outline-offset:-4px;background:#fff7f2}
+    #wfChatTextRow{position:relative}
+    .wf-attmenu{position:absolute;left:0;bottom:100%;margin-bottom:6px;width:min(360px,100%);max-height:320px;overflow:auto;padding:6px;background:#fff;border:1px solid var(--border-header-footer-color,#e5e7eb);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.14);z-index:20;text-align:left}
+    .wf-attmenu[hidden],.wf-attmenu [hidden]{display:none}
+    .wf-attmenu-item,.wf-quote{display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;border:0;border-radius:8px;background:none;color:#111827;font:inherit;font-size:13px;text-align:left;cursor:pointer}
+    .wf-attmenu-item:hover,.wf-quote:hover,.wf-attmenu-item:focus-visible,.wf-quote:focus-visible{background:#fff1e8;outline:none}
+    .wf-attmenu-item small{margin-left:auto;color:#6b7280}
+    .wf-attmenu-head{display:flex;align-items:center;gap:6px;padding:4px 6px 6px;font-size:12px;font-weight:700;color:#6b7280}
+    .wf-attmenu-back{border:0;background:none;cursor:pointer;font-size:15px;line-height:1;color:inherit;padding:2px 4px;border-radius:6px}
+    .wf-quote{flex-direction:column;align-items:stretch;gap:2px}
+    .wf-quote-top{display:flex;justify-content:space-between;gap:8px}
+    .wf-quote-top span,.wf-quote-sub{font-size:11.5px;color:#6b7280}
+    .wf-quote-deal{font-size:11.5px;color:#c2410c;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .wf-attmenu-empty{margin:0;padding:8px 10px;font-size:12.5px;color:#6b7280}
 </style>
 <script>
 /* Envío de archivos desde el modal de chat del Embudo (solo WhatsApp QR).
@@ -168,21 +192,77 @@
         var re = new RegExp(esc(parts[0].replace(/^https?:\/\/[^/]+/, '')) + '(\\d+)' + esc(parts[1] || '') + '(?:[?#]|$)');
         var origFetch = window.fetch;
         window.fetch = function (url) {
-            try { var m = String(url && url.url ? url.url : url).match(re); if (m) convId = m[1]; } catch (e) {}
-            return origFetch.apply(this, arguments);
+            var m = null;
+            try { m = String(url && url.url ? url.url : url).match(re); if (m) { if (convId !== m[1]) clearQuote(); convId = m[1]; } } catch (e) {}
+            var p = origFetch.apply(this, arguments);
+            if (m) {
+                var id = m[1];
+                // Cotizaciones del cliente para el menú del clip (vienen en el mismo JSON del hilo).
+                p.then(function (r) {
+                    if (r && r.ok) r.clone().json().then(function (d) { if (convId === id) renderQuotes((d && d.customer_quotes) || [], !!(d && d.quotes_customer_id)); }).catch(function () {});
+                }).catch(function () {});
+            }
+            return p;
         };
     }
 
     function isQr() { var c = document.getElementById('wfChatModalChannel'); return !!(c && c.classList.contains('is-qr')); }
     function fmt(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
     function current() { return input.files && input.files[0]; }
+    var quote = null; // {id, name}: cotización elegida en el menú del clip
+    var menu = document.getElementById('wfChatAttMenu');
+    var menuMain = document.getElementById('wfChatAttMain');
+    var menuList = document.getElementById('wfChatAttQuoteList');
+    var quoteItems = document.getElementById('wfChatAttQuoteItems');
+    function clearQuote() { if (quote) { quote = null; if (typeof refresh === 'function') refresh(); } }
+    function renderQuotes(list, hasCustomer) {
+        quoteItems.innerHTML = '';
+        document.getElementById('wfChatAttQuotesCount').textContent = list.length ? list.length + ' ›' : '›';
+        if (!list.length) {
+            var p = document.createElement('p');
+            p.className = 'wf-attmenu-empty';
+            p.textContent = hasCustomer ? 'El cliente todavía no tiene cotizaciones.' : 'Esta conversación no tiene un cliente vinculado, así que no hay cotizaciones que mandar.';
+            quoteItems.appendChild(p);
+            return;
+        }
+        list.forEach(function (q) {
+            var b = document.createElement('button');
+            b.type = 'button'; b.className = 'wf-quote'; b.setAttribute('role', 'menuitem');
+            b.setAttribute('data-quote-id', q.id);
+            var top = document.createElement('span'); top.className = 'wf-quote-top';
+            var num = document.createElement('b'); num.textContent = q.number;
+            var st = document.createElement('span'); st.textContent = q.status_label || '';
+            top.appendChild(num); top.appendChild(st); b.appendChild(top);
+            if (q.deal_label) { var dl = document.createElement('span'); dl.className = 'wf-quote-deal'; dl.textContent = 'Negocio ' + q.deal_label; b.appendChild(dl); }
+            var sub = document.createElement('span'); sub.className = 'wf-quote-sub'; sub.textContent = q.total_label || ''; b.appendChild(sub);
+            b.addEventListener('click', function () {
+                input.value = '';
+                quote = { id: q.id, name: q.file_name || (q.number + '.pdf') };
+                closeMenu(); refresh(); ta.focus();
+            });
+            quoteItems.appendChild(b);
+        });
+    }
+    function showList(on) {
+        menuMain.hidden = on; menuList.hidden = !on;
+        var first = on ? (quoteItems.querySelector('button') || document.getElementById('wfChatAttBack')) : document.getElementById('wfChatAttLocal');
+        if (first) first.focus();
+    }
+    function closeMenu() { menu.hidden = true; }
     function warn(msg) { (window.eqAlert || window.alert)(msg); }
 
     function refresh() {
         var f = current();
-        chip.hidden = !f;
-        attach.classList.toggle('is-on', !!f);
+        if (f) quote = null; // un archivo reemplaza a la cotización elegida
+        chip.hidden = !(f || quote);
+        attach.classList.toggle('is-on', !!(f || quote));
         thumb.hidden = true; thumb.removeAttribute('src'); ic.hidden = false;
+        if (!f && quote) {
+            document.getElementById('wfChatFileName').textContent = quote.name;
+            document.getElementById('wfChatFileSize').textContent = 'Cotización del cliente (PDF)';
+            ta.placeholder = 'Agrega un comentario (opcional)…';
+            return;
+        }
         if (!f) { ta.placeholder = 'Escribe un mensaje...'; return; }
         document.getElementById('wfChatFileName').textContent = f.name;
         document.getElementById('wfChatFileSize').textContent = fmt(f.size);
@@ -194,7 +274,7 @@
             r.readAsDataURL(f);
         }
     }
-    function clear() { input.value = ''; refresh(); }
+    function clear() { input.value = ''; quote = null; refresh(); }
     function setFile(f) {
         if (!f) return;
         if (f.size > MAX) { warn('El archivo pesa ' + fmt(f.size) + '. WhatsApp permite hasta 16 MB.'); return; }
@@ -207,7 +287,17 @@
         refresh();
     }
 
-    attach.addEventListener('click', function () { input.click(); });
+    attach.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var open = menu.hidden;
+        menu.hidden = !open;
+        if (open) showList(false);
+    });
+    document.getElementById('wfChatAttLocal').addEventListener('click', function () { closeMenu(); input.click(); });
+    document.getElementById('wfChatAttQuotes').addEventListener('click', function () { showList(true); });
+    document.getElementById('wfChatAttBack').addEventListener('click', function () { showList(false); });
+    document.addEventListener('click', function (e) { if (!menu.hidden && !menu.contains(e.target) && e.target !== attach) closeMenu(); });
+    menu.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); closeMenu(); attach.focus(); } });
     document.getElementById('wfChatFileClear').addEventListener('click', clear);
     input.addEventListener('change', function () {
         var f = current();
@@ -233,19 +323,19 @@
     });
 
     // Al cerrar/cambiar de chat no se arrastra el archivo a otra conversación.
-    new MutationObserver(function () { if (!modal.classList.contains('active') && current()) clear(); })
+    new MutationObserver(function () { if (!modal.classList.contains('active') && (current() || quote || !menu.hidden)) { closeMenu(); clear(); } })
         .observe(modal, { attributes: true, attributeFilter: ['class', 'style'] });
 
     sendBtn.addEventListener('click', function (e) {
-        var f = current();
-        if (!f) return; // texto normal: lo maneja el bundle
+        var f = current(), q = quote;
+        if (!f && !q) return; // texto normal: lo maneja el bundle
         e.preventDefault(); e.stopImmediatePropagation();
         if (!convId || !sendTpl) { warn('Abre de nuevo la conversación e intenta otra vez.'); return; }
         if (!isQr()) { warn('Por ahora los archivos solo se pueden enviar por WhatsApp QR.'); return; }
         var fd = new FormData();
         fd.append('type', 'text');
         fd.append('text', (ta.value || '').trim());
-        fd.append('file', f);
+        if (f) fd.append('file', f); else fd.append('quote_id', q.id);
         var token = (document.querySelector('meta[name="csrf-token"]') || {}).content || '';
         var label = sendBtn.textContent;
         sendBtn.disabled = true; sendBtn.textContent = 'Enviando…';
@@ -262,7 +352,7 @@
                 warn(m || 'No se pudo enviar el archivo.');
                 return;
             }
-            var caption = (ta.value || '').trim(), name = f.name;
+            var caption = (ta.value || '').trim(), name = f ? f.name : q.name;
             ta.value = ''; clear();
             // Recargar el hilo con el mismo flujo del bundle (click en la tarjeta);
             // si la tarjeta abre la ficha del lead, se agrega la burbuja aquí.

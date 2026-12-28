@@ -9,7 +9,9 @@ use App\Models\AdVisit;
 use App\Models\Cart;
 use App\Models\Customer;
 use App\Models\GoogleConversion;
+use App\Models\Lead;
 use App\Models\Quote;
+use App\Support\TrafficChannel;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
@@ -58,17 +60,22 @@ class AdTrackingAdminController extends Controller
 
         // ---------- KPIs + embudo (SOLO usan el rango de fechas, nunca los
         // filtros de la tabla de abajo) ----------
-        $identifiedCurrent = AdVisit::whereBetween('first_seen_at', [$from, $to])->count();
-        $identifiedPrevious = AdVisit::whereBetween('first_seen_at', [$prevFrom, $prevTo])->count();
+        // Salvo el canal elegido, que sí acota toda la pantalla.
+        $supportsChannel = AdVisit::supportsChannel();
+        $channel = $supportsChannel && isset(TrafficChannel::LABELS[$request->input('channel')]) ? $request->input('channel') : '';
+        $visitsIn = fn ($a, $b) => AdVisit::whereBetween('first_seen_at', [$a, $b])->when($channel !== '', fn ($q) => $q->where('channel', $channel));
 
-        $interestCurrent = AdVisit::whereBetween('first_seen_at', [$from, $to])
+        $identifiedCurrent = $visitsIn($from, $to)->count();
+        $identifiedPrevious = $visitsIn($prevFrom, $prevTo)->count();
+
+        $interestCurrent = $visitsIn($from, $to)
             ->whereHas('events', fn ($q) => $q->whereIn('event_type', self::INTEREST_EVENT_TYPES))
             ->count();
 
-        $convertedCurrent = AdVisit::whereBetween('first_seen_at', [$from, $to])
+        $convertedCurrent = $visitsIn($from, $to)
             ->whereIn('visitor_uuid', $convertedUuids)
             ->count();
-        $convertedPrevious = AdVisit::whereBetween('first_seen_at', [$prevFrom, $prevTo])
+        $convertedPrevious = $visitsIn($prevFrom, $prevTo)
             ->whereIn('visitor_uuid', $convertedUuids)
             ->count();
 
@@ -94,7 +101,7 @@ class AdTrackingAdminController extends Controller
                 'value' => number_format($identifiedCurrent, 0, '.', ','),
                 'delta' => $kpi1DeltaPct !== null ? sprintf('%+.1f%%', $kpi1DeltaPct) : null,
                 'deltaIsPositive' => $kpi1DeltaPct === null || $kpi1DeltaPct >= 0,
-                'hint' => 'Clics de anuncio con GCLID o WBRAID',
+                'hint' => $channel !== '' ? 'Llegaron por ' . TrafficChannel::label($channel) : 'Con anuncio y sin anuncio',
                 'accent' => false,
             ],
             [
@@ -131,7 +138,7 @@ class AdTrackingAdminController extends Controller
                 'count' => number_format($identifiedCurrent, 0, '.', ','),
                 'pct' => '100%',
                 'width' => 100,
-                'note' => 'Todos los visitantes con clic de anuncio',
+                'note' => 'Todos los visitantes del periodo',
                 'tone' => 'gray',
             ],
             [
@@ -165,14 +172,16 @@ class AdTrackingAdminController extends Controller
 
         $onlyConverted = $request->boolean('only_converted');
 
-        $visitsQuery = AdVisit::withCount('events')
-            ->whereBetween('first_seen_at', [$from, $to]);
+        $visitsQuery = $visitsIn($from, $to)->withCount('events');
 
         if ($request->filled('q')) {
             $q = $request->q;
             $visitsQuery->where(function ($sub) use ($q) {
                 $sub->where('gclid', 'like', "%{$q}%")
                     ->orWhere('wbraid', 'like', "%{$q}%");
+                if (AdVisit::supportsChannel()) {
+                    $sub->orWhere('ref', 'like', "%{$q}%");
+                }
             });
         }
 
@@ -211,6 +220,8 @@ class AdTrackingAdminController extends Controller
             'funnel' => $funnel,
             'rangeLabel' => $rangeLabel,
             'visits' => $visits,
+            'channels' => $supportsChannel ? $this->channelSummary($from, $to) : [],
+            'channelOptions' => $supportsChannel ? TrafficChannel::LABELS : [],
             'sourceOptions' => $sourceOptions,
             'campaignOptions' => $campaignOptions,
             'filters' => [
@@ -218,6 +229,7 @@ class AdTrackingAdminController extends Controller
                 'range' => (string) $range,
                 'from' => (string) $request->input('from', ''),
                 'to' => (string) $request->input('to', ''),
+                'channel' => $channel,
                 'source' => (string) $request->input('source', ''),
                 'campaign' => (string) $request->input('campaign', ''),
                 'onlyConverted' => $onlyConverted,
@@ -228,6 +240,33 @@ class AdTrackingAdminController extends Controller
                 'interest' => $interestInFiltered,
             ],
         ]);
+    }
+
+    /**
+     * Por canal, en el rango: visitantes y leads creados. «Sin dato» = leads que no pasaron por el sitio
+     * (escribieron directo, llamada, correo, captura manual) o anteriores a este registro.
+     *
+     * @return list<array{key:?string,label:string,visits:int,leads:int}>
+     */
+    private function channelSummary(Carbon $from, Carbon $to): array
+    {
+        $visits = AdVisit::whereBetween('first_seen_at', [$from, $to])->whereNotNull('channel')
+            ->selectRaw('channel, COUNT(*) as n')->groupBy('channel')->pluck('n', 'channel');
+        $leads = Lead::whereBetween('created_at', [$from, $to])
+            ->selectRaw("COALESCE(channel, '') as ch, COUNT(*) as n")->groupBy('ch')->pluck('n', 'ch');
+
+        $rows = [];
+        foreach (TrafficChannel::LABELS as $key => $label) {
+            if (($visits[$key] ?? 0) || ($leads[$key] ?? 0)) {
+                $rows[] = ['key' => $key, 'label' => $label, 'visits' => (int) ($visits[$key] ?? 0), 'leads' => (int) ($leads[$key] ?? 0)];
+            }
+        }
+        usort($rows, fn ($a, $b) => [$b['leads'], $b['visits']] <=> [$a['leads'], $a['visits']]);
+        if ($leads[''] ?? 0) {
+            $rows[] = ['key' => null, 'label' => 'Sin dato', 'visits' => 0, 'leads' => (int) $leads['']];
+        }
+
+        return $rows;
     }
 
     /**
@@ -367,6 +406,9 @@ class AdTrackingAdminController extends Controller
             'tipo_evento'   => $e->event_type,
             'url'           => $e->url,
             'producto'      => $e->product?->name,
+            'canal'         => $e->adVisit?->channel_label,
+            'procedencia'   => $e->adVisit?->referrer,
+            'otros_clics'   => TrafficChannel::clickIdsText($e->adVisit?->click_ids),
             'gclid'         => $e->adVisit?->gclid,
             'wbraid'        => $e->adVisit?->wbraid,
             'utm_source'    => $e->adVisit?->utm_source,
@@ -378,7 +420,7 @@ class AdTrackingAdminController extends Controller
 
         $headings = [
             'Fecha evento', 'Tipo de evento', 'URL', 'Producto',
-            'GCLID', 'WBRAID', 'UTM Source', 'UTM Medium', 'UTM Campaign',
+            'Llegó por', 'Procedencia', 'Clic de otras redes', 'GCLID', 'WBRAID', 'UTM Source', 'UTM Medium', 'UTM Campaign',
             'First GCLID', 'Primera visita',
         ];
 

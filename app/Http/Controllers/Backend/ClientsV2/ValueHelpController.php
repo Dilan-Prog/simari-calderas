@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Backend\ClientsV2;
 use App\Http\Controllers\Controller;
 use App\Models\Tag;
 use App\Support\ClientCatalogs;
+use App\Support\TrafficChannel;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -20,13 +21,14 @@ use Illuminate\Support\Facades\DB;
  */
 class ValueHelpController extends Controller
 {
-    private const ENTITIES = ['tipo', 'doc', 'src', 'status', 'tags'];
+    private const ENTITIES = ['tipo', 'doc', 'src', 'channel', 'status', 'tags'];
 
     /** Diálogo «Seleccionar {etiqueta}»: título, sustantivo [singular, plural], placeholder, ancho. */
     private const META = [
         'tipo' => ['Seleccionar tipo de persona', ['opción', 'opciones'], 'Buscar…', '560px'],
         'doc' => ['Seleccionar tipo de documento', ['opción', 'opciones'], 'Buscar…', '560px'],
         'src' => ['Seleccionar ¿Cómo nos conoció?', ['opción', 'opciones'], 'Buscar…', '560px'],
+        'channel' => ['Seleccionar «Llegó por»', ['opción', 'opciones'], 'Buscar…', '560px'],
         'status' => ['Seleccionar estado del cliente', ['opción', 'opciones'], 'Buscar…', '560px'],
         'tags' => ['Seleccionar etiquetas', ['etiqueta', 'etiquetas'], 'Buscar o escribir una etiqueta nueva…', null],
     ];
@@ -38,7 +40,8 @@ class ValueHelpController extends Controller
         $data = match ($entity) {
             'tipo' => $this->fixed(ClientCatalogs::TIPO_PERSONA, 'Tipo de persona'),
             'doc' => $this->fixed(ClientCatalogs::DOCUMENT, 'Tipo de documento'),
-            'src' => $this->fixed(ClientCatalogs::SOURCE, '¿Cómo nos conoció?'),
+            'src' => $this->sources(),
+            'channel' => $this->fixed(TrafficChannel::all(), 'Llegó por'),
             'status' => $this->statuses(),
             'tags' => $this->tags(),
         };
@@ -51,7 +54,10 @@ class ValueHelpController extends Controller
     public function store(Request $request, string $entity): JsonResponse
     {
         abort_unless(in_array($entity, self::ENTITIES, true), 404);
-        abort_unless($entity === 'tags', 405, 'Esta lista no permite altas desde la ayuda.');
+        abort_unless(in_array($entity, ['tags', 'src'], true), 405, 'Esta lista no permite altas desde la ayuda.');
+        if ($entity === 'src') {
+            return $this->saveSource($request, null);
+        }
 
         $data = $request->validate(['name' => ['required', 'string', 'max:60']], [
             'name.required' => 'Escribe la etiqueta.',
@@ -62,6 +68,37 @@ class ValueHelpController extends Controller
         $count = (int) DB::table('customer_tag')->where('tag_id', $tag->id)->count();
 
         return response()->json(['row' => ['id' => $tag->id, 'label' => $tag->name, 'name' => $tag->name, 'customers' => $count]], $tag->wasRecentlyCreated ? 201 : 200);
+    }
+
+    /** Cambia el nombre de una opción de «¿Cómo nos conoció?». */
+    public function updateSource(Request $request, string $code): JsonResponse
+    {
+        abort_unless(isset(ClientCatalogs::sources()[$code]), 404, 'Esa opción ya no existe.');
+
+        return $this->saveSource($request, $code);
+    }
+
+    private function saveSource(Request $request, ?string $code): JsonResponse
+    {
+        $data = $request->validate(['name' => ['required', 'string', 'max:60']], [
+            'name.required' => 'Escribe el nombre de la opción.',
+            'name.max' => 'La opción admite hasta 60 caracteres.',
+        ]);
+        $saved = ClientCatalogs::saveSource($code, $data['name'], $request->user()?->id);
+        $name = ClientCatalogs::sources()[$saved];
+
+        return response()->json(['row' => ['id' => $saved, 'label' => $name, 'name' => $name, 'code' => $saved]], $code === null ? 201 : 200);
+    }
+
+    private function sources(): array
+    {
+        $out = $this->fixed(ClientCatalogs::sources(), '¿Cómo nos conoció?');
+        if (request()->user()?->hasPermission('clients', 'edit')) {
+            $fields = [['key' => 'name', 'label' => 'Nombre', 'required' => true, 'maxlength' => 60]];
+            $out += ['allowCreate' => true, 'createFields' => $fields, 'editFields' => $fields, 'editUrl' => route('admin.clients-v2.f4.src.update', ['code' => '0'])];
+        }
+
+        return $out;
     }
 
     private function fixed(array $map, string $label): array

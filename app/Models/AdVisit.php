@@ -2,11 +2,15 @@
 
 namespace App\Models;
 
+use App\Support\TrafficChannel;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Schema;
 
 /**
- * Una fila por visitor_uuid (identidad persistida en localStorage del
- * navegador). first_* nunca se sobreescribe una vez creada la fila; los
+ * Una fila por visitor_uuid, con o sin anuncio. gclid, utm y landing_url son solo del anuncio; el canal de
+ * llegada (anuncio, Google orgánico, redes, directo…) va en first_channel/channel.
+ * La identidad se guarda en localStorage del navegador. first_* nunca se sobreescribe una vez creada la fila; los
  * campos sin prefijo (gclid, utm_*, etc.) son last-touch y sí se actualizan
  * en cada visita posterior que traiga parámetros de ad nuevos. Ver
  * AdTrackingController::storeVisit().
@@ -27,13 +31,59 @@ class AdVisit extends Model
         'utm_source', 'utm_medium', 'utm_campaign',
         'utm_content', 'utm_term', 'utm_matchtype',
         'landing_url', 'last_seen_at', 'expires_at',
+        'ref', 'first_channel', 'first_referrer', 'first_page_url', 'channel', 'referrer', 'page_url', 'click_ids',
+        'first_ad_click_at', 'ad_click_at',
     ];
 
     protected $casts = [
         'first_seen_at' => 'datetime',
         'last_seen_at'  => 'datetime',
         'expires_at'    => 'datetime',
+        'first_ad_click_at' => 'datetime',
+        'ad_click_at'       => 'datetime',
+        'click_ids'         => 'array',
     ];
+
+    /** Sin 0/O/1/I/L para que el folio se lea bien si alguien lo dicta. */
+    private const REF_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+
+    public const REF_PATTERN = '/\bWEB-[2-9A-HJKMNP-Z]{6}\b/';
+
+    /**
+     * En producción las migraciones no corren solas: mientras las columnas del canal no existan, solo se
+     * registran visitas de anuncio, como antes.
+     */
+    public static function supportsChannel(): bool
+    {
+        return (bool) Cache::remember('traffic_channel.ready', 600, fn () => Schema::hasColumn('ad_visits', 'channel') && Schema::hasColumn('leads', 'channel_manual') && Schema::hasColumn('customers', 'channel'));
+    }
+
+    public static function generateRef(): string
+    {
+        do {
+            $ref = 'WEB-';
+            for ($i = 0; $i < 6; $i++) {
+                $ref .= self::REF_ALPHABET[random_int(0, strlen(self::REF_ALPHABET) - 1)];
+            }
+        } while (self::where('ref', $ref)->exists());
+
+        return $ref;
+    }
+
+    /** Visita cuyo folio viene en el texto de un mensaje, o null. */
+    public static function findByRefIn(?string $text): ?self
+    {
+        if (! $text || ! preg_match(self::REF_PATTERN, strtoupper($text), $m) || ! self::supportsChannel()) {
+            return null;
+        }
+
+        return self::where('ref', $m[0])->first();
+    }
+
+    public function getChannelLabelAttribute(): ?string
+    {
+        return TrafficChannel::label($this->channel);
+    }
 
     public function events()
     {

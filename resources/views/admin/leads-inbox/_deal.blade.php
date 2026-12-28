@@ -1,11 +1,11 @@
 {{--
     Tarjeta "Negocios" de la bandeja de leads. Variables: $lead, $users.
     1) Sin cliente: pide agregarlo como cliente primero.  2) Con cliente: "+ Nuevo negocio" (formulario) y un bloque plegable
-    por negocio ($lead->deals, el mas reciente primero) con folio, etapa, monto y cotizaciones (ligar / quitar / crear en modal).
+    por negocio (Lead::relatedDealsQuery: los del lead y los del mismo cliente, el mas reciente primero) con folio, etapa, monto y cotizaciones (ligar / quitar / crear en modal).
 --}}
 @php
     $customer = $lead->customer_id ? $lead->customer : null;
-    $deals = $customer ? $lead->deals->loadMissing(['quotes', 'stage', 'owner']) : collect();
+    $deals = $customer ? $lead->relatedDealsQuery()->with(['quotes', 'stage', 'owner'])->get() : collect();
     $money = fn ($amount, $currency) => '$' . number_format((float) $amount, 2) . ' ' . ($currency ?: 'MXN');
     $customerName = $customer ? trim($customer->first_name . ' ' . $customer->last_name) : '';
     $hasDeals = $deals->isNotEmpty();
@@ -69,12 +69,15 @@
             @php
                 $linked = $deal->quotes->sortByDesc(fn ($q) => $q->pivot->id ?? $q->id)->values();
                 $free = $available->whereNotIn('id', $linked->pluck('id'));
+                // Negocios del mismo cliente creados desde Negocios, una cotización u otro lead: se ven, pero se editan en Negocios.
+                $own = app(\App\Services\LeadDealService::class)->belongsToLead($lead, $deal);
             @endphp
             <details class="lw-deal-item" data-deal="{{ $deal->id }}" @if ($loop->first) open @endif>
                 <summary class="lw-deal-item-h">
                     <span class="lw-deal-folio">{{ $deal->folio }}</span>
                     @if ($deal->name)<span class="lw-deal-name" title="{{ $deal->name }}">{{ $deal->name }}</span>@endif
                     <span class="lw-deal-stage">{{ $deal->stage?->name ?? '—' }}</span>
+                    @unless ($own)<span class="lw-deal-stage lw-deal-ext" title="Negocio del cliente creado fuera de este lead">Del cliente</span>@endunless
                     <strong class="lw-deal-amt">{{ $money($deal->amount, $deal->currency) }}</strong>
                 </summary>
                 <div class="lw-deal-item-b">
@@ -89,6 +92,11 @@
                         @if ($deal->notes)<dt>Notas</dt><dd>{{ $deal->notes }}</dd>@endif
                     </dl>
 
+                    @unless ($own)
+                        <p class="lw-muted">Este negocio es del cliente pero se creó fuera de este lead (desde Negocios, una cotización u otro lead). Para editarlo o ligarle cotizaciones <a class="lw-mini" href="{{ route('admin.deals.show', $deal) }}" target="_top">ábrelo en Negocios</a>.</p>
+                    @endunless
+
+                    @if ($own)
                     <details class="lw-deal-new lw-deal-edit" data-sec="negocio-editar-{{ $deal->id }}">
                         <summary class="lw-deal-new-h"><span class="lw-deal-plus" aria-hidden="true">✎</span> Editar negocio</summary>
                         <form method="POST" action="{{ route('admin.leads-inbox.deal.update', [$lead, $deal]) }}" class="lw-deal-form">
@@ -125,21 +133,25 @@
                             <button class="erp-btn erp-btn--primary erp-btn--sm lw-deal-btn" type="submit">Guardar cambios</button>
                         </form>
                     </details>
+                    @endif
 
                     <h4 class="lw-deal-sub">Cotizaciones ({{ $linked->count() }})</h4>
                     @forelse ($linked as $q)
                         <div class="lw-deal-quote">
                             <a class="lw-mini" href="{{ route('admin.quotes.show', $q) }}">{{ $q->quote_number }}</a>
                             <span class="lw-deal-quote-meta">{{ $money($q->total, $q->currency) }} · {{ \App\Models\Quote::statusLabel($q->status) }}</span>
+                            @if ($own)
                             <form method="POST" action="{{ route('admin.leads-inbox.deal.quotes.unlink', [$lead, $deal, $q]) }}" onsubmit="return confirm('¿Quitar esta cotización del negocio?')">
                                 @csrf @method('DELETE')
                                 <button type="submit" class="lw-deal-x" title="Quitar del negocio" aria-label="Quitar {{ $q->quote_number }} del negocio">&times;</button>
                             </form>
+                            @endif
                         </div>
                     @empty
                         <p class="lw-muted">Aún no hay cotizaciones ligadas. El monto del negocio se toma de la cotización más reciente.</p>
                     @endforelse
 
+                    @if ($own)
                     <form method="POST" action="{{ route('admin.leads-inbox.deal.quotes.link', [$lead, $deal]) }}" class="lw-deal-form lw-deal-link">
                         @csrf
                         <label>Ligar una cotización
@@ -155,9 +167,11 @@
                     </form>
 
                     <button type="button" class="erp-btn erp-btn--primary erp-btn--sm lw-deal-btn" data-lead-quote="{{ route('admin.quotes.create', ['customer_id' => $lead->customer_id, 'deal_id' => $deal->id, 'embed' => 1]) }}">+ Crear cotización</button>
+                    @endif
                 </div>
             </details>
         @endforeach
     @endif
 </div>
 </details>
+<style>.lw-deal-item-h .lw-deal-stage.lw-deal-ext{background:#eef2ff;color:#4338ca}[data-theme="dark"] .lw-deal-item-h .lw-deal-stage.lw-deal-ext{background:rgba(99,102,241,.18);color:#c7d2fe}</style>

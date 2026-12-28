@@ -2,7 +2,11 @@
 
 namespace App\Models;
 
+use App\Support\TrafficChannel;
+use App\Support\UploadPath;
 use App\Traits\LogsActivity;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -34,10 +38,19 @@ class Customer extends Authenticatable
         'notes',
         'portal_access',
         'visitor_uuid',
+        'channel',
+        'channel_referrer',
+        'channel_page',
+        'channel_campaign',
+        'click_ids',
+        'channel_manual',
+        'channel_lead_id',
     ];
 
     protected $casts = [
         'portal_access' => 'boolean',
+        'click_ids' => 'array',
+        'channel_manual' => 'boolean',
     ];
 
     protected $hidden = [
@@ -116,6 +129,75 @@ class Customer extends Authenticatable
         return $this->belongsTo(\App\Models\AdVisit::class, 'visitor_uuid', 'visitor_uuid');
     }
 
+    public const LOGO_DIR = 'uploads/customer-logos';
+
+    /** En producción las migraciones no corren solas: sin la columna, la ficha no ofrece el logo. */
+    public static function supportsLogo(): bool
+    {
+        return (bool) Cache::remember('customers.logo_ready', 600, fn () => Schema::hasColumn('customers', 'logo_url'));
+    }
+
+    public function getLogoUrlAttribute(?string $value): ?string
+    {
+        return UploadPath::url($value);
+    }
+
+    /** Solo borra archivos de la carpeta de logos. */
+    public static function deleteLogoFile(?string $path): void
+    {
+        if ($path && preg_match('#^' . self::LOGO_DIR . '/[A-Za-z0-9]+\.[a-z]+$#', $path)) {
+            @unlink(UploadPath::full($path));
+        }
+    }
+
+    public function getChannelLabelAttribute(): ?string
+    {
+        return TrafficChannel::label($this->channel);
+    }
+
+    /**
+     * Copia «Llegó por» del lead. Se conserva el primer origen conocido; solo lo reemplaza una corrección a mano
+     * hecha en el mismo lead (o la misma visita) de donde salió, y nunca pisa lo corregido en el cliente.
+     */
+    public function inheritChannel(Lead $lead): void
+    {
+        if (! $lead->channel || $this->channel_manual || ! AdVisit::supportsChannel()) {
+            return;
+        }
+        $sameOrigin = $this->channel_lead_id
+            ? (int) $this->channel_lead_id === (int) $lead->id
+            : $this->visitor_uuid && $this->visitor_uuid === $lead->visitor_uuid;
+        if ($this->channel && ! ($lead->channel_manual && $sameOrigin)) {
+            return;
+        }
+
+        $this->forceFill([
+            'channel' => $lead->channel,
+            'channel_referrer' => $lead->channel_referrer,
+            'channel_page' => $lead->channel_page,
+            'channel_campaign' => $lead->utm_campaign ? mb_substr($lead->utm_campaign, 0, 191) : null,
+            'click_ids' => $lead->click_ids,
+            'channel_lead_id' => $lead->id,
+        ])->save();
+    }
+
+    /** Alta en la tienda: el origen sale de su visita. Un cliente de antes que inicia sesión no cuenta como llegada. */
+    private function channelFromVisit(): void
+    {
+        if ($this->channel || ! $this->visitor_uuid || ! $this->isDirty('visitor_uuid')
+            || ($this->exists && ! $this->created_at?->gt(now()->subHour())) || ! AdVisit::supportsChannel()) {
+            return;
+        }
+        $visit = AdVisit::where('visitor_uuid', $this->visitor_uuid)->first();
+        if ($visit?->channel) {
+            $this->channel = $visit->channel;
+            $this->channel_referrer = $visit->referrer;
+            $this->channel_page = $visit->page_url;
+            $this->channel_campaign = $visit->utm_campaign ? mb_substr($visit->utm_campaign, 0, 191) : null;
+            $this->click_ids = $visit->click_ids;
+        }
+    }
+
     public function waterAnalysisReports()
     {
         return $this->hasMany(\App\Models\WaterAnalysisReport::class);
@@ -181,7 +263,8 @@ class Customer extends Authenticatable
                 $customer->{$k} ??= '';
             }
         });
-
+        static::deleted(fn (Customer $customer) => self::deleteLogoFile($customer->getRawOriginal('logo_url')));
+        static::saving(fn (Customer $customer) => $customer->channelFromVisit());
         static::saved(function (Customer $customer) {
             if (!$customer->wasRecentlyCreated && !$customer->wasChanged(['first_name', 'last_name', 'email', 'phone'])) {
                 return;

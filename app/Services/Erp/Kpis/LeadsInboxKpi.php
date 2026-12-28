@@ -10,7 +10,7 @@ class LeadsInboxKpi
     public static function kpi(): ?array
     {
         // Las conversaciones cerradas en la bandeja no cuentan como pendientes.
-        $n = Lead::inboxActive()->where('status', 'nuevo')->whereNull('first_contact_at')->count();
+        $n = Lead::inboxActive()->notMerged()->where('status', 'nuevo')->whereNull('first_contact_at')->count();
 
         return [
             'value' => $n,

@@ -27,7 +27,7 @@ class FichaTest extends TestCase
         $lead = $this->makeLead();
 
         $this->actingAs($admin)->get(route('admin.leads-v2.show', $lead))
-            ->assertOk()->assertSee('Patricia Gallardo')->assertSee('Bitácora')->assertSee('Atribución de anuncios')
+            ->assertOk()->assertSee('Patricia Gallardo')->assertSee('Bitácora')->assertSee('De dónde viene')
             ->assertSee('Sin negocio · usa «Convertir a negocio»')->assertSee('Aún no hay notas.')->assertSee('leads-ficha.js', false);
         $this->actingAs($admin)->get(route('admin.leads-v2.edit', $lead))->assertOk()->assertSee('Editar contacto');
         $this->actingAs($admin)->get(route('admin.leads-v2.create'))->assertOk()->assertSee('Nuevo lead')->assertSee('secciones obligatorias completas');

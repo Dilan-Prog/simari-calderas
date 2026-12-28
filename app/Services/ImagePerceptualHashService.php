@@ -97,6 +97,10 @@ class ImagePerceptualHashService
      * el del escaneo manual — aquí se fusiona sin revisión humana) cuyo
      * archivo físico todavía exista. Devuelve la image_url existente
      * reutilizable, o null si no hay coincidencia aceptable.
+     *
+     * El hash solo ve formas en gris: dos logos con el mismo dibujo en otro
+     * color, o cualquier PNG transparente contra una imagen lisa, «coinciden».
+     * Por eso cada candidata se confirma con looksSame() antes de reutilizarla.
      */
     public function findNearDuplicateUrl(string $diskPath, ?int $threshold = null): ?string
     {
@@ -107,15 +111,73 @@ class ImagePerceptualHashService
 
         $threshold ??= (int) config('gallery.ingestion_hamming_threshold', 3);
 
+        $checks = 0;
+
         foreach (ImageHash::select(['image_url', 'phash'])->cursor() as $row) {
             if ($this->hammingDistance($phash, $row->phash) <= $threshold) {
                 $candidatePath = UploadPath::full($row->image_url);
-                if (file_exists($candidatePath)) {
+                if (!file_exists($candidatePath)) {
+                    continue;
+                }
+                if ($this->looksSame($diskPath, $candidatePath)) {
                     return $row->image_url;
+                }
+                // Una imagen casi lisa se parece a muchas: se guarda aparte en vez de abrirlas todas.
+                if (++$checks >= 25) {
+                    return null;
                 }
             }
         }
 
         return null;
+    }
+
+    /** ¿Se ven iguales? Compara proporción y color, con la transparencia sobre gris. Ante la duda, no. */
+    public function looksSame(string $pathA, string $pathB): bool
+    {
+        $a = $this->thumbnail($pathA);
+        $b = $this->thumbnail($pathB);
+        if (!$a || !$b || abs($a['ratio'] - $b['ratio']) > 0.03 * max($a['ratio'], $b['ratio'])) {
+            return false;
+        }
+
+        $sum = 0;
+        foreach ($a['px'] as $i => $v) {
+            $d = abs($v - $b['px'][$i]);
+            if ($d > 48) {
+                return false;
+            }
+            $sum += $d;
+        }
+
+        return $sum / count($a['px']) <= 5;
+    }
+
+    /** @return array{ratio: float, px: int[]}|null */
+    private function thumbnail(string $path): ?array
+    {
+        $src = @imagecreatefromstring((string) @file_get_contents($path));
+        if (!$src) {
+            return null;
+        }
+        if (!imageistruecolor($src)) {
+            imagepalettetotruecolor($src);
+        }
+
+        $n = 32;
+        $dst = imagecreatetruecolor($n, $n);
+        imagefill($dst, 0, 0, imagecolorallocate($dst, 128, 128, 128));
+        imagealphablending($dst, true);
+        imagecopyresampled($dst, $src, 0, 0, 0, 0, $n, $n, imagesx($src), imagesy($src));
+
+        $px = [];
+        for ($y = 0; $y < $n; $y++) {
+            for ($x = 0; $x < $n; $x++) {
+                $c = imagecolorat($dst, $x, $y);
+                array_push($px, ($c >> 16) & 0xFF, ($c >> 8) & 0xFF, $c & 0xFF);
+            }
+        }
+
+        return ['ratio' => imagesx($src) / imagesy($src), 'px' => $px];
     }
 }

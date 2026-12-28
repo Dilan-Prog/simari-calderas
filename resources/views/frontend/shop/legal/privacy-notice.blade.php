@@ -31,7 +31,7 @@
                     En Equiterm Industries valoramos y protegemos su privacidad. Conoce cómo tratamos tus datos personales de manera responsable y transparente.
                 </p>
                 <p class="presentation-subcontent-date">
-                    Última actualización: 28 de febrero de 2026
+                    Última actualización: 27 de diciembre de 2026
                 </p>
             </div>
         </section>
@@ -111,6 +111,7 @@
                                         <li>Datos de contacto: domicilio, teléfono, correo electrónico</li>
                                         <li>Datos laborales: empresa, puesto, giro empresarial</li>
                                         <li>Datos técnicos: información sobre equipos y requerimientos industriales</li>
+                                        <li>Datos de navegación: cómo llegó a nuestro sitio (buscador, anuncio, red social u otro sitio), páginas que visita, botones que utiliza y un identificador de su navegador</li>
                                     </ul>
                                 </div>
                             </div>
@@ -149,12 +150,58 @@
                                     <ul class="simari-privacy-bullets">
                                         <li>Enviar información sobre nuevos productos y promociones</li>
                                         <li>Realizar estudios de mercado y mejora de servicios</li>
+                                        <li>Saber por qué medio nos conoció y medir el resultado de nuestra publicidad</li>
                                         <li>Invitaciones a eventos y capacitaciones técnicas</li>
                                     </ul>
 
                                     <p class="simari-privacy-note">
                                         Si no desea que sus datos sean tratados para estas finalidades adicionales, puede
                                         manifestarlo enviando un correo a:
+                                        <a href="mailto:administracion@equitermindustries.com.mx">administracion@equitermindustries.com.mx</a>
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Rastreo -->
+                    <section class="simari-privacy-card" aria-labelledby="sec-rastreo">
+                        <div class="simari-privacy-card__row">
+                            <div class="simari-privacy-card__badge" aria-hidden="true">
+                                <svg class="simari-privacy-icon simari-privacy-icon--md simari-privacy-icon--white"
+                                    xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"
+                                    fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                    stroke-linejoin="round" focusable="false">
+                                    <circle cx="12" cy="12" r="10"></circle>
+                                    <path d="M12 16v-4"></path>
+                                    <path d="M12 8h.01"></path>
+                                </svg>
+                            </div>
+
+                            <div class="simari-privacy-card__content">
+                                <h2 class="simari-privacy-card__title" id="sec-rastreo">Cookies y Tecnologías de Rastreo</h2>
+                                <div class="simari-privacy-card__text">
+                                    <p>
+                                        Nuestro sitio utiliza cookies, almacenamiento del navegador y tecnologías similares para
+                                        funcionar, saber cómo llegó a nosotros y medir el uso del sitio y nuestra publicidad.
+                                    </p>
+
+                                    <ul class="simari-privacy-bullets">
+                                        <li><strong>Origen de su visita:</strong> guardamos el sitio del que proviene, la página a la que llegó, los datos de la campaña y el identificador del clic que agregan servicios como Google, Facebook, Instagram, TikTok, Bing o LinkedIn.</li>
+                                        <li><strong>Folio de WhatsApp:</strong> al usar nuestros botones de WhatsApp, el mensaje puede incluir un folio (por ejemplo, «Ref: WEB-XXXXXX») que relaciona su conversación con su visita. Puede borrarlo antes de enviar el mensaje.</li>
+                                        <li><strong>Medición:</strong> usamos Google Analytics, Google Ads y Microsoft Clarity, que registran el uso del sitio. Clarity puede generar mapas de calor y grabaciones de la navegación.</li>
+                                    </ul>
+
+                                    <p>
+                                        Los registros de una visita se eliminan de forma periódica después de 90 días sin actividad.
+                                        Si nos contacta, se registra o compra, el origen de su visita se conserva junto con sus datos
+                                        de contacto o de cliente.
+                                    </p>
+
+                                    <p class="simari-privacy-note">
+                                        Puede borrar o bloquear estas tecnologías desde la configuración de su navegador; algunas
+                                        funciones del sitio, como el carrito o su cuenta, podrían dejar de operar correctamente.
+                                        También puede oponerse a este uso escribiendo a:
                                         <a href="mailto:administracion@equitermindustries.com.mx">administracion@equitermindustries.com.mx</a>
                                     </p>
                                 </div>
@@ -258,14 +305,18 @@
                                 </h2>
                                 <div class="simari-privacy-card__text">
                                     <p>
-                                        Equiterm Industries no realiza transferencias de datos personales a terceros, salvo aquellas
-                                        necesarias para atender requerimientos de autoridades
-                                        competentes, debidamente fundados y motivados.
+                                        Equiterm Industries no vende sus datos personales. Los compartimos únicamente en estos casos:
                                     </p>
+
+                                    <ul class="simari-privacy-bullets">
+                                        <li><strong>Proveedores que nos ayudan a operar</strong>, como los de alojamiento, pagos, envíos, correo y mensajería, solo con los datos necesarios para prestar el servicio.</li>
+                                        <li><strong>Google y Microsoft</strong>, que reciben datos de navegación para la medición descrita en este aviso. Para saber si un anuncio generó una venta, podemos enviar a Google el identificador del clic o su correo y teléfono transformados en un código (hash), junto con el importe y la fecha de la operación.</li>
+                                        <li><strong>Autoridades competentes</strong>, cuando exista un requerimiento debidamente fundado y motivado.</li>
+                                    </ul>
+
                                     <p>
-                                        En caso de requerir transferir sus datos a proveedores de servicios relacionados con
-                                        nuestras operaciones, se solicitará su consentimiento expreso
-                                        y se garantizará que dichos terceros mantengan medidas de seguridad adecuadas.
+                                        Algunos de estos proveedores pueden tratar los datos fuera de México. Cualquier otra
+                                        transferencia que requiera su consentimiento se le solicitará previamente.
                                     </p>
                                 </div>
                             </div>

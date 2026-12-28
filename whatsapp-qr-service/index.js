@@ -715,12 +715,97 @@ function parseContent(content) {
       res.message_type = 'text';
       res.body = c?.selectedDisplayText || c?.selectedId || null;
       break;
+    // Mensajes de empresas (API oficial de Meta): plantillas, botones, listas e interactivos.
+    // Antes llegaban como "[templateMessage]"; ahora se arma el texto legible y, si traen
+    // imagen/video/documento de encabezado, se guarda como ese medio con el texto de pie.
+    case 'templateMessage':
+    case 'interactiveMessage':
+    case 'buttonsMessage':
+    case 'listMessage': {
+      const rich = richMessage(ctype, c);
+      res.body = rich.body || `[${ctype}]`;
+      res.extra.raw_type = ctype;
+      if (!rich.body && !rich.media) {
+        res.message_type = 'other';
+      } else if (rich.media) {
+        res.message_type = rich.media.type;
+        res.mediaNode = rich.media.node;
+      } else {
+        res.message_type = 'text';
+      }
+      break;
+    }
     default:
       res.message_type = 'other';
       res.body = ctype ? `[${ctype}]` : null;
       res.extra.raw_type = ctype || null;
   }
   return { ctype, ...res };
+}
+
+/** Encabezado multimedia de una plantilla/botones/interactivo, si trae. */
+function headerMedia(node) {
+  if (!node) return null;
+  if (node.imageMessage) return { type: 'image', node: node.imageMessage };
+  if (node.videoMessage) return { type: 'video', node: node.videoMessage };
+  if (node.documentMessage) return { type: 'document', node: node.documentMessage };
+  return null;
+}
+
+/** Texto legible (titulo, cuerpo, pie y botones) de templateMessage, interactiveMessage, buttonsMessage y listMessage. */
+function richMessage(ctype, c) {
+  const lines = [];
+  const buttons = [];
+  let media = null;
+  const push = (v) => { const t = typeof v === 'string' ? v.trim() : ''; if (t && !lines.includes(t)) lines.push(t); };
+  const btn = (v) => { const t = typeof v === 'string' ? v.trim() : ''; if (t && !buttons.includes(t)) buttons.push(t); };
+
+  if (ctype === 'templateMessage') {
+    const t = c?.hydratedTemplate || c?.hydratedFourRowTemplate || c?.fourRowTemplate || null;
+    if (c?.interactiveMessageTemplate) return richMessage('interactiveMessage', c.interactiveMessageTemplate);
+    if (t) {
+      media = headerMedia(t);
+      push(t.hydratedTitleText || t.titleText);
+      push(t.hydratedContentText || t.content?.text || t.contentText);
+      push(t.hydratedFooterText || t.footer?.text || t.footerText);
+      for (const b of t.hydratedButtons || t.buttons || []) {
+        if (b?.urlButton) btn([b.urlButton.displayText, b.urlButton.url].filter(Boolean).join(': '));
+        else if (b?.callButton) btn([b.callButton.displayText, b.callButton.phoneNumber].filter(Boolean).join(': '));
+        else btn(b?.quickReplyButton?.displayText);
+      }
+    }
+  } else if (ctype === 'interactiveMessage') {
+    media = headerMedia(c?.header);
+    push(c?.header?.title);
+    push(c?.header?.subtitle);
+    push(c?.body?.text);
+    push(c?.footer?.text);
+    for (const b of c?.nativeFlowMessage?.buttons || []) {
+      let label = null;
+      try { const p = JSON.parse(b?.buttonParamsJson || '{}'); label = p.display_text || p.title || null; if (p.url) btn(`${label || 'Enlace'}: ${p.url}`); else btn(label); } catch { btn(b?.name); }
+    }
+    for (const card of c?.carouselMessage?.cards || []) {
+      push(card?.header?.title);
+      push(card?.body?.text);
+    }
+  } else if (ctype === 'buttonsMessage') {
+    media = headerMedia(c);
+    push(c?.text);
+    push(c?.contentText);
+    push(c?.footerText);
+    for (const b of c?.buttons || []) btn(b?.buttonText?.displayText);
+  } else if (ctype === 'listMessage') {
+    push(c?.title);
+    push(c?.description);
+    push(c?.footerText);
+    btn(c?.buttonText);
+    for (const sec of c?.sections || []) {
+      for (const row of sec?.rows || []) btn([row?.title, row?.description].filter(Boolean).join(' - '));
+    }
+  }
+
+  if (buttons.length) lines.push(buttons.map((b) => `• ${b}`).join('\n'));
+  return { body: lines.join('\n\n') || null, media };
 }
 
 /**
@@ -807,7 +892,12 @@ async function buildMessagePayload(entry, sock, m, key, timestamp, parsed, skipM
     message_type: parsed.message_type,
     body: parsed.body,
   };
-  if (parsed.mediaNode) payload.media = await buildMedia(sock, m, parsed.mediaNode, skipMedia);
+  if (parsed.mediaNode) {
+    // Encabezado de plantilla/botones: se descarga como si fuera un mensaje de ese medio.
+    const isRich = ['templateMessage', 'interactiveMessage', 'buttonsMessage'].includes(parsed.ctype);
+    const source = isRich ? { ...m, message: { [`${parsed.message_type}Message`]: parsed.mediaNode } } : m;
+    payload.media = await buildMedia(sock, source, parsed.mediaNode, skipMedia);
+  }
   if (parsed.extra.location) payload.location = parsed.extra.location;
   if (parsed.extra.contacts) payload.contacts = parsed.extra.contacts;
   if (parsed.extra.ptt !== undefined && payload.media) payload.media.ptt = parsed.extra.ptt;

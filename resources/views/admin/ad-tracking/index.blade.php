@@ -35,7 +35,7 @@
                 <span class="adt-breadcrumb-current">Rastreo de Anuncios</span>
             </div>
             <h1 class="adt-title">Rastreo de Anuncios</h1>
-            <p class="adt-subtitle">Visitantes identificados por clic de anuncio (GCLID / WBRAID) y el recorrido que siguieron hasta cotizar o comprar.</p>
+            <p class="adt-subtitle">Por dónde llega cada visitante (anuncio, Google orgánico, redes, directo) y el recorrido que siguió hasta cotizar o comprar.</p>
         </div>
         <div>
             <a href="{{ route('admin.ad-tracking.export', request()->only(['from', 'to'])) }}" class="adt-btn" target="_blank" rel="noopener">Exportar</a>
@@ -62,7 +62,7 @@
     <div class="adt-funnel-card">
         <div class="adt-funnel-head">
             <div class="adt-funnel-title">Embudo del recorrido</div>
-            <div class="adt-funnel-sub">{{ $rangeLabel }} &middot; {{ $funnel[0]['count'] }} visitantes con clic de anuncio</div>
+            <div class="adt-funnel-sub">{{ $rangeLabel }} &middot; {{ $funnel[0]['count'] }} visitantes</div>
         </div>
         <div class="adt-funnel-grid">
             @foreach ($funnel as $f)
@@ -81,11 +81,38 @@
         </div>
     </div>
 
+    @if ($channels)
+    {{-- Por dónde llegan: visitantes y leads por canal, en el rango elegido --}}
+    <div class="adt-table-card" style="margin-bottom:18px;">
+        <div class="adt-scroll">
+            <table class="adt-table">
+                <thead><tr><th>Llegó por</th><th>Visitantes</th><th>Leads</th></tr></thead>
+                <tbody>
+                    @foreach ($channels as $c)
+                        <tr class="adt-row" @style(["cursor:default" => ! $c['key']])>
+                            <td>
+                                @if ($c['key'])
+                                    <a class="adt-source" style="color:inherit;text-decoration:none;" href="{{ route('admin.ad-tracking.index', array_filter(['channel' => $c['key'], 'range' => $filters['range'], 'from' => $filters['from'], 'to' => $filters['to']])) }}">{{ $c['label'] }}</a>
+                                @else
+                                    <div class="adt-source">{{ $c['label'] }}</div>
+                                    <div class="adt-campaign">No pasaron por el sitio o son anteriores a este registro</div>
+                                @endif
+                            </td>
+                            <td>{{ $c['key'] ? number_format($c['visits']) : '—' }}</td>
+                            <td>{{ number_format($c['leads']) }}</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    </div>
+    @endif
+
     {{-- Filtros + tabla + paginación --}}
     <div class="adt-table-card">
 
         <form method="GET" action="{{ route('admin.ad-tracking.index') }}" class="adt-filters">
-            <input type="text" name="q" value="{{ $filters['q'] }}" placeholder="Buscar GCLID o WBRAID&hellip;" class="adt-filter-search">
+            <input type="text" name="q" value="{{ $filters['q'] }}" placeholder="Buscar folio WEB, GCLID o WBRAID&hellip;" class="adt-filter-search">
 
             <select name="range" onchange="this.form.submit()">
                 <option value="7" @selected($filters['range'] === '7')>Últimos 7 días</option>
@@ -97,6 +124,15 @@
                 Desde <input type="date" name="from" value="{{ $filters['from'] }}">
                 Hasta <input type="date" name="to" value="{{ $filters['to'] }}">
             </div>
+
+            @if ($channelOptions)
+            <select name="channel" onchange="this.form.submit()" aria-label="Llegó por">
+                <option value="" @selected($filters['channel'] === '')>Llegó por: todos</option>
+                @foreach ($channelOptions as $k => $l)
+                    <option value="{{ $k }}" @selected($filters['channel'] === $k)>{{ $l }}</option>
+                @endforeach
+            </select>
+            @endif
 
             <select name="source" onchange="this.form.submit()">
                 <option value="" @selected($filters['source'] === '')>Todas las fuentes</option>
@@ -129,6 +165,7 @@
                 <thead>
                     <tr>
                         <th>Visitor UUID</th>
+                        <th>Llegó por</th>
                         <th>GCLID / WBRAID</th>
                         <th>UTM Source / Campaña</th>
                         <th>Primera visita</th>
@@ -142,6 +179,11 @@
                         <tr class="adt-row" onclick="window.location='{{ route('admin.ad-tracking.show', $visit) }}'">
                             <td>
                                 <div class="adt-uuid adt-mono" title="{{ $visit->visitor_uuid }}">{{ Str::limit($visit->visitor_uuid, 18, '…') }}</div>
+                                @if ($visit->ref)<div class="adt-campaign adt-mono">{{ $visit->ref }}</div>@endif
+                            </td>
+                            <td>
+                                <div class="adt-source">{{ $visit->channel_label ?: '—' }}</div>
+                                <div class="adt-campaign">{{ $visit->referrer ?: '' }}</div>
                             </td>
                             <td>
                                 <div class="adt-clickid-cell">
@@ -167,7 +209,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7">
+                            <td colspan="8">
                                 <div class="adt-empty">Ningún visitante coincide con estos filtros.</div>
                             </td>
                         </tr>

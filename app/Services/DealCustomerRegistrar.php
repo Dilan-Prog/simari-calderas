@@ -65,6 +65,6 @@ class DealCustomerRegistrar
     /** Si el negocio viene de un lead que aun no es cliente, el lead pasa a ser de ese cliente. */
     public function linkLeadOf(Deal $deal, Customer $customer): void
     {
-        Lead::where('deal_id', $deal->id)->whereNull('customer_id')->update(['customer_id' => $customer->id]);
+        Lead::where('deal_id', $deal->id)->whereNull('customer_id')->get()->each->update(['customer_id' => $customer->id]);
     }
 }

@@ -145,7 +145,8 @@ class WhatsappFunnelController extends Controller
      */
     public function openLead(Request $request, WhatsappConversation $conversation)
     {
-        $lead = Lead::where('whatsapp_conversation_id', $conversation->id)->latest('id')->first();
+        $lead = Lead::where('whatsapp_conversation_id', $conversation->id)->notMerged()->latest('id')->first()
+            ?? Lead::where('whatsapp_conversation_id', $conversation->id)->latest('id')->first()?->mergeTarget();
 
         if (! $lead) {
             $lead = app(LeadService::class)->capture([
@@ -227,6 +228,9 @@ class WhatsappFunnelController extends Controller
             ? $service->approvedTemplates($account)
             : config('whatsapp.approved_templates', []);
 
+        // Clip > «Cotización del cliente» (solo WhatsApp QR): cotizaciones del cliente de la conversación.
+        $quoteCustomerId = $account?->isQr() ? $this->quoteCustomerId($conversation) : null;
+
         return response()->json([
             'conversation' => $conversation,
             'messages' => $conversation->messages,
@@ -237,7 +241,18 @@ class WhatsappFunnelController extends Controller
             'supports_templates' => $account ? $this->gateway->supportsTemplates($account) : true,
             'channel_label' => $account?->connectionLabel(),
             'send_blocked_reason' => $account?->isQr() ? $this->cannotSendReason($account) : null,
+            'quotes_customer_id' => $quoteCustomerId,
+            'customer_quotes' => app(\App\Services\QuotePdfService::class)->customerMenu($quoteCustomerId),
         ]);
+    }
+
+    /** Cliente cuyas cotizaciones se pueden mandar: el de la conversación o, si no tiene, el de su lead. */
+    private function quoteCustomerId(WhatsappConversation $conversation): ?int
+    {
+        $id = $conversation->customer_id
+            ?: Lead::where('whatsapp_conversation_id', $conversation->id)->whereNotNull('customer_id')->latest('id')->value('customer_id');
+
+        return $id ? (int) $id : null;
     }
 
     /**
@@ -253,11 +268,20 @@ class WhatsappFunnelController extends Controller
             'type' => 'required|in:text,template',
             'text' => 'nullable|string|max:4000',
             'file' => 'nullable|file|max:16384',
+            'quote_id' => 'nullable|integer',
             'template_name' => 'required_if:type,template|nullable|string|max:150',
             'params' => 'nullable|array',
         ]);
         $upload = $request->file('file');
-        if ($data['type'] === 'text' && !$upload && trim((string) ($data['text'] ?? '')) === '') {
+        $quoteId = !$upload && $data['type'] === 'text' ? (int) ($data['quote_id'] ?? 0) : 0;
+        $quotePdfs = app(\App\Services\QuotePdfService::class);
+        $quote = $quoteId ? $quotePdfs->forCustomer($this->quoteCustomerId($conversation), [$quoteId])->first() : null;
+        if ($quoteId && !$quote) {
+            return response()->json([
+                'message' => 'La cotización seleccionada no pertenece al cliente de esta conversación.',
+            ], 422);
+        }
+        if ($data['type'] === 'text' && !$upload && !$quote && trim((string) ($data['text'] ?? '')) === '') {
             return response()->json([
                 'message' => 'Escribe un mensaje o adjunta un archivo.',
                 'errors' => ['text' => ['Escribe un mensaje o adjunta un archivo.']],
@@ -292,14 +316,19 @@ class WhatsappFunnelController extends Controller
                 ], 422);
             }
 
-            if ($upload) {
+            if ($upload || $quote) {
                 if (!$service instanceof WhatsappBaileysService) {
                     return response()->json([
                         'message' => 'Por ahora los archivos solo se pueden enviar por WhatsApp QR. En la API de Meta envía el mensaje como texto.',
                     ], 422);
                 }
                 $caption = trim((string) ($data['text'] ?? ''));
-                $message = $service->sendMediaMessage($conversation, $upload, $caption !== '' ? $caption : null);
+                $quotePdf = $quote ? $quotePdfs->temporaryUpload($quote) : null;
+                try {
+                    $message = $service->sendMediaMessage($conversation, $upload ?? $quotePdf, $caption !== '' ? $caption : null);
+                } finally {
+                    $quotePdfs->discard($quotePdf);
+                }
             } else {
                 $message = $service->sendTextMessage($conversation, $data['text']);
             }

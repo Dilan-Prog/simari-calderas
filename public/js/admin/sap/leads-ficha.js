@@ -20,9 +20,9 @@
     var form = $('lvfForm');
     var TAB_ORDER = ['conversacion', 'contacto', 'lead'];
     var TEXT = ['name', 'position', 'company', 'phone', 'wa', 'email', 'web', 'note'];
-    var SELECT = ['status', 'owner', 'src'];
+    var SELECT = ['status', 'owner', 'src', 'channel'];
     var TAB_OF = { name: 'contacto', position: 'contacto', company: 'contacto', phone: 'contacto', wa: 'contacto', email: 'contacto', web: 'contacto',
-        status: 'lead', owner: 'lead', src: 'lead', note: 'conversacion', closed: 'conversacion' };
+        status: 'lead', owner: 'lead', src: 'lead', channel: 'lead', note: 'conversacion', closed: 'conversacion' };
     var LEAVE = { title: '¿Salir sin guardar?', message: 'Se pierden los cambios de todas las pestañas.' };
 
     function fieldBox(k) { return form && form.querySelector('.lvf-f[data-field="' + k + '"]'); }
@@ -195,6 +195,7 @@
         p.status = vals.status || 'nuevo';
         p.owner = vals.owner ? +vals.owner : null;
         p.src = vals.src || null;
+        if (vals.channel !== String(C.values.channel || '')) p.channel = vals.channel || null;
         p.closed = vals.closed;
         return p;
     }
