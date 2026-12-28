@@ -34,7 +34,7 @@
         shipping_carrier: 'Paquetería', shipping_address_id: 'Dirección de entrega', shipping_cost: 'Costo de envío', service_type_id: 'Tipo de servicio',
         service_date: 'Fecha del servicio', service_time: 'Hora del servicio', service_duration: 'Duración', technician_user_id: 'Técnico',
         service_address_id: 'Dirección del servicio', service_page_id: 'Servicio ID', project_id: 'Proyecto', deal_id: 'Negocio', items_json: 'Partidas',
-        warehouse_id: 'Almacén', service_technician_ids: 'Técnicos'
+        warehouse_id: 'Almacén', service_technician_ids: 'Técnicos', quote_origin_id: 'Origen de la cotización'
     };
     // Campo del servidor (422) → campo de la pantalla
     var SERVER_FIELD = { items_json: 'items', guest_name: 'customer_id', guest_email: 'contact_id', term_ids: 'terms', terms_present: 'terms' };
@@ -180,6 +180,7 @@
         if (get('_proj_mode') !== 'link') o.project_id = '';
         if (o.shipping_method !== 'paqueteria') o.shipping_carrier = '';
         o.warehouse_id = parseInt(o.warehouse_id, 10) || '';
+        o.quote_origin_id = parseInt(o.quote_origin_id, 10) || '';
         o.service_technician_ids = techIds();
         o.technician_user_id = o.service_technician_ids.length ? o.service_technician_ids[0] : '';
         if (!isCreate && expected) o.expected_updated_at = expected;
@@ -415,6 +416,7 @@
                 if (a) f4Set(n, { id: a.id, label: a.label }, true);
             });
             if (!initial) {
+                originFromCustomer(ctx.origin || null);
                 var cs = ctx.contacts || [];
                 var prim = cs.filter(function (c) { return c.is_primary; })[0] || cs[0];
                 if (prim && !get('contact_id')) { f4Set('contact_id', { id: prim.id, label: prim.label }, true); onContact(); }
@@ -1000,9 +1002,25 @@
     }
 
     // ---------- eventos ----------
+    // Origen de la cotización (Seguimiento): al elegir, muestra su ID y grupo; «Lo asignó» se llena al guardar.
+    var originAuto = isCreate; // lo puso la pantalla (no el usuario): al cambiar de cliente se vuelve a tomar del nuevo
+    function originFromCustomer(o) {
+        if (!form.querySelector('[data-qd-origin]') || (get('quote_origin_id') && !originAuto)) return;
+        f4Set('quote_origin_id', o ? { id: o.id, label: o.label } : null, true);
+        onOrigin(o);
+        originAuto = isCreate;
+        if (o) status('Origen de la cotización: ' + o.name + ' · tomado de «Llegó por» del cliente', 'info', { timeout: 6000 });
+    }
+    function onOrigin(row) {
+        var set = function (k, v) { var el = form.querySelector('[data-qd-origin="' + k + '"]'); if (el) el.textContent = v; };
+        set('code', row && row.code ? row.code : '—');
+        set('group', row && row.group ? row.group : '—');
+        set('set', row ? 'Se registra al guardar' : '—');
+    }
     function onF4Change(name, rows) {
         var row = rows && rows[0] ? rows[0] : null;
-        if (name === 'customer_id') onCustomer(row, true);
+        if (name === 'quote_origin_id') { originAuto = isCreate && !row; onOrigin(row); }
+        else if (name === 'customer_id') onCustomer(row, true);
         else if (name === 'contact_id') onContact();
         else if (name === 'currency') {
             var fx = input('exchange_rate');

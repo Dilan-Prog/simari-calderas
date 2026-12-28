@@ -6,6 +6,7 @@ use App\Http\Controllers\Backend\QuotesV2\DocumentController;
 use App\Http\Controllers\Backend\QuotesV2\EmailController;
 use App\Http\Controllers\Backend\QuotesV2\ListController;
 use App\Http\Controllers\Backend\QuotesV2\PaymentTermController;
+use App\Http\Controllers\Backend\QuotesV2\QuoteOriginController;
 use App\Http\Controllers\Backend\QuotesV2\QuoteAddressController;
 use App\Http\Controllers\Backend\QuotesV2\ServiceTypeController;
 use App\Http\Controllers\Backend\QuotesV2\ValueHelpController;
@@ -54,6 +55,12 @@ Route::prefix('cotizaciones-v2')->name('quotes-v2.')->middleware(['permission:qu
     Route::put('/formas-pago/{term}', [PaymentTermController::class, 'update'])->name('payment-terms.update');
     Route::post('/formas-pago/{term}/activar', [PaymentTermController::class, 'toggle'])->name('payment-terms.toggle');
     Route::delete('/formas-pago/{term}', [PaymentTermController::class, 'destroy'])->name('payment-terms.destroy');
+
+    // Origen de la cotización (F4 en Seguimiento): {origin} = id del origen.
+    Route::post('/origenes', [QuoteOriginController::class, 'store'])->name('origins.store');
+    Route::put('/origenes/{origin}', [QuoteOriginController::class, 'update'])->name('origins.update')->whereNumber('origin');
+    Route::post('/origenes/{origin}/activar', [QuoteOriginController::class, 'toggle'])->name('origins.toggle')->whereNumber('origin');
+    Route::delete('/origenes/{origin}', [QuoteOriginController::class, 'destroy'])->name('origins.destroy')->whereNumber('origin');
 
     // Direcciones del cliente (F4 «Dirección de entrega / del servicio»): {customer} y {address} = ids.
     Route::post('/clientes/{customer}/direcciones', [QuoteAddressController::class, 'store'])->name('addresses.store')->whereNumber('customer');
