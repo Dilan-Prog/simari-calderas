@@ -184,7 +184,7 @@ class QuoteCatalogs
             'contact_id' => ['nullable', 'integer', 'exists:customer_contacts,id'],
             'discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'warranty' => ['nullable', 'string', 'max:60'],
-            'quote_origin_id' => ['nullable', 'integer', 'exists:quote_origins,id'],
+            'quote_origin_id' => \App\Models\QuoteOrigin::tableExists() ? ['nullable', 'integer', 'exists:quote_origins,id'] : ['nullable'],
             'payment_terms' => ['nullable', 'string', 'max:500'],
             'internal_notes' => self::noteRule(self::INTERNAL_NOTES_MAX),
             'cfdi_use' => ['nullable', Rule::in(array_keys(self::cfdiUses()))],
@@ -260,6 +260,10 @@ class QuoteCatalogs
                 $v = $request->input($f);
                 $out[$f] = ($v === '' || $v === null) ? null : $v;
             }
+        }
+        // Sin la migración de orígenes la columna no existe: la cotización se guarda sin ese dato.
+        if (array_key_exists('quote_origin_id', $out) && ! \App\Models\QuoteOrigin::tableExists()) {
+            unset($out['quote_origin_id']);
         }
         // Varios técnicos: lista de ids enteros sin repetir; technician_user_id (compatibilidad con la vista
         // clásica y «Generar servicio») queda con el primero, o null si la lista viene vacía.

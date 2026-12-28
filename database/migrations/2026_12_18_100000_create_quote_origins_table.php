@@ -13,17 +13,18 @@ use Illuminate\Support\Facades\Schema;
  */
 return new class extends Migration
 {
-    /** [nombre, grupo, descripción, activo] en el orden del diseño aprobado. */
+    /** [nombre, grupo, descripción, activo, «Llegó por» del cliente]; los nombres son los mismos que en «Llegó por». */
     private const SEED = [
-        ['Tienda en línea', 'E-commerce', 'Pedido o cotización desde la tienda en línea', true],
-        ['Sitio web', 'Orgánico', 'Formulario o contacto del sitio sin pauta', true],
-        ['Google Ads', 'Pagado', 'Campañas de Google (búsqueda, PMax)', true],
-        ['Meta Ads', 'Pagado', 'Campañas de Facebook e Instagram', true],
-        ['WhatsApp', 'Directo', 'Mensaje directo al WhatsApp de ventas', true],
-        ['Llamada', 'Directo', 'Llamada telefónica a la oficina', true],
-        ['Cliente existente', 'Directo', 'Recompra o nuevo proyecto de un cliente', true],
-        ['Recomendación', 'Referido', 'Lo recomendó un cliente o un aliado', true],
-        ['Expo / feria', 'Evento', 'Contacto hecho en una expo o feria', false],
+        ['Tienda en línea', 'E-commerce', 'Pedido o cotización desde la tienda en línea', true, null],
+        ['Sitio web', 'Orgánico', 'Formulario o contacto del sitio sin pauta', true, 'web'],
+        ['Google orgánico', 'Orgánico', 'Llegó desde los resultados de Google sin anuncio', true, 'google_organico'],
+        ['Google Ads', 'Pagado', 'Campañas de Google (búsqueda, PMax)', true, 'google_ads'],
+        ['Anuncio en redes', 'Pagado', 'Campañas de Facebook e Instagram', true, 'redes_ads'],
+        ['WhatsApp orgánico', 'Directo', 'Mensaje directo al WhatsApp de ventas', true, 'whatsapp'],
+        ['Llamada', 'Directo', 'Llamada telefónica a la oficina', true, 'llamada'],
+        ['Cliente existente', 'Directo', 'Recompra o nuevo proyecto de un cliente', true, null],
+        ['Recomendación', 'Referido', 'Lo recomendó un cliente o un aliado', true, 'recomendacion'],
+        ['Expo / feria', 'Evento', 'Contacto hecho en una expo o feria', false, null],
     ];
 
     public function up(): void
@@ -32,6 +33,7 @@ return new class extends Migration
             Schema::create('quote_origins', function (Blueprint $table) {
                 $table->id();
                 $table->string('code', 12)->unique();
+                $table->string('channel', 30)->nullable()->unique(); // clave de «Llegó por» (customers.channel)
                 $table->string('name', 60)->unique();
                 $table->string('group', 30)->default('Directo');
                 $table->string('description', 160)->nullable();
@@ -54,12 +56,12 @@ return new class extends Migration
         });
 
         $now = now();
-        foreach (self::SEED as $i => [$name, $group, $desc, $active]) {
+        foreach (self::SEED as $i => [$name, $group, $desc, $active, $channel]) {
             if (DB::table('quote_origins')->whereRaw('LOWER(name) = ?', [mb_strtolower($name)])->exists()) {
                 continue;
             }
             $id = DB::table('quote_origins')->insertGetId([
-                'code' => 'ORG-TMP-' . ($i + 1), 'name' => $name, 'group' => $group, 'description' => $desc,
+                'code' => 'ORG-TMP-' . ($i + 1), 'channel' => $channel, 'name' => $name, 'group' => $group, 'description' => $desc,
                 'sort_order' => ($i + 1) * 10, 'is_active' => $active, 'created_at' => $now, 'updated_at' => $now,
             ]);
             DB::table('quote_origins')->where('id', $id)->update(['code' => sprintf('ORG-%03d', $id)]);

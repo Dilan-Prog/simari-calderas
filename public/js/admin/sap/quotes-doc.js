@@ -416,6 +416,7 @@
                 if (a) f4Set(n, { id: a.id, label: a.label }, true);
             });
             if (!initial) {
+                originFromCustomer(ctx.origin || null);
                 var cs = ctx.contacts || [];
                 var prim = cs.filter(function (c) { return c.is_primary; })[0] || cs[0];
                 if (prim && !get('contact_id')) { f4Set('contact_id', { id: prim.id, label: prim.label }, true); onContact(); }
@@ -1002,6 +1003,14 @@
 
     // ---------- eventos ----------
     // Origen de la cotización (Seguimiento): al elegir, muestra su ID y grupo; «Lo asignó» se llena al guardar.
+    var originAuto = isCreate; // lo puso la pantalla (no el usuario): al cambiar de cliente se vuelve a tomar del nuevo
+    function originFromCustomer(o) {
+        if (!form.querySelector('[data-qd-origin]') || (get('quote_origin_id') && !originAuto)) return;
+        f4Set('quote_origin_id', o ? { id: o.id, label: o.label } : null, true);
+        onOrigin(o);
+        originAuto = isCreate;
+        if (o) status('Origen de la cotización: ' + o.name + ' · tomado de «Llegó por» del cliente', 'info', { timeout: 6000 });
+    }
     function onOrigin(row) {
         var set = function (k, v) { var el = form.querySelector('[data-qd-origin="' + k + '"]'); if (el) el.textContent = v; };
         set('code', row && row.code ? row.code : '—');
@@ -1010,7 +1019,7 @@
     }
     function onF4Change(name, rows) {
         var row = rows && rows[0] ? rows[0] : null;
-        if (name === 'quote_origin_id') onOrigin(row);
+        if (name === 'quote_origin_id') { originAuto = isCreate && !row; onOrigin(row); }
         else if (name === 'customer_id') onCustomer(row, true);
         else if (name === 'contact_id') onContact();
         else if (name === 'currency') {

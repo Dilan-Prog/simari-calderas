@@ -108,6 +108,13 @@ class Quote extends Model
     {
         // Al asignar o cambiar el origen, guarda quién y cuándo (se muestra en Seguimiento).
         static::saving(function (self $q) {
+            // Una cotización nueva sin origen toma el «Llegó por» de su cliente, la cree quien la cree.
+            if (! $q->exists && ! $q->quote_origin_id && $q->customer_id) {
+                $origin = QuoteOrigin::forChannel(Customer::whereKey($q->customer_id)->first()?->channel);
+                if ($origin) {
+                    $q->quote_origin_id = $origin->id;
+                }
+            }
             if ($q->isDirty('quote_origin_id')) {
                 $q->quote_origin_set_by = $q->quote_origin_id ? auth()->id() : null;
                 $q->quote_origin_set_at = $q->quote_origin_id ? now() : null;

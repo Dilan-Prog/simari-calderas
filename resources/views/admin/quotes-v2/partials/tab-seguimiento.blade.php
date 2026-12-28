@@ -9,8 +9,9 @@
 @endphp
 <section class="qd-panel" data-qd-panel="seguimiento" id="qd-panel-seguimiento" role="tabpanel" aria-labelledby="qd-tab-seguimiento" @if ($activeTab !== 'seguimiento') hidden @endif>
     {{-- Origen de la cotización (18 dic 2026): de dónde llegó (tienda en línea, orgánico, pagado…). Lupa con Crear / Editar / Eliminar. --}}
+    @if (\App\Models\QuoteOrigin::tableExists())
     <section class="qd-card" style="margin-bottom: 10px;">
-        <div class="qd-card__h"><span>Origen de la cotización</span><span class="qd-muted">Separa tienda en línea, orgánico, pagado, directo, referido y eventos</span></div>
+        <div class="qd-card__h"><span>Origen de la cotización</span><span class="qd-muted">Se toma de «Llegó por» del cliente; aquí lo puedes cambiar</span></div>
         <div class="qd-card__b">
             <div class="qd-grid" style="grid-template-columns: minmax(0, 2fr) minmax(0, .8fr) minmax(0, .9fr) minmax(0, 1.3fr); gap: 3px 12px; align-items: end;">
                 <div class="qd-fw" id="fld-quote_origin_id" data-field="quote_origin_id" data-tab="seguimiento" title="De dónde llegó esta cotización. Con la lupa (F4) eliges, creas, editas o eliminas orígenes.">
@@ -25,6 +26,7 @@
             </div>
         </div>
     </section>
+    @endif
     <div class="qd-grid" style="grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, .8fr);">
         <section class="qd-card">
             <div class="qd-card__h"><span>Negocio en el embudo</span></div>

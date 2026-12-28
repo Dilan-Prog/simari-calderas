@@ -63,7 +63,7 @@ class QuoteOriginTest extends TestCase
     public function test_un_origen_con_cotizaciones_no_se_elimina(): void
     {
         $admin = $this->makeAdmin();
-        $o = QuoteOrigin::where('name', 'WhatsApp')->firstOrFail();
+        $o = QuoteOrigin::where('name', 'WhatsApp orgánico')->firstOrFail();
         $this->makeQuote(['quote_origin_id' => $o->id], $admin);
 
         $this->actingAs($admin)->deleteJson(route('admin.quotes-v2.origins.destroy', $o->id))->assertStatus(422)->assertJsonPath('deleted', false);
@@ -102,5 +102,49 @@ class QuoteOriginTest extends TestCase
         $r = $this->actingAs($viewer)->getJson(route('admin.quotes-v2.f4', 'quote-origins'))->assertOk();
         $this->assertNull($r->json('createUrl'));
         $this->actingAs($viewer)->postJson(route('admin.quotes-v2.origins.store'), ['name' => 'X', 'group' => 'Directo'])->assertForbidden();
+    }
+
+    public function test_la_cotizacion_toma_el_llego_por_del_cliente(): void
+    {
+        $admin = $this->makeAdmin();
+        $c = $this->makeQuote([], $admin)->customer;
+        $new = fn (array $extra = []) => \App\Models\Quote::findOrFail($this->actingAs($admin)->postJson(route('admin.quotes.store'), $this->payload($c, $extra))->assertSuccessful()->json('id'));
+        $ctx = fn () => $this->actingAs($admin)->getJson(route('admin.quotes-v2.customer-context', $c))->assertOk()->json('origin');
+
+        $this->assertNull($ctx());
+        $this->assertNull($new()->quote_origin_id);
+
+        $c->forceFill(['channel' => 'google_organico'])->save();
+        $this->assertSame('Google orgánico', $ctx()['name']);
+        $q = $new(['quote_origin_id' => '']);
+        $this->assertSame(['Google orgánico', $admin->id], [$q->origin->name, (int) $q->quote_origin_set_by]);
+        $this->actingAs($admin)->get(route('admin.quotes-v2.create', ['customer_id' => $c->id]))->assertOk()->assertSee($q->origin->label());
+
+        // Lo elegido a mano manda, y corregir después al cliente no cambia lo ya cotizado.
+        $ads = QuoteOrigin::where('channel', 'google_ads')->firstOrFail();
+        $this->assertSame($ads->id, (int) $new(['quote_origin_id' => $ads->id])->quote_origin_id);
+
+        // Opción agregada por el equipo: reusa el origen del mismo nombre; una nueva se agrega una sola vez.
+        $key = \App\Support\TrafficChannel::saveOption(null, 'Cliente Existente');
+        $c->forceFill(['channel' => $key])->save();
+        $this->assertSame('Cliente Existente', $ctx()['name']);
+        $this->assertSame(1, QuoteOrigin::whereRaw('LOWER(name) = ?', ['cliente existente'])->count());
+        $c->forceFill(['channel' => 'google_maps'])->save();
+        $this->assertSame($ctx()['id'], $ctx()['id']);
+        $this->assertSame(['Google Maps', 'Orgánico'], [$ctx()['name'], $ctx()['group']]);
+        $this->assertSame('Google orgánico', $q->fresh()->origin->name);
+    }
+
+    public function test_sin_la_migracion_se_puede_cotizar_igual(): void
+    {
+        $admin = $this->makeAdmin();
+        $c = $this->makeQuote([], $admin)->customer;
+        $c->forceFill(['channel' => 'google_ads'])->save();
+        // El DDL cierra la transacción de la prueba: la siguiente vuelve a migrar desde cero.
+        \Illuminate\Foundation\Testing\RefreshDatabaseState::$migrated = false;
+        (require database_path('migrations/2026_12_18_100000_create_quote_origins_table.php'))->down();
+
+        $this->actingAs($admin)->get(route('admin.quotes-v2.create', ['customer_id' => $c->id]))->assertOk()->assertDontSee('Origen de la cotización</span>', false);
+        $this->actingAs($admin)->postJson(route('admin.quotes.store'), $this->payload($c, ['quote_origin_id' => '']))->assertSuccessful();
     }
 }

@@ -24,6 +24,7 @@ class DocumentController extends Controller
         $prefill = [];
         if ($request->filled('customer_id') && $c = Customer::where('status', 'active')->find((int) $request->input('customer_id'))) {
             $prefill['customer'] = self::customerChip($c);
+            $prefill['origin'] = self::originOf($c);
         }
         if ($request->filled('deal_id') && $deal = \App\Models\Deal::find((int) $request->input('deal_id'))) {
             $prefill['deal'] = ['id' => $deal->id, 'folio' => $deal->folio, 'name' => $deal->name, 'status' => $deal->status];
@@ -131,6 +132,14 @@ class DocumentController extends Controller
         ], fn ($v) => $v !== null);
     }
 
+    /** «Llegó por» del cliente como origen de la cotización; null si no tiene. */
+    private static function originOf(Customer $c): ?array
+    {
+        $o = \App\Models\QuoteOrigin::forChannel($c->channel);
+
+        return $o ? ['id' => $o->id, 'code' => $o->code, 'name' => $o->name, 'label' => $o->label(), 'group' => $o->group] : null;
+    }
+
     public static function customerChip(Customer $c): array
     {
         return [
@@ -177,6 +186,7 @@ class DocumentController extends Controller
 
         return response()->json([
             'customer' => self::customerChip($customer),
+            'origin' => self::originOf($customer),
             'addresses' => $addresses,
             'contacts' => $contacts,
             'deals' => $deals,
