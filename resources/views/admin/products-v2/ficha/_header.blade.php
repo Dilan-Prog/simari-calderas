@@ -91,9 +91,9 @@
         @else
             <div class="sapf-progress" id="sapfProgress">
                 <span class="sapf-progress-top"><span class="sapf-progress-label">AVANCE</span><span class="sapf-progress-right" id="sapfProgressRight">—</span></span>
-                <span class="sapf-progress-text" id="sapfProgressText"><span class="sapf-progress-n" id="sapfProgressDone">0 de 5</span> secciones obligatorias completas</span>
+                <span class="sapf-progress-text" id="sapfProgressText"><span class="sapf-progress-n" id="sapfProgressDone">0 de {{ $mediaSeoOptional ? 3 : 5 }}</span> secciones obligatorias completas</span>
                 <span class="sapf-progress-bar" aria-hidden="true">
-                    @for ($i = 0; $i < 5; $i++)<span></span>@endfor
+                    @for ($i = 0; $i < ($mediaSeoOptional ? 3 : 5); $i++)<span></span>@endfor
                 </span>
             </div>
         @endif

@@ -1675,8 +1675,9 @@
         if (C.hasMaterialTypes && !draft && f4Wrap('material_type_id') && !f4Value('material_type_id')) add('material_type_id', 'Elige el tipo de material.');
         if (!f4Value('brand_id')) add('brand_id', 'Elige la marca.');
         if (!f4Value('category_id')) add('category_id', 'Elige la categoría principal.');
-        // Crear (diseño ProductoCrear): portada, título SEO y meta descripción son obligatorios; el borrador no los pide.
-        if (IS_CREATE && !draft) {
+        // Crear (diseño ProductoCrear): portada, título SEO y meta descripción son obligatorios; ni el borrador ni el alta
+        // desde Cotizaciones (C.mediaSeoOptional) los piden.
+        if (IS_CREATE && !draft && !C.mediaSeoOptional) {
             if (!qsa('#sapfGallery > li').length) add('images', 'Sube al menos una imagen; la primera es la portada.');
             if (seoTitle && !seoTitle.value.trim()) add('seo_title', 'Escribe el título SEO.');
             if (seoDesc && !seoDesc.value.trim()) add('seo_description', 'Escribe la meta descripción.');
@@ -1773,6 +1774,8 @@
             return miss.concat(typeof requiredSpecMissing === 'function' ? requiredSpecMissing() : []);
         } },
     ];
+    // Desde Cotizaciones, imágenes y SEO son opcionales: no cuentan en el avance ni marcan pendiente.
+    if (C.mediaSeoOptional) SECTIONS = SECTIONS.filter(function (s) { return s.tab !== 'imagenes' && s.tab !== 'organizacion'; });
     function refreshProgress() {
         var done = 0;
         var list = qs('#sapfChecklist');

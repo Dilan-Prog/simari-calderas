@@ -2,7 +2,7 @@
 <section class="sapf-panel" data-sap-tab-panel="imagenes" id="sapfPanelImagenes" hidden>
     <div class="sapf-card has-bar" id="fld-images" data-field="images" data-tab="imagenes">
         <div class="sapf-card-bar">
-            <h2 class="sapf-card-title">Galería · <span id="sapfImgCount">{{ $product->images->count() }}</span>@unless ($isView) <span class="sapf-req" aria-hidden="true">*</span>@endunless</h2>
+            <h2 class="sapf-card-title">Galería · <span id="sapfImgCount">{{ $product->images->count() }}</span>@if ($mediaSeoOptional) <span class="sapf-opt">(opcional)</span>@elseif (! $isView) <span class="sapf-req" aria-hidden="true">*</span>@endif</h2>
             <p class="sapf-card-note">@if ($isView)Arrastra o usa las flechas para reordenar: el orden se guarda al momento. La posición 1 es la portada.@else La primera imagen es la portada. JPG, PNG o WebP de hasta 5 MB.@endif</p>
         </div>
 

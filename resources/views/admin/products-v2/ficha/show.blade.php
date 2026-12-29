@@ -4,6 +4,8 @@
     use Illuminate\Support\Facades\Route as R;
 
     $isCreate = $mode === 'crear';
+    // Alta desde la lupa de partidas de Cotizaciones (popup=1): imágenes y SEO son opcionales.
+    $mediaSeoOptional = $isCreate && request()->boolean('popup');
     $isView   = $mode === 'ver';
     $pid      = $product->id;
 
@@ -96,6 +98,7 @@
         'canEdit'       => $canEdit,
         'canSeeCosts'   => $canSeeCosts,
         'hasMaterialTypes' => $hasMaterialTypes,
+        'mediaSeoOptional' => $mediaSeoOptional,
         'isActive'      => (bool) ($product->is_active ?? true),
         'imageMaxBytes' => 5 * 1024 * 1024,
         // Biblioteca: la misma imagen o el mismo PDF pueden estar en N productos (se liga el archivo, no se copia).

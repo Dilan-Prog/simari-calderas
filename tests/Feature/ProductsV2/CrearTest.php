@@ -133,4 +133,21 @@ class CrearTest extends TestCase
         $this->actingAs($u)->post(route('admin.products.store'), $this->payload(['images' => [$big]]), ['Accept' => 'application/json'])
             ->assertStatus(422)->assertJsonValidationErrors(['images.0']);
     }
+
+    public function test_desde_cotizaciones_las_imagenes_y_el_seo_son_opcionales(): void
+    {
+        $admin = $this->admin();
+
+        $normal = $this->actingAs($admin)->get(route('admin.products-v2.create'))->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/Título SEO <span class="sapf-req">/u', $normal);
+        $this->assertMatchesRegularExpression('/"mediaSeoOptional":\s*false/', $normal);
+        $this->assertStringContainsString('0 de 5', $normal);
+
+        $popup = $this->actingAs($admin)->get(route('admin.products-v2.create', ['embed' => 1, 'popup' => 1]))->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/Título SEO <span class="sapf-opt">/u', $popup);
+        $this->assertMatchesRegularExpression('/Meta descripción <span class="sapf-opt">/u', $popup);
+        $this->assertMatchesRegularExpression('/id="sapfImgCount">0<\/span> <span class="sapf-opt">/', $popup);
+        $this->assertMatchesRegularExpression('/"mediaSeoOptional":\s*true/', $popup);
+        $this->assertStringContainsString('0 de 3', $popup);
+    }
 }

@@ -76,8 +76,8 @@
         <div class="sapf-stack">
             <div class="sapf-card">
                 <h2 class="sapf-card-title">SEO</h2>
-                <div class="sapf-field is-wide" id="fld-seo_title" data-field="seo_title" data-tab="organizacion" data-required>
-                    <span class="sapf-labelrow"><label for="sapfSeoTitle">Título SEO <span class="sapf-req">*</span></label>
+                <div class="sapf-field is-wide" id="fld-seo_title" data-field="seo_title" data-tab="organizacion" @unless ($mediaSeoOptional) data-required @endunless>
+                    <span class="sapf-labelrow"><label for="sapfSeoTitle">Título SEO @if ($mediaSeoOptional)<span class="sapf-opt">(opcional)</span>@else<span class="sapf-req">*</span>@endif</label>
                         <span class="sapf-labelrow-end"><span class="sapf-badge is-info" id="sapfSeoBadge">{{ $product->seo_title ? 'Asignado' : 'Sugerido del nombre' }}</span>
                         <button type="button" class="sapf-link" id="sapfSeoSuggest" hidden>Usar sugerido</button>
                         <span class="sapf-count"><span data-counter-for="sapfSeoTitle">0</span>/60</span></span></span>
@@ -85,8 +85,8 @@
                            data-manual="{{ $product->seo_title ? '1' : '0' }}" data-counter="60">
                     <p class="sapf-help">30–60 car.</p>
                 </div>
-                <div class="sapf-field is-wide" id="fld-seo_description" data-field="seo_description" data-tab="organizacion" data-required>
-                    <span class="sapf-labelrow"><label for="sapfSeoDesc">Meta descripción <span class="sapf-req">*</span></label>
+                <div class="sapf-field is-wide" id="fld-seo_description" data-field="seo_description" data-tab="organizacion" @unless ($mediaSeoOptional) data-required @endunless>
+                    <span class="sapf-labelrow"><label for="sapfSeoDesc">Meta descripción @if ($mediaSeoOptional)<span class="sapf-opt">(opcional)</span>@else<span class="sapf-req">*</span>@endif</label>
                         <span class="sapf-count"><span data-counter-for="sapfSeoDesc">0</span>/160</span></span>
                     <textarea id="sapfSeoDesc" name="seo_description" rows="2" maxlength="160" data-track data-counter="160">{{ $product->seo_description }}</textarea>
                     <p class="sapf-help">Lo ideal es 120–160 car.</p>
