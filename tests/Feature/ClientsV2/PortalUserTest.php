@@ -59,6 +59,39 @@ class PortalUserTest extends TestCase
         $this->assertSame(0, CustomerPortalUser::where('customer_id', $c->id)->count());
     }
 
+    public function test_la_ficha_en_editar_deja_activar_el_portal_y_poner_contrasena(): void
+    {
+        \Illuminate\Support\Facades\Notification::fake();
+        $admin = $this->makeAdmin();
+        $c = $this->makeCustomer();
+        $ficha = '/admin/clientes-v2/' . $c->id . '?tab=portal';
+
+        $this->actingAs($admin)->get($ficha . '&modo=editar')->assertOk()
+            ->assertSee('data-portal-toggle', false)->assertSee('Activar portal')->assertSee('Asignar contraseña');
+        $this->actingAs($admin)->get($ficha)->assertOk()->assertDontSee('data-portal-toggle', false);
+
+        $r = $this->actingAs($admin)->patchJson(route('admin.clients.update-portal-access', $c->id), ['enabled' => true])
+            ->assertOk()->assertJsonPath('portal_access', true);
+        $this->assertSame($c->fresh()->updated_at->toIso8601String(), $r->json('updated_at'));
+        $this->assertSame($c->updated_at->toIso8601String(), $r->json('previous_updated_at'));
+        \Illuminate\Support\Facades\Notification::assertSentTo($c, \App\Notifications\CustomerPortalAccessGranted::class);
+
+        $this->actingAs($admin)->postJson(route('admin.clients.grant-access', $c->id), ['password' => 'secreta123', 'password_confirmation' => 'secreta123'])
+            ->assertOk()->assertJsonStructure(['updated_at', 'previous_updated_at']);
+        $this->assertNotEmpty($c->fresh()->password_hash);
+        $this->actingAs($admin)->get($ficha . '&modo=editar')->assertSee('Desactivar portal')->assertSee('Cambiar contraseña');
+    }
+
+    /** El JS arma estas rutas a mano: si cambian, «Activar» y «Cambiar contraseña» dejan de funcionar. */
+    public function test_el_js_usa_las_rutas_reales_de_los_usuarios_del_portal(): void
+    {
+        $js = file_get_contents(public_path('js/admin/sap/clients-ficha.js'));
+        foreach (['toggle' => 'PATCH', 'password' => 'PUT'] as $name => $method) {
+            $suffix = \Illuminate\Support\Str::after(route('admin.clients.portal-users.' . $name, [1, 2], false), '/usuarios-portal/2');
+            $this->assertStringContainsString("urlBase + '" . $suffix . "', '" . $method . "'", $js);
+        }
+    }
+
     public function test_sin_permiso_de_editar_no_crea(): void
     {
         $c = $this->makeCustomer();

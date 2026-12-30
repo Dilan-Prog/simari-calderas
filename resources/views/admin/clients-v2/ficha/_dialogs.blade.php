@@ -64,6 +64,17 @@
     </form>
 </template>
 
+{{-- Contraseña del titular del portal --}}
+<template id="clfTplPortalPassword">
+    <form class="clf-dlgform" novalidate onsubmit="return false">
+        <label class="clf-f"><span class="clf-f__l"><span class="clf-f__lt">Nueva contraseña<span class="clf-f__req"> *</span></span></span>
+            <input class="fld clf-in" type="password" name="password" autocomplete="new-password"><span class="clf-f__msg" data-msg="password" hidden></span></label>
+        <label class="clf-f"><span class="clf-f__l"><span class="clf-f__lt">Confirmar contraseña<span class="clf-f__req"> *</span></span></span>
+            <input class="fld clf-in" type="password" name="password_confirmation" autocomplete="new-password"></label>
+        <p class="clf-dlgnote" data-portal-note></p>
+    </form>
+</template>
+
 {{-- Leer constancia SAT (Crear) --}}
 <template id="clfTplConstancia">
     <div class="clf-dlgform">

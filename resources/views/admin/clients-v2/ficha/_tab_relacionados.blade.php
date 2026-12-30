@@ -113,10 +113,19 @@
                             @php $acc = $T['portal']['access'] ?? ['enabled' => false, 'hasPassword' => false]; @endphp
                             <section class="clf-sec">
                                 <div class="clf-sec__head"><span class="clf-sec__t">Acceso al portal</span></div>
-                                <div class="clf-kv">{!! $kv([
-                                    ['Portal', $acc['enabled'] ? 'Encendido' : 'Apagado', $acc['enabled'] ? '#15803d' : '#4b5563'],
-                                    ['Contraseña del titular', $acc['hasPassword'] ? 'Asignada' : 'Sin asignar', '#17191c'],
-                                ]) !!}</div>
+                                <div class="clf-kv">
+                                    <div class="clf-kv__row"><span class="clf-kv__k">Portal</span><span class="clf-kv__v" data-portal-state style="color: {{ $acc['enabled'] ? '#15803d' : '#4b5563' }}">{{ $acc['enabled'] ? 'Encendido' : 'Apagado' }}</span></div>
+                                    <div class="clf-kv__row"><span class="clf-kv__k">Contraseña del titular</span><span class="clf-kv__v" data-portal-pass style="color: #17191c">{{ $acc['hasPassword'] ? 'Asignada' : 'Sin asignar' }}</span></div>
+                                </div>
+                                @if ($isEdit)
+                                    {{-- Mismas acciones que el candado del listado clásico; se aplican al momento, sin Guardar. --}}
+                                    <div class="clf-sec__acts">
+                                        <button type="button" class="sap-mt__act" data-portal-toggle>{{ $acc['enabled'] ? 'Desactivar portal' : 'Activar portal' }}</button>
+                                        <button type="button" class="sap-mt__act" data-portal-password>{{ $acc['hasPassword'] ? 'Cambiar contraseña' : 'Asignar contraseña' }}</button>
+                                    </div>
+                                @elseif ($canEdit ?? false)
+                                    <div class="clf-sec__note">Para activar o desactivar el portal, entra a Editar.</div>
+                                @endif
                             </section>
                         @endunless
                     </div>

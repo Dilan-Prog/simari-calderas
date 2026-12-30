@@ -436,6 +436,7 @@ class ClientManageController extends Controller
         }
 
         $hadAccess = !empty($customer->password_hash);
+        $previousUpdatedAt = $customer->updated_at?->toIso8601String();
 
         $customer->password_hash = Hash::make($request->password);
         $customer->save();
@@ -452,6 +453,9 @@ class ClientManageController extends Controller
         return response()->json([
             'success' => true,
             'message' => $message,
+            // La ficha v2 abierta en Editar los usa para su bloqueo optimista (updated_at).
+            'previous_updated_at' => $previousUpdatedAt,
+            'updated_at' => $customer->updated_at?->toIso8601String(),
         ]);
     }
 
@@ -510,6 +514,7 @@ class ClientManageController extends Controller
         $request->validate(['enabled' => 'required|boolean']);
 
         $wasEnabled = (bool) $customer->portal_access;
+        $previousUpdatedAt = $customer->updated_at?->toIso8601String();
 
         $customer->portal_access = $request->boolean('enabled');
         $customer->save();
@@ -527,6 +532,8 @@ class ClientManageController extends Controller
             'success'       => true,
             'portal_access' => $customer->portal_access,
             'message'       => $message,
+            'previous_updated_at' => $previousUpdatedAt,
+            'updated_at'    => $customer->updated_at?->toIso8601String(),
         ]);
     }
 

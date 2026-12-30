@@ -520,6 +520,66 @@
         (C.roles || []).forEach(function (r) { var o = document.createElement('option'); o.value = r.id; o.textContent = r.name; sel.appendChild(o); });
         setTimeout(function () { h.body.querySelector('[name=first_name]').focus(); }, 30);
     }
+    // Acceso del titular: se aplica al momento y sin recargar, para no perder lo que se esté editando.
+    function portalSaved(d) {
+        // Si nadie más guardó en medio, la ficha sigue vigente y «Guardar» no debe marcar conflicto.
+        if (d.updated_at && d.previous_updated_at === C.updatedAt) C.updatedAt = d.updated_at;
+        var acc = C.portalAccess;
+        var set = function (sel, text, color) {
+            var el = document.querySelector(sel);
+            if (el) { el.textContent = text; if (color) el.style.color = color; }
+        };
+        set('[data-portal-state]', acc.enabled ? 'Encendido' : 'Apagado', acc.enabled ? '#15803d' : '#4b5563');
+        set('[data-portal-pass]', acc.hasPassword ? 'Asignada' : 'Sin asignar');
+        set('[data-portal-toggle]', acc.enabled ? 'Desactivar portal' : 'Activar portal');
+        set('[data-portal-password]', acc.hasPassword ? 'Cambiar contraseña' : 'Asignar contraseña');
+        SAP.status(d.message, 'ok');
+    }
+    function portalToggle() {
+        var acc = C.portalAccess, enable = !acc.enabled;
+        if (enable && !C.savedEmail) { SAP.status('El cliente no tiene correo. Captúralo en General y guarda; con ese correo entra al portal.', 'bad'); return; }
+        SAP.confirm({
+            title: enable ? '¿Activar el portal?' : '¿Desactivar el portal?',
+            message: enable
+                ? 'El cliente podrá entrar al portal con ' + C.savedEmail + ' y se le enviará un correo de aviso.'
+                : 'El titular y los usuarios de su equipo ya no podrán entrar al portal.',
+            confirmLabel: enable ? 'Activar portal' : 'Desactivar portal', danger: !enable
+        }).then(function (ok) {
+            if (!ok) return;
+            return SAP.fetchJson(C.portalAccessUrl, { method: 'PATCH', body: { enabled: enable } }).then(function (r) {
+                if (!r.ok) { SAP.status((r.data && r.data.message) || 'No se pudo cambiar el acceso al portal.', 'bad'); return; }
+                acc.enabled = !!r.data.portal_access;
+                portalSaved(r.data);
+                if (acc.enabled && !acc.hasPassword) portalPasswordDialog();
+            });
+        });
+    }
+    function portalPasswordDialog() {
+        var acc = C.portalAccess;
+        var h = SAP.dialog.open({
+            title: (acc.hasPassword ? 'Cambiar' : 'Asignar') + ' contraseña del titular', width: 560, content: dlgForm('clfTplPortalPassword'),
+            buttons: [
+                { id: 'cancel', label: 'Cancelar' },
+                { id: 'ok', label: 'Guardar contraseña', primary: true, onClick: function (dh) {
+                    var f = dh.body.querySelector('form');
+                    var body = { password: f.password.value, password_confirmation: f.password_confirmation.value };
+                    if (body.password.length < 8) { showFieldErrors(dh.body, { password: ['La contraseña debe tener al menos 8 caracteres.'] }); return false; }
+                    if (body.password !== body.password_confirmation) { showFieldErrors(dh.body, { password: ['Las contraseñas no coinciden.'] }); return false; }
+                    return SAP.fetchJson(C.portalPasswordUrl, { method: 'POST', body: body }).then(function (r) {
+                        if (r.status === 422) { showFieldErrors(dh.body, (r.data && r.data.errors) || {}); return false; }
+                        if (!r.ok) { SAP.status((r.data && r.data.message) || 'No se pudo guardar la contraseña.', 'bad'); return false; }
+                        acc.hasPassword = true;
+                        portalSaved(r.data);
+                        return true;
+                    });
+                } }
+            ]
+        });
+        h.body.querySelector('[data-portal-note]').textContent = 'Mínimo 8 caracteres. '
+            + (C.savedEmail ? 'El cliente entra con ' + C.savedEmail + ' y esta contraseña.' : 'El cliente aún no tiene correo; lo necesita para entrar.')
+            + (acc.hasPassword ? ' Reemplaza la contraseña actual.' : '');
+        setTimeout(function () { h.body.querySelector('[name=password]').focus(); }, 30);
+    }
     function portalMemberDialog(m) {
         // Activar / desactivar, cambiar contraseña y eliminar usan las rutas existentes del panel (responden con redirección).
         var csrf = (document.querySelector('meta[name="csrf-token"]') || {}).content || '';
@@ -545,12 +605,12 @@
                     SAP.confirm({ title: '¿Eliminar el usuario del portal?', message: '«' + m.name + '» ya no podrá entrar al portal.', confirmLabel: 'Eliminar', danger: true })
                         .then(function (ok) { if (ok) send(urlBase, 'DELETE').then(function () { location.reload(); }); });
                 } },
-                { id: 'toggle', label: m.active ? 'Desactivar' : 'Activar', onClick: function () { return send(urlBase + '/toggle', 'PATCH').then(function () { location.reload(); return true; }); } },
+                { id: 'toggle', label: m.active ? 'Desactivar' : 'Activar', onClick: function () { return send(urlBase + '/estado', 'PATCH').then(function () { location.reload(); return true; }); } },
                 { id: 'pw', label: 'Cambiar contraseña', primary: true, onClick: function (dh) {
                     var p = dh.body.querySelector('[name=password]').value, c = dh.body.querySelector('[name=password_confirmation]').value;
                     if (p.length < 8) { showFieldErrors(dh.body, { password: ['La contraseña debe tener al menos 8 caracteres.'] }); return false; }
                     if (p !== c) { showFieldErrors(dh.body, { password: ['Las contraseñas no coinciden.'] }); return false; }
-                    return send(urlBase + '/password', 'PUT', { password: p, password_confirmation: c }).then(function (ok) {
+                    return send(urlBase + '/contrasena', 'PUT', { password: p, password_confirmation: c }).then(function (ok) {
                         SAP.status(ok ? 'Contraseña actualizada: ' + m.name : 'No se pudo cambiar la contraseña.', ok ? 'ok' : 'bad');
                         return ok;
                     });
@@ -573,6 +633,11 @@
         history.replaceState(null, '', location.pathname + location.search);
     }
     window.addEventListener('hashchange', onHash);
+    document.addEventListener('click', function (e) {
+        if (MODE !== 'editar' || !e.target.closest) return;
+        if (e.target.closest('[data-portal-toggle]')) portalToggle();
+        else if (e.target.closest('[data-portal-password]')) portalPasswordDialog();
+    });
     document.addEventListener('sap:minitable-action', function (e) {
         if (MODE !== 'editar') return;
         if (e.detail.event === 'contact-add') contactDialog(null);
